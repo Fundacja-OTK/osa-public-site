@@ -1,7 +1,7 @@
 // Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
 // wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
 // wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=18c2d5f';
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=1b21b60';
 
 
 // ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
@@ -39,16 +39,17 @@ export function discountPct(x) {
 
 // Poziomy cen klienta jak w Selly (klient detaliczny / hurtowy poziom 1–3). Nazwy można zmienić w ustawieniach listy (sklep).
 export const PRICE_LEVELS = ['Klient detaliczny', 'Klient hurtowy – poziom 1', 'Klient hurtowy – poziom 2', 'Klient hurtowy – poziom 3'];
-/** Nazwy poziomów: własne sklepu (niepuste) albo domyślne. */
-export function levelNames(custom) {
-  const c = Array.isArray(custom) ? custom : [];
-  return PRICE_LEVELS.map((d, i) => (typeof c[i] === 'string' && c[i].trim() ? c[i].trim().slice(0, 60) : d));
+/** Nazwy poziomów: własne sklepu (niepuste) → nazwy z Selly (ekran producenci.marze, `selly`) → domyślne. */
+export function levelNames(custom, selly) {
+  const c = Array.isArray(custom) ? custom : [], s = Array.isArray(selly) ? selly : [];
+  const pick = (a, i) => (typeof a[i] === 'string' && a[i].trim() ? a[i].trim().slice(0, 60) : '');
+  return PRICE_LEVELS.map((d, i) => pick(c, i) || pick(s, i) || d);
 }
 /** Nazwa poziomu cen klienta (0–3) albo '' (brak klienta / nieznany poziom). */
-export function priceLevelName(level, custom) {
+export function priceLevelName(level, custom, selly) {
   if (level === '' || level == null) return '';
   const n = Number(level);
-  return Number.isInteger(n) && n >= 0 && n < PRICE_LEVELS.length ? levelNames(custom)[n] : '';
+  return Number.isInteger(n) && n >= 0 && n < PRICE_LEVELS.length ? levelNames(custom, selly)[n] : '';
 }
 
 // Opcje widoku listy (Kolumny ▾ → „Widok”): rozmiar zdjęć i dodatki w kolumnie „Zamówione produkty”. Zapis w localStorage modułu.

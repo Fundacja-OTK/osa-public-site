@@ -1,11 +1,12 @@
 // Formularz klienta (dodawanie i edycja) — walidacja po stronie przeglądarki lustrzana do Workera (clients.js), który i tak sprawdza wszystko.
 // Podstawy na wierzchu, reszta w zwijanych sekcjach (faktura, ceny i grupa, zaawansowane). Zapis wysyła tylko zmienione pola.
-import { el, dateInput } from '../core/ui.js?v=18c2d5f';
+import { el, dateInput } from '../core/ui.js?v=1b21b60';
+import { sameValue } from '../core/dirty.js?v=1b21b60';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 // Walidatory (czysta logika, wspólna z importem CSV): klienciValid.js
-export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=18c2d5f';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=18c2d5f';
+export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=1b21b60';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=1b21b60';
 
 /** Opis pól: sec = sekcja, req = wymagane przy dodawaniu, kind = rodzaj kontrolki. */
 const SPEC = [
@@ -128,7 +129,7 @@ export function clientForm(o) {
     for (const f of SPEC) {
       if (ctl[f.key].disabled && f.key !== 'invoice_as_ship') continue;
       const v = read(f);
-      if (String(v) !== String(orig[f.key])) out[f.key] = f.kind === 'flag' ? v : (f.kind === 'num' ? String(v).replace(',', '.') : String(v).trim());
+      if (!sameValue(f.kind === 'flag' ? 'flag' : f.kind === 'num' || f.kind === 'int' ? 'num' : f.kind === 'select' || f.kind === 'group' ? 'select' : 'text', v, orig[f.key])) out[f.key] = f.kind === 'flag' ? v : (f.kind === 'num' ? String(v).replace(',', '.') : String(v).trim());
     }
     return out;
   };

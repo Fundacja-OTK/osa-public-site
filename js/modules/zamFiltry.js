@@ -147,6 +147,7 @@ export function clausesOf(Q, ctx) {
   list('xstatus', 'status', 'xstatus', true, Q.xstatus, v => ctx.statusName(v));
   list('payment', 'sposób płatności', 'payment', false, Q.payment, v => ctx.payName(v));
   list('delivery', 'dostawa', 'delivery', false, Q.delivery, v => ctx.deliveryName(v));
+  list('handler', 'opiekun', 'handler', false, Q.handler, v => (ctx.handlerName ? ctx.handlerName(v) : v));
   list('trk', 'przesyłka', 'trk', false, Q.trk, trkLabel);
   const plain = (id, name, label, clear) => out.push({ id, name, neg: false, items: [{ label, patch: clear }], clear });
   if (Q.min || Q.max) plain('total', 'wartość', (Q.min ? 'od ' + money0(Q.min) + ' zł' : '') + (Q.min && Q.max ? ' ' : '') + (Q.max ? 'do ' + money0(Q.max) + ' zł' : ''), { min: '', max: '' });
@@ -166,7 +167,7 @@ export function sentenceOf(clauses) {
 }
 
 /** Czy jakikolwiek filtr (poza sortowaniem i stroną) jest aktywny. */
-export const anyFilter = (Q, osaOn) => !!(Q.q || Q.from || Q.to || Q.rfrom || Q.rto || Q.payment || Q.delivery || Q.product || osaOn || FKEYS.some(k => Q[k]));
+export const anyFilter = (Q, osaOn) => !!(Q.q || Q.from || Q.to || Q.rfrom || Q.rto || Q.payment || Q.delivery || Q.handler || Q.product || osaOn || FKEYS.some(k => Q[k]));
 
 // ─── Szybkie widoki ─────────────────────────────────────────────────────────
 

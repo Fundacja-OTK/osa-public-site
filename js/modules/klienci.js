@@ -1,20 +1,20 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=18c2d5f';
-import { listView } from '../core/listView.js?v=18c2d5f';
-import { api, ctx } from '../core/client.js?v=18c2d5f';
-import { go, setLeaveGuard } from '../core/router.js?v=18c2d5f';
-import { noteVisit } from '../core/recents.js?v=18c2d5f';
-import { registerListKeys } from '../core/listKeys.js?v=18c2d5f';
-import { clientForm } from './klienciForm.js?v=18c2d5f';
-import { mountBlockToggle } from './klienciBlokada.js?v=18c2d5f';
-import { askConfirm } from '../core/confirm.js?v=18c2d5f';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=18c2d5f';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=18c2d5f';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=18c2d5f';
-import { renderImport } from './klienciImport.js?v=18c2d5f';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=18c2d5f';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=1b21b60';
+import { listView } from '../core/listView.js?v=1b21b60';
+import { api, ctx } from '../core/client.js?v=1b21b60';
+import { go, setLeaveGuard } from '../core/router.js?v=1b21b60';
+import { noteVisit } from '../core/recents.js?v=1b21b60';
+import { registerListKeys } from '../core/listKeys.js?v=1b21b60';
+import { clientForm } from './klienciForm.js?v=1b21b60';
+import { mountBlockToggle } from './klienciBlokada.js?v=1b21b60';
+import { askConfirm } from '../core/confirm.js?v=1b21b60';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=1b21b60';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=1b21b60';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=1b21b60';
+import { renderImport } from './klienciImport.js?v=1b21b60';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=1b21b60';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list

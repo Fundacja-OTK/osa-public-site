@@ -2,11 +2,11 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=18c2d5f';
-import { confirmDialog } from '../core/confirm.js?v=18c2d5f';
-import { sellyCall } from './sellyNative.js?v=18c2d5f';
-import { sellyUrl } from './_placeholder.js?v=18c2d5f';
-import { invalidate } from '../core/cache.js?v=18c2d5f';
+import { el, loadingBox } from '../core/ui.js?v=1b21b60';
+import { confirmDialog } from '../core/confirm.js?v=1b21b60';
+import { sellyCall } from './sellyNative.js?v=1b21b60';
+import { sellyUrl } from './_placeholder.js?v=1b21b60';
+import { invalidate } from '../core/cache.js?v=1b21b60';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        dicts?: true — po zapisie odświeża słowniki panelu (statusy, formy dostawy / płatności: res:*, orders:meta) } */

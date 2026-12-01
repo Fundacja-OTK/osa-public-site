@@ -660,6 +660,10 @@ table.rich th { padding-top: 10px; padding-bottom: 10px; }
   background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r2); box-shadow: 0 -4px 18px rgba(0, 0, 0, .14); }
 .save-bar[hidden] { display: none; }
 .save-bar .spacer { flex: 1; }
+.save-bar-det { position: relative; font-size: var(--fs-sm, 13px); }
+.save-bar-det summary { cursor: pointer; color: var(--muted); }
+.save-bar-det[hidden] { display: none; }
+.save-bar-list { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30; min-width: 200px; max-height: 40vh; overflow: auto; margin: 0; padding: var(--s2) var(--s3) var(--s2) calc(var(--s3) + 14px); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-pop); }
 
 /* Stronicowanie: Strona [n] z N ‹ › */
 .ord-pager { padding: var(--s2) 0; }

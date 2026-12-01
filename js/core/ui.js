@@ -855,13 +855,25 @@ export function saveBar(o) {
   const count = el('strong', { id: o.id + 'Count' });
   const msg = el('span', { class: 'muted small', id: o.id + 'Msg', role: 'status' });
   const save = el('button', { type: 'button', class: 'primary', write: o.write, id: o.id + 'Save', title: 'Zapisuje wszystkie zmienione pola naraz (w Selly)', onclick: () => o.onSave() }, 'Zapisz zmiany');
-  const undo = el('button', { type: 'button', class: 'secondary', id: o.id + 'Undo', title: 'Przywraca wszystkie pola do wartości sprzed edycji', onclick: () => o.onUndo() }, 'Cofnij');
-  const node = el('div', { class: 'save-bar', id: o.id, hidden: true }, el('span', null, 'Niezapisane zmiany: ', count, o.noun ? ' ' + o.noun : ''), msg, el('span', { class: 'spacer' }), undo, save);
+  const undo = el('button', { type: 'button', class: 'secondary', id: o.id + 'Undo', title: 'Odrzuca zmiany: przywraca wszystkie pola do wartości sprzed edycji', onclick: () => o.onUndo() }, 'Odrzuć zmiany');
+  const label = el('span', { id: o.id + 'Label' }, 'Niezapisane zmiany: ', count, o.noun ? ' ' + o.noun : '');
+  const list = el('ul', { class: 'save-bar-list', id: o.id + 'List' });
+  const det = el('details', { class: 'save-bar-det', id: o.id + 'Det', hidden: true }, el('summary', { title: 'Pokazuje, które pola zostały zmienione' }, 'które?'), list);
+  const node = el('div', { class: 'save-bar', id: o.id, hidden: true }, label, det, msg, el('span', { class: 'spacer' }), undo, save);
   return {
     node,
     set(n) { node.hidden = n === 0 && !msg.textContent; count.textContent = String(n); save.textContent = 'Zapisz zmiany (' + n + ')'; save.disabled = n === 0; undo.disabled = n === 0; },
     busy(b) { save.disabled = b; undo.disabled = b; },
     say(t) { msg.textContent = t || ''; },
+    /** Nazwy zmienionych pól: dymek na liczniku i rozwijana lista „które?”. */
+    fields(names) {
+      const n = (names || []).filter(Boolean);
+      label.title = n.length ? 'Zmienione: ' + n.join(', ') : '';
+      label.className = n.length ? 'tip' : '';
+      list.replaceChildren(...n.map(x => el('li', null, x)));
+      det.hidden = !n.length;
+      if (!n.length) det.open = false;
+    },
   };
 }
 
@@ -906,7 +918,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=18c2d5f';   // pole daty i zakres dat
+export * from './datepicker.js?v=1b21b60';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

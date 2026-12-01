@@ -1,10 +1,10 @@
 // Moduł „Strażnik Selly” (tylko administrator): stan każdej strony Selly, na której opiera się panel (ekrany natywne, formularze przewoźników,
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=18c2d5f';
-import { api } from '../core/client.js?v=18c2d5f';
-import { listView } from '../core/listView.js?v=18c2d5f';
-import { confirmDialog } from '../core/confirm.js?v=18c2d5f';
+import { el, dateStr } from '../core/ui.js?v=1b21b60';
+import { api } from '../core/client.js?v=1b21b60';
+import { listView } from '../core/listView.js?v=1b21b60';
+import { confirmDialog } from '../core/confirm.js?v=1b21b60';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
@@ -47,7 +47,18 @@ function summary(d) {
     perms.length ? el('p', { class: 'notice' }, 'Konto techniczne nie widzi części stron. Nadaj jego grupie w Selly (Konto → Uprawnienia) uprawnienia do tras: ', perms.join(', '), '.') : null,
     el('p', null, el('button', { class: 'secondary', title: 'Sprawdza teraz formularze przewoźników (najwyżej 3 strony, tylko odczyt). Najwyżej raz na minutę; resztę sprawdzi zwykły przebieg.',
       onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await api('guard:checkShip', {}); b.textContent = r.throttled ? 'Poczekaj minutę' : r.ran ? 'Sprawdzono' : 'Zaplanowano'; S.data = null; if (S.lvS) S.lvS.reload(); } catch (err) { b.disabled = false; throw err; } } }, 'Sprawdź teraz przewoźników')),
-    shapes(d.quoteShapes));
+    jsAutoBox(d.jsAuto), shapes(d.quoteShapes));
+}
+/** Opisy zapisu budowanego skryptem Selly (jsSave) przyjęte automatycznie przez strażnika — same nazwy (trasa, postać danych, nazwy pól). */
+function jsAutoBox(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  return el('details', { class: 'sub', id: 'guardJsAuto' },
+    el('summary', { class: 'tip', title: 'Zakładki, których zapis buduje skrypt strony Selly: deklaracja w kodzie różniła się od żywej strony, więc strażnik sam przyjął opis z Selly po ścisłym sprawdzeniu (trasa zapisu tego ekranu, nic niszczącego, tylko dozwolone pola, numer rekordu = karta). Późniejsza zmiana wstrzymuje zapis i trafia do zgłoszenia.' },
+      'Zapisy przyjęte automatycznie (' + list.length + ')'),
+    list.map(x => el('p', { class: 'sub' },
+      el('span', { class: 'tag tip', title: x.active ? 'Panel używa tego opisu przy zapisie.' : 'Nieużywany: definicja ekranu w kodzie zmieniła się od przyjęcia (strażnik sprawdzi stronę ponownie) albo opis nie spełnia już polityki.' }, x.active ? 'używany' : 'nieużywany'), ' ',
+      String(x.title || x.screen), ' · ', String(x.method || ''), ' ', String(x.route || ''), ' · ', String(x.shape || '') + (x.from ? ' ' + x.from : ''),
+      ' · pola: ', (x.names || []).join(', ') || '—', ' · ', when(x.ms))));
 }
 /** Postać odpowiedzi wyceny Furgonetki (same klucze i typy, bez wartości) — do dopracowania odczytu ofert (docs/verification.md). */
 function shapes(list) {

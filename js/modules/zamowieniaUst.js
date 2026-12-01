@@ -1,9 +1,9 @@
 // Zamówienia → Kolumny ▾ → „Ustawienia listy…”: kolory komentarzy (własne tej przeglądarki albo — administrator — dla całego sklepu)
 // i nazwy poziomów cen klientów (sklep, administrator). Zapis sklepu: orders:prefsSave (D1, tylko administrator — serwer sprawdza);
 // odczyt: orders:meta → prefs. Kolory działają też w Wysyłce SpeedMail i karcie zamówienia (lib/orderCells.js).
-import { el, store, flash } from '../core/ui.js?v=18c2d5f';
-import { api, ctx } from '../core/client.js?v=18c2d5f';
-import { COMMENT_TYPES, DEFAULT_COLORS, USER_COLORS_KEY, normColors, applyCommentColors, PRICE_LEVELS, commentNote, applyPrefs, shopPrefsNow } from '../lib/orderCells.js?v=18c2d5f';
+import { el, store, flash } from '../core/ui.js?v=1b21b60';
+import { api, ctx } from '../core/client.js?v=1b21b60';
+import { COMMENT_TYPES, DEFAULT_COLORS, USER_COLORS_KEY, normColors, applyCommentColors, PRICE_LEVELS, commentNote, applyPrefs, shopPrefsNow } from '../lib/orderCells.js?v=1b21b60';
 
 /** Okno ustawień w `host`. o: { prefs() → bieżące ustawienia sklepu, onSaved(prefs) — po zapisie sklepu / zmianie własnych kolorów }. */
 export function openPrefs(host, o) {
@@ -19,8 +19,8 @@ export function openPrefs(host, o) {
     inputs[t.key] = el('input', { type: 'color', id: 'ordPrefC_' + t.key, value: eff[t.key], 'aria-label': 'Kolor: ' + t.label, oninput: live });
     return el('label', { class: 'field-inline', title: t.tip }, el('span', null, t.icon + ' ' + t.label), inputs[t.key]);
   });
-  const lvInputs = PRICE_LEVELS.map((d, i) => el('input', { type: 'text', id: 'ordPrefL' + i, maxlength: '60', value: (shop.levels && shop.levels[i]) || '', placeholder: d,
-    disabled: !admin, 'aria-label': 'Nazwa poziomu cen ' + i, title: admin ? 'Puste = nazwa domyślna („' + d + '”)' : 'Nazwy poziomów cen zmienia administrator panelu' }));
+  const lvInputs = PRICE_LEVELS.map((d, i) => el('input', { type: 'text', id: 'ordPrefL' + i, maxlength: '60', value: (shop.levels && shop.levels[i]) || '', placeholder: (shop.sellyLevels && shop.sellyLevels[i]) || d,
+    disabled: !admin, 'aria-label': 'Nazwa poziomu cen ' + i, title: admin ? 'Puste = nazwa z Selly (jeśli pobrana), inaczej domyślna („' + d + '”)' : 'Nazwy poziomów cen zmienia administrator panelu' }));
   const msg = el('div', { role: 'status', class: 'muted small' });
   const colors = () => Object.fromEntries(COMMENT_TYPES.map(t => [t.key, inputs[t.key].value.toLowerCase()]));
   const saveMine = () => { store(USER_COLORS_KEY, colors()); applyPrefs(); if (o.onSaved) o.onSaved(null); host.replaceChildren(); flash('', 'Zapisano Twoje kolory komentarzy (ta przeglądarka)'); };

@@ -2,10 +2,10 @@
 //   „Płatności i dostawa” (edycja), „Konfigurator wymiarów” (edycja), „Dodatkowe” (edycja zapisem budowanym skryptem Selly — jsSave: polecane w koszyku,
 //   kategorie dodatkowe, ceny indywidualne; podgląd: subskrypcje, aukcje), „Historia” (podgląd: historia ceny, zdarzenia). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=18c2d5f';
-import { confirmDialog } from '../core/confirm.js?v=18c2d5f';
-import { ctx } from '../core/client.js?v=18c2d5f';
-import { sellyCall } from './sellyNative.js?v=18c2d5f';
+import { el, sellyLink, flash } from '../core/ui.js?v=1b21b60';
+import { confirmDialog } from '../core/confirm.js?v=1b21b60';
+import { ctx } from '../core/client.js?v=1b21b60';
+import { sellyCall } from './sellyNative.js?v=1b21b60';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };

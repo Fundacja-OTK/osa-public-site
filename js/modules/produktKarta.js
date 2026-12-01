@@ -1,16 +1,17 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): zakładki, pasek zapisu ze strażnikiem wyjścia, walidacja pól.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=18c2d5f';
-import { askConfirm } from '../core/confirm.js?v=18c2d5f';
-import { api, ctx } from '../core/client.js?v=18c2d5f';
-import { cachedRead } from '../core/cache.js?v=18c2d5f';
-import { go, addLeaveGuard } from '../core/router.js?v=18c2d5f';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=18c2d5f';
-import { noteVisit } from '../core/recents.js?v=18c2d5f';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=18c2d5f';
-import { previewModal, shownValue } from './produktPodglad.js?v=18c2d5f';
-import { variantsPanel } from './produktWarianty.js?v=18c2d5f';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=18c2d5f';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=1b21b60';
+import { askConfirm } from '../core/confirm.js?v=1b21b60';
+import { api, ctx } from '../core/client.js?v=1b21b60';
+import { cachedRead } from '../core/cache.js?v=1b21b60';
+import { go, addLeaveGuard } from '../core/router.js?v=1b21b60';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=1b21b60';
+import { noteVisit } from '../core/recents.js?v=1b21b60';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=1b21b60';
+import { previewModal, shownValue } from './produktPodglad.js?v=1b21b60';
+import { variantsPanel } from './produktWarianty.js?v=1b21b60';
+import { sameValue } from '../core/dirty.js?v=1b21b60';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=1b21b60';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -36,7 +37,7 @@ const LAZY_TABS = new Set(['opisy', 'wysylka', 'zdjecia', 'atrybuty', 'powiazane
 
 // ─── Strażnik wyjścia (jak w karcie zamówienia) ──────────────────────────────
 let cur = null;                       // { dirty() } aktualnie otwartej karty
-addLeaveGuard(() => (cur && cur.dirty() ? 'W karcie produktu są niezapisane zmiany. Opuścić ją i je odrzucić?' : null));
+addLeaveGuard(() => (cur && cur.dirty() ? 'W karcie produktu są niezapisane zmiany (' + cur.changed().join(', ') + '). Opuścić ją i je odrzucić?' : null));
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', ev => { if (cur && cur.dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
 // Skrót S (albo Ctrl+S) zapisuje kartę — poza polami tekstowymi; Esc wraca do listy (skróty listy: core/listKeys.js, przycisk #prodBack)
 if (typeof document !== 'undefined') document.addEventListener('keydown', ev => {
@@ -104,13 +105,14 @@ export async function renderProductCard(box, id, o) {
   const refresh = () => {
     const d = dirtyKeys();
     bar.set(creating ? 0 : d.length);
+    bar.fields(creating ? [] : d.map(k => reg.get(k).label || k));
     if (creating) bar.node.hidden = true;
     const per = new Map();
     for (const k of d) { const t = reg.get(k).tab; per.set(t, (per.get(t) || 0) + 1); }
     for (const [t, b] of tabBtns) { const n = per.get(t) || 0; b.classList.toggle('dirty', n > 0); b.querySelector('.pk-dot').hidden = n === 0; b.querySelector('.pk-dot').title = n ? 'Zmienione pola w tej zakładce: ' + n : ''; }
     for (const e of reg.values()) if (e.wrap) e.wrap.classList.toggle('pk-changed', !creating && e.isDirty());
   };
-  cur = { dirty: () => !creating && dirtyKeys().length > 0, save: () => save() };
+  cur = { dirty: () => !creating && dirtyKeys().length > 0, changed: () => dirtyKeys().map(k => reg.get(k).label || k), save: () => save() };
   if (!creating) noteVisit({ t: 'product', id, label: p.name || ('Produkt ' + id) });
   const wrapField = (e, label, control, tip, hint) => {
     e.label = e.label || label;
@@ -118,7 +120,20 @@ export async function renderProductCard(box, id, o) {
     e.wrap = el('label', { class: 'pk-f', title: tip || null }, el('span', { class: tip ? 'pk-l tip' : 'pk-l' }, label), control, hint ? el('span', { class: 'pk-hint' }, hint) : null, e.err);
     return e.wrap;
   };
-  const add = (key, tab, e) => { e.key = key; e.tab = tab; reg.set(key, e); return e; };
+  // Pole „zmienione” = użytkownik go dotknął (input/change) ORAZ wartość różni się (po normalizacji, core/dirty.js) od punktu odniesienia
+  // odczytanego z kontrolki tuż po zbudowaniu — nie od surowej wartości z danych (przeglądarka ją normalizuje: CRLF, „10.00”, brak opcji…).
+  const add = (key, tab, e) => {
+    e.key = key; e.tab = tab;
+    if (e.read) {
+      const kind = e.cmp || e.kind;
+      e.base = e.read(); e.touched = false;
+      e.isDirty = () => e.touched && !sameValue(kind, e.read(), e.base);
+      const r0 = e.reset; e.reset = () => { r0(); e.touched = false; };
+      const touch = () => { e.touched = true; };
+      e.input.addEventListener('input', touch); e.input.addEventListener('change', touch);
+    }
+    reg.set(key, e); return e;
+  };
   /** Pole tekstowe / liczbowe / lista: kind 'text' | 'num' | 'int' | 'select' | 'area' */
   const inp = (key, tab, label, { tip, hint, kind = 'text', init, attrs, check, max, list, ro, wide }) => {
     const initial = init != null ? String(init) : str(p[key]);
@@ -127,7 +142,7 @@ export async function renderProductCard(box, id, o) {
       type: kind === 'num' || kind === 'int' ? 'number' : kind === 'area' ? null : 'text', min: kind === 'num' || kind === 'int' ? '0' : null, step: kind === 'num' ? '0.01' : kind === 'int' ? '1' : null,
       list: list || null, disabled: ro ? true : null }, attrs || {}));
     if (kind === 'area') c.value = initial;
-    const e = add(key, tab, { kind, input: c, initial, isDirty: () => c.value !== initial, reset: () => { c.value = initial; e.show(''); },
+    const e = add(key, tab, { kind, input: c, initial, read: () => c.value, reset: () => { c.value = initial; e.show(''); },
       value: () => c.value, validate: () => { const v = c.value.trim(); if (check) return check(v); return ''; }, show: m => { e.err.textContent = m; e.err.hidden = !m; c.setAttribute('aria-invalid', m ? 'true' : 'false'); } });
     c.addEventListener('input', () => { refresh(); if (e.err.textContent) e.show(e.validate()); });
     const w = wrapField(e, label, c, tip, hint);
@@ -138,7 +153,7 @@ export async function renderProductCard(box, id, o) {
   const chk = (key, tab, label, tip, init) => {
     const initial = init != null ? !!init : isOn(p[key]);
     const c = el('input', { type: 'checkbox', id: fid(key), checked: initial, 'aria-label': label });
-    const e = add(key, tab, { kind: 'check', label, input: c, initial, isDirty: () => c.checked !== initial, reset: () => { c.checked = initial; }, value: () => c.checked, validate: () => '' });
+    const e = add(key, tab, { kind: 'check', label, input: c, initial, read: () => c.checked, reset: () => { c.checked = initial; }, value: () => c.checked, validate: () => '' });
     c.addEventListener('change', refresh);
     e.wrap = el('label', { class: 'pk-chk', title: tip || null }, c, el('span', { class: tip ? 'tip' : null }, label));
     return e.wrap;
@@ -146,10 +161,11 @@ export async function renderProductCard(box, id, o) {
   const sel = (key, tab, label, options, { tip, init, emptyLabel }) => {
     const initial = init != null ? String(init) : str(p[key]);
     const opts = options.slice();
-    if (initial && !opts.some(x => String(x[0]) === initial)) opts.push([initial, '#' + initial]);
-    const c = el('select', { id: fid(key), 'aria-label': label }, emptyLabel != null ? el('option', { value: '' }, emptyLabel) : null, opts.map(x => el('option', { value: String(x[0]), selected: String(x[0]) === initial }, x[1])));
+    const unknown = initial && !opts.some(x => String(x[0]) === initial);
+    if (unknown) opts.push([initial, '#' + initial]);   // wartość spoza listy: zostaje bez zmian (nie liczy się jako zmiana)
+    const c = el('select', { id: fid(key), 'aria-label': label, title: unknown ? 'Wartość nr ' + initial + ' nie występuje na liście — zostaje bez zmian, dopóki nie wybierzesz innej' : null }, emptyLabel != null ? el('option', { value: '' }, emptyLabel) : null, opts.map(x => el('option', { value: String(x[0]), selected: String(x[0]) === initial }, x[1])));
     c.value = initial;
-    const e = add(key, tab, { kind: 'select', input: c, initial, isDirty: () => c.value !== initial, reset: () => { c.value = initial; }, value: () => c.value, validate: () => '' });
+    const e = add(key, tab, { kind: 'select', input: c, initial, read: () => c.value, reset: () => { c.value = initial; }, value: () => c.value, validate: () => '' });
     c.addEventListener('change', refresh);
     return wrapField(e, label, c, tip);
   };
@@ -157,7 +173,7 @@ export async function renderProductCard(box, id, o) {
     const initial = str(p[key]) === '0' ? '' : str(p[key]);
     const b = bigSelect(items, initial, label, emptyLabel);
     b.select.id = 'prodF_' + key;
-    const e = add(key, tab, { kind: 'select', input: b.select, initial, isDirty: () => b.select.value !== initial, reset: () => { b.select.value = initial; e.show(''); }, value: () => b.select.value,
+    const e = add(key, tab, { kind: 'select', input: b.select, initial, read: () => b.select.value, reset: () => { b.select.value = initial; e.show(''); }, value: () => b.select.value,
       validate: () => (required && !b.select.value ? label + ': wybierz z listy.' : ''), show: m => { e.err.textContent = m; e.err.hidden = !m; } });
     b.select.addEventListener('change', () => { refresh(); if (e.err.textContent) e.show(e.validate()); });
     return wrapField(e, label, b.node, tip);
@@ -245,7 +261,7 @@ export async function renderProductCard(box, id, o) {
     const bar2 = el('div', { class: 'pk-tb', role: 'toolbar', 'aria-label': 'Formatowanie: ' + label },
       tb('B', 'Pogrubienie zaznaczonego tekstu', '<strong>', '</strong>'), tb('I', 'Kursywa', '<em>', '</em>'), tb('Nagłówek', 'Nagłówek (h3)', '<h3>', '</h3>'), tb('Akapit', 'Akapit', '<p>', '</p>'),
       tb('• Lista', 'Lista punktowana — każdy punkt w osobnym <li>', '<ul>\n<li>', '</li>\n</ul>'), tb('Link', 'Odnośnik: wstawia adres https://', '<a href="https://">', '</a>'), tb('↵', 'Nowa linia', '', '<br>'));
-    const e = add(key, 'opisy', { kind: 'html', label, input: ta, initial, isDirty: () => ta.value !== initial, reset: () => { ta.value = initial; render(); e.show(''); }, value: () => ta.value,
+    const e = add(key, 'opisy', { kind: 'html', label, input: ta, initial, read: () => ta.value, reset: () => { ta.value = initial; render(); e.show(''); }, value: () => ta.value,
       validate: () => (ta.value.length > (key === 'content_html' ? 200000 : 20000) ? label + ': za długi tekst.' : ''), show: m => { e.err.textContent = m; e.err.hidden = !m; } });
     ta.addEventListener('input', () => { render(); refresh(); });
     render();
@@ -399,7 +415,7 @@ export async function renderProductCard(box, id, o) {
     const m = metaInit();
     const mk = (key, mkey, label, tip, initial, host, tab) => {
       const c = el('input', { type: 'checkbox', id: fid(key), checked: initial, 'aria-label': label });
-      const e = add(key, tab, { kind: 'meta', label, shown: 'check', input: c, initial, meta: mkey, isDirty: () => c.checked !== initial, reset: () => { c.checked = initial; }, value: () => c.checked, validate: () => '' });
+      const e = add(key, tab, { kind: 'meta', cmp: 'check', label, shown: 'check', input: c, initial, meta: mkey, read: () => c.checked, reset: () => { c.checked = initial; }, value: () => c.checked, validate: () => '' });
       c.addEventListener('change', refresh);
       e.wrap = el('label', { class: 'pk-chk', title: tip }, c, el('span', { class: 'tip' }, label));
       host.replaceChildren(e.wrap);
@@ -408,7 +424,7 @@ export async function renderProductCard(box, id, o) {
     mk('meta:over', 'produkt_opis_nadpisz_sekcjami', 'Opis blokowy zastępuje opis HTML', 'Gdy w Selly zbudowano opis z bloków, pokazuje go zamiast opisu HTML na stronie produktu', m.over, metaOverHost, 'opisy');
     const relInit = m.rel;
     const ri = el('input', { type: 'text', id: fid('meta:rel'), value: relInit, maxlength: '2000', 'aria-label': 'Produkty powiązane (ID)' });
-    const e = add('meta:rel', 'powiazane', { kind: 'meta', input: ri, initial: relInit, meta: 'produkt_powiazany', isDirty: () => ri.value !== relInit, reset: () => { ri.value = relInit; e.show(''); }, value: () => ri.value,
+    const e = add('meta:rel', 'powiazane', { kind: 'meta', input: ri, initial: relInit, meta: 'produkt_powiazany', cmp: 'text', read: () => ri.value, reset: () => { ri.value = relInit; e.show(''); }, value: () => ri.value,
       validate: () => (ri.value.trim() && !/^[\d\s,;]+$/.test(ri.value.trim()) ? 'Produkty powiązane: podaj numery ID produktów oddzielone przecinkami.' : ''), show: m2 => { e.err.textContent = m2; e.err.hidden = !m2; } });
     ri.addEventListener('input', () => { refresh(); if (e.err.textContent) e.show(e.validate()); });
     panelsRel.rel = wrapField(e, 'Produkty powiązane (numery ID)', ri, 'Numery ID produktów wyświetlanych jako powiązane, oddzielone przecinkami (ID widać na liście produktów)');
@@ -530,8 +546,8 @@ export async function renderProductCard(box, id, o) {
     lastTab = { id, tab: t };
     for (const [k, b] of tabBtns) { const on = k === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); panels[k].hidden = !on; }
     if (LAZY_TABS.has(t)) loadExtra(false);
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=18c2d5f').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=18c2d5f').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=1b21b60').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=1b21b60').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const [k, label] of tabs) {
     const b = el('button', { type: 'button', role: 'tab', id: 'prodTab_' + k, 'data-tab': k, 'aria-selected': 'false', 'aria-controls': 'prodPanel_' + k, class: 'pk-tab', onclick: () => activate(k),

@@ -1,8 +1,8 @@
 // Zamówienia — interfejs filtrów złożonych: szybkie widoki, zdanie z usuwalnymi plakietkami, grupy statusów, płatność, przesyłka,
 // wartość, zapisane widoki. Logika (bez DOM) jest w zamFiltry.js. Moduł dostaje od zamowienia.js uchwyty `h` (stan, setQ, adres).
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=18c2d5f';
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=1b21b60';
 import { PAY_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, addView, renameView, removeView, viewQs, FKEYS, EMPTY_F } from './zamFiltry.js?v=18c2d5f';
+  presetsOf, presetActive, olderToDate, cleanViews, addView, renameView, removeView, viewQs, FKEYS, EMPTY_F } from './zamFiltry.js?v=1b21b60';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -19,7 +19,7 @@ export function createFilterUi(h) {
   const metaOf = () => h.meta();
   const groups = () => groupStatuses((metaOf().statuses || []), loadOverrides());
   const nameOf = (list, id) => { const x = (list || []).find(y => String(y.id) === String(id)); return x ? x.name : String(id); };
-  const ctx = () => ({ statusName: id => nameOf(metaOf().statuses, id), payName: id => nameOf(metaOf().payments, id), deliveryName: id => nameOf(metaOf().deliveries, id),
+  const ctx = () => ({ statusName: id => nameOf(metaOf().statuses, id), payName: id => nameOf(metaOf().payments, id), deliveryName: id => nameOf(metaOf().deliveries, id), handlerName: id => (id === '__none' ? 'bez opiekuna / nieznany' : nameOf((metaOf().handlers || {}).options, id)),
     osaOn: h.osaOn(), osaClear: h.osaClear });
   const clauses = () => clausesOf(Q(), ctx());
   const qsNow = () => viewQs(h.qsOf(Q()));
@@ -52,7 +52,7 @@ export function createFilterUi(h) {
     } });
   function applyPreset(p) {
     if (presetActive(p, Q())) { h.setQ({ ...EMPTY_F }); return; }
-    h.setQ({ ...EMPTY_F, ...p.build(), payment: '', delivery: '', q: '', from: '', to: '', product: '', pname: '' });
+    h.setQ({ ...EMPTY_F, ...p.build(), payment: '', delivery: '', handler: '', q: '', from: '', to: '', product: '', pname: '' });
   }
   function applyView(v) { h.goQs(v.qs); }
 
