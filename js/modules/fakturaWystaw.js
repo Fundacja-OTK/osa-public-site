@@ -4,9 +4,9 @@
 // Backend: invoices:forms / invoices:issueForm (podgląd, nic nie wysyła) / invoices:issue (opId, potwierdzenie, kwota z podglądu; serwer blokuje duplikat
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
 // Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Usunięcie faktury — w Selly. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt } from '../core/ui.js?v=acc658f';
-import { confirmDialog } from '../core/confirm.js?v=acc658f';
-import { api } from '../core/client.js?v=acc658f';
+import { gateWrite, el, flash, money, dl, sellyLink, cnt } from '../core/ui.js?v=c2dd4cf';
+import { confirmDialog } from '../core/confirm.js?v=c2dd4cf';
+import { api } from '../core/client.js?v=c2dd4cf';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -173,7 +173,7 @@ export function issuePanel(o) {
     const other = (d.fields || []).filter(f => !f.editable);
     if (other.length) {
       parts.push(el('details', { class: 'inv-issue-more', id: 'invIssueMore' },
-        el('summary', { title: 'Pozostałe pola formularza Selly — wysyłane bez zmian, tak jak wypełniło je Selly' }, 'Pozostałe dane z Selly ▾'),
+        el('summary', { title: 'Pozostałe pola formularza Selly — wysyłane bez zmian, tak jak wypełniło je Selly' }, 'Pozostałe dane z Selly'),
         dl(other.map(f => [f.label || f.name, String(f.value == null ? '' : f.value)]))));
     }
     const selly = httpsOnly(d.url) ? sellyLink('Otwórz w Selly ↗', d.url, 'Otwiera ten sam formularz w panelu Selly (nowa karta) — tam zmienisz pozycje, kwoty i dane nabywcy') : null;

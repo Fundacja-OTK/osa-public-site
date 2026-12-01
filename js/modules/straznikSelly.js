@@ -1,18 +1,18 @@
 // Moduł „Strażnik Selly” (tylko administrator): stan każdej strony Selly, na której opiera się panel (ekrany natywne, formularze przewoźników,
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=acc658f';
-import { api } from '../core/client.js?v=acc658f';
-import { listView } from '../core/listView.js?v=acc658f';
-import { confirmDialog } from '../core/confirm.js?v=acc658f';
+import { el, dateStr } from '../core/ui.js?v=c2dd4cf';
+import { api } from '../core/client.js?v=c2dd4cf';
+import { listView } from '../core/listView.js?v=c2dd4cf';
+import { confirmDialog } from '../core/confirm.js?v=c2dd4cf';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
   suspect: ['do potwierdzenia', 'Jeden odczyt pokazał inną budowę — strażnik potwierdza ją ponownym odczytem w następnym przebiegu; do tego czasu funkcja działa jak dotąd.'],
   changed: ['zmienione', 'Selly zmieniło budowę tej strony — funkcja panelu wstrzymana (zrób to w Selly), zmiana zgłoszona do aktualizacji (selly-zmiana).'],
   invalid: ['nie potwierdzone', 'Strona nie przeszła automatycznej walidacji (np. brak formularza zapisu, nieznane pole wymagane, nieznana trasa zapisu) — strażnik nie zapisał wzorca. Ekrany i faktura działają jak dotąd; przewoźnik pozostaje wyłączony (jak przed strażnikiem).'],
-  'no-access': ['brak dostępu', 'Konto techniczne nie ma w Selly uprawnienia do tej strony — nadaj je w Selly (Konto → Uprawnienia), kolumna „Uprawnienie”.'],
-  'no-sample': ['brak próbki', 'Nie było rekordu do podejrzenia (np. pusta lista, zamówienie ma już fakturę) — sprawdzenie w następnym obiegu.'],
+  'no-access': ['brak uprawnienia', 'Potwierdzone ekranem odmowy Selly: konto techniczne nie ma uprawnienia do tej strony — nadaj je w Selly (Konto → Uprawnienia), kolumna „Uprawnienie”.'],
+  'no-sample': ['nie sprawdzono', 'Nie udało się sprawdzić: brak próbnego rekordu albo Selly przekierowało na inną stronę (np. produkt bez tej zakładki, zamówienie ma już fakturę). To NIE jest brak uprawnień — nic nie trzeba nadawać; strażnik spróbuje z innym rekordem.'],
   pending: ['czeka', 'Jeszcze nie sprawdzono (pierwszy obieg strażnika trwa kilka godzin, porcjami).'],
 };
 const VIEW = { list: 'lista', record: 'karta', settings: 'ustawienia', new: 'dodawanie', form: 'formularz' };
@@ -35,6 +35,7 @@ function tabs(part) {
 function summary(d) {
   const c = (d.summary && d.summary.counts) || {};
   const perms = (d.summary && d.summary.perms) || [];
+  const unchecked = (d.summary && d.summary.unchecked) || [];
   const cyc = d.cycle ? 'obieg w toku: ' + d.cycle.done + ' z ' + d.cycle.total + ' stron' : 'następny obieg: ' + when(d.nextMs);
   return el('div', { class: 'card' },
     el('p', null, 'Serwer sam, kontem technicznym Selly, odczytuje budowę każdej strony, na której opiera się panel (tylko nazwy pól i przycisków, bez danych). ',
@@ -44,7 +45,13 @@ function summary(d) {
       el('span', { class: 'tip', title: 'Strażnik sprawdza wszystkie strony raz na dobę, kilka stron na przebieg (limit zapytań do Selly)' }, cyc),
       d.run ? ' · ostatni przebieg: ' + when(d.run.ms) : ''),
     d.configured ? null : el('p', { class: 'notice' }, 'Brak konta technicznego (SELLY_ADMIN_LOGIN / SELLY_ADMIN_PASSWORD) — strażnik nie działa.'),
-    perms.length ? el('p', { class: 'notice' }, 'Konto techniczne nie widzi części stron. Nadaj jego grupie w Selly (Konto → Uprawnienia) uprawnienia do tras: ', perms.join(', '), '.') : null,
+    perms.length ? el('p', { class: 'notice', id: 'guardPerms' },
+      el('b', { class: 'tip', title: 'Selly pokazało ekran odmowy (logowanie z komunikatem „brak uprawnień” albo ekran logowania mimo świeżo zalogowanej sesji) — to pewny brak uprawnienia.' }, 'Brak uprawnienia (potwierdzone ekranem odmowy Selly): '),
+      'nadaj grupie konta technicznego w Selly (Konto → Uprawnienia) uprawnienia do tras: ', perms.join(', '), '.') : null,
+    unchecked.length ? el('p', { class: 'sub', id: 'guardUnchecked' },
+      el('span', { class: 'tip', title: 'Strażnik nie mógł odczytać tych stron: nie było próbnego rekordu albo Selly przekierowało na inną stronę (np. wybrany produkt nie ma tej zakładki). To nie jest brak uprawnień — nie trzeba nic nadawać; w kolejnych przebiegach strażnik próbuje innych rekordów. Funkcje panelu działają jak dotąd.' },
+        'Nie udało się sprawdzić (brak próbki / przekierowanie) — nic nie trzeba robić: '),
+      el('span', { title: unchecked.join(', ') }, unchecked.slice(0, 6).join(', ') + (unchecked.length > 6 ? ' … (+' + (unchecked.length - 6) + ')' : ''))) : null,
     el('p', null, el('button', { class: 'secondary', title: 'Sprawdza teraz formularze przewoźników (najwyżej 3 strony, tylko odczyt). Najwyżej raz na minutę; resztę sprawdzi zwykły przebieg.',
       onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await api('guard:checkShip', {}); b.textContent = r.throttled ? 'Poczekaj minutę' : r.ran ? 'Sprawdzono' : 'Zaplanowano'; S.data = null; if (S.lvS) S.lvS.reload(); } catch (err) { b.disabled = false; throw err; } } }, 'Sprawdź teraz przewoźników')),
     jsAutoBox(d.jsAuto), shapes(d.quoteShapes));
@@ -79,7 +86,7 @@ function screensList() {
       { key: 'status', label: 'Stan', sort: true, tip: 'Wynik ostatniego sprawdzenia (najedź na stan, żeby zobaczyć, co znaczy)',
         cell: r => el('span', { class: 'tag tip', title: (STATUS[r.status] || ['', ''])[1] + (r.reason ? ' — ' + r.reason : '') }, (STATUS[r.status] || [r.status])[0]) },
       { key: 'diff', label: 'Zmiany', tip: 'Co się zmieniło względem wzorca (same nazwy pól i przycisków: + nowe, − zniknęło, ~ inny typ)', value: r => r.diff.length, cell: r => r.diff.length ? el('span', { class: 'tip', title: r.diff.join('\n') }, r.diff.slice(0, 3).join(', ') + (r.diff.length > 3 ? ' …' : '')) : '' },
-      { key: 'perm', label: 'Uprawnienie', sort: true, tip: 'Trasa, do której trzeba nadać uprawnienie grupie konta technicznego w Selly (tylko przy „brak dostępu”)', cls: 'nw' },
+      { key: 'perm', label: 'Uprawnienie', sort: true, tip: 'Trasa, do której trzeba nadać uprawnienie grupie konta technicznego w Selly — tylko przy „brak uprawnienia” (potwierdzonym ekranem odmowy Selly); przy „nie sprawdzono” puste', cls: 'nw' },
       { key: 'checkedMs', label: 'Sprawdzono', sort: true, num: true, tip: 'Kiedy strażnik ostatnio odczytał tę stronę', cell: r => when(r.checkedMs) },
       { key: 'act', label: 'Ponów', tip: 'Ponów: kasuje wzorzec i prosi strażnika o ponowne automatyczne sprawdzenie (przy następnym przebiegu). Tylko diagnostyka — normalnie nie jest potrzebne.',
         cell: r => el('button', { class: 'ghost', title: 'Sprawdź tę stronę od nowa (nowy wzorzec po automatycznej walidacji)', onclick: e => { e.stopPropagation(); reset(r.key); } }, 'Ponów') },

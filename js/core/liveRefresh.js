@@ -11,8 +11,8 @@
 //   const live = liveRefresh({ id: 'ord', reload: ({ background, manual }) => loadList(...), busy: () => … });
 //   toolbar.append(live.node); live.start();   // po każdym wczytaniu danych: live.loaded(r.stamp); przy wyjściu z widoku: live.stop()
 
-import { el } from './ui.js?v=acc658f';
-import { api as defaultApi } from './client.js?v=acc658f';
+import { el } from './ui.js?v=c2dd4cf';
+import { api as defaultApi } from './client.js?v=c2dd4cf';
 
 const SEC = 1000;
 

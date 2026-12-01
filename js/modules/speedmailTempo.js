@@ -3,11 +3,11 @@
 // i liczby: prognoza sezonu, sprzedane, brak towaru wobec prognozy. Prognozy i kształt krzywej wpisuje administrator w Ustawieniach.
 // Porównanie z poprzednimi sezonami (sm:history — dane z D1, bez Selly): domyślnie poprzedni sezon; w zwiniętym „Porównanie” wybrany rok,
 // średnia z kilku lat albo bez porównania (adres: cmp = rok | avg (+ a, b) | none). Wyrównanie: ten sam dzień i miesiąc rok wcześniej.
-import { el, sortTh, statusPill } from '../core/ui.js?v=acc658f';
-import { go } from '../core/router.js?v=acc658f';
-import { tile } from './raportyKit.js?v=acc658f';
-import { lineChart } from './raportyLata.js?v=acc658f';
-import { S, SM, nf, dmy, notice, prodOf, freshBar, loadError, skeleton, fold } from './speedmailKit.js?v=acc658f';
+import { el, sortTh, statusPill } from '../core/ui.js?v=c2dd4cf';
+import { go } from '../core/router.js?v=c2dd4cf';
+import { tile } from './raportyKit.js?v=c2dd4cf';
+import { lineChart } from './raportyLata.js?v=c2dd4cf';
+import { S, SM, nf, dmy, notice, prodOf, freshBar, loadError, skeleton, fold } from './speedmailKit.js?v=c2dd4cf';
 
 const SIG = { fast: ['szybciej', 'warn', 'Sprzedaż wyprzedza prognozę o więcej niż próg — rozważ dodruk albo (po 15.12) zmianę ceny'], slow: ['wolniej', 'bad', 'Sprzedaż jest poniżej prognozy o więcej niż próg'],
   ok: ['zgodnie', 'ok', 'Sprzedaż mieści się w progu wokół prognozy'], none: ['brak prognozy', 'neutral', 'Nie wpisano prognozy sezonu dla tego produktu (Ustawienia → Produkty SpeedMail)'] };

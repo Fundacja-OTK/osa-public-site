@@ -30,3 +30,8 @@
 .ord-fails li.ok { color: var(--ok); }
 .ord-fails li.bad { color: var(--no); }
 @media (max-width: 640px) { .imp-tile { min-width: calc(50% - var(--s2)); box-sizing: border-box; } }
+
+/* Zwijany pasek OSA (Klienci): przycisk z podsumowaniem nad paskiem */
+.cli-osa-wrap { margin-top: var(--s3); }
+.cli-osa-wrap .osa-bar { margin-top: var(--s1); }
+.cli-osa-toggle { text-align: left; max-width: 100%; }

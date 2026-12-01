@@ -1,20 +1,20 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=acc658f';
-import { listView } from '../core/listView.js?v=acc658f';
-import { api, ctx } from '../core/client.js?v=acc658f';
-import { go, setLeaveGuard } from '../core/router.js?v=acc658f';
-import { noteVisit } from '../core/recents.js?v=acc658f';
-import { registerListKeys } from '../core/listKeys.js?v=acc658f';
-import { clientForm } from './klienciForm.js?v=acc658f';
-import { mountBlockToggle } from './klienciBlokada.js?v=acc658f';
-import { askConfirm } from '../core/confirm.js?v=acc658f';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=acc658f';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=acc658f';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=acc658f';
-import { renderImport } from './klienciImport.js?v=acc658f';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=acc658f';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=c2dd4cf';
+import { listView } from '../core/listView.js?v=c2dd4cf';
+import { api, ctx } from '../core/client.js?v=c2dd4cf';
+import { go, setLeaveGuard } from '../core/router.js?v=c2dd4cf';
+import { noteVisit } from '../core/recents.js?v=c2dd4cf';
+import { registerListKeys } from '../core/listKeys.js?v=c2dd4cf';
+import { clientForm } from './klienciForm.js?v=c2dd4cf';
+import { mountBlockToggle } from './klienciBlokada.js?v=c2dd4cf';
+import { askConfirm } from '../core/confirm.js?v=c2dd4cf';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=c2dd4cf';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=c2dd4cf';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=c2dd4cf';
+import { renderImport } from './klienciImport.js?v=c2dd4cf';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=c2dd4cf';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -120,6 +120,28 @@ function buildList() {
     { label: 'Eksport CSV w Selly ↗', title: 'Oryginalny eksport Selly (z polami, których panel nie pokazuje)', run: () => window.open(adminUrl() + '?a=klienci', '_blank', 'noopener') }] });
   u.addBtn = el('a', { write: 'klienci', href: '#/klienci/nowy', class: 'btn primary', id: 'cliAdd', title: 'Dodaj nowego klienta (konto w sklepie)' }, '+ Dodaj klienta');
   u.osa = osaBar({ prefix: 'cliOsa', withLicense: false, getQ: () => S.lv.state, apply: patch => S.lv.set(patch), facets: () => S.facets });
+  // Pasek OSA zwijany: domyślnie jedna linia z podsumowaniem; wybór pamiętany w tej przeglądarce (localStorage w try/catch w store())
+  const OSA_OPEN_KEY = 'osa-cli-osabar';
+  const osaOpen = () => store(OSA_OPEN_KEY) === true;
+  u.osaBtn = el('button', { type: 'button', class: 'ghost cli-osa-toggle', id: 'cliOsaToggle', 'aria-controls': 'cliOsaBar' });
+  u.osaBar = u.osa.node;
+  const osaSummary = () => {
+    const Q = S.lv ? S.lv.state : {}, n = k => (Q[k] ? String(Q[k]).split(',').filter(Boolean).length : 0);
+    const parts = [['województwa', n('woj')], ['rodzaje', n('kind')], ['tytuły', n('title')], ['tagi', n('tag')]].filter(x => x[1]).map(x => x[0] + ' ' + x[1]);
+    if (Q.lic) parts.push('z licencją');
+    if (Q.nodata && parts.length) parts.push('także bez danych');
+    return parts.length ? 'aktywne: ' + parts.join(', ') : 'bez filtrów';
+  };
+  u.osaRender = () => {
+    const open = osaOpen();
+    u.osaBar.hidden = !open;
+    u.osaBtn.replaceChildren(el('span', null, open ? '★ Orszak ▴' : '★ Orszak ▾'), el('span', { class: 'muted small' }, ' · ' + osaSummary()));
+    u.osaBtn.setAttribute('aria-expanded', String(open));
+    u.osaBtn.title = open ? 'Zwiń filtry orszaku (województwo, rodzaj podmiotu, tytuł, tagi z notatki klienta)' : 'Rozwiń filtry orszaku: województwo, rodzaj podmiotu, tytuł i tagi z notatki klienta. Aktywne filtry działają także po zwinięciu.';
+  };
+  u.osaBtn.onclick = () => { store(OSA_OPEN_KEY, !osaOpen()); u.osaRender(); };
+  u.osaWrap = el('div', { class: 'cli-osa-wrap', id: 'cliOsaWrap' }, u.osaBtn, u.osaBar);
+  u.osaRender();
   u.info = el('div', { class: 'muted small ord-info' });
   u.dlg = el('div', { id: 'cliDlg' });
   const sellyList = () => sellyLink('Panel Selly ↗', adminUrl() + '?a=klienci', 'Otwiera listę klientów w panelu Selly w nowej karcie');
@@ -130,14 +152,14 @@ function buildList() {
     search: { placeholder: 'Szukaj: nazwisko, e-mail, telefon, firma, miasto, NIP, notatka', label: 'Szukaj klientów', tip: 'Szuka w nazwie, e-mailu, telefonie, firmie, mieście wysyłki, NIP, notatce klienta i numerze ID' },
     filters: FILTER_DEFS, filtersTip: 'Dodatkowe filtry: rejestracja, NIP, poziom cen, grupa, kraj, rodzaj konta, newsletter',
     extra: { read: readOsa, write: writeOsa, clear: OSA_CLEAR, active: osaActive },
-    headActions: [u.addBtn], actions: [u.exportBtn, u.moreBtn], info: u.info, top: [u.osa.node, u.dlg],
+    headActions: [u.addBtn], actions: [u.exportBtn, u.moreBtn], info: u.info, top: [u.osaWrap, u.dlg],
     noun: ['klient', 'klienci', 'klientów'], loadingText: 'Pobieram klientów…', errorText: 'Nie udało się pobrać klientów',
     emptyFiltered: 'Brak klientów pasujących do wyszukiwania i filtrów.', empty: 'Brak klientów.',
     errorBox: (e, retry) => (isUnavailable(e) ? el('div', { class: 'empty error' }, MSG_UNAVAILABLE, ' ', sellyList(),
       el('div', null, el('button', { type: 'button', class: 'secondary', id: 'cliRetry', onclick: retry }, 'Spróbuj ponownie'))) : null),
     errorExtra: sellyList,
     load: st => api('clients:list', listParams(st)),
-    onSync: () => { u.osa.sync(); if (S.meta) syncFacets(); },
+    onSync: () => { u.osa.sync(); u.osaRender(); if (S.meta) syncFacets(); },
     onData: d => u.info.replaceChildren(el('span', { class: 'tip', title: 'Lista pochodzi z kopii klientów synchronizowanej z Selly w tle — najświeższe zmiany mogą pojawić się z opóźnieniem.' }, 'dane z: ' + syncedLabel(d.syncedMs))),
     above: d => (d.loading ? el('div', { class: 'notice warn', id: 'cliLoading', role: 'status' }, 'Trwa pierwsze pobieranie klientów ze sklepu — lista może być niepełna. Odśwież stronę za chwilę.') : null),
     open: r => openClient(r.id),

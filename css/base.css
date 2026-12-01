@@ -1223,3 +1223,8 @@ details > summary:is(.ghost, .secondary, .small-btn, .btn, .tab, .chip)::before 
 /* Stronicowanie: jedna strona = bez nawigacji stron, pusta lista = bez paska */
 .pg-nav.one, .ord-pager.none { display: none; }
 .ord-pager:has(> .pg-nav.one) { justify-content: flex-end; gap: var(--s2) var(--s5); }
+
+/* Zamówienia: stopka tabeli z sumą; podpowiedź przy wielosortowym nagłówku */
+.ord-foot { margin-top: var(--s2); text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.ord-foot:empty { display: none; }
+#ordTable .th-multi .th-lbl::after { content: ' · sortuj wg:'; font-weight: 400; color: var(--muted); }
