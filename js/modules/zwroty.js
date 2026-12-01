@@ -2,14 +2,14 @@
 // zmiana statusu i uwag wewnętrznych (podgląd → potwierdzenie → zapis; e-mail, etykieta i formularz zwrotu nie są wysyłane).
 // API Selly podaje zwroty tylko do odczytu (bez pozycji i nazw statusów) — dawny widok z API zostaje pod #/zwroty (bez pozycji menu).
 // Zdarzenia wszystkich zwrotów i słownik statusów — widoki tylko do podglądu (eksporty `zdarzenia`, `statusy`). Usuwanie zostaje w Selly.
-import { createNative } from './sellyNative.js?v=e8a2d83';
-import { createSettings } from './sellyNativeSettings.js?v=e8a2d83';
-import { panelLink } from './koszyki.js?v=e8a2d83';
+import { createNative } from './sellyNative.js?v=25dba64';
+import { createSettings } from './sellyNativeSettings.js?v=25dba64';
+import { panelLink } from './koszyki.js?v=25dba64';
 
 const LINKS = [
   { href: '#/zwroty-obsluga', label: 'Zwroty', tip: 'Lista zwrotów' },
   { href: '#/zwroty-zdarzenia', label: 'Zdarzenia', tip: 'Historia zdarzeń wszystkich zwrotów (kto, kiedy, co zmienił; czy wysłano list)' },
-  { href: '#/zwroty-statusy', label: 'Statusy', tip: 'Słownik statusów zwrotów z Selly (tylko podgląd)' },
+  { href: '#/zwroty-statusy', label: 'Statusy', tip: 'Słownik statusów zwrotów z Selly: nazwy, kolory, szablony listów; usuwanie (administrator)' },
 ];
 const others = id => LINKS.filter(l => l.href !== '#/' + id);
 
@@ -58,4 +58,4 @@ export const zdarzenia = createNative({
 });
 
 export const statusy = createSettings({ id: 'zwroty-statusy', title: 'Statusy zwrotów', screen: 'zwroty-statusy', a: 'zwroty.statusy',
-  intro: 'Statusy, przez które przechodzi zwrot, z kolorami i szablonami listów. Zmiany i usuwanie — w Selly.', links: others('zwroty-statusy') });
+  intro: 'Statusy, przez które przechodzi zwrot, z kolorami i szablonami listów. Nazwy, kolory i szablony zmienisz tu; usunąć status może administrator.', rowRemove: { noun: 'status' }, links: others('zwroty-statusy') });

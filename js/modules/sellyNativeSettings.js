@@ -2,13 +2,15 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=e8a2d83';
-import { confirmDialog } from '../core/confirm.js?v=e8a2d83';
-import { sellyCall } from './sellyNative.js?v=e8a2d83';
-import { sellyUrl } from './_placeholder.js?v=e8a2d83';
-import { invalidate } from '../core/cache.js?v=e8a2d83';
+import { el, loadingBox } from '../core/ui.js?v=25dba64';
+import { confirmDialog } from '../core/confirm.js?v=25dba64';
+import { sellyCall } from './sellyNative.js?v=25dba64';
+import { ctx } from '../core/client.js?v=25dba64';
+import { sellyUrl } from './_placeholder.js?v=25dba64';
+import { invalidate } from '../core/cache.js?v=25dba64';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
+ *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),
  *        dicts?: true — po zapisie odświeża słowniki panelu (statusy, formy dostawy / płatności: res:*, orders:meta) } */
 export function createSettings(cfg) {
   let root = null, seq = 0, open = {};
@@ -81,7 +83,7 @@ export function createSettings(cfg) {
         el('summary', { title: 'Rozwija / zwija sekcję „' + s.title + '”' }, el('span', { class: 'cfg-sec-t' }, s.title),
           el('span', { class: 'muted cfg-sec-n', title: ne ? 'Liczba ustawień, które możesz zmienić z panelu OSA' : 'Wszystkie ustawienia w tej sekcji są tylko do podglądu' },
             s.fields.length + ' · ' + (ne ? ne + ' do edycji' : 'podgląd'))),
-        el('div', { class: 'cfg-rows' }, s.fields.map(row)));
+        el('div', { class: 'cfg-rows' }, s.fields.map(row)), rowRemove(s));
       det.addEventListener('toggle', () => { open[s.title] = det.open; });
       return det;
     });
@@ -94,6 +96,28 @@ export function createSettings(cfg) {
       d.missing ? el('div', { class: 'card nat-err', id: 'cfgNoForm' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ekran niedostępny. Użyj panelu Selly.')) : null,
       el('div', { id: 'cfgForm', oninput: sync, onchange: sync }, secs),
       d.canSave ? el('div', { class: 'nat-actions cfg-actions' }, save) : null);
+  }
+
+  /** Przycisk „Usuń” pod sekcją wiersza słownika (tylko administrator, tylko gdy Selly pokazuje pole usun[n] tego wiersza). */
+  function rowRemove(s) {
+    if (!cfg.rowRemove || !(ctx.boot && ctx.boot.isAdmin)) return null;
+    const m = s.fields.map(f => /^usun\[(\d{1,12})\]$/.exec(f.name)).find(Boolean);
+    if (!m) return null;
+    const noun = cfg.rowRemove.noun || 'wiersz';
+    return el('div', { class: 'nat-actions cfg-rowdel' }, el('button', { type: 'button', class: 'secondary danger', 'data-rowdel': m[1], title: 'Usuwa ten ' + noun + ' z Selly (tylko administrator panelu, po potwierdzeniu)', onclick: () => confirmRowDelete(m[1]) }, 'Usuń ' + noun + '…'));
+  }
+  async function confirmRowDelete(n) {
+    const pre = await sellyCall({ op: 'delete', screen: cfg.screen, id: n, dryRun: true });
+    if (!pre.ok) { load(msg(pre.error || 'Nie udało się przygotować usuwania', 'nat-err')); return; }
+    const noun = (cfg.rowRemove && cfg.rowRemove.noun) || 'wiersz';
+    confirmDialog({ id: 'cfgDelConfirm', title: 'Usunąć ' + noun + ' z Selly?', danger: true, confirmLabel: 'Usuń', focus: 'cancel',
+      body: el('div', null, el('p', null, 'Zostanie usunięty ' + noun + (pre.data.label ? ': „' + pre.data.label + '”' : ' nr ' + n) + '.'), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
+      onConfirm: async ({ close }) => {
+        const r = await sellyCall({ op: 'delete', screen: cfg.screen, id: n });
+        close();
+        if (cfg.dicts) { invalidate('res:'); invalidate('orders:meta'); }
+        load(r.ok ? msg('Usunięto w Selly i sprawdzono: wiersza już nie ma.', 'nat-ok') : msg('Usuwanie nie powiodło się: ' + (r.error || 'błąd'), 'nat-err'));
+      } });
   }
 
   function modal(title, body, okLabel, onOk, danger) {

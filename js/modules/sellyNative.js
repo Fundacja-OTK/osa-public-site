@@ -3,13 +3,13 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=e8a2d83';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=e8a2d83';
-import { api, ctx } from '../core/client.js?v=e8a2d83';
-import { sellyUrl } from './_placeholder.js?v=e8a2d83';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=e8a2d83';
-import { addLeaveGuard } from '../core/router.js?v=e8a2d83';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=e8a2d83';
+import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=25dba64';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=25dba64';
+import { api, ctx } from '../core/client.js?v=25dba64';
+import { sellyUrl } from './_placeholder.js?v=25dba64';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=25dba64';
+import { addLeaveGuard } from '../core/router.js?v=25dba64';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=25dba64';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 export function sellyCall(req) {
@@ -48,6 +48,7 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0
  *  copy: { label, tip, note, fields: [pola kopiowane] } (przycisk „Kopiuj” na karcie: nowa pozycja z wartościami z karty — przez dodawanie, podgląd i potwierdzenie),
  *  quick(rec) → [{ key, label, tip, changes }] (szybkie akcje na karcie — przez to samo potwierdzenie zmian),
  *  advanced: [pole | RegExp] (pola schowane w zwijanym panelu „Ustawienia zaawansowane”), advancedTitle, labelOf(f) → etykieta (pola o zmiennych nazwach),
+ *  send: { title, tip, note, confirmTitle?, options: [{ key, label, fields: [pola], tip }] } (blok „Wyślij do klienta” na karcie: osobna akcja native:send, domyślnie nic nie zaznaczone, potwierdzenie „niebezpieczne”),
  *  remove: { title?, tip?, body?(id) } (przycisk „Usuń” na karcie — tylko administrator; serwer: native:delete, ekran z `del`), links: [{ href:"#/…", label, tip }] (powiązane widoki panelu w pasku — linki drugorzędne),
  *  contentTitle (nagłówek edytora treści HTML — pola `content` z odpowiedzi serwera; edytor: tresciEdytor.js) }
  */
@@ -321,6 +322,7 @@ export function createNative(cfg) {
         cEdit.map(f => contentEditor(f, d, isNew, sync)),
         el('div', { class: 'nat-actions' }, save, quick.map(q => el('button', { type: 'button', class: 'secondary', 'data-quick': q.key || null, title: q.tip, onclick: () => confirmSave(id, q.changes, orig) }, q.label)))) : null,
       ...contentRO,
+      !isNew && cfg.send && d.canSave ? sendBlock(id) : null,
       ...(d.tables || []).map((t, i) => t.rows.length ? el('div', { class: 'card' }, el('h3', null, i === 0 && d.tables.length > 1 ? 'Pozycje' : 'Historia zdarzeń'),
         el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: h }, h)))),
           el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))))) : null));
@@ -362,6 +364,40 @@ export function createNative(cfg) {
         if (!r || !r.ok) { const eb = el('div', { class: 'card nat-err', id: 'natMsg' }, el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd'))); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); } else paintRecord(id, eb); return; }
         dirty = null; await showList();
         const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(el('div', { class: 'card nat-ok', id: 'natMsg' }, 'Usunięto w Selly.'));
+      } });
+  }
+  /** Wysyłka do klienta (cfg.send): domyślnie nic nie jest zaznaczone; przycisk aktywny dopiero po zaznaczeniu; potem podgląd (adresat) → okno „niebezpieczne” → native:send. */
+  function sendBlock(id) {
+    const boxes = cfg.send.options.map(o => el('label', { class: 'nat-check', title: o.tip || o.label },
+      el('input', { type: 'checkbox', 'data-send': o.key, value: o.key }), ' ' + o.label));
+    const none = 'Najpierw zaznacz, co wysłać — nic nie wychodzi bez potwierdzenia';
+    const go = el('button', { type: 'button', class: 'danger', id: 'natSendGo', disabled: true, title: none }, cfg.send.title || 'Wyślij do klienta…');
+    const sync = () => { const n = boxes.some(b => b.querySelector('input').checked); go.disabled = !n; go.title = n ? 'Pokaże adresata i poprosi o potwierdzenie przed wysyłką' : none; };
+    go.addEventListener('click', () => confirmSend(id, cfg.send.options.filter((o, i) => boxes[i].querySelector('input').checked)));
+    return el('details', { class: 'card nat-opts', id: 'natSend' }, el('summary', { title: cfg.send.tip || 'Wysyłka wiadomości do klienta — osobna akcja, nigdy część zwykłego zapisu' }, cfg.send.title || 'Wyślij do klienta'),
+      el('p', { class: 'muted' }, cfg.send.note || 'Zwykły zapis niczego nie wysyła. Tutaj świadomie wysyłasz wiadomość do klienta.'), el('div', { oninput: sync, onchange: sync }, boxes), el('div', { class: 'nat-actions' }, go));
+  }
+  async function confirmSend(id, opts) {
+    const fields = [...new Set(opts.flatMap(o => o.fields))];
+    const seen = n => { const f = (S.rec.fields || []).find(x => x.name === n); return f && typeof f.value === 'string' ? f.value : null; };
+    const expect = {}; for (const n of ['email', 'status_id']) { const v = seen(n); if (v !== null) expect[n] = v; }
+    const box = node => { const old = root.querySelector('#natMsg'); if (old) old.remove(); root.querySelector('.page-toolbar').after(node); };
+    const pre = await sellyCall({ op: 'send', screen: cfg.screen, id, fields, expect, dryRun: true });
+    if (!root) return;
+    if (!pre.ok) { box(el('div', { class: 'card nat-err', id: 'natMsg' }, pre.error || 'Nie udało się przygotować wysyłki')); return; }
+    const body = el('div', null,
+      el('p', null, el('strong', null, 'Selly wyśle wiadomość do klienta: '), opts.map(o => o.label).join(', '), '.'),
+      el('p', null, 'Adresat (e-mail z karty w Selly): ', el('strong', { id: 'natSendTo' }, pre.data.to || '(brak adresu na karcie)')),
+      pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.')));
+    confirmDialog({ id: 'natSendConfirm', title: cfg.send.confirmTitle || 'Wysłać wiadomość do klienta?', danger: true, confirmLabel: 'Tak, wyślij do klienta', focus: 'cancel', body,
+      onConfirm: async ({ close }) => {
+        const r = await sellyCall({ op: 'send', screen: cfg.screen, id, fields, expect });
+        close();
+        if (!root) return;
+        if (!r.ok || r.data.failed) { const m = r.ok ? ((r.data.notices.find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło wysyłkę') : r.error; box(el('div', { class: 'card nat-err', id: 'natMsg' }, 'Wysyłka nie powiodła się: ' + (m || 'błąd'))); return; }
+        const notes = (r.data.notices || []).map(n => n.text).join(' ');
+        await showRecord(id);
+        if (root) root.querySelector('.page-toolbar').after(el('div', { class: 'card nat-ok', id: 'natMsg' }, 'Wysłano w Selly.' + (notes ? ' Selly: ' + notes + '.' : '') + ' Sprawdź historię zdarzeń na karcie.'));
       } });
   }
   async function confirmSave(id, changes, orig) {
