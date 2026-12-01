@@ -1,13 +1,13 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..) i szczegóły (#/produkty/<id>).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=af5fc75';
-import { listView } from '../core/listView.js?v=af5fc75';
-import { api, ctx } from '../core/client.js?v=af5fc75';
-import { cachedRead } from '../core/cache.js?v=af5fc75';
-import { go, addLeaveGuard } from '../core/router.js?v=af5fc75';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=af5fc75';
-import { warehousesScreen } from './produktMagazyny.js?v=af5fc75';
-import { registerListKeys } from '../core/listKeys.js?v=af5fc75';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=18c2d5f';
+import { listView } from '../core/listView.js?v=18c2d5f';
+import { api, ctx } from '../core/client.js?v=18c2d5f';
+import { cachedRead } from '../core/cache.js?v=18c2d5f';
+import { go, addLeaveGuard } from '../core/router.js?v=18c2d5f';
+import { renderProductCard, closeProductCard } from './produktKarta.js?v=18c2d5f';
+import { warehousesScreen } from './produktMagazyny.js?v=18c2d5f';
+import { registerListKeys } from '../core/listKeys.js?v=18c2d5f';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];

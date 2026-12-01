@@ -1,10 +1,10 @@
 // Moduł „Strażnik Selly” (tylko administrator): stan każdej strony Selly, na której opiera się panel (ekrany natywne, formularze przewoźników,
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=af5fc75';
-import { api } from '../core/client.js?v=af5fc75';
-import { listView } from '../core/listView.js?v=af5fc75';
-import { confirmDialog } from '../core/confirm.js?v=af5fc75';
+import { el, dateStr } from '../core/ui.js?v=18c2d5f';
+import { api } from '../core/client.js?v=18c2d5f';
+import { listView } from '../core/listView.js?v=18c2d5f';
+import { confirmDialog } from '../core/confirm.js?v=18c2d5f';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],

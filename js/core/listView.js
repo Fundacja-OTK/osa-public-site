@@ -2,11 +2,11 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=af5fc75';
-import { go } from './router.js?v=af5fc75';
-import { cachedRead } from './cache.js?v=af5fc75';
-import { liveRefresh } from './liveRefresh.js?v=af5fc75';
-import * as LL from './listLogic.js?v=af5fc75';
+import { el, debounce, store, cnt, loadingBox, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=18c2d5f';
+import { go } from './router.js?v=18c2d5f';
+import { cachedRead } from './cache.js?v=18c2d5f';
+import { liveRefresh } from './liveRefresh.js?v=18c2d5f';
+import * as LL from './listLogic.js?v=18c2d5f';
 
 const td = (c, v) => (v instanceof Node && v.tagName === 'TD' ? v : el('td', { class: [c.num ? 'n' : '', c.cls || ''].filter(Boolean).join(' ') || null }, v == null ? '' : v));
 

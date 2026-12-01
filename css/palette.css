@@ -86,3 +86,4 @@ tr.kb-hl > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .sb-search-wrap .sb-search { margin: 0; }
 .sb-scrolled .sb-search-wrap { box-shadow: 0 8px 10px -8px rgba(0, 0, 0, .45); }
 @media (prefers-reduced-motion: reduce) { .sb-search-wrap { transition: none; } }
+.rc-item.on { background: var(--nav-bg-2); color: #fff; box-shadow: inset 2px 0 0 var(--accent); }

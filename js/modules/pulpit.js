@@ -1,9 +1,9 @@
 // Pulpit: sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, „Do zrobienia” (otwarte statusy),
 // najnowsze zamówienia, ostatnie zmiany i szybkie skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=af5fc75';
-import { api } from '../core/client.js?v=af5fc75';
-import { liveRefresh } from '../core/liveRefresh.js?v=af5fc75';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=af5fc75';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=18c2d5f';
+import { api } from '../core/client.js?v=18c2d5f';
+import { liveRefresh } from '../core/liveRefresh.js?v=18c2d5f';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=18c2d5f';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
