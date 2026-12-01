@@ -1,12 +1,12 @@
-// „Ceny” → Ustawienia kalkulatora cen: edycja wspólnej konfiguracji zespołu (koszty, pakiety, rodzaje klientów z polami cen w Selly,
+// „Ceny” → Ustawienia kalkulatora cen: edycja wybranej konfiguracji (profilu; zespół może mieć kilka nazwanych, np. „Domyślna”, „Śpiewniki”) — koszty, pakiety, rodzaje klientów z polami cen w Selly,
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=3169baf';
-import { editState, MAX_FILE, SECTION } from './cenyUstawieniaLogika.js?v=3169baf';
-import { el, flash, saveBlob } from '../core/ui.js?v=3169baf';
-import { confirmDialog } from '../core/confirm.js?v=3169baf';
-import { api } from '../core/client.js?v=3169baf';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=264094e';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=264094e';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=264094e';
+import { confirmDialog } from '../core/confirm.js?v=264094e';
+import { api, ctx } from '../core/client.js?v=264094e';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -17,7 +17,11 @@ const tip = (text, title) => el('span', { class: 'tip', title }, text);
 const th = (text, title) => el('th', { scope: 'col', title: title || text }, text && title && title !== text ? el('span', { class: 'tip', title }, text) : text);
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
-/** o = { config, mapping, version, isDefault, onSaved({ config, mapping, version }) } → div.cu-root. */
+const plProducts = n => (n === 1 ? 'produkt' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'produkty' : 'produktów');
+const ADMIN_ONLY = 'Konfiguracjami może zarządzać tylko administrator panelu — Ty możesz je tylko oglądać.';
+
+/** o = { config, mapping, version, isDefault, profileId, profiles: [{ id, name, isDefault, version, updatedMs, products }] | null, onSaved({ config, mapping, version }),
+ *  onProfiles(idDoEdycji) — rodzic przeładuje widok na wskazanej konfiguracji } → div.cu-root. Bez profiles (stary backend) — jak dotąd, bez sekcji konfiguracji. */
 export function settingsPanel(o) {
   let cur = editState(o.config, o.mapping);
   const root = el('div', { class: 'cu-root' });
@@ -30,14 +34,121 @@ export function settingsPanel(o) {
   const undoBtn = el('button', { type: 'button', class: 'secondary', id: 'cuUndo', onclick: () => { if (cur.dirty()) fresh(); } }, 'Odrzuć zmiany');
   const bar = el('div', { class: 'cu-bar' }, el('span', { class: 'cu-bar-note', id: 'cuDirty' }), undoBtn, saveBtn);
   const fileMsg = el('div', { class: 'cu-filemsg', 'aria-live': 'polite' });
+  const profBox = el('div', { class: 'cu-profiles', id: 'cuProfiles' });
   root.append(
     o.isDefault ? el('div', { class: 'notice info' }, 'To ustawienia domyślne — nikt ich jeszcze nie zapisał.') : null,
-    bar, summary, body);
+    profBox, bar, summary, body);
 
   function fresh() {   // odrzucenie: wracamy do wartości z serwera
     cur = editState(o.config, o.mapping);
     fileMsg.replaceChildren();
     build(); refresh();
+  }
+
+  // ---- konfiguracje (profile) ----
+  const profList = () => (Array.isArray(o.profiles) ? o.profiles : null);
+  const curProfile = () => { const l = profList(); return l ? l.find(p => String(p.id) === String(o.profileId)) || null : null; };
+  const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
+  const prodText = n => n + ' ' + plProducts(n);
+  const failText = (e, what) => new Error((e && e.message ? e.message : what) + ' — spróbuj ponownie albo odśwież stronę.');
+
+  /** Przełączenie edytowanej konfiguracji; niezapisane zmiany → najpierw pytanie o ich odrzucenie. */
+  async function switchTo(id) {
+    if (String(id) === String(o.profileId)) return;
+    if (cur.dirty() && !(await confirmDialog({ id: 'cuSwitchDlg', title: 'Odrzucić niezapisane zmiany?', confirmLabel: 'Odrzuć i przełącz', danger: true,
+      body: 'W tej konfiguracji masz niezapisane zmiany. Jeśli przełączysz się na inną, zostaną utracone.' }))) return;
+    if (typeof o.onProfiles === 'function') o.onProfiles(String(id));
+  }
+  const done = (text, id) => { flash('', text); if (typeof o.onProfiles === 'function') o.onProfiles(String(id)); };
+
+  /** Okno z polem nazwy (+ dodatkowe kontrolki); run(name) wykonuje akcję na serwerze, błędy pokazuje okno. */
+  function nameDialog({ id, title, confirmLabel, initial, selfId, extra, hint, run }) {
+    const input = el('input', { type: 'text', id: 'cuProfName', class: 'cu-in cu-name', maxlength: String(PROFILE_NAME_MAX), autocomplete: 'off', value: initial || '', 'aria-label': 'Nazwa konfiguracji' });
+    const body = el('div', null, hint ? el('p', { class: 'muted small' }, hint) : null,
+      el('label', { class: 'cu-lab' }, el('span', { class: 'cu-labtxt' }, 'Nazwa konfiguracji'), input), extra || null);
+    return confirmDialog({ id, title, confirmLabel, write: 'produkty', body,
+      onConfirm: async ({ fail }) => {
+        const name = input.value.trim(), bad = profileNameError(name, profList(), selfId);
+        if (bad) { fail(bad); return; }
+        try { await run(name); } catch (e) { throw failText(e, 'Nie udało się zapisać zmiany'); }
+      } });
+  }
+  const actionBtn = (text, title, fn, extra = {}) => el('button', { type: 'button', class: (extra.danger ? 'secondary danger' : 'ghost') + ' small', title,
+    disabled: extra.disabled || null, 'data-act': extra.act || null, onclick: fn }, text);
+
+  function createProfile(fromId) {
+    const list = profList(), sel = el('select', { id: 'cuProfCopy', class: 'cu-sel', 'aria-label': 'Skopiuj ustawienia z' },
+      list.map(p => el('option', { value: String(p.id) }, p.name)));
+    sel.value = String(fromId != null ? fromId : o.profileId);
+    const extra = el('label', { class: 'cu-lab' }, el('span', { class: 'cu-labtxt' }, tip('Skopiuj ustawienia z', 'Nowa konfiguracja zacznie od ustawień wybranej konfiguracji (ostatnio zapisanych, bez niezapisanych zmian). Potem możesz je dowolnie zmieniać.')), sel);
+    nameDialog({ id: 'cuProfNewDlg', title: 'Nowa konfiguracja', confirmLabel: 'Utwórz', extra,
+      hint: 'Osobna konfiguracja ustawień kalkulatora, np. dla gadżetów sezonowych albo śpiewników. Produkty wybierają, której używają.',
+      run: async name => { const res = await api('price:profileCreate', { name, copyFrom: sel.value, opId: opId() }); done('Utworzono konfigurację „' + name + '”', res && res.id != null ? res.id : o.profileId); } });
+  }
+  function renameProfile(p) {
+    nameDialog({ id: 'cuProfRenameDlg', title: 'Zmień nazwę konfiguracji', confirmLabel: 'Zmień nazwę', initial: p.name, selfId: p.id,
+      run: async name => { await api('price:profileRename', { id: String(p.id), name, opId: opId() }); done('Zmieniono nazwę na „' + name + '”', o.profileId); } });
+  }
+  async function makeDefault(p) {
+    await confirmDialog({ id: 'cuProfDefaultDlg', title: 'Ustawić jako domyślną?', confirmLabel: 'Ustaw jako domyślną', write: 'produkty',
+      body: 'Konfiguracja „' + p.name + '” będzie używana dla nowych kalkulacji produktów. Istniejące kalkulacje zostają przy swoich konfiguracjach.',
+      onConfirm: async () => {
+        try { await api('price:profileDefault', { id: String(p.id), opId: opId() }); } catch (e) { throw failText(e, 'Nie udało się ustawić konfiguracji jako domyślnej'); }
+        done('Konfiguracja „' + p.name + '” jest teraz domyślna', o.profileId);
+      } });
+  }
+  function deleteProfile(p) {
+    const others = profList().filter(x => String(x.id) !== String(p.id)), n = Number(p.products) || 0;
+    const def = others.find(x => x.isDefault) || others[0];
+    const sel = n ? el('select', { id: 'cuProfMoveTo', class: 'cu-sel', 'aria-label': 'Przepnij produkty do konfiguracji' }, others.map(x => el('option', { value: String(x.id) }, x.name))) : null;
+    if (sel && def) sel.value = String(def.id);
+    const body = el('div', null,
+      el('p', { class: 'cf-msg' }, 'Usunięcie konfiguracji „' + p.name + '” jest nieodwracalne.'),
+      n ? el('p', { class: 'cf-msg' }, 'Używa jej ' + prodText(n) + '. Zostaną przepięte na wybraną niżej konfigurację i oznaczone „do przeliczenia” — trzeba będzie je przeliczyć w kalkulatorze.') : null,
+      sel ? el('label', { class: 'cu-lab' }, el('span', { class: 'cu-labtxt' }, 'Przepnij produkty do'), sel) : null);
+    confirmDialog({ id: 'cuProfDelDlg', title: 'Usunąć konfigurację?', confirmLabel: 'Usuń konfigurację', danger: true, write: 'produkty', body,
+      onConfirm: async () => {
+        const params = { id: String(p.id), confirm: true, opId: opId() };
+        if (sel) params.moveTo = sel.value;
+        try { await api('price:profileDelete', params); } catch (e) { throw failText(e, 'Nie udało się usunąć konfiguracji'); }
+        done('Usunięto konfigurację „' + p.name + '”', String(p.id) === String(o.profileId) ? (sel ? sel.value : (def ? def.id : o.profileId)) : o.profileId);
+      } });
+  }
+
+  function renderProfiles() {
+    const list = profList();
+    if (!list) { profBox.replaceChildren(); return; }
+    const me = curProfile(), admin = isAdmin();
+    const n = me ? Number(me.products) || 0 : 0;
+    const rows = list.map(p => {
+      const mine = String(p.id) === String(o.profileId), pn = Number(p.products) || 0;
+      const off = !admin;
+      return el('tr', { 'data-profile': String(p.id), class: mine ? 'cu-prof-cur' : null },
+        el('td', null, el('strong', null, p.name), mine ? el('span', { class: 'muted small tip', title: 'Tę konfigurację edytujesz w formularzu poniżej.' }, ' · edytowana') : null),
+        el('td', null, p.isDefault ? el('span', { class: 'tip', title: 'Domyślna konfiguracja jest przypisywana nowym kalkulacjom produktów. Nie da się jej usunąć.' }, 'domyślna') : '—'),
+        el('td', null, String(pn)),
+        el('td', null, syncedLabel(p.updatedMs)),
+        el('td', { class: 'cu-act' },
+          actionBtn('Edytuj', mine ? 'Tę konfigurację już edytujesz.' : 'Przełącza formularz poniżej na tę konfigurację (oraz podgląd cen w kalkulatorze).', () => switchTo(p.id), { disabled: mine, act: 'edit' }),
+          actionBtn('Zmień nazwę', off ? ADMIN_ONLY : 'Zmienia nazwę konfiguracji; produkty zostają przy niej.', () => renameProfile(p), { disabled: off, act: 'rename' }),
+          actionBtn('Ustaw jako domyślną', off ? ADMIN_ONLY : p.isDefault ? 'To już jest konfiguracja domyślna.' : 'Nowe kalkulacje produktów będą używać tej konfiguracji.', () => makeDefault(p), { disabled: off || !!p.isDefault, act: 'default' }),
+          actionBtn('Kopiuj', off ? ADMIN_ONLY : 'Tworzy nową konfigurację z ustawieniami tej.', () => createProfile(p.id), { disabled: off, act: 'copy' }),
+          actionBtn('Usuń', off ? ADMIN_ONLY : p.isDefault ? 'Konfiguracji domyślnej nie można usunąć — najpierw ustaw jako domyślną inną.' : list.length < 2 ? 'Nie można usunąć jedynej konfiguracji.' : 'Usuwa konfigurację' + (pn ? '; jej produkty zostaną przepięte na inną konfigurację (wybierzesz w oknie).' : '.'),
+            () => deleteProfile(p), { danger: true, disabled: off || !!p.isDefault || list.length < 2, act: 'delete' })));
+    });
+    profBox.replaceChildren(
+      el('p', { class: 'cu-profline', id: 'cuProfLine' }, 'Edytujesz konfigurację: ', el('strong', { id: 'cuProfCurName' }, me ? me.name : '—'),
+        me && me.isDefault ? el('span', { class: 'muted tip', title: 'Domyślna konfiguracja jest przypisywana nowym kalkulacjom produktów.' }, ' · domyślna dla nowych kalkulacji') : null,
+        me ? el('span', { class: 'muted tip', title: 'Liczba produktów z zapisaną kalkulacją policzoną wg tej konfiguracji. Zapis ustawień zmienia ich ceny (po przeliczeniu).' }, ' · używa jej ' + prodText(n)) : null),
+      el('details', { class: 'cu-fold', id: 'cuProfManage' },
+        el('summary', { title: 'Tworzenie, zmiana nazwy, kopiowanie i usuwanie konfiguracji ustawień kalkulatora. Dla zaawansowanych.' }, 'Zarządzaj konfiguracjami'),
+        admin ? null : el('p', { class: 'muted small tip', title: ADMIN_ONLY }, 'Tylko podgląd — konfiguracjami zarządza administrator panelu.'),
+        el('div', { class: 'cu-scroll' }, el('table', { class: 'cu-tbl', 'data-kind': 'profiles' },
+          el('thead', null, el('tr', null,
+            th('Nazwa', 'Nazwa konfiguracji ustawień kalkulatora.'), th('Domyślna', 'Domyślna jest przypisywana nowym kalkulacjom produktów.'),
+            th('Produkty', 'Ile produktów ma zapisaną kalkulację policzoną wg tej konfiguracji.'), th('Zmieniona', 'Kiedy ostatnio zapisano ustawienia tej konfiguracji.'), th('', 'Akcje'))),
+          el('tbody', null, rows))),
+        el('button', { type: 'button', class: 'secondary', id: 'cuProfNew', write: 'produkty', title: admin ? 'Tworzy nową konfigurację, domyślnie jako kopię bieżącej.' : ADMIN_ONLY, disabled: admin ? null : true, onclick: () => createProfile() }, '+ Nowa konfiguracja')));
   }
 
   // ---- kontrolki ----
@@ -130,7 +241,7 @@ export function settingsPanel(o) {
       cells.push(el('td', { class: 'cu-act' },
         rowBtn('↑', 'Przesuń w górę', mutate(() => move(i, -1)), i === 0),
         rowBtn('↓', 'Przesuń w dół', mutate(() => move(i, 1)), i === items.length - 1),
-        rowBtn('✕', kind === 'months' ? 'Usuń typ miesiąca (miesiące kalendarza przejdą na pierwszy pozostały typ)' : 'Usuń rodzaj klienta wraz z jego przypisaniem do pola w Selly', mutate(() => (kind === 'customers' ? s.removeCustomer(i) : s.removeMonth(i))))));
+        rowBtn('✕', kind === 'months' ? 'Usuń rodzaj miesiąca (miesiące kalendarza przejdą na pierwszy pozostały rodzaj)' : 'Usuń rodzaj klienta wraz z jego przypisaniem do pola w Selly', mutate(() => (kind === 'customers' ? s.removeCustomer(i) : s.removeMonth(i))))));
       return el('tr', null, cells);
     });
     const heads = [th('Nazwa', 'Nazwa wyświetlana w kalkulatorze.'), th(discountHead(), 'Rabat liczony od ceny podstawowej.')];
@@ -161,7 +272,7 @@ export function settingsPanel(o) {
       ? numField({ path: 'sale.factorBp', kind: 'multiplier', label: 'Minimum wyprzedaży (mnożnik kosztu)', unit: '×', width: 'n', get: () => PRICE.formatMultiplierInput(s.config.sale.factorBp) })
       : numField({ path: 'sale.factorBp', kind: 'percent', label: 'Minimum wyprzedaży (% kosztu)', unit: '%', width: 'n', get: () => PRICE.formatBpInput(s.config.sale.factorBp) });
     return el('section', { class: 'cu-sec card', id: 'cuSecMonths' },
-      labelledSection('months', SECTION.months.split(' i ')[0], 'Własne nazwy i rabaty, np. szczyt letni i zimowy. Wyprzedaż jest ustawiana osobno, niżej.', '+ Dodaj typ miesiąca', 'cuAddMonth', false),
+      labelledSection('months', SECTION.months.split(' i ')[0], 'Własne nazwy i rabaty, np. szczyt letni i zimowy. Wyprzedaż jest ustawiana osobno, niżej.', '+ Dodaj rodzaj miesiąca', 'cuAddMonth', false),
       el('h4', null, 'Wyprzedaż'),
       field('Minimum wyprzedaży', saleHint, sale),
       el('p', { class: 'muted small' }, saleHint + '.'));
@@ -171,7 +282,7 @@ export function settingsPanel(o) {
     const s = cur, c = s.config;
     const names = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
     const calendar = names.map((n, i) => {
-      const sel = el('select', { class: 'cu-sel', 'aria-label': 'Typ miesiąca: ' + n, 'data-path': 'calendar.' + i },
+      const sel = el('select', { class: 'cu-sel', 'aria-label': 'Rodzaj miesiąca: ' + n, 'data-path': 'calendar.' + i },
         c.months.map(m => el('option', { value: m.id }, m.label.pl)), el('option', { value: PRICE.SALE }, 'Wyprzedaż'));
       sel.value = c.calendar[i];
       if (sel.value !== c.calendar[i]) sel.value = '';
@@ -189,34 +300,34 @@ export function settingsPanel(o) {
     return el('details', { class: 'cu-sec card cu-fold', id: 'cuSecAdvanced', open: s.sections().includes(SECTION.advanced) || null },
       el('summary', { title: 'Kalendarz miesięcy, sposób liczenia rabatów, ceny poziomów w Selly, import i eksport pliku.' }, SECTION.advanced),
       el('h4', null, 'Kalendarz'),
-      el('p', { class: 'muted small' }, 'Który typ miesiąca obowiązuje w danym miesiącu kalendarzowym — służy do wybrania bieżącego miesiąca.'),
+      el('p', { class: 'muted small' }, 'Który rodzaj miesiąca obowiązuje w danym miesiącu kalendarzowym — służy do wybrania bieżącego miesiąca.'),
       el('div', { class: 'cu-calgrid' }, calendar),
       el('h4', null, 'Rabaty'),
       el('div', { class: 'cu-row' },
-        el('span', { class: 'cu-rl' }, tip('Rodzaj rabatów', 'Rabaty pakietów i klientów jako procenty albo jako stałe kwoty w zł (netto za sztukę).')),
-        segment('Rodzaj rabatów', [['percent', '% procentowe', 'Rabat to procent od ceny.'], ['amount', 'kwotowe (zł)', 'Rabat to stała kwota w zł netto za sztukę, wspólna dla wszystkich typów miesięcy, także wyprzedaży.']], c.discountMode,
+        el('span', { class: 'cu-rl' }, tip('Rabaty pakietów i klientów', 'Rabaty pakietów i klientów jako procenty albo jako stałe kwoty w zł (netto za sztukę).')),
+        segment('Rabaty pakietów i klientów', [['percent', '% procentowe', 'Rabat to procent od ceny.'], ['amount', 'kwotowe (zł)', 'Rabat to stała kwota w zł netto za sztukę, wspólna dla wszystkich typów miesięcy, także wyprzedaży.']], c.discountMode,
           v => { s.set('discountMode', v); build(); refresh(); })),
       c.discountMode === 'amount' ? el('p', { class: 'muted small' }, 'Cena = cena miesiąca − kwota rabatu. Kwoty powstają z rabatów procentowych liczonych od ceny detalicznej szczytu — dokładne wartości ustawisz w kalkulatorze.') : null,
       el('div', { class: 'cu-row' },
-        el('span', { class: 'cu-rl' }, tip('Sposób wpisywania rabatów', 'Zmienia tylko format pól rabatów i minimum wyprzedaży — ceny wychodzą te same.')),
-        segment('Sposób wpisywania rabatów', [['percent', '% rabatu', '5 oznacza rabat 5%.'], ['multiplier', '× mnożnik', '0,95 oznacza rabat 5%.']], c.ui.discountInput,
+        el('span', { class: 'cu-rl' }, tip('Podawaj rabaty jako', 'Zmienia tylko format pól rabatów i minimum wyprzedaży — ceny wychodzą te same.')),
+        segment('Podawaj rabaty jako', [['percent', '% rabatu', '5 oznacza rabat 5%.'], ['multiplier', '× mnożnik', '0,95 oznacza rabat 5%.']], c.ui.discountInput,
           v => { s.set('ui.discountInput', v); build(); refresh(); })),
       el('h4', null, 'Selly'),
       el('div', { class: 'cu-row' },
         el('span', { class: 'cu-rl' }, tip('Ceny poziomów w Selly są', 'Czy ceny poziomów 1–3 w Selly są brutto, czy netto. Zmień tylko, jeśli sprawdzono to w Selly — błędne ustawienie zaniży lub zawyży zapisywane ceny o VAT.')),
         segment('Ceny poziomów w Selly są', [['gross', 'brutto', null], ['net', 'netto', null]], s.mapping.levelBasis,
           v => { s.set('mapping.levelBasis', v); build(); refresh(); })),
-      el('h4', null, 'Plik i ustawienia domyślne'),
+      el('h4', null, 'Plik i ustawienia fabryczne'),
       el('div', { class: 'cu-row cu-files' },
-        el('button', { type: 'button', class: 'secondary', id: 'cuExport', title: 'Pobiera obecne ustawienia (także niezapisane) do pliku JSON — kopia zapasowa albo przeniesienie.', onclick: exportFile }, 'Eksportuj do pliku'),
-        el('label', { class: 'cu-importlab', title: 'Wczytuje ustawienia z pliku JSON (do 200 KB) do kopii roboczej. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia”.' }, 'Importuj z pliku: ', fileIn),
-        el('button', { type: 'button', class: 'secondary', id: 'cuReset', title: 'Wstawia ustawienia fabryczne do kopii roboczej. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia”.', onclick: () => { cur.reset(); fileMsg.replaceChildren(); build(); refresh(); } }, 'Przywróć ustawienia domyślne')),
+        el('button', { type: 'button', class: 'secondary', id: 'cuExport', title: 'Pobiera ustawienia tej konfiguracji (także niezapisane) do pliku JSON — kopia zapasowa albo przeniesienie.', onclick: exportFile }, 'Eksportuj do pliku'),
+        el('label', { class: 'cu-importlab', title: 'Wczytuje ustawienia z pliku JSON (do 60 KB) do kopii roboczej tej konfiguracji. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia”.' }, 'Importuj z pliku: ', fileIn),
+        el('button', { type: 'button', class: 'secondary', id: 'cuReset', title: 'Wstawia ustawienia fabryczne do kopii roboczej tej konfiguracji. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia”.', onclick: () => { cur.reset(); fileMsg.replaceChildren(); build(); refresh(); } }, 'Przywróć ustawienia domyślne')),
       fileMsg);
   }
 
   function exportFile() {
     const s = cur;
-    saveBlob(new Blob([PRICE.serializeConfig(s.config)], { type: 'application/json' }), 'kalkulator-cen-ustawienia.json', 'Pobrano plik ustawień');
+    saveBlob(new Blob([PRICE.serializeConfig(s.config)], { type: 'application/json' }), exportFileName(curProfile() && curProfile().name), 'Pobrano plik ustawień');
   }
   function importFile(input) {
     const f = input.files && input.files[0];
@@ -228,7 +339,7 @@ export function settingsPanel(o) {
       const r = cur.loadFile(text);
       if (!r.ok) { show('error', r.error); return; }
       build(); refresh();
-      show('ok', r.migratedFrom ? 'Wczytano plik i przekonwertowano go ze starszej wersji (' + r.migratedFrom + '). Sprawdź przypisania pól Selly i zapisz.' : 'Wczytano plik do kopii roboczej. Sprawdź ustawienia i zapisz.');
+      show('ok', r.migratedFrom ? 'Wczytano plik i przekonwertowano go ze starszej wersji (' + r.migratedFrom + '). Sprawdź przypisania pól Selly i zapisz.' : 'Wczytano plik do kopii roboczej tej konfiguracji. Sprawdź ustawienia i zapisz.');
     }, () => show('error', 'Nie udało się odczytać pliku — nic nie zostało zmienione.'));
   }
 
@@ -256,7 +367,7 @@ export function settingsPanel(o) {
     bar.querySelector('#cuDirty').textContent = dirty ? 'Masz niezapisane zmiany: ' + s.sections().join(', ') + '.' : 'Brak zmian.';
     undoBtn.disabled = !dirty;
     saveBtn.disabled = !dirty || iss.errors.length > 0;
-    saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
+    saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
   }
 
   // ---- zapis ----
@@ -269,10 +380,12 @@ export function settingsPanel(o) {
     const op = currentOp;
     await confirmDialog({
       id: 'cuConfirm', title: 'Zapisać ustawienia kalkulatora?', confirmLabel: 'Zapisz', write: 'produkty',
-      body: 'Ustawienia są wspólne dla całego zespołu. Zmiana wpływa na ceny wyliczane dla wszystkich produktów; zapisane kalkulacje trzeba będzie przeliczyć.',
+      body: curProfile()
+        ? 'Zmiana dotyczy konfiguracji „' + curProfile().name + '” — używa jej ' + prodText(Number(curProfile().products) || 0) + '. Ich ceny będą liczone według nowych ustawień; zapisane kalkulacje trzeba będzie przeliczyć.'
+        : 'Ustawienia są wspólne dla całego zespołu. Zmiana wpływa na ceny wyliczane dla wszystkich produktów; zapisane kalkulacje trzeba będzie przeliczyć.',
       items: s.sections(),
       onConfirm: async () => {
-        const res = await api('price:configSave', { config, mapping, version: o.version, opId: op.id });
+        const res = await api('price:configSave', { ...(o.profileId != null ? { profileId: String(o.profileId) } : {}), config, mapping, version: o.version, opId: op.id });
         currentOp = null;
         flash('', 'Zapisano ustawienia kalkulatora');
         const warns = (res && Array.isArray(res.warnings)) ? res.warnings.map(w => String(w)).slice(0, 10) : [];
@@ -285,6 +398,6 @@ export function settingsPanel(o) {
     });
   }
 
-  build(); refresh();
+  renderProfiles(); build(); refresh();
   return root;
 }

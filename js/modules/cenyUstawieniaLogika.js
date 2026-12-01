@@ -1,11 +1,11 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=3169baf';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=264094e';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const clone = x => JSON.parse(JSON.stringify(x));
-export const SECTION = { costs: 'Koszty i zysk', packages: 'Pakiety', customers: 'Rodzaje klientów', months: 'Typy miesięcy i wyprzedaż', advanced: 'Zaawansowane' };
+export const SECTION = { costs: 'Koszty i zysk', packages: 'Pakiety', customers: 'Rodzaje klientów', months: 'Rodzaje miesięcy i wyprzedaż', advanced: 'Zaawansowane' };
 
 /** Sposób odczytu pola: [skala, jednostka błędu]. */
 const PARSERS = {
@@ -191,3 +191,24 @@ export function editState(config, mapping) {
   return st;
 }
 
+
+export const PROFILE_NAME_MAX = 60;
+/**
+ * Walidacja nazwy konfiguracji (profilu): zwraca tekst błędu albo '' gdy nazwa jest poprawna.
+ * Nazwa 1–60 znaków (po obcięciu spacji), unikalna bez rozróżniania wielkości liter; selfId = profil, którego nazwę zmieniamy (jego własna nazwa nie jest duplikatem).
+ */
+export function profileNameError(name, profiles, selfId) {
+  const n = String(name == null ? '' : name).trim();
+  if (!n) return 'Podaj nazwę konfiguracji.';
+  if (n.length > PROFILE_NAME_MAX) return 'Nazwa może mieć najwyżej ' + PROFILE_NAME_MAX + ' znaków.';
+  const low = n.toLocaleLowerCase('pl');
+  const dup = (Array.isArray(profiles) ? profiles : []).some(p => p && String(p.id) !== String(selfId) && String(p.name || '').trim().toLocaleLowerCase('pl') === low);
+  return dup ? 'Konfiguracja o takiej nazwie już istnieje — wybierz inną.' : '';
+}
+
+/** Nazwa pliku eksportu: bezpieczna dla systemu plików (bez znaków specjalnych i separatorów ścieżek). */
+export function exportFileName(profileName) {
+  const slug = String(profileName || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return 'kalkulator-cen-ustawienia' + (slug ? '-' + slug : '') + '.json';
+}

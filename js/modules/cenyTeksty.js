@@ -1,5 +1,5 @@
-// Teksty objaśnienia „Skąd ta cena?” (kroki PRICE.explainRow) — przeniesione z src/i18n/pl.json oryginału (https://github.com/Virtover/otk-price-helper, commit 066bb32).
-// Wygenerowane jednorazowo; {{nazwa}} = parametr kroku.
+// Teksty kalkulatora cen — słownictwo 1:1 z src/i18n/pl.json oryginału (https://github.com/Virtover/otk-price-helper, commit 066bb32): T = interfejs,
+// BREAKDOWN = kroki „Skąd ta cena?” (PRICE.explainRow). Wygenerowane jednorazowo; {{nazwa}} = parametr. Teksty własne panelu (Selly) są w widokach.
 export const BREAKDOWN = {
   title: "Skąd ta cena?",
   subtitle: "{{qty}} · {{customer}} · {{month}}",
@@ -47,4 +47,219 @@ export const BREAKDOWN = {
   amountMonthPrice: "= cena w tym miesiącu (w górę)",
   amountAuto: "− rabat kwotowy {{qty}} szt. · {{customer}} (z ustawień)",
   amountManual: "− rabat kwotowy {{qty}} szt. · {{customer}} (własny)",
+};
+
+export const T = {
+ "app": {
+  "tabs": {
+   "calculator": "Kalkulator",
+   "settings": "Ustawienia"
+  },
+  "tagline": "Ustal ceny w kilka sekund",
+  "undo": "Cofnij",
+  "redo": "Ponów"
+ },
+ "input": {
+  "name": "Nazwa produktu",
+  "namePlaceholder": "np. Kubek 330 ml",
+  "cost": "Koszt zakupu (netto, za sztukę)",
+  "qty": "Liczba sztuk",
+  "qtyHint": "Liczba sztuk w zamówieniu sklepu",
+  "nameRequired": "Nazwa produktu jest wymagana do eksportu",
+  "maxPrice": "Cena maksymalna (netto, za sztukę)",
+  "maxPriceHint": "Opcjonalnie — ceny powyżej zostaną podświetlone",
+  "clear": "Wyczyść"
+ },
+ "parse": {
+  "empty": "Wpisz wartość",
+  "invalid": "Niepoprawna liczba",
+  "tooManyDecimals": "Za dużo miejsc po przecinku",
+  "negative": "Wartość nie może być ujemna"
+ },
+ "summary": {
+  "unitCost": "Koszt jednostkowy",
+  "unitCostHint": "zakup + obsługa",
+  "floor": "Cena minimalna",
+  "floorHint": "koszt + minimalny zysk",
+  "base": "Cena bazowa",
+  "baseHint": "1 szt. · {{customer}} · {{month}}",
+  "net": "netto",
+  "gross": "brutto",
+  "edited": "edytowana",
+  "markup": "Narzut",
+  "markupHint": "zysk ÷ koszt zakupu",
+  "margin": "Marża",
+  "marginHint": "zysk ÷ cena netto",
+  "markupOf": "{{profit}} ÷ {{cost}}",
+  "marginOf": "{{profit}} ÷ {{price}}",
+  "tip": {
+   "purchase": "Koszt zakupu",
+   "handlingPct": "+ obsługa {{pct}}",
+   "handlingFixed": "+ stała obsługa ({{fixed}} ÷ {{qty}} szt.)",
+   "unitCost": "= koszt jednostkowy",
+   "unitCostNote": "Koszt jednej sztuki, zanim doliczysz zysk i prowizję.",
+   "unitCostShort": "Koszt jednostkowy",
+   "minProfit": "+ minimalny zysk",
+   "feeDivide": "÷ (1 − prowizja {{pct}} od ceny brutto)",
+   "floor": "= cena minimalna",
+   "floorNote": "Najniższa cena netto za sztukę, jaką może mieć którakolwiek zwykła kombinacja — na niej zostaje dokładnie minimalny zysk.",
+   "baseNote": "Cena 1 szt. dla klienta „{{customer}}” w miesiącu „{{month}}” — najwyższa w cenniku, bez żadnych rabatów. Jest ustalona tak, żeby najgłębsza kombinacja rabatów trafiła dokładnie w cenę minimalną.",
+   "price": "Cena bazowa netto",
+   "fee": "− prowizja",
+   "cost": "− koszt jednostkowy",
+   "profit": "= zysk na sztuce",
+   "markupFormula": "Narzut = zysk ÷ koszt zakupu",
+   "marginFormula": "Marża = zysk ÷ cena netto",
+   "markupNote": "Ile zarabiasz w stosunku do tego, co zapłaciłeś za towar. To narzut ceny bazowej, czyli najwyższy w cenniku — kombinacje z rabatami mają niższy, a najgłębsza tylko minimalny zysk.",
+   "marginNote": "Jaka część ceny netto zostaje u Ciebie jako zysk (po kosztach i prowizji). To marża ceny bazowej, czyli najwyższa w cenniku — kombinacje z rabatami mają niższą."
+  },
+  "resetBase": "Przywróć wyliczoną ({{value}})"
+ },
+ "months": {
+  "sale": "Wyprzedaż",
+  "current": "teraz"
+ },
+ "matrix": {
+  "package": "Pakiet",
+  "unit": "szt.",
+  "units": "{{qty}} szt.",
+  "single": "1 szt.",
+  "clickHint": "Kliknij cenę, aby zobaczyć wyliczenie lub ją zmienić. Przeciągnij prawym przyciskiem myszy w prawo / w lewo, aby przesunąć wszystkie ceny; z Ctrl — tylko tę kombinację; Shift — szybciej, Esc — anuluj.",
+  "cellHint": "W komórce: netto za szt. / za cały pakiet, pod spodem brutto za szt. / za pakiet.",
+  "view": {
+   "price": "Ceny",
+   "amount": "Rabat zł",
+   "percent": "Rabat %"
+  },
+  "cellHintAmount": "W komórce: rabat od ceny detalicznej tego miesiąca — netto za szt. / za cały pakiet, pod spodem brutto za szt. i w %.",
+  "cellHintPercent": "W komórce: rabat w % od ceny detalicznej tego miesiąca (nie od ceny bazowej), pod spodem ten sam rabat netto za szt. / za cały pakiet.",
+  "retailRef": "cena detaliczna",
+  "retailInfo": "Cena detaliczna – {{month}} (1 szt. · {{customer}}): {{net}} netto, {{gross}} brutto — {{relation}}.",
+  "relationBelow": "o {{amount}} ({{pct}}) taniej niż cena bazowa {{top}}",
+  "relationEqual": "równa cenie bazowej",
+  "relationAbove": "o {{amount}} ({{pct}}) drożej niż cena bazowa {{top}}"
+ },
+ "status": {
+  "ok": "OK",
+  "anchor": "kotwica",
+  "sale": "wyprzedaż",
+  "override": "edytowana",
+  "error": "poniżej minimum",
+  "stale": "nieprzeliczona",
+  "legend": "Legenda",
+  "aboveMax": "powyżej maks."
+ },
+ "details": {
+  "show": "Pokaż szczegóły",
+  "smartUpdates": "Inteligentne aktualizacje",
+  "smartUpdatesHint": "Przeliczaj sumy i zysk po ręcznej edycji",
+  "overrides": "Ręczne zmiany: {{count}}",
+  "resetOverrides": "Cofnij wszystkie zmiany",
+  "overridesCleared": "Usunięto ręczne zmiany ({{count}}), bo zmieniły się dane lub ustawienia.",
+  "table": "Wszystkie kombinacje",
+  "filterMonth": "Miesiąc",
+  "filterCustomer": "Klient",
+  "all": "Wszystkie",
+  "rowsShown": "{{shown}} z {{total}} wierszy"
+ },
+ "columns": {
+  "qty": "Pakiet",
+  "customer": "Klient",
+  "month": "Miesiąc",
+  "netUnit": "Szt. netto",
+  "grossUnit": "Szt. brutto",
+  "netTotal": "Razem netto",
+  "grossTotal": "Razem brutto",
+  "profitUnit": "Zysk / szt.",
+  "profitTotal": "Zysk razem",
+  "profitPct": "Narzut",
+  "marginPct": "Marża",
+  "nominalDiscount": "Rabat",
+  "effectiveDiscount": "Rabat efektywny",
+  "status": "Status",
+  "feeUnit": "Prowizja / szt."
+ },
+ "columnTips": {
+  "profitPct": "Narzut = zysk na sztuce ÷ koszt zakupu",
+  "marginPct": "Marża = zysk na sztuce ÷ cena netto za sztukę"
+ },
+ "edit": {
+  "netUnit": "Cena netto za sztukę",
+  "reset": "Przywróć wyliczoną",
+  "save": "Zastosuj",
+  "title": "Zmień cenę tej kombinacji",
+  "edit": "Edytuj cenę",
+  "resetTo": "Przywróć wyliczoną ({{value}})",
+  "individually": "Edytuj indywidualnie",
+  "shiftHint": "Zmiana przesunie wszystkie ceny zgodnie z rabatami (poza wyprzedażą). Ręcznie edytowane ceny zostają bez zmian.",
+  "shiftSaleHint": "Zmiana przesunie wszystkie ceny wyprzedażowe zgodnie z rabatami.",
+  "individualHint": "Zmieni tylko tę jedną kombinację. Brutto i sumy pakietu są przeliczane.",
+  "resetShift": "Przywróć wyliczone ceny",
+  "shiftLinkedHint": "Elastyczny cennik: zmiana przesunie wszystkie ceny — wyprzedażowe i zwykłe. Gdy pełne rabaty nie mieszczą się między ceną minimalną a najwyższą, rabaty zostaną proporcjonalnie zmniejszone.",
+  "perUnit": "Za sztukę",
+  "perPackage": "Za pakiet ({{qty}} szt.)",
+  "netPackage": "Cena netto za pakiet",
+  "snappedPackage": "Zaokrąglono do {{total}} — cena pakietu musi być podzielna przez {{qty}} szt. ({{unit}} za sztukę).",
+  "clampedMin": "Podniesiono do {{value}} za sztukę — elastyczny cennik nie schodzi poniżej ceny minimalnej ({{min}}).",
+  "clampedMinSale": "Podniesiono do {{value}} za sztukę — ceny wyprzedażowe nie schodzą poniżej minimum wyprzedaży ({{min}} = koszt jednostkowy × współczynnik wyprzedaży).",
+  "clampedMax": "Obniżono do {{value}} za sztukę — elastyczny cennik nie przekracza ceny maksymalnej ({{max}}).",
+  "clampedTopMin": "Podniesiono do {{value}} — elastyczny cennik nie schodzi poniżej ceny minimalnej.",
+  "clampedTopMax": "Obniżono do {{value}} — cena bazowa nie może przekroczyć ceny maksymalnej.",
+  "packageTotal": "Za pakiet {{qty}} szt.: {{total}}.",
+  "clampedMaxSale": "Obniżono do {{value}} za sztukę — przy cenie maksymalnej {{max}} ceny wyprzedażowe nie przekraczają {{value}}.",
+  "retailDiscount": "Rabat od ceny detalicznej ({{month}}: {{retail}}): {{amount}} ({{pct}}).",
+  "retailDiscountAfter": "Po zmianie: {{amount}} ({{pct}}).",
+  "retailSelf": "To cena detaliczna w miesiącu {{month}}, od niej liczone są rabaty w tym miesiącu — {{relation}}."
+ },
+ "issues": {
+  "title": "Komunikaty",
+  "goTo": "Przejdź do pola",
+  "fixSettings": "Popraw ustawienia, aby zobaczyć ceny",
+  "costNonPositive": "Koszt zakupu musi być większy od 0.",
+  "maxPriceNonPositive": "Cena maksymalna musi być większa od 0."
+ },
+ "steps": {
+  "product": "Produkt",
+  "productHint": "Ile kosztuje i ile sztuk kupujesz",
+  "result": "Wynik",
+  "resultHint": "Koszt, cena minimalna i bazowa",
+  "priceList": "Cennik",
+  "priceListHint": "Każdy pakiet, klient i miesiąc",
+  "details": "Szczegóły",
+  "detailsHint": "Wszystkie kombinacje, edycja i eksport"
+ },
+ "empty": {
+  "title": "Zacznij od produktu",
+  "text": "Wpisz koszt zakupu i liczbę sztuk — cennik dla wszystkich pakietów, klientów i miesięcy pojawi się od razu."
+ },
+ "flex": {
+  "label": "Elastyczny cennik",
+  "tooltip": "Gdy pełne rabaty nie mieszczą się pod najwyższą ceną — ceną maksymalną z kroku 1 albo ręcznie obniżoną ceną bazową — ceny zostaną rozłożone proporcjonalnie między ceną minimalną (najgłębszy rabat) a tą najwyższą ceną (bez rabatu). Rabaty są wtedy mniejsze niż w ustawieniach. Gdy rabaty się mieszczą, nic się nie zmienia.",
+  "badge": "elastyczny",
+  "nominal": "bez elastyczności: {{value}}"
+ },
+ "amounts": {
+  "title": "Rabaty kwotowe",
+  "hint": "Kwota netto za sztukę odejmowana od ceny każdego miesiąca, także wyprzedaży. Wygenerowane z rabatów % w ustawieniach, liczonych od ceny detalicznej szczytu ({{month}}: {{retail}}). Możesz zmienić każdą kwotę — cena bazowa dopasuje się tak, żeby najgłębsza kombinacja dalej miała cenę minimalną.",
+  "generated": "z ustawień",
+  "manual": "własne: {{count}}",
+  "regenerate": "Wygeneruj ponownie z ustawień",
+  "autoValue": "Z ustawień: {{value}}",
+  "actual": "faktycznie {{value}}",
+  "actualSale": "wyprzedaż {{value}}",
+  "actualTitle": "Faktyczna obniżka od ceny detalicznej:",
+  "actualNote": "Elastyczny cennik zmniejsza rabaty, żeby zmieściły się pod najwyższą ceną. Pod kwotą widać faktyczną obniżkę od ceny detalicznej; po najechaniu — w każdym miesiącu.",
+  "cellLabel": "Rabat kwotowy {{qty}} · {{customer}}",
+  "warnings": "ostrzeżenia: {{count}}"
+ },
+ "scrub": {
+  "hint": "Przeciągnij prawym przyciskiem myszy w prawo / w lewo, aby zmienić wartość (z Shift — szybciej, Esc — anuluj).",
+  "priceHint": "Kliknij, aby wpisać. Przeciągnij prawym przyciskiem myszy w prawo / w lewo: przesuwa wszystkie ceny, z Ctrl — tylko tę kombinację (Shift — szybciej, Esc — anuluj).",
+  "all": "wszystkie ceny",
+  "one": "tylko ta kombinacja",
+  "esc": "Esc — anuluj"
+ },
+ "export": {
+  "confirmErrors": "Ceny poniżej minimum: {{count}}. Eksportować mimo to?"
+ }
 };

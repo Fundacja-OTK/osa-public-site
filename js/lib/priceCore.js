@@ -1541,6 +1541,46 @@
     const t = snap.months[month];
     return Object.keys(t).every(f => sellyGr(product[f]) === t[f]) ? 'match' : 'diff';
   }
+  /** Procent (punkty bazowe) → tekst „5”, „7,5”, „12,25” (bez zbędnych zer). */
+  const pctText = bp => { const s = String(Math.trunc(bp / 100)), f = String(bp % 100).padStart(2, '0').replace(/0+$/, ''); return f ? s + ',' + f : s; };
+  /** Zaokrąglenie a / b do liczby całkowitej, połówki w górę (a ≥ 0, b > 0; BigInt). */
+  const divHalfUp = (a, b) => (2n * a + b) / (2n * b);
+  /**
+   * Plan grupy rabatowej Selly „wg ilości” z policzonego cennika (TYLKO podgląd — zapisu grupy nie ma: pola formularza Selly niezweryfikowane,
+   * docs/verification.md „pakiety a grupa rabatowa”). Dla każdego wybranego progu (qtys) i klienta z polem Selly: cena 1 szt., cena za sztukę w progu,
+   * rabat kwotowy i procentowy (do 0,01 %) oraz cena, jaką dałby rabat procentowy, i jej różnica względem ceny progu. Kwoty w groszach (liczby całkowite),
+   * w podstawie pola (brutto; netto dla poziomów, gdy mapping.levelBasis = 'net' — jak targets()).
+   * → { month, columns: [{ field, customerId }], rows: [{ qty, cells: [{ field, unitGr, packGr, amountGr, pctBp, pctPriceGr, pctDiffGr }] }], name }
+   */
+  function groupPlan(list, config, mapping, month, qtys) {
+    if (!P.monthIds(config).includes(month)) throw fail(400, 'Nieznany typ miesiąca.');
+    const want = new Set((Array.isArray(qtys) ? qtys : []).filter(q => Number.isSafeInteger(q) && q > 1).map(Number));
+    const columns = config.customers.filter(c => mapping.customers[c.id]).map(c => ({ field: mapping.customers[c.id], customerId: c.id }))
+      .sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
+    const rowOf = (qty, cid) => {
+      const r = list.rows.find(x => x.key === P.rowKey(BigInt(qty), cid, month));
+      if (!r) throw fail(500, 'Brak wiersza cennika dla klienta.');
+      return r;
+    };
+    const valueOf = (r, field) => BigInt(field !== 'price' && mapping.levelBasis === 'net' ? r.netUnit : r.grossUnit);
+    const qs = list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)).filter(q => want.has(q)).sort((a, b) => a - b);
+    const rows = qs.map(qty => ({ qty, cells: columns.map(col => {
+      const unit = valueOf(rowOf(1, col.customerId), col.field), pack = valueOf(rowOf(qty, col.customerId), col.field);
+      let amount = unit - pack, pctBp = 0n;
+      if (amount <= 0n || unit <= 0n) amount = 0n;
+      else pctBp = divHalfUp(amount * 10000n, unit);
+      const pctPrice = divHalfUp(unit * (10000n - pctBp), 10000n);
+      return { field: col.field, unitGr: Number(unit), packGr: Number(pack), amountGr: Number(amount), pctBp: Number(pctBp), pctPriceGr: Number(pctPrice), pctDiffGr: Number(pctPrice - pack) };
+    }) }));
+    let name = '';
+    if (rows.length) {
+      const ci = Math.max(0, columns.findIndex(c => c.field === 'price'));
+      name = 'Pakiety ' + rows.map(r => r.qty).join('/');
+      if (columns.length) { const pct = 'Pakiety ' + rows.map(r => r.qty).join('/') + ' — ' + rows.map(r => pctText(r.cells[ci].pctBp)).join('/') + ' %'; if (pct.length <= 60) name = pct; }
+      if (name.length > 60) name = name.slice(0, 59) + '…';
+    }
+    return { month, columns, rows, name };
+  }
   const STATUS = {
     none: ['brak kalkulacji', 'Dla tego produktu nie zapisano jeszcze kalkulacji cen'],
     stale: ['do przeliczenia', 'Konfiguracja kalkulatora zmieniła się po zapisaniu tej kalkulacji — otwórz produkt, żeby przeliczyć'],
@@ -1550,7 +1590,7 @@
   };
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, vatBpOf, effectiveConfig, sellyGr, grToSelly,
-    currentMonth, monthLabel, targets, snapshot, compare, listStatus };
+    currentMonth, monthLabel, targets, snapshot, compare, listStatus, groupPlan };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

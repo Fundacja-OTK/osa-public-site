@@ -100,6 +100,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:variantAdd', 'products:variantDelete', 'products:stockAdd', 'products:stockRemove', 'products:delete', 'products:warehouseSave',
     // „Ustalanie cen”: konfiguracja wspólna, wejścia kalkulacji produktu (D1) i zapis cen do Selly (z przeliczeniem po stronie serwera)
     'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet',
+    // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
+    'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
     'shipping:create', 'shipping:setMap', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
     // Furgonetka (tryb dwuetapowy): wycena POST getPrices na sesji Selly — nic nie zamawia, ale to krok przed płatnym utworzeniem (prawo zmian Przesyłek)
     'shipping:manualQuote',
@@ -195,6 +197,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^products:\w+$/, ['produkty']],
     // kalkulator cen: koszty zakupu i ceny — tylko sekcja Produkty; zapisy wymagają prawa zmian tej sekcji (cena poniżej progu: dodatkowo administrator — w module)
     [/^price:configSave$/, ADMIN],   // wspólna konfiguracja cen (minimalny zysk, wyprzedaż) — tylko administrator: inaczej obejście progu „poniżej minimalnego zysku” (przegląd bezpieczeństwa 2026-12-01)
+    [/^price:profile(Create|Rename|Default|Delete)$/, ADMIN],   // profile konfiguracji cen (jak price:configSave) — tylko administrator panelu
     [/^price:verifySet$/, ADMIN],   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
     [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)
