@@ -23,6 +23,27 @@ const ddmmOf = iso => iso.slice(8, 10) + '.' + iso.slice(5, 7);
 
 // ─── Okresy ─────────────────────────────────────────────────────────────────
 
+// „Te same dni w każdym roku” (B2): tylko dzień i miesiąc, zapis „MM-DD”.
+const MD_MAX = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const daysInMonth = m => MD_MAX[m - 1] || 31;
+export const validMd = s => { const m = /^(\d\d)-(\d\d)$/.exec(String(s || '')); return !!m && Number(m[1]) >= 1 && Number(m[1]) <= 12 && Number(m[2]) >= 1 && Number(m[2]) <= daysInMonth(Number(m[1])); };
+const leap = y => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+/** Dzień „MM-DD” w roku Y (29 lutego → 28 lutego w latach nieprzestępnych). */
+export const mdDate = (Y, md) => Y + '-' + (md === '02-29' && !leap(Y) ? '02-28' : md);
+/** Domyślne okno: od początku sezonu (1. dzień miesiąca ss, domyślnie 1 września) do dzisiejszego dnia i miesiąca. */
+export const windowDefault = (today, ss) => ({ wf: pad(Number(ss) || 9) + '-01', wt: today.slice(5) });
+/** Okno z ustawień (wf / wt) albo domyślne; zgodność ze starymi linkami: pełne daty from / to → ich dzień i miesiąc. */
+export function windowOf(E) {
+  const d = windowDefault(E.today, E.ss);
+  return { wf: validMd(E.wf) ? E.wf : E.winFrom && validIso(E.winFrom) ? E.winFrom.slice(5) : d.wf, wt: validMd(E.wt) ? E.wt : E.winTo && validIso(E.winTo) ? E.winTo.slice(5) : d.wt };
+}
+/** „1.9–1.12” (bez roku) i liczba dni okna w roku nieprzestępnym. */
+export function windowText(w) {
+  const t = md => Number(md.slice(3)) + '.' + Number(md.slice(0, 2));   // jak rangeText: „1.9”, „15.10”
+  const a = mdDate(2025, w.wf), b = mdDate(w.wf <= w.wt ? 2025 : 2026, w.wt);
+  return { text: w.wf === w.wt ? t(w.wf) : t(w.wf) + '–' + t(w.wt), days: daysBetween(a, b), wraps: w.wf > w.wt };
+}
+
 /** Okresy do porównania. Okres obejmujący dzisiejszy dzień kończy się dziś, a przy „do dzisiejszego dnia” wcześniejsze lata też (ten sam dzień kalendarzowy). */
 export function lataPeriods(E) {
   const out = [];
@@ -30,7 +51,11 @@ export function lataPeriods(E) {
     let from, fullTo;
     if (E.per === 'year') { from = Y + '-01-01'; fullTo = Y + '-12-31'; }
     else if (E.per === 'season') { from = Y + '-' + pad(E.ss) + '-01'; fullTo = addDays((Y + 1) + '-' + pad(E.ss) + '-01', -1); }
-    else { const s = Y - Number(E.from.slice(0, 4)); from = addYears(E.from, s); fullTo = addYears(E.to, s); }
+    else {
+      // „te same dni”: okno dzień + miesiąc (wf–wt, „MM-DD”) powtórzone w każdym roku; okno przez Nowy Rok (np. 01.12–31.01) kończy się w następnym roku
+      const w = windowOf(E);
+      from = mdDate(Y, w.wf); fullTo = mdDate(w.wf <= w.wt ? Y : Y + 1, w.wt);
+    }
     if (from > E.today) continue;
     out.push({ Y, from, to: fullTo, fullTo, label: from.slice(0, 4) === fullTo.slice(0, 4) ? from.slice(0, 4) : from.slice(0, 4) + '/' + fullTo.slice(2, 4) });
   }

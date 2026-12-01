@@ -1,12 +1,12 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch } from '../core/ui.js?v=f34a0f6';
-import { sameValue } from '../core/dirty.js?v=f34a0f6';
-import { askConfirm } from '../core/confirm.js?v=f34a0f6';
-import { api, ctx } from '../core/client.js?v=f34a0f6';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=f34a0f6';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch } from '../core/ui.js?v=3b33efd';
+import { sameValue } from '../core/dirty.js?v=3b33efd';
+import { askConfirm } from '../core/confirm.js?v=3b33efd';
+import { api, ctx } from '../core/client.js?v=3b33efd';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=3b33efd';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=f34a0f6');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=3b33efd');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -129,8 +129,8 @@ function showVal(c, v) {
  */
 export function previewBox(key, rows, { onConfirm, onBack, note }) {
   const err = el('div', { class: 'notice error', role: 'alert', hidden: true });
-  const back = el('button', { type: 'button', class: 'secondary', id: 'ordBackEdit-' + key, title: 'Wraca do formularza — nic nie zostało zapisane', onclick: () => onBack() }, 'Wróć do edycji');
-  const ok = gw(el('button', { type: 'button', class: 'primary', id: 'ordConfirm-' + key, title: 'Zapisuje w Selly dokładnie zmiany z listy powyżej' }, 'Zatwierdź i zapisz w Selly'));
+  const back = el('button', { type: 'button', class: 'secondary', id: 'ordBackEdit-' + key, title: 'Wraca do formularza — nic nie zostało zapisane', 'data-kbd': 'Esc', onclick: () => onBack() }, 'Wróć do edycji');
+  const ok = gw(el('button', { type: 'button', class: 'primary', id: 'ordConfirm-' + key, title: 'Zapisuje w Selly dokładnie zmiany z listy powyżej', 'data-kbd': 'Ctrl S' }, 'Zatwierdź i zapisz w Selly'));
   ok.addEventListener('click', async () => {
     const label = ok.textContent;
     ok.disabled = back.disabled = true; ok.textContent = 'Zapisuję…'; err.hidden = true;
@@ -200,8 +200,8 @@ function section(C, cfg) {
     ctls = cfg.fields.map(f => buildControl(C, f, o));
     errBox = el('div', { class: 'notice error', role: 'alert', hidden: true });
     flag = el('span', { class: 'ord-dirty tip', hidden: true, title: 'W tej sekcji są niezapisane zmiany' }, '● niezapisane zmiany');
-    saveBtn = gw(el('button', { type: 'button', class: 'primary', id: 'ordSave-' + cfg.id, onclick: () => showPreview() }, 'Zapisz…'));
-    const cancel = el('button', { type: 'button', class: 'secondary', id: 'ordCancel-' + cfg.id, title: 'Odrzuć zmiany w tej sekcji', onclick: () => setEditing(false) }, 'Anuluj');
+    saveBtn = gw(el('button', { type: 'button', class: 'primary', id: 'ordSave-' + cfg.id, 'data-kbd': 'Enter / Ctrl S', onclick: () => showPreview() }, 'Zapisz…'));
+    const cancel = el('button', { type: 'button', class: 'secondary', id: 'ordCancel-' + cfg.id, title: 'Odrzuć zmiany w tej sekcji', 'data-kbd': C.editDefault ? null : 'Esc', onclick: () => setEditing(false) }, 'Anuluj');
     const pv = el('div', { hidden: true });
     let form = null, actions = null;
     function showPreview() {
@@ -496,7 +496,7 @@ function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=f34a0f6');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=3b33efd');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -578,11 +578,47 @@ function sellyOnlyCard(C) {
 
 // ─── Karta ──────────────────────────────────────────────────────────────────
 
-const addr = (o, p) => {
-  const g = k => o[p + '_' + k] || '';
-  const lines = [fullName(g('first_name'), g('last_name')), g('company'), g('nip') ? 'NIP: ' + g('nip') : '', g('address'), fullName(g('postcode'), g('city'))].filter(Boolean);
-  return lines.length ? el('div', null, lines.map(l => el('div', null, l))) : el('span', { class: 'muted' }, 'brak danych');
-};
+// Bloki adresu i kontaktu (dane osobowe z Selly — tylko el() / textContent, nic nie logujemy)
+const ADDR_KEYS = ['first_name', 'last_name', 'company', 'address', 'postcode', 'city', 'country'];
+const clean = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+/** Części adresu (prefiks ship / invoice): puste pola pomijane, bez pustych linii. */
+export function addrParts(o, p) {
+  const g = k => clean(o[p + '_' + k]);
+  return { name: fullName(g('first_name'), g('last_name')), company: g('company'), nip: g('nip'), street: g('address'), city: fullName(g('postcode'), g('city')), country: g('country') };
+}
+/** Czy dane do faktury pokrywają się z adresem wysyłki (flaga Selly albo te same pola adresu — wielkość liter i spacje bez znaczenia). */
+export function invoiceSameAsShip(o) {
+  if (Number(o.invoice_as_ship)) return true;
+  const n = (p, k) => clean(o[p + '_' + k]).toLowerCase();
+  if (!ADDR_KEYS.some(k => n('invoice', k))) return false;
+  return ADDR_KEYS.every(k => n('invoice', k) === n('ship', k));
+}
+/** Adres jako tekst do schowka: linie bez pustych. */
+export const addrText = a => [a.name, a.company, a.nip ? 'NIP ' + a.nip : '', a.street, a.city, a.country].filter(Boolean).join('\n');
+const copyBtn = (text, what, id) => el('button', { type: 'button', class: 'ghost small-btn ord-copy', id: id || null, title: 'Kopiuj ' + what + ' do schowka', 'aria-label': 'Kopiuj ' + what,
+  onclick: () => copyToClipboard(String(text), null, 'Skopiowano: ' + what) }, '⧉');
+/** Karta adresu: mała etykieta, imię i nazwisko / firma wyraźnie, ulica / kod i miasto / kraj w osobnych liniach, „Kopiuj adres”. */
+function addrCard(o, p, label, id) {
+  const a = addrParts(o, p), head = a.name || a.company, lines = [a.street, a.city, a.country].filter(Boolean);
+  if (!head && !lines.length && !a.nip) return el('p', { class: 'muted', id: id || null }, 'Brak danych adresowych.');
+  return el('div', { class: 'ord-addr', id: id || null },
+    el('div', { class: 'ord-addr-top' }, el('div', { class: 'ord-eyebrow' }, label), copyBtn(addrText(a), 'adres', id ? id + 'Copy' : null)),
+    head ? el('div', { class: 'ord-addr-name' }, head) : null,
+    a.name && a.company ? el('div', { class: 'ord-addr-co' }, a.company) : null,
+    a.nip ? el('div', { class: 'ord-addr-meta' }, 'NIP ', el('span', { class: 'ord-code' }, a.nip)) : null,
+    lines.map(l => el('div', { class: 'ord-addr-line' }, l)));
+}
+/** Wiersz kontaktu: etykieta, link (mailto: / tel:) i drugorzędny przycisk kopiowania. */
+const contactRow = (label, value, href, what, id) => el('div', { class: 'ord-crow' }, el('div', { class: 'ord-eyebrow' }, label),
+  el('div', { class: 'ord-cval' }, href ? el('a', { href, id: id || null, title: (href.startsWith('tel:') ? 'Zadzwoń: ' : 'Napisz e-mail: ') + value }, value) : el('span', { id: id || null }, value),
+    copyBtn(value, what, id ? id + 'Copy' : null)));
+/** Punkt odbioru (paczkomat InPost / punkt Poczty Polskiej) — wyróżniony blok z kodem i kopiowaniem. */
+function pickupBox(o, id) {
+  const pts = [['Paczkomat InPost', clean(o.inpost_parcel_locker)], ['Punkt odbioru Poczty Polskiej', clean(o.poczta_polska_pickup_point)]].filter(x => x[1]);
+  if (!pts.length) return null;
+  return el('div', { class: 'ord-pickup', id: id || null, title: 'Klient wybrał odbiór w punkcie — przesyłka trafia tam, nie pod adres wysyłki' },
+    pts.map(([k, v]) => el('div', { class: 'ord-crow' }, el('div', { class: 'ord-eyebrow' }, k), el('div', { class: 'ord-cval' }, el('span', { class: 'ord-pickup-code' }, v), copyBtn(v, 'kod punktu')))));
+}
 // Spec. API: invoice_type ∈ paragon | faktura
 const DOC_TYPES = [{ id: 'paragon', name: 'Paragon' }, { id: 'faktura', name: 'Faktura' }];
 const docName = v => { const d = DOC_TYPES.find(x => x.id === String(v)); return d ? d.name : String(v); };
@@ -616,16 +652,33 @@ export function buildOrderCard(deps) {
   const contact = mk(c => section(c, {
     id: 'contact', title: 'Klient i kontakt',
     fields: [{ k: 'email', label: 'E-mail', check: 'email', tip: 'Adres e-mail klienta (na niego Selly wysyła powiadomienia)' }, { k: 'phone', label: 'Telefon' }],
-    view: o => dl([['E-mail', o.email ? el('a', { href: 'mailto:' + o.email }, o.email) : ''], ['Telefon', o.phone ? el('a', { href: 'tel:' + String(o.phone).replace(/[^\d+]/g, '') }, o.phone) : '']]),
+    view: o => {
+      const mail = clean(o.email), tel = clean(o.phone), telHref = tel.replace(/[^\d+]/g, '');
+      if (!mail && !tel) return el('p', { class: 'muted' }, 'Brak danych kontaktowych.');
+      return el('div', { class: 'ord-blocks' }, mail ? contactRow('E-mail', mail, 'mailto:' + mail, 'e-mail', 'ordEmail') : null,
+        tel ? contactRow('Telefon', tel, telHref ? 'tel:' + telHref : '', 'telefon', 'ordPhone') : null);
+    },
   }));
-  const ship = mk(c => section(c, { id: 'ship', title: 'Adres wysyłki', fields: addrFields('ship', 'odbiorcy'), view: o => addr(o, 'ship') }));
+  const ship = mk(c => section(c, { id: 'ship', title: 'Adres wysyłki', fields: addrFields('ship', 'odbiorcy'),
+    view: o => el('div', { class: 'ord-blocks' }, addrCard(o, 'ship', 'Odbiorca', 'ordShipAddr'), pickupBox(o, 'ordShipPickup')) }));
   const inv = mk(c => section(c, {
     id: 'invoice', title: 'Dane do faktury',
     fields: [{ k: 'invoice_as_ship', label: 'takie same jak adres wysyłki', type: 'flag', wide: true, tip: 'Po zaznaczeniu Selly użyje adresu wysyłki także na dokumencie sprzedaży' },
       { k: 'invoice_type', label: 'Dokument sprzedaży', type: 'select', text: true, wide: true, tip: 'Czy klient chce paragon, czy fakturę (Selly przyjmuje tylko te dwie wartości). Sam dokument wystawia się w panelu Selly.',
         options: () => DOC_TYPES },
       ...addrFields('invoice', 'nabywcy')],
-    view: o => dl([['Dokument', o.invoice_type ? el('span', { id: 'ordInvType' }, docName(o.invoice_type)) : ''], ['Adres', Number(o.invoice_as_ship) ? el('span', { class: 'tag' }, 'takie same jak wysyłka') : ''], ['Dane', addr(o, 'invoice')]]),
+    view: o => {
+      const doc = o.invoice_type ? el('div', { class: 'ord-crow' }, el('div', { class: 'ord-eyebrow' }, 'Dokument sprzedaży'), el('div', null, el('span', { class: 'ord-doc', id: 'ordInvType' }, docName(o.invoice_type)))) : null;
+      if (!invoiceSameAsShip(o)) return el('div', { class: 'ord-blocks' }, doc, addrCard(o, 'invoice', 'Nabywca', 'ordInvAddr'));
+      // te same dane co wysyłka: jedno zdanie zamiast powtórzenia; NIP osobno (adres wysyłki go nie ma), pełne dane po rozwinięciu
+      const flagged = !!Number(o.invoice_as_ship), nip = clean(o.invoice_nip);
+      return el('div', { class: 'ord-blocks' }, doc,
+        el('div', { class: 'ord-same', id: 'ordInvSame' },
+          el('div', { class: 'ord-eyebrow' }, 'Nabywca'),
+          el('p', { class: 'ord-same-text tip', title: flagged ? 'W zamówieniu zaznaczono „dane do faktury takie same jak adres wysyłki”' : 'Pola danych do faktury są identyczne z adresem wysyłki' }, '✓ Takie same jak adres wysyłki'),
+          nip ? el('div', { class: 'ord-addr-meta' }, 'NIP ', el('span', { class: 'ord-code' }, nip)) : null,
+          el('details', { class: 'ord-same-more' }, el('summary', { title: 'Pokaż pełne dane nabywcy' }, 'Pokaż dane'), addrCard(o, flagged ? 'ship' : 'invoice', 'Nabywca', 'ordInvAddr'))));
+    },
   }));
 
   const delivery = mk(c => {
@@ -645,11 +698,19 @@ export function buildOrderCard(deps) {
         { k: 'poczta_polska_pickup_point', label: 'Punkt odbioru Poczty Polskiej', tip: 'Kod punktu odbioru Poczty Polskiej (gdy klient wybrał odbiór w punkcie)' },
         { k: 'delivery_time', label: 'Termin dostawy', tip: 'Termin dostawy w formie tekstu, np. „2–3 dni robocze” (pole „Termin dostawy” w Selly)' },
         { k: 'required_completion_date', label: 'Wymagana data realizacji', type: 'date', tip: 'Termin, do którego zamówienie ma być zrealizowane. Puste pole = brak terminu.' }],
-      view: o => dl([['Dostawa', o.delivery_name], ['Koszt dostawy (zł)', o.delivery_price != null && o.delivery_price !== '' ? money(o.delivery_price) : ''], ['Płatność', o.payment_name],
-        ['Koszt płatności (zł)', Number(o.payment_price) ? money(o.payment_price) : '', 'Dopłata za wybrany sposób płatności'],
-        ['Zapłacono (zł)', o.paid_price != null && o.paid_price !== '' ? money(o.paid_price) : '', 'Kwota, którą Selly uznaje za zapłaconą'], ['Rabat (zł)', Number(o.discount_price) ? money(o.discount_price) : ''], ['Opis rabatu', o.discount_description],
-        ['Nr przesyłki', o.tracking_code], ['Paczkomat', o.inpost_parcel_locker], ['Punkt odbioru PP', o.poczta_polska_pickup_point, 'Punkt odbioru Poczty Polskiej'], ['Termin dostawy', o.delivery_time],
-        ['Wymagana data realizacji', dayOf(o.required_completion_date)]]),
+      view: o => {
+        const has = v => v != null && v !== '', trk = clean(o.tracking_code);
+        const group = (label, pairs) => { const d = dl(pairs); return d.children.length ? el('div', { class: 'ord-dgroup' }, el('div', { class: 'ord-eyebrow' }, label), d) : null; };
+        const groups = [
+          group('Dostawa', [['Sposób', o.delivery_name], ['Koszt (zł)', has(o.delivery_price) ? money(o.delivery_price) : '', 'Koszt dostawy'],
+            ['Nr przesyłki', trk ? el('span', { class: 'ord-cval' }, el('span', { class: 'ord-code', id: 'ordTracking' }, trk), copyBtn(trk, 'numer przesyłki')) : '', 'Numer listu przewozowego / śledzenia'],
+            ['Termin', o.delivery_time, 'Termin dostawy (tekst z Selly)'], ['Realizacja do', dayOf(o.required_completion_date), 'Wymagana data realizacji zamówienia']]),
+          group('Płatność', [['Sposób', o.payment_name], ['Dopłata (zł)', Number(o.payment_price) ? money(o.payment_price) : '', 'Dopłata za wybrany sposób płatności'],
+            ['Zapłacono (zł)', has(o.paid_price) ? money(o.paid_price) : '', 'Kwota, którą Selly uznaje za zapłaconą'], ['Rabat (zł)', Number(o.discount_price) ? money(o.discount_price) : ''], ['Opis rabatu', o.discount_description]]),
+        ].filter(Boolean);
+        // paczkomat / punkt odbioru — wyróżniony w „Adres wysyłki” (tam trafia przesyłka)
+        return groups.length ? el('div', { class: 'ord-dgroups' }, groups) : el('p', { class: 'muted' }, 'Brak danych dostawy i płatności.');
+      },
       // Szybkie „Oznacz jako opłacone” — też przez podgląd zmian (jedno pole: Zapłacono)
       extraView: o => {
         // administrator: budowa formularza przesyłki przewoźnika bez API (Przesyłki → „Sprawdź budowę formularza (Selly)”) — dostępna z każdego zamówienia
@@ -794,7 +855,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=f34a0f6').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=3b33efd').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

@@ -68,10 +68,12 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'orders:cardForm',
     'clients:list', 'clients:get', 'clients:meta', 'clients:addresses', 'clients:affiliate', 'clients:extra', 'clients:groups', 'clients:prices', 'clients:emailsExist',
     'products:list', 'products:get', 'products:facets', 'products:dicts', 'products:extra', 'products:warehouses',
+    // „Ustalanie cen” (kalkulator, modules/priceHelper.js): konfiguracja zespołu, dane produktu do kalkulacji, lista ze statusem
+    'price:meta', 'price:get', 'price:list',
     'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:manualForm', 'shipping:inspect',
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates',
-    'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare',
+    'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare', 'reports:variants', 'reports:stockAt',
     'dashboard:get', 'ceneo:overview',
     'bulk:list', 'bulk:get', 'bulk:meta', 'bulk:preview', 'bulk:select',
     'mag:init', 'mag:orders', 'mag:settled',
@@ -96,6 +98,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:create', 'products:update', 'products:duplicate', 'products:setCategories', 'products:setFeatures', 'products:setMeta', 'products:setStock',
     'products:variantUpdate', 'products:photoAdd', 'products:photoUpdate', 'products:photoDelete',
     'products:variantAdd', 'products:variantDelete', 'products:stockAdd', 'products:stockRemove', 'products:delete', 'products:warehouseSave',
+    // „Ustalanie cen”: konfiguracja wspólna, wejścia kalkulacji produktu (D1) i zapis cen do Selly (z przeliczeniem po stronie serwera)
+    'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet',
     'shipping:create', 'shipping:setMap', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
     // Furgonetka (tryb dwuetapowy): wycena POST getPrices na sesji Selly — nic nie zamawia, ale to krok przed płatnym utworzeniem (prawo zmian Przesyłek)
     'shipping:manualQuote',
@@ -189,6 +193,10 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // ustawienia magazynów Selly (trasa „magazyny” w Selly) — zapis tylko z prawem do sekcji Magazyny
     [/^products:warehouseSave$/, ['magazyny']],
     [/^products:\w+$/, ['produkty']],
+    // kalkulator cen: koszty zakupu i ceny — tylko sekcja Produkty; zapisy wymagają prawa zmian tej sekcji (cena poniżej progu: dodatkowo administrator — w module)
+    [/^price:configSave$/, ADMIN],   // wspólna konfiguracja cen (minimalny zysk, wyprzedaż) — tylko administrator: inaczej obejście progu „poniżej minimalnego zysku” (przegląd bezpieczeństwa 2026-12-01)
+    [/^price:verifySet$/, ADMIN],   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
+    [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)
     [/^shipping:\w+$/, ['przesylki']],
     [/^dropshipping:\w+$/, ['dropshipping']],

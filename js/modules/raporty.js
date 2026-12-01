@@ -4,29 +4,32 @@
 // Rodzaj raportu wybiera się zakładkami (linki) nad paskiem; panel „Ustawienia” pyta o okres i porównanie, a resztę chowa w „Więcej opcji” (docs/ui-system.md → „Wzorzec ustawień raportu”).
 // Na górze pasek „co oglądasz”: jedno krótkie zdanie (okres · porównanie · statusy) + „Szczegóły ▾” z pełnymi elementami; każdy fragment otwiera swoje ustawienie.
 // Zmiana ustawienia nie czyści ekranu: stare wyniki zostają przyciemnione do nadejścia nowych, a wykres „Okresu” jest aktualizowany w tym samym elemencie.
-import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=f34a0f6';
-import { api, ctx } from '../core/client.js?v=f34a0f6';
-import { go } from '../core/router.js?v=f34a0f6';
-import { wojLabel } from '../core/osa.js?v=f34a0f6';
-import { shortcuts } from '../core/shortcuts.js?v=f34a0f6';
-import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG } from './raportyKit.js?v=f34a0f6';
-import { zyskRender } from './raportyZysk.js?v=f34a0f6';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=f34a0f6';
-import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=f34a0f6';
-import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=f34a0f6';
-import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=f34a0f6';
+import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=3b33efd';
+import { api, ctx } from '../core/client.js?v=3b33efd';
+import { go } from '../core/router.js?v=3b33efd';
+import { wojLabel } from '../core/osa.js?v=3b33efd';
+import { shortcuts } from '../core/shortcuts.js?v=3b33efd';
+import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=3b33efd';
+import { validMd, daysInMonth, windowOf, windowText } from './raportyDaty.js?v=3b33efd';
+import { variantsBox } from './raportyWarianty.js?v=3b33efd';
+import { seasonStartOf } from './raportyWariantyLogika.js?v=3b33efd';
+import { zyskRender } from './raportyZysk.js?v=3b33efd';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=3b33efd';
+import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=3b33efd';
+import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=3b33efd';
+import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=3b33efd';
 
 /** Domyślne wartości ustawień — w adresie zapisujemy tylko to, co się od nich różni. */
-const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '' };
-const OK = { v: ['okres', 'lata', 'zysk', 'rodziny', 'zestaw'], fm: ['qty', 'value', 'orders', 'avg'], sum: ['0', '1'], cmp: ['prev', 'year', 'off'], gr: ['auto', 'day', 'week', 'month'], met: ['value', 'orders', 'avg'], per: ['year', 'season', 'window'], ytd: ['1', '0'], lm: ['value', 'orders', 'avg', 'units', 'ship'], cm: ['monthly', 'cumulative'], dim: ['payments', 'deliveries', 'statuses', 'categories', 'producers'], dm: ['qty', 'value', 'orders'] };
+const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '', wf: '', wt: '', szt: '', zp: '' };
+const OK = { szt: ['1'], v: ['okres', 'lata', 'zysk', 'rodziny', 'zestaw'], fm: ['qty', 'value', 'orders', 'avg'], sum: ['0', '1'], cmp: ['prev', 'year', 'off'], gr: ['auto', 'day', 'week', 'month'], met: ['value', 'orders', 'avg'], per: ['year', 'season', 'window'], ytd: ['1', '0'], lm: ['value', 'orders', 'avg', 'units', 'ship'], cm: ['monthly', 'cumulative'], dim: ['payments', 'deliveries', 'statuses', 'categories', 'producers'], dm: ['qty', 'value', 'orders'] };
 /** Ustawienia, których zmiana wymaga ponownego policzenia raportu (reszta to tylko widok: zakładka, sortowanie, szukanie). */
-const isYears = v => v === 'lata' || v === 'rodziny';
-const dataKeys = Q => { const y = ['v', 'yf', 'yt', 'per', 'ss', 'ytd', 'gr', 'st'].concat(Q.per === 'window' ? ['od', 'do'] : []); return Q.v === 'lata' ? y : Q.v === 'rodziny' ? y.concat('fam') : Q.v === 'zestaw' ? ['v', 'od', 'do', 'gr', 'st', 'set'] : ['v', 'od', 'do', 'cmp', 'gr', 'st']; };
+const isYears = v => v === 'lata' || v === 'rodziny' || v === 'zestaw';
+const dataKeys = Q => { const y = ['v', 'yf', 'yt', 'per', 'ss', 'ytd', 'gr', 'st', 'szt'].concat(Q.per === 'window' ? ['wf', 'wt', 'od', 'do'] : []); return Q.v === 'lata' ? y : Q.v === 'rodziny' ? y.concat('fam') : Q.v === 'zestaw' ? y.concat('set') : Q.v === 'zysk' ? ['v', 'od', 'do', 'cmp', 'gr', 'st'] : ['v', 'od', 'do', 'cmp', 'gr', 'st', 'szt']; };
 /** Grupy ustawień pokazywane w pasku i w podświetleniu „co się zmieniło”. */
-const GROUP_OF = { v: 'view', od: 'range', do: 'range', yf: 'range', yt: 'range', per: 'range', ss: 'range', ytd: 'cmp', fam: 'view', set: 'view', cmp: 'cmp', st: 'status', gr: 'group' };
-const GROUP_NAME = { view: 'widok', range: 'okres', cmp: 'porównanie', status: 'statusy', group: 'oś czasu' };
+const GROUP_OF = { v: 'view', od: 'range', do: 'range', yf: 'range', yt: 'range', per: 'range', ss: 'range', ytd: 'cmp', fam: 'view', set: 'view', cmp: 'cmp', st: 'status', gr: 'group', wf: 'range', wt: 'range', szt: 'pcs' };
+const GROUP_NAME = { view: 'widok', range: 'okres', cmp: 'porównanie', status: 'statusy', group: 'oś czasu', pcs: 'sztuki' };
 
-const S = { root: null, built: false, alive: false, Q: { ...DEF }, E: null, dataKey: '', data: null, seq: 0, timer: 0, shown: null, changed: new Set(), statuses: null, ui: {} };
+const S = { root: null, built: false, alive: false, Q: { ...DEF }, E: null, dataKey: '', data: null, seq: 0, timer: 0, shown: null, changed: new Set(), statuses: null, ui: {}, progress: '', varOpen: new Set(), stock: null };
 
 const GROUPS = [['auto', 'Auto', 'Automatycznie: dni dla krótkich okresów (do 2 miesięcy), tygodnie dla średnich, miesiące dla długich'], ['day', 'Dni', 'Jedna pozycja na dzień'], ['week', 'Tygodnie', 'Tygodnie ISO od poniedziałku (z numerami tygodni w widoku „Lata” i porównaniach)'], ['month', 'Miesiące', 'Miesiące kalendarzowe']];
 const GROUP_WORD = { day: 'dni', week: 'tygodnie', month: 'miesiące' };
@@ -40,7 +43,7 @@ function readQ(query) {
   for (const k of Object.keys(DEF)) {
     const v = (query && query.get(k)) || '';
     if (!v) continue;
-    const ok = OK[k] ? OK[k].includes(v) : (k === 'od' || k === 'do') ? validIso(v) : (k === 'yf' || k === 'yt') ? /^\d{4}$/.test(v) : k === 'ss' ? /^(1[0-2]|[1-9])$/.test(v) : k === 'so' ? /^\w+:(asc|desc)$/.test(v) : true;
+    const ok = OK[k] ? OK[k].includes(v) : (k === 'od' || k === 'do') ? validIso(v) : (k === 'yf' || k === 'yt') ? /^\d{4}$/.test(v) : k === 'ss' ? /^(1[0-2]|[1-9])$/.test(v) : (k === 'wf' || k === 'wt') ? validMd(v) : k === 'zp' ? /^\d{1,2}$/.test(v) : k === 'so' ? /^\w+:(asc|desc)$/.test(v) : true;
     if (ok) Q[k] = v;
   }
   return Q;
@@ -57,10 +60,10 @@ const isDefault = Q => Object.keys(DEF).every(k => Q[k] === DEF[k]);
 /** Ustawienia po uwzględnieniu domyślnych (zakres = ostatnie 30 dni, lata = 3 ostatnie). */
 function effective(Q) {
   const today = isoDate(new Date());
-  let to = validIso(Q.do) ? Q.do : today, from = validIso(Q.od) ? Q.od : addDays(to, Q.v === 'zestaw' ? -89 : -29);
+  let to = validIso(Q.do) ? Q.do : today, from = validIso(Q.od) ? Q.od : addDays(to, -29);
   if (from > to) [from, to] = [to, from];
   const days = daysBetween(from, to), ids = Q.st ? Q.st.split(',').filter(Boolean) : [];
-  const now = new Date(), E = { v: Q.v, from, to, days, today, ids, defaultRange: !Q.od && !Q.do, cmp: Q.cmp, group: Q.gr, nowTime: [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, '0')).join(':') };
+  const now = new Date(), E = { v: Q.v, from, to, days, today, ids, defaultRange: !Q.od && !Q.do, cmp: Q.cmp, group: Q.gr, pcs: Q.szt === '1' && Q.v !== 'zysk', nowTime: [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, '0')).join(':') };
   if (!isYears(Q.v)) {
     const [pf, pt] = Q.cmp === 'year' ? [addYears(from, -1), addYears(to, -1)] : [addDays(from, -days), addDays(from, -1)];
     Object.assign(E, { prevFrom: pf, prevTo: pt });
@@ -69,7 +72,8 @@ function effective(Q) {
     E.yt = Number(Q.yt) || cy; E.yf = Number(Q.yf) || E.yt - 2;
     if (E.yf > E.yt) [E.yf, E.yt] = [E.yt, E.yf];
     if (E.yt - E.yf > 11) E.yf = E.yt - 11;
-    Object.assign(E, { per: Q.per, ss: Number(Q.ss), ytd: Q.ytd === '1' });
+    Object.assign(E, { per: Q.per, ss: Number(Q.ss), ytd: Q.ytd === '1', wf: Q.wf, wt: Q.wt, winFrom: Q.od, winTo: Q.do });
+    E.win = windowOf(E); E.winText = windowText(E.win).text;   // „te same dni”: tylko dzień i miesiąc (B2)
     E.periods = lataPeriods(E);
   }
   return E;
@@ -101,13 +105,11 @@ const rangeShort = E => { const pn = presetName(E.from, E.to); return pn ? pn + 
  */
 function summaryParts() {
   const E = S.E, d = S.data && S.data.kind === E.v ? S.data : null, sp = statusPhrase();
-  if (isYears(E.v) && (E.v === 'lata' || (d && d.mode === 'years'))) { const parts = lataSummary(E, d && d.group ? d : null, sp, GROUP_WORD); return E.v === 'rodziny' ? [{ k: 'view', text: 'Rodzina: ' + d.family.name, short: 'Rodzina: ' + d.family.name, tip: 'Rodzina produktów oglądana rok do roku. Kliknij, aby zmienić widok.' }, ...parts] : parts; }
+  if (E.v === 'lata' || (E.v === 'rodziny' && d && d.mode === 'years')) { const parts = [...lataSummary(E, d && d.group ? d : null, sp, GROUP_WORD), ...pcsPart(E, d)]; return E.v === 'rodziny' ? [{ k: 'view', text: 'Rodzina: ' + d.family.name, short: 'Rodzina: ' + d.family.name, tip: 'Rodzina produktów oglądana rok do roku. Kliknij, aby zmienić widok.' }, ...parts] : parts; }
   if (E.v === 'rodziny') return [{ k: 'view', text: 'Rodziny produktów', short: 'Rodziny produktów — wybierz rodzinę z listy', tip: 'Wybierz rodzinę, aby zobaczyć ją rok do roku.' }, { k: 'status', text: 'statusy: ' + sp.text, short: sp.short, tip: sp.tip }];
-  if (E.v === 'zestaw') { const g = d && d.group ? d.group : E.group === 'auto' ? autoGroup(E.days) : E.group, n = parseSet(S.Q.set).length; return [
+  if (E.v === 'zestaw') { const n = parseSet(S.Q.set).length; return [
     { k: 'view', text: 'Zestaw: ' + n + ' elem.', short: n ? 'Zestaw: ' + n + ' elem.' : 'Zestaw — dodaj produkty', tip: 'Liczba produktów / rodzin / kategorii w porównaniu. Zestaw jest zapisany w adresie.' },
-    { k: 'range', sw: 'cur', text: 'Sprzedaż ' + rangeText(E.from, E.to) + ' (' + daysText(E.days) + ')', short: rangeShort(E), tip: 'Zakres dat porównania. Kliknij, aby zmienić daty.' },
-    { k: 'status', text: 'statusy: ' + sp.text, short: sp.short, tip: sp.tip + ' Kliknij, aby zmienić.' },
-    { k: 'group', text: 'oś czasu: ' + GROUP_WORD[g] + (E.group === 'auto' ? ' (auto)' : ''), short: groupShort(E.group), tip: 'Na jakie przedziały dzielimy czas na wykresie' }]; }
+    ...lataSummary(E, d && d.group ? d : null, sp, GROUP_WORD), ...pcsPart(E, d)]; }
   const g = d ? d.range.group : E.group === 'auto' ? autoGroup(E.days) : E.group;
   const cmpTip = E.cmp === 'off' ? 'Porównanie jest wyłączone — pokazujemy tylko wybrany okres. Włączysz je w ustawieniach („Porównać z?”).' : 'Okres porównawczy — z nim zestawiane są wszystkie liczby i wykres (' + (E.cmp === 'year' ? 'te same dni rok wcześniej' : 'tyle samo dni bezpośrednio przed wybranym okresem') + '). Na wykresie to linia przerywana.';
   return [
@@ -115,7 +117,14 @@ function summaryParts() {
     { k: 'cmp', sw: E.cmp === 'off' ? null : 'cmp', text: E.cmp === 'off' ? 'bez porównania' : 'porównanie z ' + rangeText(E.prevFrom, E.prevTo) + (E.cmp === 'year' ? ' (rok temu)' : ' (poprzedni okres)'), short: E.cmp === 'off' ? 'bez porównania' : E.cmp === 'year' ? 'porównanie z tym samym okresem rok temu' : 'porównanie z poprzednim okresem', tip: cmpTip },
     { k: 'status', text: 'statusy: ' + sp.text, short: sp.short, tip: sp.tip + ' Kliknij, aby zmienić.' },
     { k: 'group', text: 'oś czasu: ' + GROUP_WORD[g] + (E.group === 'auto' ? ' (auto)' : ''), short: groupShort(E.group), tip: 'Na jakie przedziały dzielimy czas na wykresie i w tabeli „Sprzedaż w czasie”' + (E.group === 'auto' ? ' — wybrane automatycznie na podstawie długości zakresu.' : '.') },
+    ...pcsPart(E, d),
   ];
+}
+/** Fragment paska o przeliczaniu na sztuki — tylko gdy włączone (domyślne ustawienie nie zaśmieca zdania). */
+function pcsPart(E, d) {
+  if (!E.pcs) return [];
+  const n = d ? (d.packs != null ? d.packs : Array.isArray(d.periods) ? Math.max(0, ...d.periods.map(p => p.packs || 0)) : null) : null;
+  return [{ k: 'pcs', text: 'sztuki: przeliczone z opakowań' + (n != null && !d.family && !d.items ? ' (' + n + ' prod. z mnożnikiem)' : ''), short: 'sztuki przeliczone z opakowań', tip: 'Liczby sztuk są przeliczone: sprzedane opakowania × liczba sztuk w opakowaniu.' + PCS_TIP + ' Wartości w zł się nie zmieniają. Kliknij, aby wyłączyć.' }];
 }
 const sentence = () => summaryParts().map(p => p.text).join(' · ');
 const SUM_KEY = 'osa-rp-sum-open';
@@ -140,7 +149,7 @@ function renderSummary() {
       p.sw ? el('i', { class: 'rp-sw ' + p.sw, 'aria-hidden': 'true' }) : null, p.text)));
   box.replaceChildren(el('div', { class: 'rp-sumline', id: 'rpSumLine' }, el('span', { class: 'rp-sum-title muted' }, 'Co oglądasz'), el('span', { class: 'rp-sumtext' }, ...line),
     S.changed.size ? el('span', { class: 'rp-changed', role: 'status' }, 'Zmieniono: ' + [...S.changed].map(k => GROUP_NAME[k]).join(', ')) : null,
-    !S.data ? el('span', { class: 'rp-busy muted', id: 'rpBusy', role: 'status' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Przeliczam…') : null, more), details);
+    !S.data ? el('span', { class: 'rp-busy muted', id: 'rpBusy', role: 'status' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }), S.progress || 'Przeliczam…') : null, more), details);
   S.root.querySelectorAll('[data-sec]').forEach(f => f.classList.toggle('chg', S.changed.has(f.dataset.sec)));
   groupNote();
 }
@@ -188,7 +197,7 @@ function tiles(d) {
     t('orders', 'Zamówienia', 'Liczba zamówień złożonych w okresie bieżącym. ' + ss, int(c.orders), p && p.orders, int, c.orders),
     t('avg', 'Średni koszyk', 'Wartość sprzedaży podzielona przez liczbę zamówień.', zl(c.avg), p && p.avg, zl, c.avg),
     t('customers', 'Klienci', 'Liczba różnych klientów (adresów e-mail), którzy złożyli zamówienia w okresie bieżącym. Dla okresu porównawczego tej liczby nie liczymy (oszczędza odczyty bazy).', int(c.customers), null, int, c.customers),
-    t('units', 'Sprzedane sztuki', 'Suma ilości produktów we wszystkich liczonych zamówieniach okresu bieżącego. Dla okresu porównawczego tej liczby nie liczymy.', qty(c.units), null, qty, c.units));
+    t('units', d.pcs ? 'Sztuki (przeliczone)' : 'Sprzedane sztuki', 'Suma ilości produktów we wszystkich liczonych zamówieniach okresu bieżącego. Dla okresu porównawczego tej liczby nie liczymy.' + (d.pcs ? PCS_TIP : ''), qty(c.units), null, qty, c.units));
 }
 
 function bucketLabel(key, group) {
@@ -248,7 +257,7 @@ function chartCard(d) {
   for (const [k, label, tip] of METRICS) segs.append(el('button', { type: 'button', class: 'rp-seg', 'data-metric': k, 'aria-pressed': String(S.Q.met === k), title: tip, onclick: () => setQ({ met: k }, true) }, label));
   const legend = legendNode(d, null);
   chart(d, S.Q.met, u.chartWrap);
-  u.chartCard.replaceChildren(el('div', { class: 'rp-head' }, el('h2', null, 'Sprzedaż w czasie'), segs), legend, u.chartBody);
+  u.chartCard.replaceChildren(el('div', { class: 'rp-head' }, el('h2', null, 'Sprzedaż w czasie'), segs, el('span', { class: 'rp-grow' }), zoomButton(u.chartWrap, 'Sprzedaż w czasie — ' + rangeText(d.range.from, d.range.to), legend)), legend, u.chartBody);
   const cl = S.Q.met === 'value' ? costLegend(d.series.map(x => x.cost), () => chartCard(d), 'rpCostLegend') : null;
   if (cl) legend.append(cl);
   return u.chartCard;
@@ -261,8 +270,15 @@ function tabs(d) {
   const ordersCol = { key: 'orders', label: 'Zamówienia', num: true, tip: cur + 'Liczba zamówień', fmt: int, type: 'number' };
   const avgCol = { key: 'avg', label: 'Średni koszyk', num: true, tip: cur + 'Wartość podzielona przez liczbę zamówień', fmt: zl, type: 'number' };
   const nameCol = (label, tip) => ({ key: 'name', label, tip: tip || label, text: true, type: 'text', locked: true });
-  const prodCols = [{ key: 'qty', label: 'Sztuki', num: true, tip: cur + 'Suma ilości sprzedanych sztuk', fmt: qty, type: 'number' }, { key: 'orders', label: 'Zamówienia', num: true, tip: cur + 'W ilu zamówieniach wystąpił produkt', fmt: int, type: 'number' },
+  const prodCols = [{ key: 'qty', label: pcsLabel(d.pcs), num: true, tip: cur + 'Suma ilości sprzedanych sztuk.' + (d.pcs ? PCS_TIP : ''), fmt: qty, type: 'number' }, { key: 'orders', label: 'Zamówienia', num: true, tip: cur + 'W ilu zamówieniach wystąpił produkt', fmt: int, type: 'number' },
     { ...valueCol, tip: cur + 'Suma wartości pozycji produktu (bez dostawy)' }];
+  // S8: liczba sztuk / zamówień produktu prowadzi do listy zamówień z tym produktem, w okresie i statusach raportu
+  const toOrders = x => (x.id ? ordersHref(x.id, x.name, r.from, r.to, d.statuses) : null), ordTip = 'Pokaż zamówienia z tym produktem w okresie ' + rangeText(r.from, r.to) + ' (filtry raportu: okres i liczone statusy)';
+  // S2: stan fizyczny na początek sezonu obejmującego początek okresu (kolumna domyślnie ukryta — „Kolumny”); dane dociągane dopiero po jej włączeniu
+  const season = seasonStartOf(r.from, S.Q.ss), st = stockFor(d, season);
+  const stockCol = { key: 'stock', label: 'Stan na początek sezonu (' + rangeText(season, season) + ')', menuLabel: 'Stan na początek sezonu', num: true, type: 'number', adv: true, lazy: () => ensureStock(d, season),
+    tip: 'Ile sztuk było w magazynach ' + rangeText(season, season) + ' na początku dnia — stan fizyczny wg ewidencji magazynowej panelu (Magazyny → Historia), wszystkie magazyny razem. Sezon zaczyna się 1. dnia miesiąca ustawionego w „Więcej opcji” → „Sezon”.' + (d.pcs ? PCS_TIP : ''),
+    cell: x => stockCell(st, x) };
   return {
     series: { label: 'Sprzedaż w czasie', tip: 'Wartość, liczba zamówień i średni koszyk w kolejnych ' + (g === 'month' ? 'miesiącach' : g === 'week' ? 'tygodniach' : 'dniach') + ' — z odpowiednikiem z okresu porównawczego',
       cols: [{ key: 'label', label: g === 'month' ? 'Miesiąc' : g === 'week' ? 'Tydzień (pon.–niedz.)' : 'Dzień', tip: 'Przedział okresu bieżącego', text: true, type: 'text', locked: true }, ordersCol, valueCol, { ...avgCol, adv: true },
@@ -273,7 +289,9 @@ function tabs(d) {
           { key: 'delta', label: 'Zmiana (%)', num: true, tip: 'Zmiana wartości względem porównania. „—”, gdy w porównaniu było 0 (nie da się policzyć %)', fmt: pctFmt, type: 'number' }] : [])],
       rows: d.series.map(s => ({ ...s, label: bucketLabel(s.key, g), prevLabel: bucketLabel(s.prevKey, g), diff: Math.round((s.value - s.prevValue) * 100) / 100, delta: pctText(s.value, s.prevValue) })), first: { sort: 'key', dir: 'asc' } },
     products: { label: 'Produkty', tip: 'Najlepiej sprzedające się produkty w okresie bieżącym' + (d.productsTotal > d.products.length ? ' (pokazano ' + d.products.length + ' z ' + d.productsTotal + ')' : ''),
-      cols: [{ ...nameCol('Produkt'), link: x => (x.id ? '#/produkty/' + encodeURIComponent(x.id) : null) }, { key: 'code', label: 'Kod', tip: 'Kod producenta', text: true, type: 'text', adv: true }, ...prodCols], rows: d.products },
+      cols: [{ ...nameCol('Produkt', 'Nazwa produktu (link do karty produktu). Strzałka ▸ przy nazwie rozwija sprzedaż w rozbiciu na warianty i opcje.'), link: x => (x.id ? '#/produkty/' + encodeURIComponent(x.id) : null), cell: x => productCell(d, x) },
+        { key: 'code', label: 'Kod', tip: 'Kod producenta', text: true, type: 'text', adv: true }, { ...prodCols[0], link: toOrders, linkTip: ordTip }, stockCol, { ...prodCols[1], link: toOrders, linkTip: ordTip }, prodCols[2]],
+      rows: d.products.map(x => ({ ...x, stock: st && st.stock && x.id ? st.stock[x.id] : null })), expand: x => (S.varOpen.has(String(x.id)) ? variantsRow(d, x) : null) },
     categories: { label: 'Kategorie', tip: 'Sprzedaż wg kategorii produktu (kategoria główna z karty produktu)', cols: [nameCol('Kategoria'), { key: 'products', label: 'Produkty', num: true, tip: 'Ile różnych produktów z tej kategorii sprzedano', fmt: int, type: 'number', adv: true }, ...prodCols.slice(0, 1), valueCol], rows: d.categories },
     producers: { label: 'Producenci', tip: 'Sprzedaż wg producenta produktu', cols: [nameCol('Producent'), { key: 'products', label: 'Produkty', num: true, tip: 'Ile różnych produktów tego producenta sprzedano', fmt: int, type: 'number', adv: true }, ...prodCols.slice(0, 1), valueCol], rows: d.producers },
     statuses: { label: 'Statusy', tip: 'Wszystkie zamówienia okresu wg statusu — także te, których nie liczą kafelki (kolumna „Liczone”)',
@@ -293,8 +311,9 @@ function tableCard(d) {
   const sort = known ? qs : first.sort, dir = known ? qd : first.dir;
   const optional = def.cols.filter(c => !c.locked);
   const mkey = tab + ':' + def.cols.map(c => c.key).join();
-  const cm = optional.length ? (colMenus[mkey] = colMenus[mkey] || columnMenu({ id: 'rpCols', storeKey: 'osa-rp-cols-' + tab, cols: def.cols.map(c => ({ key: c.key, label: c.label, tip: c.tip, locked: !!c.locked, def: !c.adv })), onChange: () => setQ({}, true) })) : null;
+  const cm = optional.length ? (colMenus[mkey] = colMenus[mkey] || columnMenu({ id: 'rpCols', storeKey: 'osa-rp-cols-' + tab, cols: def.cols.map(c => ({ key: c.key, label: c.menuLabel || c.label, tip: c.tip, locked: !!c.locked, def: !c.adv })), onChange: () => setQ({}, true) })) : null;
   const cols = def.cols.filter(c => !cm || c.locked || cm.isOn(c.key));
+  for (const c of cols) if (c.lazy) c.lazy();
   const rows = def.rows.slice().sort((a, b) => {
     const x = a[sort], y = b[sort], ex = x == null || x === '', ey = y == null || y === '';
     if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;   // puste zawsze na końcu
@@ -304,7 +323,8 @@ function tableCard(d) {
   const max = Math.max(...def.rows.map(r => Number(r.value) || 0), 1);
   const head = el('tr', null, cols.map(c => sortTh({ label: c.label, sort: c.key, num: c.num, tip: c.tip, tipHeader: c.tip !== c.label, firstDir: c.num ? 'desc' : 'asc' }, { sort, dir }, (k, dd) => setQ({ so: k + ':' + dd }, true))));
   const tr = r => el('tr', { 'data-key': r.key || r.id || r.name }, cols.map(c => {
-    const v = r[c.key], txt = c.fmt ? c.fmt(v, r) : v == null ? '' : String(v), href = c.link && c.link(r), inner = href ? el('a', { href }, txt) : txt;
+    if (c.cell) return el('td', { class: c.num ? 'n' : null, 'data-col': c.key }, c.cell(r));
+    const v = r[c.key], txt = c.fmt ? c.fmt(v, r) : v == null ? '' : String(v), href = c.link && c.link(r), inner = href ? el('a', { href, title: c.linkTip || null }, txt) : txt;
     if (c.bar) return el('td', { class: 'n rp-vcell' }, el('span', { class: 'rp-vbar', style: 'width:' + Math.round((Number(v) || 0) / max * 100) + '%', 'aria-hidden': 'true' }), el('span', { class: 'rp-vnum' }, inner));
     const cls = (c.num ? 'n' : '') + (c.key === 'delta' || c.key === 'diff' ? (v > 0 ? ' rp-up' : v < 0 ? ' rp-down' : '') : '');
     return el('td', { class: cls || null }, inner);
@@ -314,14 +334,51 @@ function tableCard(d) {
       el('div', { class: 'rp-tabs', role: 'group', 'aria-label': 'Podział sprzedaży' }, Object.entries(T).map(([k, t]) => el('button', { type: 'button', class: 'chip', 'data-tab': k, 'aria-pressed': String(tab === k), title: t.tip, onclick: () => setQ({ tab: k, so: '' }, true) }, t.label))),
       el('span', { class: 'rp-grow' }), cm ? cm.node : null,
       downloadMenuButton('rpDl', () => exportTable(d, def, cols, rows, tab), null, !rows.length, { cls: 'secondary', label: 'Pobierz tabelę', title: 'Pobierz widoczną tabelę jako Excel albo CSV' })),
-    rows.length ? el('div', { class: 'table-wrap rp-wrap' }, el('table', { id: 'rpTable', 'data-tab': tab }, el('thead', null, head), el('tbody', null, rows.map(tr))))
+    rows.length ? el('div', { class: 'table-wrap rp-wrap' }, el('table', { id: 'rpTable', 'data-tab': tab }, el('thead', null, head), el('tbody', null, rows.flatMap(r => { const sub = def.expand && def.expand(r); return sub ? [tr(r), el('tr', { class: 'rp-subrow', 'data-sub': r.id }, el('td', { colspan: cols.length }, sub))] : [tr(r)]; }))))
       : el('div', { class: 'empty' }, 'Brak danych w okresie ' + rangeText(d.range.from, d.range.to) + ' dla tej tabeli (statusy: ' + statusPhrase().text + ').'));
+}
+
+/** Komórka nazwy produktu: strzałka rozwijająca warianty (tylko gdy produkt sprzedawał się z wariantem / opcją), link do karty, znaczek mnożnika. */
+function productCell(d, x) {
+  const id = String(x.id || ''), open = S.varOpen.has(id);
+  const btn = x.id && x.hasVariants ? el('button', { type: 'button', class: 'ghost small rp-expand', 'data-expand': id, 'aria-expanded': String(open), title: open ? 'Zwiń warianty i opcje' : 'Pokaż sprzedaż w rozbiciu na warianty i opcje (np. rozmiar, kolor, lokalizacja)', 'aria-label': (open ? 'Zwiń' : 'Pokaż') + ' warianty produktu ' + x.name,
+    onclick: () => {
+      // tylko ten wiersz: bez przeliczania raportu i bez przerysowania tabeli
+      const row = btn.closest('tr'), now = !S.varOpen.has(id);
+      if (now) S.varOpen.add(id); else S.varOpen.delete(id);
+      btn.setAttribute('aria-expanded', String(now)); btn.title = now ? 'Zwiń warianty i opcje' : 'Pokaż sprzedaż w rozbiciu na warianty i opcje (np. rozmiar, kolor, lokalizacja)';
+      const next = row.nextElementSibling;
+      if (next && next.classList.contains('rp-subrow')) next.remove();
+      if (now) row.after(el('tr', { class: 'rp-subrow', 'data-sub': id }, el('td', { colspan: row.children.length }, variantsRow(d, x))));
+    } }) : null;   // strzałkę rysuje CSS (::before wg aria-expanded) — tekst komórki to sama nazwa produktu
+  return [btn, x.id ? el('a', { href: '#/produkty/' + encodeURIComponent(x.id) }, x.name) : x.name, multBadge(x)];
+}
+const variantsRow = (d, x) => variantsBox({ api, pid: String(x.id), name: x.name, from: d.range.from, to: d.range.to, statusIds: S.E.ids, pcs: d.pcs, product: x });
+
+/** Stan na początek sezonu: pobierany raz na (data, lista produktów, przeliczanie) — dopiero gdy kolumna jest widoczna. */
+const stockKey = (d, date) => date + '|' + (d.pcs ? 1 : 0) + '|' + d.products.map(x => x.id).filter(Boolean).join();
+const stockFor = (d, date) => (S.stock && S.stock.key === stockKey(d, date) ? S.stock : null);
+function ensureStock(d, date) {
+  const key = stockKey(d, date), ids = d.products.map(x => String(x.id || '')).filter(Boolean);
+  if ((S.stock && S.stock.key === key) || !ids.length) return;
+  const mine = S.stock = { key, loading: true };
+  api('reports:stockAt', { date, productIds: ids, ...(d.pcs ? { pcs: true } : {}) }).then(r => Object.assign(mine, r, { loading: false }), err => Object.assign(mine, { loading: false, error: err.message }))
+    .then(() => { if (S.stock === mine && S.alive && S.data === d) renderBody(); });
+}
+function stockCell(st, x) {
+  const na = (txt, tip) => el('span', { class: 'muted tip', title: tip }, txt);
+  if (!st || st.loading) return na('…', 'Wczytywanie stanu z ewidencji magazynowej…');
+  if (st.error) return na('błąd', 'Nie udało się wczytać stanu: ' + st.error);
+  if (!st.available) return na('brak danych', st.reason === 'before-start' ? 'Ewidencja magazynowa panelu zaczyna się ' + rangeText(st.startDate, st.startDate) + ' — później niż początek sezonu (' + rangeText(st.date, st.date) + '), więc stanu z tego dnia nie ma. Nie zgadujemy go ze stanów Selly.'
+    : st.reason === 'future' ? 'Początek sezonu jest w przyszłości.' : 'Ewidencja magazynowa panelu (Magazyny → Ewidencja) nie jest prowadzona — nie ma historii stanów.');
+  const v = x.id ? st.stock[x.id] : null;
+  return v == null ? na('—', 'Tego produktu nie było w ewidencji magazynowej przed ' + rangeText(st.date, st.date) + '.') : qty(v);
 }
 
 function exportTable(d, def, cols, rows, tab) {
   return { sheet: def.label, file: 'raport-sprzedazy-' + tab + '-' + d.range.from + '_' + d.range.to,
     columns: cols.map(c => ({ header: c.label, type: c.type === 'number' ? 'number' : 'text', width: c.text ? 28 : 14 })),
-    rows: rows.map(r => cols.map(c => (c.type === 'number' ? (r[c.key] == null ? '' : Number(r[c.key]) || 0) : c.fmt ? c.fmt(r[c.key], r) : r[c.key] == null ? '' : r[c.key]))),
+    rows: rows.map(r => cols.map(c => (c.type === 'number' ? (r[c.key] == null ? '' : Number(r[c.key]) || 0) : c.fmt && !c.cell ? c.fmt(r[c.key], r) : r[c.key] == null ? '' : r[c.key]))),
     note: 'Okres bieżący ' + dmy(d.range.from) + ' – ' + dmy(d.range.to) + (d.range.compare ? ' · porównanie ' + dmy(d.range.prevFrom) + ' – ' + dmy(d.range.prevTo) : ' · bez porównania') + ' · statusy: ' + statusPhrase().text + ' · dane z synchronizacji: ' + syncedLabel(d.syncedMs) };
 }
 
@@ -391,7 +448,7 @@ const VIEWS = [['okres', 'Okres', 'Jeden okres zestawiony z poprzednim okresem a
   ['zysk', 'Zysk i marża', 'Wartość netto, koszty zakupu, zysk i marża okresu (z bieżących cen zakupu produktów), z porównaniem w punktach procentowych'],
   ['rodziny', 'Rodziny produktów', 'Ten sam produkt w kolejnych latach (np. „Śpiewnik OTK 2021 … 2026” — osobne produkty w Selly): sprzedaż rodziny rok do roku'],
   ['zestaw', 'Zestaw produktów', 'Dowolne produkty, rodziny, kategorie lub producenci obok siebie w wybranym zakresie dat']];
-const PERIODS = [['year', 'Cały rok', 'Lata kalendarzowe: 1.01–31.12 każdego roku'], ['season', 'Sezon', 'Dwanaście miesięcy od wybranego miesiąca (np. sezon od września)'], ['window', 'Te same dni', 'Dni z pól „Pierwszy dzień – Ostatni dzień” powtórzone w każdym roku']];
+const PERIODS = [['year', 'Cały rok', 'Lata kalendarzowe: 1.01–31.12 każdego roku'], ['season', 'Sezon', 'Dwanaście miesięcy od wybranego miesiąca (np. sezon od września)'], ['window', 'Te same dni', 'Ten sam dzień i miesiąc początku i końca w każdym roku (np. 1 września – 1 grudnia). Domyślnie od początku sezonu do dzisiejszego dnia.']];
 
 /**
  * Ustawienia raportu (wzorzec: docs/ui-system.md → „Wzorzec ustawień raportu”):
@@ -421,8 +478,20 @@ function buildSettings() {
     el('div', { class: 'rp-pair' }, mk('range', 'Od roku', 'Pierwszy rok porównania', u.yf), mk('range', 'Do roku', 'Ostatni rok — jest „bieżący”, a poprzedni to „porównanie”', u.yt)),
     mkGroup('range', 'Okres w każdym roku', 'Co zestawiać w każdym roku: cały rok kalendarzowy, sezon (12 miesięcy od wybranego miesiąca) albo te same dni (pola niżej)', u.per));
   u.customBox = el('div', { class: 'rp-stack rp-field', id: 'rpCustom', 'data-sec': 'range' }, u.range.node, u.presets);
+  // „Te same dni”: tylko dzień i miesiąc — okno powtarza się w każdym roku (B2)
+  const md = (id, label, tip) => {
+    const dSel = el('select', { id: id + 'D', 'aria-label': label + ' — dzień', onchange: () => apply() }), mSel = el('select', { id: id + 'M', 'aria-label': label + ' — miesiąc', onchange: () => { fill(); apply(); } }, MONTHS_GEN.map((m, i) => el('option', { value: String(i + 1).padStart(2, '0') }, m)));
+    const fill = () => { const keep = Number(dSel.value) || 1, max = daysInMonth(Number(mSel.value)); dSel.replaceChildren(...Array.from({ length: max }, (_, i) => el('option', { value: String(i + 1).padStart(2, '0') }, String(i + 1)))); dSel.value = String(Math.min(keep, max)).padStart(2, '0'); };
+    const apply = () => { clearTimeout(S.timer); setQ({ wf: u.wf.get(), wt: u.wt.get(), od: '', do: '' }); };
+    const node = el('div', { class: 'field-inline rp-field rp-md', 'data-sec': 'range' }, el('span', { class: 'rp-flabel tip', title: tip }, label), el('div', { class: 'rp-mdpair' }, dSel, mSel));
+    return { node, get: () => mSel.value + '-' + dSel.value, set: v => { mSel.value = v.slice(0, 2); fill(); dSel.value = v.slice(3); } };
+  };
+  u.wf = md('rpWf', 'Pierwszy dzień', 'Pierwszy dzień okna — ten sam dzień i miesiąc w każdym roku');
+  u.wt = md('rpWt', 'Ostatni dzień', 'Ostatni dzień okna (włącznie) — ten sam dzień i miesiąc w każdym roku. Gdy wypada wcześniej niż pierwszy, okno przechodzi przez Nowy Rok.');
+  u.winNote = hint('', 'rpWinNote');
+  u.winBox = el('div', { class: 'rp-stack', id: 'rpWindow' }, el('div', { class: 'rp-pair' }, u.wf.node, u.wt.node), u.winNote);
   u.seasonLink = el('button', { type: 'button', class: 'link rp-hint', id: 'rpSeasonLink', title: 'Przejdź do ustawienia pierwszego miesiąca sezonu („Więcej opcji” → „Sezon”)', onclick: () => focusSetting('season') });
-  u.rangeSec = filterSection('Jaki okres?', el('div', { class: 'rp-stack' }, u.lataBlock, u.quickBlock, u.customBox, u.seasonLink));
+  u.rangeSec = filterSection('Jaki okres?', el('div', { class: 'rp-stack' }, u.lataBlock, u.winBox, u.quickBlock, u.customBox, u.seasonLink));
 
   // 2. „Porównać z?”
   u.cmp = segmented({ id: 'rpCmp', label: 'Porównać z?', cls: 'vert', key: 'cmp', options: CMP_OPTS, value: S.Q.cmp, onChange: v => setQ({ cmp: v }) });
@@ -443,10 +512,12 @@ function buildSettings() {
   u.ss = sel('rpSs', MONTHS_LONG.map((m, i) => [String(i + 1), m]), v => { const [a, b] = seasonRange(Number(v)); setQ(!isYears(S.Q.v) && quickKey() === 'season' ? { ss: v, od: a, do: b } : { ss: v }); }, 'Sezon od miesiąca');
   u.seasonGrp = grp('Sezon', 'Sezon = 12 miesięcy od wybranego miesiąca (np. od września do sierpnia)',
     el('div', { class: 'rp-opt' }, mk('season', 'Sezon od miesiąca', 'Pierwszy miesiąc sezonu — każdy sezon to 12 miesięcy od niego', u.ss), hint('Od tego miesiąca liczymy „Ten sezon” i sezony rok do roku.')));
+  u.pcsSw = toggleSwitch({ id: 'rpPcs', label: 'Przeliczaj na sztuki', tip: 'Włączone: liczby sztuk = sprzedane opakowania × liczba sztuk w opakowaniu, odczytana z nazwy produktu („(50 szt.)” → 50; brak zapisu → 1) albo ustawiona ręcznie w rodzinie produktów. Przeliczone liczby są wszędzie podpisane „Sztuki (przeliczone)”. Wartości w zł się nie zmieniają. Domyślnie wyłączone.', checked: S.Q.szt === '1', onChange: on => setQ({ szt: on ? '1' : '' }) });
+  u.pcsRow = el('div', { class: 'rp-opt', 'data-sec': 'pcs' }, u.pcsSw, hint('Opakowanie „(50 szt.)” liczy się jako 50 sztuk, a nie 1.'));
   u.moreCount = el('span', { class: 'sum', id: 'rpMoreCount' });
   u.more = filterSection('Więcej opcji', el('div', { class: 'rp-stack rp-more' },
     grp('Co liczyć', 'Które zamówienia wchodzą do sum. Domyślnie wszystkie statusy poza anulowanymi.',
-      el('div', { class: 'rp-opt', 'data-sec': 'status', id: 'rpStatusSec' }, u.cancelSw, hint('Domyślnie liczymy wszystkie statusy poza anulowanymi.'), u.statusFold), u.ytdRow),
+      el('div', { class: 'rp-opt', 'data-sec': 'status', id: 'rpStatusSec' }, u.cancelSw, hint('Domyślnie liczymy wszystkie statusy poza anulowanymi.'), u.statusFold), u.ytdRow, u.pcsRow),
     grp('Jak pokazać', 'Podział osi czasu na wykresie i w tabeli. Miarę (wartość / zamówienia / średni koszyk) przełączasz przy samym wykresie.',
       el('div', { class: 'rp-opt' }, mkGroup('group', 'Oś czasu', 'Na jakie przedziały dzielić czas na wykresie i w tabeli „Sprzedaż w czasie”. „Auto” dobiera je do długości okresu: dni do 2 miesięcy, tygodnie do ok. roku, dalej miesiące. Skrót O.', u.group), u.groupNote)),
     u.seasonGrp), { fold: true, id: 'rpMore', open: (() => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch (e) { return false; } })(), tip: 'Rzadziej zmieniane: które zamówienia liczyć, podział osi czasu, początek sezonu' });
@@ -499,18 +570,19 @@ function syncControls() {
   u.quick.set(qk);
   u.rangeSec.querySelector('h3').textContent = lata ? 'Które lata?' : 'Jaki okres?';
   u.lataBlock.hidden = !lata; u.quickBlock.hidden = lata;
-  u.customBox.hidden = lata ? Q.per !== 'window' : qk !== 'custom';
+  u.customBox.hidden = lata || qk !== 'custom';
+  u.winBox.hidden = !(lata && Q.per === 'window');
+  if (lata) { u.wf.set(E.win.wf); u.wt.set(E.win.wt); const w = windowText(E.win); u.winNote.textContent = w.text + ' w każdym roku (' + daysText(w.days) + (w.wraps ? ', przez Nowy Rok' : '') + ')'; }
   u.rangeNote.hidden = qk === 'custom'; u.rangeNote.textContent = rangeText(E.from, E.to) + ' (' + daysText(E.days) + ')';
   u.seasonLink.hidden = !seasonOn; u.seasonLink.textContent = 'Sezon od: ' + MONTHS_LONG[ss - 1] + ' — zmień';
-  const lbl = (ctl, t) => { const l = ctl.closest('label'); if (l && l.firstChild) l.firstChild.textContent = t; };
-  lbl(u.range.from, lata ? 'Pierwszy dzień (w każdym roku)' : 'Od dnia'); lbl(u.range.to, lata ? 'Ostatni dzień (w każdym roku)' : 'Do dnia');
   // porównanie: tylko widoki jednego okresu (rok do roku porównuje lata, zestaw — produkty)
-  u.cmpSec.hidden = lata || Q.v === 'zestaw';
+  u.cmpSec.hidden = lata;
   u.cmpNote.textContent = Q.cmp === 'off' ? 'Raport pokaże tylko wybrany okres.' : rangeText(E.prevFrom, E.prevTo) + ' (' + daysText(E.days) + ')';
   u.cmpNote.title = Q.cmp === 'off' ? '' : 'Dokładne daty okresu porównawczego — na wykresie linia przerywana';
   // więcej opcji: tylko to, co dotyczy widoku; licznik zmienionych, żeby zwinięte nie ukrywało ustawień innych niż domyślne
   u.ytdRow.hidden = !lata; u.seasonGrp.hidden = !seasonOn;
-  const n = (Q.st ? 1 : 0) + (Q.gr !== DEF.gr ? 1 : 0) + (seasonOn && Q.ss !== DEF.ss ? 1 : 0) + (lata && Q.ytd !== DEF.ytd ? 1 : 0);
+  u.pcsRow.hidden = Q.v === 'zysk'; u.pcsSw.input.checked = E.pcs;
+  const n = (Q.st ? 1 : 0) + (Q.gr !== DEF.gr ? 1 : 0) + (seasonOn && Q.ss !== DEF.ss ? 1 : 0) + (lata && Q.ytd !== DEF.ytd ? 1 : 0) + (E.pcs ? 1 : 0);
   u.moreCount.textContent = n ? '· zmienione: ' + n : ''; u.moreCount.title = n ? 'Tyle ustawień w „Więcej opcji” różni się od domyślnych' : '';
   u.reset.disabled = isDefault(Q);
   if (S.statuses) statusPanel(S.statuses);
@@ -550,9 +622,14 @@ function load() {
   S.data = null;
   renderSummary();
   if (S.bodyKind !== E.v) { S.ui.body.replaceChildren(loadingBox('Liczenie raportu: ' + sentence() + '…')); S.bodyKind = ''; }   // inny widok — stare wyniki nic nie mówią
-  const req = E.v === 'rodziny' ? rodzinyFetch(api, E, S.Q, lataRequest) : E.v === 'zestaw' ? zestawFetch(api, E, S.Q) : E.v === 'lata' ? api('reports:years', lataRequest(E)) : api(E.v === 'zysk' ? 'reports:profit' : 'reports:sales', { from: E.from, to: E.to, group: E.group, compare: E.cmp !== 'off', compareTo: E.cmp === 'year' ? 'year' : 'prev', statusIds: E.ids });
+  // B1: widoki rok do roku pobierają okresy partiami (rok po roku) — pasek pokazuje postęp zamiast blokady przy wielu latach
+  S.progress = '';
+  const progress = (done, all) => { if (my !== S.seq || !S.alive) return; S.progress = 'Przeliczam… lata ' + done + ' z ' + all; renderSummary(); };
+  const req = E.v === 'rodziny' ? rodzinyFetch(api, E, S.Q, lataRequest, progress) : E.v === 'zestaw' ? zestawFetch(api, E, S.Q, lataRequest, progress) : E.v === 'lata' ? periodsBatched(api, 'reports:years', lataRequest(E), progress)
+    : api(E.v === 'zysk' ? 'reports:profit' : 'reports:sales', { from: E.from, to: E.to, group: E.group, compare: E.cmp !== 'off', compareTo: E.cmp === 'year' ? 'year' : 'prev', statusIds: E.ids, ...(E.pcs ? { pcs: true } : {}) });
   req.then(d => {
     if (my !== S.seq || !S.alive) return;
+    S.progress = ''; S.varOpen = new Set(); S.stock = null;
     d.kind = E.v; S.data = d;
     S.statuses = d.statuses || S.statuses;
     if (d.statuses) statusPanel(d.statuses);
@@ -560,9 +637,11 @@ function load() {
   }).catch(err => {
     if (my !== S.seq || !S.alive) return;
     const adm = (ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/';
-    S.bodyKind = ''; unstale();
+    S.bodyKind = ''; S.progress = ''; unstale();
+    const tooLong = !isYears(E.v) && E.days > 1100, cy = Number(E.today.slice(0, 4));   // B1: jeden okres > ok. 3 lat — zamiast ślepej uliczki link do tych samych lat rok po roku
     S.ui.body.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', id: 'rpError' },
       isUnavailable(err) ? 'Raporty sprzedaży potrzebują backendu Cloudflare — ten serwer ich nie obsługuje.' : 'Nie udało się policzyć raportu (' + sentence() + '): ' + err.message,
+      tooLong ? el('p', null, el('a', { class: 'btn-secondary', id: 'rpToYears', href: '#/raporty' + qsOf({ ...DEF, v: 'lata', yf: String(Math.max(Number(E.from.slice(0, 4)), cy - 11)), yt: E.to.slice(0, 4), st: S.Q.st, szt: S.Q.szt }), title: 'Te same lata w widoku „Lata (rok do roku)” — każdy rok liczony osobno, bez limitu długości' }, 'Pokaż lata ' + E.from.slice(0, 4) + '–' + E.to.slice(0, 4) + ' rok do roku')) : null,
       el('p', null, sellyLink('Otwórz raporty w panelu Selly ↗', adm + '?a=statistics.orders', 'Raporty sprzedaży w panelu Selly (nowa karta)')),
       el('div', null, el('button', { type: 'button', class: 'secondary', onclick: load }, 'Spróbuj ponownie')))));
   });
@@ -573,7 +652,8 @@ function renderBody() {
   const d = S.data;
   if (!d) return;
   S.bodyKind = d.kind; unstale();
-  S.ui.body.replaceChildren(...(d.kind === 'rodziny' ? rodzinyRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, reload: load }) : d.kind === 'zestaw' ? zestawRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence }) : d.kind === 'lata' ? lataRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence }) : d.kind === 'zysk' ? zyskRender({ Q: S.Q, d, setQ, statusPhrase, legend: legendNode(d, 'rpLegend') }) : renderOkres(d)));
+  const pcs = !!d.pcs;
+  S.ui.body.replaceChildren(...(d.kind === 'rodziny' ? rodzinyRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, reload: load, pcs }) : d.kind === 'zestaw' ? zestawRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, pcs }) : d.kind === 'lata' ? lataRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, pcs }) : d.kind === 'zysk' ? zyskRender({ Q: S.Q, d, setQ, statusPhrase, legend: legendNode(d, 'rpLegend') }) : renderOkres(d)));
 }
 
 function build(el0) {
@@ -602,7 +682,7 @@ export default {
     S.Q = readQ(params && params.query);
     const click = id => () => { const n = document.getElementById(id); if (!n || n.disabled) return false; n.click(); return true; };
     shortcuts.scope('raporty', [
-      { keys: ['d'], label: 'D', desc: 'Przejdź do wyboru okresu (własne daty: pole „od dnia”)', run: () => { if (isYears(S.Q.v) && S.Q.per !== 'window') focusSetting('range'); else { if (!S.ui.layout.isOpen()) toggleSettings(true); openCustom(); } return true; } },
+      { keys: ['d'], label: 'D', desc: 'Przejdź do wyboru okresu (własne daty: pole „od dnia”)', run: () => { if (isYears(S.Q.v)) focusSetting('range'); else { if (!S.ui.layout.isOpen()) toggleSettings(true); openCustom(); } return true; } },
       { keys: ['c'], label: 'C', desc: 'Przejdź do ustawienia porównania', run: () => { focusSetting('cmp'); return true; } },
       { keys: ['f'], label: 'F', desc: 'Przejdź do wyboru liczonych statusów („Więcej opcji”)', run: () => { focusSetting('status'); return true; } },
       { keys: ['o'], label: 'O', desc: 'Przejdź do ustawienia osi czasu (dni / tygodnie / miesiące; „Więcej opcji”)', run: () => { focusSetting('group'); return true; } },

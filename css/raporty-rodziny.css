@@ -10,3 +10,10 @@
 .rp-fbar { stroke: none; }
 #famTable td.small, #famYears td.small { max-width: 40ch; overflow-wrap: anywhere; }
 @media (max-width: 640px) { #famMem .table-wrap, #famList .table-wrap { overflow-x: auto; } }
+.rp-multlist { display: grid; gap: var(--s2); margin: var(--s2) 0; }
+.rp-multrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.rp-multname { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.rp-multrow input { width: 9ch; }
+.rp-mult-src, .rp-gone { font-size: var(--fs-xs); color: var(--muted); }
+.rp-mult-warn { font-size: var(--fs-xs); color: var(--danger, var(--text)); }
+#famPackNote button { margin-left: var(--s2); }

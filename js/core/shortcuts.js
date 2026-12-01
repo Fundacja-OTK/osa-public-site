@@ -21,8 +21,9 @@ export function isTyping(t) {
 const normKey = k => (k === ' ' ? 'space' : String(k || '').toLowerCase());
 
 /**
- * Wpis: { keys: ['f'] | ['g z'] | ['arrowdown', 'j'] | ['ctrl+k'], label: 'F', desc, run(e) — false = nie obsłużono }.
- * opts: { blocked(): bool — np. otwarte okno dialogowe, now(): ms }.
+ * Wpis: { keys: ['f'] | ['g z'] | ['arrowdown', 'j'] | ['ctrl+k'], label: 'F', desc, run(e) — false = nie obsłużono,
+ *         tip?: selektor CSS | węzeł | () => węzły — kontrolki tego skrótu: ich podpowiedź (title) dostaje „(F)”, patrz installKeyTips }.
+ * opts: { blocked(): bool — np. otwarte okno dialogowe, now(): ms, onChange() — po zmianie skrótów (odświeżenie podpowiedzi) }.
  */
 export function createRegistry(opts) {
   const o = opts || {};
@@ -37,8 +38,10 @@ export function createRegistry(opts) {
 
   return {
     /** Zastępuje komplet skrótów danego zakresu (idempotentne — moduł może wołać przy każdym mount). */
-    scope(id, entries) { scopes.set(id, entries.map(e => ({ ...e, keys: e.keys.map(k => k.toLowerCase()) }))); },
-    setScreen(id) { screen = id || ''; pending = null; },
+    scope(id, entries) { scopes.set(id, entries.map(e => ({ ...e, keys: e.keys.map(k => k.toLowerCase()) }))); if (o.onChange) o.onChange(); },
+    setScreen(id) { screen = id || ''; pending = null; if (o.onChange) o.onChange(); },
+    /** Aktywne wpisy z kontrolkami: [{ tip, label }] (ekran + globalne) — dla podpowiedzi przy przyciskach. */
+    tips: () => active().filter(e => e.tip).map(e => ({ tip: e.tip, label: e.label })),
     screen: () => screen,
     list(id) { return (scopes.get(id) || []).filter(on).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })); },
     /** Zwraca true, gdy zdarzenie obsłużono. */
@@ -70,12 +73,60 @@ export function createRegistry(opts) {
   };
 }
 
-/** Dopisuje klawisz do podpowiedzi (title) elementu: „Filtry…” → „Filtry… (skrót: F)”. */
+// ─── Skrót w podpowiedzi (title) kontrolki ──────────────────────────────────
+// Jedna forma w całym panelu: „Wróć do listy (Esc / Backspace)” — ta sama etykieta co w pomocy „?” i w oknie Ctrl+K.
+// Kontrolka jest powiązana ze skrótem atrybutem data-kbd (ustawia go rejestr z pola `tip` wpisu albo moduł wprost, także w el()).
+// Obserwator dokumentu dopisuje etykietę, gdy kontrolka się pojawi i gdy moduł zmieni jej title; na telefonie (pointer: coarse) nic nie robi.
+const KBD = 'data-kbd', KBD_ON = 'data-kbd-on';
+/** Tekst podpowiedzi z dopiskiem skrótu (bez dublowania: tekst już zawiera „(F)” albo starsze „(skrót: …)”). prev = poprzednio dopisana etykieta. */
+export function keyTipText(title, label, prev) {
+  let t = String(title || '');
+  if (prev && prev !== label && t.endsWith(' (' + prev + ')')) t = t.slice(0, -(prev.length + 3));
+  else if (prev && prev !== label && t === 'Skrót: ' + prev) t = '';
+  if (!label) return t;
+  if (t.includes('(' + label + ')') || t.includes('(skrót:') || t === 'Skrót: ' + label) return t;
+  return t ? t + ' (' + label + ')' : 'Skrót: ' + label;
+}
+const tipsOff = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+function paintKeyTip(node) {
+  const label = node.getAttribute(KBD) || '', prev = node.getAttribute(KBD_ON) || '';
+  const t = node.getAttribute('title') || '', next = keyTipText(t, label, prev);
+  if (next !== t) node.setAttribute('title', next);
+  if (prev !== label) node.setAttribute(KBD_ON, label);
+}
+/** Wiąże kontrolkę ze skrótem: „Filtry…” → „Filtry… (F)” (i tak zostaje po zmianie title — patrz installKeyTips). */
 export function addKeyTip(node, label) {
-  if (!node || !label) return node;
-  const t = node.getAttribute('title') || '';
-  if (!t.includes('(skrót:')) node.setAttribute('title', (t ? t + ' ' : '') + '(skrót: ' + label + ')');
+  if (!node || !label || !node.setAttribute) return node;
+  node.setAttribute(KBD, label);
+  if (!tipsOff()) paintKeyTip(node);
   return node;
+}
+const tipNodes = (doc, tip) => {
+  try {
+    if (typeof tip === 'function') return [].concat(tip() || []).filter(Boolean);
+    if (typeof tip === 'string') return [...doc.querySelectorAll(tip)];
+    return tip && tip.nodeType === 1 ? [tip] : [];
+  } catch (e) { return []; }
+};
+/** Uzgadnia podpowiedzi z rejestrem: kontrolki aktywnych skrótów dostają data-kbd, każda z data-kbd — dopisek w title. */
+export function syncKeyTips(reg, doc) {
+  const d = doc || document;
+  if (tipsOff()) return;
+  for (const x of (reg || shortcuts).tips()) for (const n of tipNodes(d, x.tip)) if (n.getAttribute(KBD) !== x.label) n.setAttribute(KBD, x.label);
+  for (const n of d.querySelectorAll('[' + KBD + ']')) paintKeyTip(n);
+}
+let tipTimer = 0, tipDoc = null;
+const scheduleTips = () => { if (!tipDoc || tipTimer) return; tipTimer = setTimeout(() => { tipTimer = 0; syncKeyTips(shortcuts, tipDoc); }, 0); };
+/** Raz z powłoką: obserwuje dokument (nowe kontrolki, zmiany title) i odświeża dopiski skrótów. */
+export function installKeyTips(doc) {
+  const d = doc || document;
+  if (tipDoc || tipsOff() || typeof MutationObserver !== 'function') return;
+  tipDoc = d;
+  new MutationObserver(muts => {
+    // własny zapis title (już z dopiskiem) nic nie zmienia, więc nie zapętla
+    if (muts.some(m => m.type === 'childList' ? m.addedNodes.length : m.target.hasAttribute && m.target.hasAttribute(KBD))) scheduleTips();
+  }).observe(d.body || d.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+  scheduleTips();
 }
 
 // ─── Poprzedni / następny rekord ([ i ]) ─────────────────────────────────────
@@ -118,8 +169,14 @@ export function saveCurrent(doc) {
   return true;
 }
 
-export const shortcuts = createRegistry({ blocked: () => typeof document !== 'undefined' && !!document.querySelector('.pal-overlay') });
-export function installShortcuts(doc) { (doc || document).addEventListener('keydown', e => shortcuts.handle(e)); }
+export const shortcuts = createRegistry({ blocked: () => typeof document !== 'undefined' && !!document.querySelector('.pal-overlay'), onChange: () => scheduleTips() });
+export function installShortcuts(doc) {
+  const d = doc || document;
+  d.addEventListener('keydown', e => shortcuts.handle(e));
+  // klik poza tabelą listy zdejmuje wyróżnienie wiersza (zaznaczenie pól wyboru zostaje, bez przewijania)
+  d.addEventListener('pointerdown', e => clearRowsOutside(e.target), true);
+  installKeyTips(d);
+}
 
 // ─── Skróty list („lista → karta”) ───────────────────────────────────────────
 // Skróty ekranu „lista → karta” (Zamówienia, Produkty, Klienci): F filtry, E eksport, C kolumny, / szukaj, ↑↓ / J K wiersz,
@@ -130,10 +187,11 @@ const shown = n => !!n && !n.disabled && n.offsetParent !== null;
 const HL = 'kb-hl';
 
 const hlMem = new Map();   // tabela → id ostatnio podświetlonego / otwartego wiersza (wraca po powrocie z karty)
+const hlOff = new Set();   // tabele, w których wyróżnienie zdjęto (Esc / klik poza) — przerysowanie go nie przywraca, strzałka zaczyna od zapamiętanego
 const rowsOf = tableId => { const t = document.getElementById(tableId); return t && t.offsetParent !== null ? [...t.querySelectorAll('tbody tr[data-id]')] : []; };
 const mark = (tableId, row, scroll) => {
   for (const r of document.querySelectorAll('#' + tableId + ' tbody tr.' + HL)) if (r !== row) r.classList.remove(HL);
-  row.classList.add(HL); hlMem.set(tableId, row.dataset.id);
+  row.classList.add(HL); hlMem.set(tableId, row.dataset.id); hlOff.delete(tableId);
   if (scroll) row.scrollIntoView({ block: 'nearest' });
 };
 /** Podświetlenie wiersza klawiaturą: delta ±1 od bieżącego (bez bieżącego: zapamiętany, inaczej pierwszy / ostatni). Ukryta tabela = false. */
@@ -147,15 +205,32 @@ export function moveRow(tableId, delta) {
   return true;
 }
 /** Zapamiętaj wiersz (np. kliknięty myszą przed otwarciem karty) — po powrocie z karty będzie podświetlony. */
-export function noteRow(tableId, id) { if (id != null) hlMem.set(tableId, String(id)); }
+export function noteRow(tableId, id) { if (id != null) { hlMem.set(tableId, String(id)); hlOff.delete(tableId); } }
+/** Zdejmuje wyróżnienie wiersza (klasa) bez przewijania i bez ruszania pól wyboru; pamięć zostaje — kolejna strzałka zaczyna od tego wiersza. */
+export function clearRow(tableId) {
+  const t = document.getElementById(tableId); if (!t) return false;
+  const rows = [...t.querySelectorAll('tbody tr.' + HL)];
+  for (const r of rows) r.classList.remove(HL);
+  hlOff.add(tableId);
+  return rows.length > 0;
+}
+/** Klik poza tabelą z wyróżnionym wierszem zdejmuje wyróżnienie (klik w samej tabeli — nie). */
+export function clearRowsOutside(target) {
+  if (typeof document === 'undefined') return;
+  for (const r of document.querySelectorAll('tr.' + HL)) {
+    const t = r.closest('table');
+    if (t && t.id && !(target && target.nodeType === 1 && t.contains(target))) clearRow(t.id);
+  }
+}
 /** Po przerysowaniu tabeli: przywróć podświetlenie zapamiętanego wiersza (bez przewijania — miejsce przywraca router). */
 export function restoreRow(tableId) {
-  const id = hlMem.get(tableId); if (id == null) return false;
+  const id = hlMem.get(tableId); if (id == null || hlOff.has(tableId)) return false;
   const row = rowsOf(tableId).find(r => r.dataset.id === id); if (!row) return false;
   mark(tableId, row, false);
   return true;
 }
 const hlRow = tableId => { const r = document.querySelector('#' + tableId + ' tbody tr.' + HL); return r && r.offsetParent !== null ? r : null; };
+const popupOpen = () => [...document.querySelectorAll('.menu-pop:not([hidden]), .ms-pop:not([hidden]), [aria-modal="true"]')].some(n => n.getClientRects().length > 0 && !n.closest('details:not([open])'));
 const checkOf = r => r && r.querySelector('td input[type=checkbox]:not(:disabled)');
 const wired = new WeakSet();
 
@@ -175,19 +250,19 @@ function applyListKeys(ids) {
   const target = x => (x.sel ? [...document.querySelectorAll(x.sel)].find(shown) : byId(x.id));
   const click = id => () => { const n = byId(id); if (!shown(n)) return false; n.click(); return true; };
   const entries = [];
-  const add = (keys, label, desc, run) => entries.push({ keys, label, desc, run });
+  const tipOf = id => (!id ? null : typeof id === 'string' ? () => byId(id) : id);   // id albo węzeł → kontrolka do podpowiedzi
+  const add = (keys, label, desc, run, tip) => entries.push({ keys, label, desc, run, tip: tip || null });
   // skróty modułu pierwsze: gdy ich kontrolki nie widać (np. karta zamknięta), litera przechodzi do skrótu listy
   for (const x of ids.extra || []) {
-    add(x.keys, x.label, x.desc, () => { const n = target(x); if (!shown(n)) return false; if (x.focus) n.focus(); else { n.focus({ preventScroll: true }); n.click(); } return true; });
-    if (x.id) addKeyTip(byId(x.id), x.label);
+    add(x.keys, x.label, x.desc, () => { const n = target(x); if (!shown(n)) return false; if (x.focus) n.focus(); else { n.focus({ preventScroll: true }); n.click(); } return true; },
+      x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null);   // `sel`: podpowiedź na pierwszej pasującej (ta, którą skrót kliknie)
   }
-  if (ids.filters) { add(['f'], 'F', 'Pokaż lub ukryj panel filtrów', click(ids.filters)); addKeyTip(byId(ids.filters), 'F'); }
-  if (ids.export) { add(['e'], 'E', 'Otwórz menu eksportu', click(ids.export)); addKeyTip(byId(ids.export), 'E'); }
-  if (ids.cols) { add(['c'], 'C', 'Otwórz menu kolumn', click(ids.cols)); addKeyTip(byId(ids.cols), 'C'); }
+  if (ids.filters) add(['f'], 'F', 'Pokaż lub ukryj panel filtrów', click(ids.filters), tipOf(ids.filters));
+  if (ids.export) add(['e'], 'E', 'Otwórz menu eksportu', click(ids.export), tipOf(ids.export));
+  if (ids.cols) add(['c'], 'C', 'Otwórz menu kolumn', click(ids.cols), tipOf(ids.cols));
   if (ids.search) {
-    add(['/'], '/', 'Przejdź do pola wyszukiwania (↓ w polu = do wyników)', () => { const n = byId(ids.search); if (!shown(n)) return false; n.focus(); if (n.select) n.select(); return true; });
+    add(['/'], '/', 'Przejdź do pola wyszukiwania (↓ w polu = do wyników; Esc w pustym polu = z powrotem do listy)', () => { const n = byId(ids.search); if (!shown(n)) return false; n.focus(); if (n.select) n.select(); return true; }, tipOf(ids.search));
     const sn = byId(ids.search);
-    addKeyTip(sn, '/');
     // z pola szukania: ↓ przechodzi do pierwszego wyniku, Esc w pustym polu oddaje fokus liście (dalej działają J / K / Enter)
     if (sn && !wired.has(sn)) {
       wired.add(sn);
@@ -201,8 +276,8 @@ function applyListKeys(ids) {
       });
     }
   }
-  if (ids.refresh) { add(['r'], 'R', 'Odśwież listę', click(ids.refresh)); addKeyTip(byId(ids.refresh), 'R'); }
-  if (ids.add) { add(['n'], 'N', 'Nowy: ' + (ids.addLabel || 'dodaj pozycję'), click(ids.add)); addKeyTip(byId(ids.add), 'N'); }
+  if (ids.refresh) add(['r'], 'R', 'Odśwież listę', click(ids.refresh), tipOf(ids.refresh));
+  if (ids.add) add(['n'], 'N', 'Nowy: ' + (ids.addLabel || 'dodaj pozycję'), click(ids.add), tipOf(ids.add));
   add(['arrowdown', 'j'], '↓ / J', 'Następny wiersz listy', () => moveRow(ids.table, 1));
   add(['arrowup', 'k'], '↑ / K', 'Poprzedni wiersz listy', () => moveRow(ids.table, -1));
   add(['enter'], 'Enter', 'Otwórz podświetlony wiersz', e => {
@@ -226,9 +301,15 @@ function applyListKeys(ids) {
       if (!b) return false; b.focus(); return true;
     });
   }
+  // Esc — kolejność: otwarte okno / menu / edycja (mają własną obsługę) → pole szukania (czyści / oddaje fokus liście) →
+  // wyróżnienie wiersza (zdejmuje) → dotychczasowe zachowanie ekranu (karta: wróć do listy)
   if (ids.back) add(['escape', 'backspace'], 'Esc / Backspace', 'Wróć z karty do listy (to samo miejsce, filtry i podświetlony wiersz)', () => {
-    if ([...document.querySelectorAll('.menu-pop:not([hidden]), .ms-pop:not([hidden]), [aria-modal="true"]')].some(n => n.getClientRects().length > 0 && !n.closest('details:not([open])'))) return false;   // otwarte menu / okno: Esc należy do niego
+    if (popupOpen()) return false;   // otwarte menu / okno: Esc należy do niego
     const n = byId(ids.back); if (!shown(n)) return false; n.click(); return true;
+  }, tipOf(ids.back));
+  add(['escape'], 'Esc', 'Lista: zdejmij wyróżnienie wiersza (zaznaczenie zostaje; ↓ / J wraca do tego wiersza)', () => {
+    if (popupOpen() || !hlRow(ids.table)) return false;
+    return clearRow(ids.table);
   });
   shortcuts.scope(ids.screen, entries);
 }

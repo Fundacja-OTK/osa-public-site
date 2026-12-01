@@ -1,13 +1,13 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..) i szczegóły (#/produkty/<id>).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=f34a0f6';
-import { listView } from '../core/listView.js?v=f34a0f6';
-import { api, ctx } from '../core/client.js?v=f34a0f6';
-import { cachedRead } from '../core/cache.js?v=f34a0f6';
-import { go, addLeaveGuard } from '../core/router.js?v=f34a0f6';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=f34a0f6';
-import { warehousesScreen } from './produktMagazyny.js?v=f34a0f6';
-import { registerListKeys } from '../core/listKeys.js?v=f34a0f6';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=3b33efd';
+import { listView } from '../core/listView.js?v=3b33efd';
+import { api, ctx } from '../core/client.js?v=3b33efd';
+import { cachedRead } from '../core/cache.js?v=3b33efd';
+import { go, addLeaveGuard } from '../core/router.js?v=3b33efd';
+import { renderProductCard, closeProductCard } from './produktKarta.js?v=3b33efd';
+import { warehousesScreen } from './produktMagazyny.js?v=3b33efd';
+import { registerListKeys } from '../core/listKeys.js?v=3b33efd';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -279,7 +279,7 @@ async function exportAll(kind) {
 // Ustawienia magazynów Selly (#/produkty/magazyny): panel/app/js/modules/produktMagazyny.js
 function renderDetail(id) {
   if (id === 'magazyny') { closeProductCard(); return warehousesScreen(S.detailBox, { listHash: S.listHash, unavailable: unavailableBox }); }
-  return renderProductCard(S.detailBox, id, { listHash: S.listHash, unavailable: unavailableBox });
+  return renderProductCard(S.detailBox, id, { listHash: S.listHash, unavailable: unavailableBox, tab: (S.route.query && S.route.query.get && S.route.query.get('tab')) || '' });
 }
 
 // ─── Trasa ──────────────────────────────────────────────────────────────────

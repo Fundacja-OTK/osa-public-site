@@ -1,17 +1,17 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): zakładki, pasek zapisu ze strażnikiem wyjścia, walidacja pól.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=f34a0f6';
-import { askConfirm } from '../core/confirm.js?v=f34a0f6';
-import { api, ctx } from '../core/client.js?v=f34a0f6';
-import { cachedRead } from '../core/cache.js?v=f34a0f6';
-import { go, addLeaveGuard } from '../core/router.js?v=f34a0f6';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=f34a0f6';
-import { noteVisit } from '../core/recents.js?v=f34a0f6';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=f34a0f6';
-import { previewModal, shownValue } from './produktPodglad.js?v=f34a0f6';
-import { variantsPanel } from './produktWarianty.js?v=f34a0f6';
-import { sameValue } from '../core/dirty.js?v=f34a0f6';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=f34a0f6';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=3b33efd';
+import { askConfirm } from '../core/confirm.js?v=3b33efd';
+import { api, ctx } from '../core/client.js?v=3b33efd';
+import { cachedRead } from '../core/cache.js?v=3b33efd';
+import { go, addLeaveGuard } from '../core/router.js?v=3b33efd';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=3b33efd';
+import { noteVisit } from '../core/recents.js?v=3b33efd';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=3b33efd';
+import { previewModal, shownValue } from './produktPodglad.js?v=3b33efd';
+import { variantsPanel } from './produktWarianty.js?v=3b33efd';
+import { sameValue } from '../core/dirty.js?v=3b33efd';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=3b33efd';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -216,7 +216,19 @@ export async function renderProductCard(box, id, o) {
     const pr = Number(String(reg.get('price').input.value).replace(',', '.')), vat = Number(reg.get('vat_rate').input.value);
     netHint.textContent = isFinite(pr) && reg.get('price').input.value !== '' && isFinite(vat) && reg.get('vat_rate').input.value !== '' ? 'netto ≈ ' + money(pr / (1 + vat / 100)) + ' zł' : '';
   };
-  panels.ceny = el('div', { class: 'pk-grid' },
+  // Widok „Ceny”: wszystko, co dotyczy ceny produktu, w jednym miejscu. Na górze „Kto ile płaci” z kalkulatorem (modules/cenyWidok.js, ładowany
+  // po otwarciu zakładki), niżej pola cen z API (z podpisem, gdzie są w Selly), na końcu odsyłacze do cen w innych zakładkach.
+  const priceHost = creating ? null : el('div', { id: 'prodPriceView' });
+  const priceStale = el('div', { id: 'prodPriceStale' });
+  const inSelly = (where, tip) => el('span', { class: 'cw-where tip', title: tip }, 'w Selly: ' + where);
+  const elsewhere = [
+    ['warianty', 'Ceny wariantów', 'zakładka „Warianty” (produkty.produktWarianty)', 'Własna cena wariantu i ceny hurtowe poziomów 1–3 dla wariantu'],
+    ['sprzedaz', 'Cena specjalna, ceny prezentu, negocjacja ceny', 'formularz produktu → Opcje promocji / Opcje sprzedaży', 'Pola formularza produktu Selly, których nie ma w API'],
+    ['dodatkowe', 'Ceny indywidualne klientów', 'produkt → Ceny indywidualne (produkty.indywidualneCeny)', 'Osobna cena tego produktu dla wybranego klienta'],
+    ['historia', 'Historia ceny', 'produkt → Historia ceny (produkty.historiaCeny)', 'Zmiany ceny w czasie (m.in. najniższa cena z 30 dni)'],
+    ['konfigurator', 'Ceny wg wymiarów', 'produkt → Wymiary (produkty.produktWymiary)', 'Cena liczona z wymiarów podanych przez klienta'],
+  ];
+  const cenyGrid = el('div', { class: 'pk-grid' },
     inp('price', 'ceny', 'Cena brutto (zł)', { tip: 'Cena produktu w sklepie, w złotych brutto', kind: 'num', check: v => (v === '' ? 'Podaj cenę (może być 0).' : numCheck('Cena')(v)), hint: netHint }),
     inp('vat_rate', 'ceny', 'Stawka VAT (%)', { tip: 'Stawka VAT jako liczba (np. 23, 8, 5, 0). Służy do pokazania ceny netto obok.', kind: 'int', init: p.vat_rate == null ? '' : p.vat_rate, check: numCheck('VAT', { max: 100, int: true }), list: 'prodVatList', attrs: { max: '100' } }),
     el('datalist', { id: 'prodVatList' }, ['0', '5', '8', '23'].map(v => el('option', { value: v }))),
@@ -227,8 +239,20 @@ export async function renderProductCard(box, id, o) {
       inp('price_accounting', 'ceny', 'Cena ewidencyjna (zł)', { tip: 'Cena do ewidencji księgowej', kind: 'num', init: n0(p.price_accounting), check: numCheck('Cena ewidencyjna') }),
       inp('fixed_standard_price', 'ceny', 'Cena standardowa stała (zł)', { tip: 'Stała cena standardowa produktu', kind: 'num', init: n0(p.fixed_standard_price), check: numCheck('Cena standardowa') }),
       inp('min_margin', 'ceny', 'Marża minimalna (%)', { tip: 'Najniższa dopuszczalna marża', kind: 'num', init: n0(p.min_margin), check: numCheck('Marża') })), { fold: true, tip: 'Opcje dodatkowe' }),
-    creating ? null : el('div', { class: 'pk-note' }, 'Ceny indywidualne klientów — zakładka „Dodatkowe”, historia cen — „Historia”, ceny wg wymiarów — „Konfigurator wymiarów”, cena specjalna i ceny prezentu — „Opcje sprzedaży”.'));
-  panels.ceny.addEventListener('input', updNet);
+    inp('discount_group_id', 'ceny', 'Grupa rabatowa (nr w Selly)', { tip: 'Numer grupy rabatowej, z której sklep nalicza temu produktowi rabaty ilościowe (progi „od X szt.”). Listę grup i ich numery znajdziesz w „Sprzedaż hurtowa”. 0 albo puste = bez grupy.', kind: 'int', init: n0(p.discount_group_id), check: numCheck('Grupa rabatowa', { int: true }) }));
+  cenyGrid.addEventListener('input', updNet);
+  panels.ceny = el('div', { class: 'pk-ceny' },
+    priceHost,
+    el('section', { class: 'pk-sec', id: 'prodCenyPola' },
+      el('h3', null, creating ? 'Ceny' : 'Ceny i VAT — pola produktu ', creating ? null : inSelly('Pola obowiązkowe, Opcje promocji, Sprzedaż hurtowa', 'W formularzu produktu Selly te pola są rozrzucone po sekcjach „Pola obowiązkowe” (cena, VAT), „Opcje promocji” (cena poprzednia) i „Sprzedaż hurtowa” (grupa rabatowa, ceny poziomów, cena ewidencyjna, marża minimalna). Tutaj są razem.')),
+      creating ? null : el('p', { class: 'pk-hint' }, 'Te same ceny możesz wpisać ręcznie — zapisuje je „Zapisz zmiany” na dole karty. Kalkulator powyżej zapisuje cenę sklepową i ceny poziomów od razu.'),
+      priceStale, cenyGrid),
+    creating ? null : el('section', { class: 'pk-sec', id: 'prodCenyGdzie' },
+      el('h3', { class: 'tip', title: 'Selly trzyma te ceny w osobnych zakładkach / ekranach — tu są odsyłacze do nich w tej karcie' }, 'Pozostałe ceny tego produktu'),
+      el('ul', { class: 'pk-links' }, elsewhere.map(([tab, label, where, tip]) => el('li', null,
+        el('a', { href: '#/produkty/' + encodeURIComponent(id) + '?tab=' + tab, 'data-gotab': tab, title: tip + ' — przechodzi do zakładki tej karty', onclick: ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return; ev.preventDefault(); goTab(tab); } }, label), ' ', inSelly(where, 'Gdzie to jest w panelu Selly'))),
+        el('li', null, el('a', { href: '#/hurt', title: 'Grupy rabatowe: rabaty ilościowe (progi „od X szt.”) i rabaty poziomów hurtowych — wspólne dla wielu produktów' }, 'Rabaty ilościowe i grupy rabatowe'), ' ', inSelly('Asortyment → Sprzedaż hurtowa (rabaty.grupyRabatowe)', 'Gdzie to jest w panelu Selly')),
+        el('li', null, el('a', { href: '#/ustalanie-cen', title: 'Lista produktów z obecną ceną i statusem kalkulacji (zgodne / rozjazd / poniżej progu)' }, 'Ustalanie cen — wszystkie produkty'), ' ', el('span', { class: 'cw-where' }, 'tylko w panelu OSA')))));
 
   // ── Magazyn ────────────────────────────────────────────────────────────────────────────────────
   const stockCard = creating ? null : stockPanel({ id, stock: r.stock, stockError: r.stockError, warehouses: r.warehouses, whName, reload, textVal });
@@ -410,6 +434,7 @@ export async function renderProductCard(box, id, o) {
   panels.powiazane = el('div', null, relHost);
   panels.gpsr = el('div', { id: 'prodGpsr' });
   const sellyTabLoaded = new Set();
+  let priceLoaded = false;
   for (const k of SELLY_TABS) panels[k] = el('div', { id: 'prodSelly_' + k });
   let gpsrLoaded = false;
 
@@ -549,8 +574,17 @@ export async function renderProductCard(box, id, o) {
     lastTab = { id, tab: t };
     for (const [k, b] of tabBtns) { const on = k === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); panels[k].hidden = !on; }
     if (LAZY_TABS.has(t)) loadExtra(false);
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=f34a0f6').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=f34a0f6').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (t === 'ceny' && priceHost && !priceLoaded) {
+      priceLoaded = true;
+      import('./cenyWidok.js?v=3b33efd').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
+        // ceny w Selly zmienione kalkulatorem: pola poniżej pokazują stare wartości — odświeżamy kartę (gdy nie ma w niej niezapisanych zmian)
+        if (res && res.allSaved && !(cur && cur.dirty())) { reload(); return; }
+        priceStale.replaceChildren(el('div', { class: 'notice info' }, 'Kalkulator zmienił ceny w Selly — pola poniżej pokazują wartości sprzed zapisu. ',
+          el('button', { type: 'button', class: 'secondary small', onclick: () => reload() }, 'Odśwież kartę')));
+      } })).catch(() => { priceLoaded = false; priceHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — przejdź na inną zakładkę i wróć, żeby spróbować ponownie.')); });
+    }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=3b33efd').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=3b33efd').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const [k, label] of tabs) {
     const b = el('button', { type: 'button', role: 'tab', id: 'prodTab_' + k, 'data-tab': k, 'aria-selected': 'false', 'aria-controls': 'prodPanel_' + k, class: 'pk-tab', onclick: () => activate(k),
@@ -597,7 +631,8 @@ export async function renderProductCard(box, id, o) {
   const body = el('div', { class: 'card pk-card' }, tabList, msgBox, tabPanels,
     creating ? el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'primary', write: 'produkty', id: 'prodCreate', title: 'Tworzy produkt w Selly (ukryty w sklepie, dopóki go nie włączysz)', onclick: () => save() }, 'Dodaj produkt'), el('a', { href: o.listHash, class: 'btn-link' }, 'Anuluj')) : null);
   box.replaceChildren(head, body, bar.node);
-  const startTab = lastTab.id === id && tabs.some(t => t[0] === lastTab.tab) ? lastTab.tab : 'podstawowe';
+  const wantTab = o.tab && tabs.some(t => t[0] === o.tab) ? o.tab : '';   // zakładka z adresu (#/produkty/<id>?tab=ceny) — odsyłacze ze starych miejsc
+  const startTab = wantTab || (lastTab.id === id && tabs.some(t => t[0] === lastTab.tab) ? lastTab.tab : 'podstawowe');
   upSerp(); updNet(); panels.seo.dispatchEvent(new Event('input'));
   activate(startTab);
   refresh();

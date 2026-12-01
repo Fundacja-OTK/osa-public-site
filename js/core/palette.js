@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=f34a0f6';
-import { api } from './client.js?v=f34a0f6';
-import { go } from './router.js?v=f34a0f6';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=f34a0f6';
-import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=f34a0f6';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=f34a0f6';
-import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=f34a0f6';
+import { el } from './ui.js?v=3b33efd';
+import { api } from './client.js?v=3b33efd';
+import { go } from './router.js?v=3b33efd';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=3b33efd';
+import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=3b33efd';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=3b33efd';
+import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=3b33efd';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -182,7 +182,8 @@ export function openHelp() {
     el('div', { class: 'hlp-body' },
       sect('Wszędzie', shortcuts.list('global')),
       local.length ? sect('Ten ekran' + (it ? ': ' + it.title : ''), local) : el('p', { class: 'muted small' }, 'Ten ekran nie ma własnych skrótów.'),
-      el('p', { class: 'muted small' }, 'Skróty nie działają podczas pisania w polach (poza Ctrl+K, Ctrl+S i Esc) i nie zastępują innych skrótów przeglądarki. W oknach: Enter potwierdza (nie przy usuwaniu), Esc anuluje. Shift + klik w pole wyboru zaznacza zakres wierszy.')));
+      el('p', { class: 'muted small' }, 'Skróty nie działają podczas pisania w polach (poza Ctrl+K, Ctrl+S i Esc) i nie zastępują innych skrótów przeglądarki. W oknach: Enter potwierdza (nie przy usuwaniu), Esc anuluje. Shift + klik w pole wyboru zaznacza zakres wierszy.'),
+      el('p', { class: 'muted small', id: 'hlpEsc' }, 'Esc działa po kolei: zamyka otwarte okno, menu albo edycję sekcji; w polu szukania czyści je lub wraca do listy; na liście zdejmuje wyróżnienie wiersza (zaznaczenie zostaje — to samo robi klik poza tabelą); dopiero potem wraca z karty do listy. Przyciski ze skrótem mają go w podpowiedzi, np. „Wróć do listy (Esc / Backspace)”.')));
   const ov = overlay('hlp-overlay', 'Skróty klawiszowe', box);
   const close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); open = null; };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -203,14 +204,14 @@ function stepRecord(delta) {
 export function initPalette(o) {
   cfg = { ...cfg, ...o };
   shortcuts.scope('global', [
-    { keys: ['ctrl+k'], label: 'Ctrl K', desc: 'Szukaj w panelu (ekrany, zamówienia, klienci, produkty)', run: () => openPalette() },
-    { keys: ['?'], label: '?', desc: 'Pokaż skróty klawiszowe', run: () => openHelp() },
+    { keys: ['ctrl+k'], label: 'Ctrl K', desc: 'Szukaj w panelu (ekrany, zamówienia, klienci, produkty)', run: () => openPalette(), tip: '#sbSearch, #tbSearch' },
+    { keys: ['?'], label: '?', desc: 'Pokaż skróty klawiszowe', run: () => openHelp(), tip: '#keysHelp' },
     { keys: ['/'], label: '/', desc: 'Szukaj w panelu (na ekranach z listą: pole szukania listy)', run: () => openPalette() },
     { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Zapisz otwarty formularz (z podglądem zmian, jeśli ekran go ma)', run: () => saveCurrent() },
     { keys: ['['], label: '[', desc: 'Poprzedni rekord z listy, z której otwarto kartę', run: () => stepRecord(-1) },
     { keys: [']'], label: ']', desc: 'Następny rekord z listy, z której otwarto kartę', run: () => stepRecord(1) },
     ...Object.entries(GOTO).map(([k, id]) => ({ keys: ['g ' + k], label: 'G ' + k.toUpperCase(), desc: 'Przejdź do: ' + (id === 'pulpit' ? 'Pulpit' : (itemById(id) || { title: id }).title),
-      when: () => id === 'pulpit' || (!!itemById(id) && cfg.canSee(id)), run: () => { go('/' + id); } })),
+      when: () => id === 'pulpit' || (!!itemById(id) && cfg.canSee(id)), run: () => { go('/' + id); }, tip: '#sidebar a[data-nav="' + id + '"]' })),
   ]);
 }
 export { openPalette as open };

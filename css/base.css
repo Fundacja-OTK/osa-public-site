@@ -442,6 +442,30 @@ tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .ord-events { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .ord-events li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); overflow-wrap: break-word; }
 @media (max-width: 520px) { .ord-dl { grid-template-columns: 1fr; gap: 0; } .ord-dl dd { margin-bottom: var(--s2); } .ord-info { margin-left: 0; } }
+/* Karta zamówienia: bloki adresu, kontaktu, dostawy i płatności (zamowieniaKarta.js) — typografia jak w Raportach (mała etykieta, wyraźna wartość) */
+.ord-blocks { display: grid; gap: var(--s3); min-width: 0; }
+.ord-eyebrow { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); line-height: 1.4; }
+.ord-addr { padding: var(--s2) var(--s3) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.ord-addr-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 30px; }
+.ord-addr-name { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+.ord-addr-co { font-weight: 600; }
+.ord-addr-meta { color: var(--muted); font-size: var(--fs-sm); }
+.ord-code { font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ord-crow { display: grid; gap: 2px; min-width: 0; }
+.ord-cval { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-width: 0; overflow-wrap: anywhere; }
+.ord-cval > a { font-weight: 600; min-width: 0; }
+.ord-copy.small-btn { margin-top: 0; }
+.ord-pickup { display: grid; gap: var(--s2); padding: var(--s2) var(--s3); border-left: 4px solid var(--accent); border-radius: var(--r2); background: var(--accent-soft); }
+.ord-pickup-code { font-family: var(--mono); font-size: var(--fs-md); font-weight: 700; color: var(--accent-strong); letter-spacing: .02em; overflow-wrap: anywhere; }
+.ord-doc { display: inline-block; padding: 1px var(--s2); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; font-size: var(--fs-sm); }
+.ord-same { display: grid; gap: 2px; }
+.ord-same-text { margin: 0; font-weight: 600; justify-self: start; }
+.ord-same-more > summary { cursor: pointer; color: var(--link); font-size: var(--fs-sm); justify-self: start; width: max-content; }
+.ord-same-more[open] > summary { margin-bottom: var(--s2); }
+.ord-dgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--s3) var(--s4); }
+.ord-dgroup { display: grid; gap: var(--s1); min-width: 0; }
+.ord-dgroup .ord-dl { gap: 4px var(--s3); }
+.ord-dgroup .ord-dl dd { font-weight: 600; overflow-wrap: anywhere; }
 
 /* Karta zamówienia: sekcje edytowalne, pozycje, podsumowanie */
 .ord-detail-status .spacer { flex: 1; }

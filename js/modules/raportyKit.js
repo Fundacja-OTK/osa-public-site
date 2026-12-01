@@ -1,6 +1,6 @@
 // Wspólne drobiazgi ekranu „Raporty sprzedaży” (raporty.js = powłoka i widok „Okres”, raportyLata.js = widok „Lata”): formaty liczb i dat,
 // różnica między okresem bieżącym a porównawczym, wykresy SVG w kolorach motywu.
-import { el, money } from '../core/ui.js?v=f34a0f6';
+import { el, money } from '../core/ui.js?v=3b33efd';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const svg = (tag, attrs, ...kids) => {
@@ -18,8 +18,8 @@ export const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', '
 export const MONTHS_LONG = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 
 // ─── Daty (yyyy-MM-dd, południe UTC — bez przesunięć strefy) ────────────────
-export { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=f34a0f6';
-import { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=f34a0f6';
+export { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=3b33efd';
+import { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=3b33efd';
 const pad = n => String(n).padStart(2, '0');
 const parse = s => new Date(s + 'T12:00:00Z');
 export const ddmm = d => d.slice(8, 10) + '.' + d.slice(5, 7);
@@ -75,4 +75,68 @@ export function sparkline(values) {
 /** Wiersz-kafelek: etykieta (tooltip), duża liczba, linia „porównanie” i zmiana. */
 export function tile(k, label, tip, main, extra) {
   return el('div', { class: 'rp-tile', 'data-k': k }, el('div', { class: 'rp-tile-label tip', title: tip }, label), el('div', { class: 'rp-big' }, main), ...(extra || []).filter(Boolean));
+}
+
+// ─── Powiększanie wykresu (S5) ──────────────────────────────────────────────
+/**
+ * Przycisk „Powiększ” przy wykresie: przenosi TEN SAM węzeł wykresu (podpowiedzi i przełączniki działają dalej) do okna na cały ekran
+ * i po zamknięciu (Esc, „Zamknij”, klik w tło) odkłada go na miejsce. target = węzeł wykresu albo funkcja, która go zwraca; legend — węzeł legendy (kopiowany).
+ */
+export function zoomButton(target, title, legend) {
+  const btn = el('button', { type: 'button', class: 'ghost small rp-zoombtn', title: 'Powiększ wykres na cały ekran (zamknięcie: Esc)', 'aria-label': 'Powiększ wykres: ' + title, onclick: () => {
+    const node = typeof target === 'function' ? target() : target, lg = typeof legend === 'function' ? legend() : legend;
+    if (!node || !node.isConnected || node.closest('dialog')) return;
+    const mark = document.createComment('wykres'), close = el('button', { type: 'button', class: 'secondary', title: 'Zamknij powiększenie (Esc)' }, 'Zamknij');
+    const dlg = el('dialog', { class: 'rp-zoom', 'aria-label': 'Powiększony wykres: ' + title }, el('div', { class: 'rp-zoom-head' }, el('h2', null, title), close), lg ? lg.cloneNode(true) : null, el('div', { class: 'rp-zoom-body' }));
+    node.replaceWith(mark);
+    dlg.lastChild.append(node);
+    const done = () => { if (mark.isConnected) mark.replaceWith(node); dlg.remove(); btn.focus(); };
+    close.onclick = () => dlg.close();
+    dlg.addEventListener('close', done);
+    dlg.addEventListener('click', ev => { if (ev.target === dlg) dlg.close(); });
+    document.body.append(dlg);
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    close.focus();
+  } }, '⤢ Powiększ');
+  return btn;
+}
+
+// ─── „Przeliczaj na sztuki” (S3 / S4) ───────────────────────────────────────
+/** Etykieta miary sztuk: przeliczone wartości zawsze nazwane wprost. */
+export const pcsLabel = (on, plain) => (on ? 'Sztuki (przeliczone)' : plain || 'Sztuki');
+export const PCS_TIP = ' Przeliczone na sztuki: sprzedane opakowania × liczba sztuk w opakowaniu (z nazwy produktu, np. „(50 szt.)” → 50, albo ustawiona ręcznie w rodzinie produktów).';
+/** Znaczek „×50” przy produkcie, którego ilość przeliczono (mult > 1). */
+export const multBadge = r => (r && r.mult > 1 ? el('span', { class: 'rp-mult tip', title: 'Opakowanie = ' + r.mult + ' szt.' + (r.units != null ? ' Sprzedane opakowania: ' + qty(r.units) + ' → ' + qty(r.units * r.mult) + ' szt.' : '') }, '×' + r.mult) : null);
+
+// ─── Lista zamówień z filtrami raportu (S8) ─────────────────────────────────
+/** Adres listy zamówień zawierających produkt, w okresie i statusach raportu (statuses = lista z odpowiedzi raportu; wszystkie zaznaczone → bez filtra statusu). */
+export function ordersHref(pid, name, from, to, statuses) {
+  const p = new URLSearchParams({ product: String(pid) });
+  if (name) p.set('pname', String(name).slice(0, 80));
+  if (from) p.set('from', from);
+  if (to) p.set('to', to);
+  const sel = (statuses || []).filter(s => s.selected);
+  if (statuses && sel.length && sel.length < statuses.length) p.set('status', sel.map(s => s.id).join(','));
+  return '#/zamowienia?' + p;
+}
+
+// ─── Okresy partiami (B1) ───────────────────────────────────────────────────
+/**
+ * Raporty rok do roku pobierane partiami (domyślnie po 3 okresy na wywołanie) zamiast jednego dużego zapytania — dowolna liczba lat nie trafia
+ * w limity jednego wywołania Workera, a każdy okres i tak ma własny cache po stronie serwera. Wyniki sklejane w kolejności okresów.
+ * onProgress(zrobione, wszystkie) — do komunikatu „Liczę lata 3 z 7…”.
+ */
+export async function periodsBatched(api, action, params, onProgress, size = 3) {
+  const P = params.periods || [];
+  if (P.length <= size) return api(action, params);
+  let first = null;
+  const out = [];
+  for (let i = 0; i < P.length; i += size) {
+    // oś czasu „auto” ustala pierwsza partia — kolejne dostają ją jawnie, żeby wszystkie okresy miały te same przedziały
+    const r = await api(action, { ...params, periods: P.slice(i, i + size), ...(first && first.group ? { group: first.group } : {}) });
+    first = first || r;
+    out.push(...r.periods);
+    if (onProgress) onProgress(Math.min(i + size, P.length), P.length);
+  }
+  return { ...first, periods: out };
 }
