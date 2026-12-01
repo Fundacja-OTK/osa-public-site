@@ -1,9 +1,9 @@
 // Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
 // Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, debounce, flash, money } from '../core/ui.js?v=c9d4379';
-import { askConfirm } from '../core/confirm.js?v=c9d4379';
-import { api } from '../core/client.js?v=c9d4379';
-import { imageUploadCard } from '../core/imageUpload.js?v=c9d4379';
+import { el, debounce, flash, money } from '../core/ui.js?v=3169baf';
+import { askConfirm } from '../core/confirm.js?v=3169baf';
+import { api } from '../core/client.js?v=3169baf';
+import { imageUploadCard } from '../core/imageUpload.js?v=3169baf';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
 const fmtQty = v => (v == null ? '—' : String(Math.round(Number(v) * 1000) / 1000));

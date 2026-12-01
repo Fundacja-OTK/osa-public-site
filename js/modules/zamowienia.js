@@ -1,26 +1,26 @@
 // Moduł „Zamówienia”: lista z filtrami i akcjami masowymi (#/zamowienia?status=..&q=..&page=..), szczegóły (#/zamowienia/<id>) i lista faktur (#/zamowienia/faktury).
 // Lista = wspólny komponent core/listView.js (tabela, sortowanie, strony, zaznaczenie z dolnym paskiem, stan w adresie, świeżość).
 // Dane i zapisy: backend Cloudflare (akcje orders:meta, orders:list, orders:get, orders:setStatus).
-import { payState } from '../lib/payState.js?v=c9d4379';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=c9d4379';
-import { applyPrefs } from '../lib/orderCells.js?v=c9d4379';
-import { photoSrc } from '../core/photo.js?v=c9d4379';
-import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone } from '../core/ui.js?v=c9d4379';
-import { askConfirm } from '../core/confirm.js?v=c9d4379';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=c9d4379';
-import { api, ctx } from '../core/client.js?v=c9d4379';
-import { go, setLeaveGuard } from '../core/router.js?v=c9d4379';
-import { noteVisit } from '../core/recents.js?v=c9d4379';
-import { registerListKeys } from '../core/listKeys.js?v=c9d4379';
-import { changedIds } from '../core/liveRefresh.js?v=c9d4379';
-import { cachedRead } from '../core/cache.js?v=c9d4379';
-import { listView } from '../core/listView.js?v=c9d4379';
-import { parseOrderQuery, yearNote } from '../core/recents.js?v=c9d4379';
-import * as LL from '../core/listLogic.js?v=c9d4379';
-import { buildOrderCard, productPicker } from './zamowieniaKarta.js?v=c9d4379';
-import { createFilterUi } from './zamowieniaFiltry.js?v=c9d4379';
-import { FKEYS, EMPTY_F, readFilters, writeFilters, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=c9d4379';
-import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=c9d4379';
+import { payState } from '../lib/payState.js?v=3169baf';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=3169baf';
+import { applyPrefs } from '../lib/orderCells.js?v=3169baf';
+import { photoSrc } from '../core/photo.js?v=3169baf';
+import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=3169baf';
+import { askConfirm } from '../core/confirm.js?v=3169baf';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=3169baf';
+import { api, ctx } from '../core/client.js?v=3169baf';
+import { go, setLeaveGuard } from '../core/router.js?v=3169baf';
+import { noteVisit } from '../core/recents.js?v=3169baf';
+import { registerListKeys, noteRow } from '../core/listKeys.js?v=3169baf';
+import { changedIds } from '../core/liveRefresh.js?v=3169baf';
+import { cachedRead } from '../core/cache.js?v=3169baf';
+import { listView } from '../core/listView.js?v=3169baf';
+import { parseOrderQuery, yearNote } from '../core/recents.js?v=3169baf';
+import * as LL from '../core/listLogic.js?v=3169baf';
+import { buildOrderCard, productPicker, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=3169baf';
+import { createFilterUi } from './zamowieniaFiltry.js?v=3169baf';
+import { FKEYS, EMPTY_F, readFilters, writeFilters, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=3169baf';
+import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=3169baf';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SIZES = [25, 50, 100, 200];
@@ -206,7 +206,7 @@ function buildList() {
     columns: COLS, columnsStore: 'osa-ord-cols2', columnsId: 'ordColsBtn', columnsExtra: [
       viewControls({ id: 'ordCols', view: () => S.view, set: patch => { S.view = { ...S.view, ...patch }; store(VIEW_KEY, S.view); if (S.lv.data) S.lv.render(); } }),
       el('div', { class: 'menu-sec' }, el('button', { type: 'button', class: 'link', id: 'ordPrefsBtn', title: 'Kolory komentarzy (dla siebie albo — administrator — dla całego sklepu) i nazwy poziomów cen',
-        onclick: () => import('./zamowieniaUst.js?v=c9d4379').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, onSaved: pr => { if (pr && S.meta) S.meta.prefs = pr; if (S.lv.data) S.lv.render(); } })) }, 'Ustawienia listy…'))],   // okno wczytywane dopiero po kliknięciu   // v2: Klient i Informacje dodatkowe domyślnie wyłączone
+        onclick: () => import('./zamowieniaUst.js?v=3169baf').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, onSaved: pr => { if (pr && S.meta) S.meta.prefs = pr; if (S.lv.data) S.lv.render(); } })) }, 'Ustawienia listy…'))],   // okno wczytywane dopiero po kliknięciu   // v2: Klient i Informacje dodatkowe domyślnie wyłączone
     defaultSort: SPEC.defaultSort, sizes: SIZES, defaultSize: 50, sizeStore: SIZE_STORE, extra: EXTRA,
     search: { placeholder: 'Szukaj: numer, e-mail, telefon, nazwisko, firma, miasto, nr przesyłki', label: 'Szukaj zamówień',
       tip: 'Szuka w numerze zamówienia, e-mailu, telefonie, imieniu i nazwisku (faktura i wysyłka), firmie, mieście i numerze przesyłki' },
@@ -445,13 +445,18 @@ const textVal = v => (v == null ? '' : typeof v === 'object' ? (Array.isArray(v)
 
 async function renderDetail(id) {
   const my = ++S.routeSeq, box = S.detailBox;
-  box.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram zamówienie…')));
+  // Szkielet w kształcie karty: nagłówek (z działającym „Wróć do listy”) i tabela pozycji — treść nie „wskakuje” w puste miejsce
+  const backLink = () => el('a', { href: S.listHash, class: 'btn-link', id: 'ordBack', title: 'Wróć do listy z zachowanymi filtrami, wyszukiwaniem i stroną' }, '← Wróć do listy');   // potwierdzenie przy niezapisanych zmianach — strażnik routera
+  box.replaceChildren(
+    el('div', { class: 'card ord-hero' }, el('div', { class: 'ord-detail-top' }, backLink()), loadingBox('Pobieram zamówienie…')),
+    el('div', { class: 'card ord-skel', 'aria-hidden': 'true' }, loadingBox('Pozycje', { variant: 'table', cols: ['Produkt', 'Ilość', 'Cena brutto (zł)', 'Wartość (zł)'], rows: 3 })));
   let r;
   const pre = S.pre; S.pre = null;
   try { r = await (pre && pre.k === 'get' && pre.id === String(id) ? pre.p : api('orders:get', { id })); } catch (e) {
     if (my !== S.routeSeq) return;
-    box.replaceChildren(isUnavailable(e) ? unavailableBox() : el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się pobrać zamówienia: ' + (e.message || 'błąd'),
-      el('div', null, el('a', { href: S.listHash, class: 'btn-link' }, '← Wróć do listy'), ' ', el('button', { type: 'button', class: 'secondary', onclick: () => renderDetail(id) }, 'Spróbuj ponownie')))));
+    box.replaceChildren(isUnavailable(e) ? unavailableBox() : el('div', { class: 'card ord-hero' }, emptyState({ cls: 'error', id: 'ordLoadError', role: 'alert', text: 'Nie udało się pobrać zamówienia: ' + (e.message || 'błąd'),
+      hint: 'Spróbuj ponownie za chwilę. Jeśli zamówienie zostało usunięte albo adres jest błędny — wróć do listy.',
+      action: [backLink(), el('button', { type: 'button', class: 'secondary', id: 'ordLoadRetry', title: 'Pobiera zamówienie jeszcze raz', onclick: () => renderDetail(id) }, '↻ Spróbuj ponownie')] })));
     return;
   }
   if (my !== S.routeSeq) return;
@@ -463,47 +468,66 @@ async function renderDetail(id) {
   let card = null;
   const stId = String(o.status_id != null ? o.status_id : '');
   const order1 = [{ id: String(id), number, statusId: stId }];
-  const statusMenu = menuButton({ id: 'ordDetailStatus', label: 'Zmień status', cls: 'secondary', title: 'Ustaw inny status tego zamówienia (przed zmianą pokażemy potwierdzenie)',
+  const statusMenu = menuButton({ id: 'ordDetailStatus', label: 'Zmień status', cls: 'secondary small-btn', title: 'Ustaw inny status tego zamówienia (przed zmianą pokażemy potwierdzenie)',
     items: () => S.meta.statuses.map(s => ({ label: s.name, title: String(s.id) === stId ? 'Aktualny status' : 'Ustaw status „' + s.name + '”', run: async () => { if (card && card.C.dirty() && !await askConfirm('W karcie są niezapisane zmiany — zmiana statusu przeładuje kartę i je odrzuci. Kontynuować?', { title: 'Niezapisane zmiany', confirmLabel: 'Kontynuuj' })) return; startStatusChange(dlg, order1, String(s.id), () => { S.lv.selection.delete(String(id)); reload(); }); } })) });
 
   const moves = r.moves || [];
   const MOVE = { przyjecie: 'Przyjęcie', przesuniecie: 'Przesunięcie', wydanie: 'Wydanie', korekta: 'Korekta' };
-  const movesCard = moves.length ? el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Ruchy magazynowe'), el('div', { class: 'sub' }, 'Wydania i inne ruchy zapisane w panelu OSA dla tego zamówienia.')),
+  const movesCard = moves.length ? el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Ruchy magazynowe ', el('span', { class: 'ord-count', title: 'Liczba ruchów magazynowych tego zamówienia' }, String(moves.length))), el('div', { class: 'sub' }, 'Wydania i inne ruchy zapisane w panelu OSA dla tego zamówienia.')),
     el('div', { class: 'table-wrap' }, el('table', { id: 'ordMoves' }, el('thead', null, el('tr', null, ['Czas', 'Rodzaj', 'Produkt', 'Ilość', 'Autor'].map(h => el('th', null, el('span', { title: h }, h))))),
       el('tbody', null, moves.map(m => el('tr', null, el('td', { class: 'nw' }, m.time || (m.ms ? dateStr(new Date(m.ms).toISOString()) : '')), el('td', null, MOVE[m.type] || m.type || ''),
         el('td', null, m.productName || m.productId || ''), el('td', { class: 'n' }, String(m.qty == null ? '' : m.qty)), el('td', null, m.author || '')))))) ) : null;
 
   const events = r.events;
   const evKey = (e, ks) => { for (const k of ks) if (e[k] != null && e[k] !== '') return e[k]; return ''; };
-  const eventsCard = el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Historia zdarzeń')),
+  const evType = e => textVal(evKey(e, ['event_type', 'name', 'type', 'title', 'event', 'status_name', 'action']));
+  const evComments = (events || []).filter(e => /komentarz|notatk|uwag/i.test(evType(e))).length;
+  const eventsCard = el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Historia zdarzeń ',
+    events && events.length ? el('span', { class: 'ord-count', id: 'ordEventsCount', title: 'Liczba zdarzeń w historii zamówienia (z Selly)' }, String(events.length)) : null,
+    evComments ? el('span', { class: 'ord-count cm', id: 'ordEventsComments', title: 'W tym komentarze i notatki dopisane w historii zdarzeń' }, 'komentarze: ' + evComments) : null)),
     r.eventsError || events == null ? el('div', { class: 'notice warn', role: 'status' }, 'Nie udało się pobrać historii zdarzeń z Selly' + (r.eventsError ? ' (' + textVal(r.eventsError) + ')' : '') + '. Reszta danych zamówienia jest aktualna.')
       : events.length ? el('ul', { class: 'ord-events', id: 'ordEvents' }, events.map(e => el('li', null,
         el('span', { class: 'muted nw' }, dateStr(evKey(e, ['date', 'created', 'created_at', 'time', 'datetime']))), ' ',
-        el('strong', null, textVal(evKey(e, ['event_type', 'name', 'type', 'title', 'event', 'status_name', 'action']))), ' ',
+        el('strong', null, evType(e)), ' ',
         el('span', null, textVal(evKey(e, ['description', 'text', 'comment', 'message', 'content']))), ' ',
         evKey(e, ['user', 'author', 'admin', 'user_name']) ? el('span', { class: 'muted' }, '· ' + textVal(evKey(e, ['user', 'author', 'admin', 'user_name']))) : null)))
         : el('div', { class: 'empty' }, 'Brak zdarzeń dla tego zamówienia.'));
 
-  card = buildOrderCard({ id, order: o, meta: S.meta, sellyUrl: sellyOrderUrl(id), onSaved: () => {} });
+  const stName = o.status_name || statusName(stId);
+  // wiersz listy zamówień (kopia panelu) — raz dla sekcji „Orszak”, linku do klienta w nagłówku i zdjęć pozycji
+  const rowP = findRow(number);
+  card = buildOrderCard({ id, order: o, meta: S.meta, adminUrl: adminUrl(), sellyUrl: sellyOrderUrl(id), onSaved: () => {}, row: rowP,
+    status: { name: stName, tone: statusTone(stName), nodes: [statusPill(stId, stName), statusMenu] } });
   S.guard = () => card.C.dirty();
+  noteRow('ordTable', id);   // po powrocie (także po przejściu ‹ ›) lista podświetla ostatnio oglądane zamówienie
   const osaHost = el('div', { id: 'ordOsaCard' });
-  fillOsa(osaHost, o, number, my);
+  fillOsa(osaHost, rowP, my);
+  const ago = daysAgo(o.date);
   box.replaceChildren(
-    el('div', { class: 'card' },
+    el('div', { class: 'card ord-hero' },
       el('div', { class: 'ord-detail-top' },
-        el('a', { href: S.listHash, class: 'btn-link', id: 'ordBack', title: 'Wróć do listy z zachowanymi filtrami, wyszukiwaniem i stroną', }, '← Wróć do listy'),  // potwierdzenie przy niezapisanych zmianach — strażnik routera
+        backLink(), neighborLinks(id),
         el('span', { class: 'spacer' }),
         freshLabel(r),
         el('button', { type: 'button', class: 'ghost live-btn', id: 'ordDetailRefresh', title: 'Pobierz to zamówienie z Selly jeszcze raz',
           onclick: async () => { if (card && card.C.dirty() && !await askConfirm('W karcie są niezapisane zmiany — odświeżenie je odrzuci. Kontynuować?', { title: 'Niezapisane zmiany', confirmLabel: 'Kontynuuj' })) return; renderDetail(id); } }, '↻ Odśwież'),
-        sellyLink('Otwórz w panelu Selly ↗', sellyOrderUrl(id), 'Otwiera to zamówienie w panelu administracyjnym Selly')),
-      el('div', { class: 'card-head' }, el('h2', { id: 'ordTitle' }, 'Zamówienie ' + number), el('div', { class: 'sub' }, dateStr(o.date))),
-      el('div', { class: 'ord-detail-status' }, 'Status: ', statusPill(stId, o.status_name || statusName(stId)), statusMenu, el('span', { class: 'spacer' }), card.toggle),
+        card.menu),
+      el('div', { class: 'card-head ord-hero-head' }, el('h2', { id: 'ordTitle' }, 'Zamówienie ' + number),
+        el('div', { class: 'sub', id: 'ordDate', title: 'Data złożenia zamówienia' }, dateStr(o.date) + (ago ? ' · ' + ago : '')), card.marks),
+      card.facts,
       dlg),
+    card.next,
     card.notes,
     el('div', { class: 'ord-grid' }, card.grid),
     card.items, card.totals, card.invoices, card.sellyFields, card.sellyOnly,
-    osaHost, movesCard, eventsCard);
+    osaHost, movesCard, eventsCard, card.dock);
+}
+
+/** Wiersz listy zamówień dla numeru: z bieżącej strony listy albo jednym zapytaniem do kopii panelu (bez Selly). */
+async function findRow(number) {
+  const hit = S.lv && S.lv.data && (S.lv.data.rows || []).find(x => String(x.number) === String(number));
+  if (hit) return hit;
+  try { const r = await api('orders:list', { q: String(number), pageSize: 10 }); return r.rows.find(x => String(x.number) === String(number)) || null; } catch (e) { return null; }
 }
 
 /** „odświeżono teraz” (zamówienie pobrane z Selly przy otwarciu karty) albo „dane z HH:MM” (kopia panelu — z powodem). */
@@ -519,9 +543,8 @@ function freshLabel(r) {
 }
 
 /** Sekcja „Orszak (z notatki)”: dane klienta przypisanego do zamówienia (wiersz z listy zamówień ma dołączone pola notatki). */
-async function fillOsa(host, o, number, my) {
-  let row = S.lv && S.lv.data && (S.lv.data.rows || []).find(x => String(x.number) === String(number));
-  if (!row) { try { const r = await api('orders:list', { q: String(number), pageSize: 10 }); row = r.rows.find(x => String(x.number) === String(number)) || null; } catch (e) { row = null; } }
+async function fillOsa(host, rowP, my) {
+  const row = await rowP;
   if (my !== S.routeSeq) return;
   const head = el('div', { class: 'card-head' }, el('h2', null, 'Orszak (z notatki)'), el('div', { class: 'sub' }, 'Dane z notatki klienta przypisanego do zamówienia'));
   if (!row || !row.clientId) { host.replaceChildren(el('div', { class: 'card' }, head, el('p', { class: 'muted', id: 'ordOsaNone' }, 'To zamówienie nie jest powiązane z klientem z notatką (np. zakup bez konta), więc nie ma danych orszaku.'))); return; }
@@ -565,6 +588,7 @@ async function mountRoute() {
       { keys: ['s'], label: 'S', desc: 'Karta: zmień status (↑ ↓ wybór, Enter zatwierdza, Esc zamyka)', id: 'ordDetailStatus' },
       { keys: ['i'], label: 'I', desc: 'Karta: wystaw fakturę', id: 'ordInvIssue' },
       { keys: ['o'], label: 'O', desc: 'Karta: oznacz jako opłacone (z podglądem)', id: 'ordMarkPaid' },
+      { keys: ['p'], label: 'P', desc: 'Karta: utwórz list przewozowy (otwiera Przesyłki z tym zamówieniem)', id: 'ordShipGo' },
       { keys: ['c'], label: 'C', desc: 'Karta: kopiuj numer zamówienia', id: 'ordNumCopy' },
       { keys: ['r'], label: 'R', desc: 'Karta: odśwież dane zamówienia', id: 'ordDetailRefresh' }] });
   S.guard = null;
@@ -576,9 +600,9 @@ async function mountRoute() {
 
 // #/zamowienia/kompletacja?ids=… → zamowieniaKompletacja.js, #/zamowienia/faktury → zamowieniaFaktury.js, #/zamowienia/nowe → zamowienieNowe.js
 const SUBS = {
-  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=c9d4379'), show: (m, host, on, q) => m.showPick(host, on, q) },
-  faktury: { load: () => import('./zamowieniaFaktury.js?v=c9d4379'), show: (m, host, on) => m.showInvoices(host, on) },
-  nowe: { load: () => import('./zamowienieNowe.js?v=c9d4379'), show: (m, host, on) => m.showNewOrder(host, on) },
+  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=3169baf'), show: (m, host, on, q) => m.showPick(host, on, q) },
+  faktury: { load: () => import('./zamowieniaFaktury.js?v=3169baf'), show: (m, host, on) => m.showInvoices(host, on) },
+  nowe: { load: () => import('./zamowienieNowe.js?v=3169baf'), show: (m, host, on) => m.showNewOrder(host, on) },
 };
 const SUB_MODS = {};
 S.subSeq = 0;

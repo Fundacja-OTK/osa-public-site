@@ -1,12 +1,17 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch } from '../core/ui.js?v=c9d4379';
-import { sameValue } from '../core/dirty.js?v=c9d4379';
-import { askConfirm } from '../core/confirm.js?v=c9d4379';
-import { api, ctx } from '../core/client.js?v=c9d4379';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=c9d4379';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=3169baf';
+// poniższe moduły są już wczytane przez listę zamówień / powłokę (bez dodatkowych plików na starcie karty)
+import { photoSrc } from '../core/photo.js?v=3169baf';
+import { neighborRecord } from '../core/shortcuts.js?v=3169baf';
+import { payState, orderSteps } from '../lib/payState.js?v=3169baf';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=3169baf';
+import { sameValue } from '../core/dirty.js?v=3169baf';
+import { askConfirm } from '../core/confirm.js?v=3169baf';
+import { api, ctx } from '../core/client.js?v=3169baf';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=3169baf';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=c9d4379');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=3169baf');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -193,10 +198,12 @@ function section(C, cfg) {
     const head = (actions) => el('div', { class: 'card-head ord-sec-head' }, el('div', null, el('h2', null, cfg.title), cfg.sub ? el('div', { class: 'sub' }, cfg.sub) : null), actions);
     if (!editing) {
       ctls = [];
+      host.classList.toggle('ord-sec-empty', !!(cfg.isEmpty && cfg.isEmpty(o)));
       host.replaceChildren(head(gw(el('button', { type: 'button', class: 'secondary', id: 'ordEdit-' + cfg.id, title: 'Edytuj: ' + cfg.title.toLowerCase() + ' (przed zapisem w Selly pokażemy podgląd zmian)', onclick: () => setEditing(true) }, 'Edytuj'))),
         cfg.view(o), cfg.extraView ? cfg.extraView(o) : null);
       return;
     }
+    host.classList.remove('ord-sec-empty');
     ctls = cfg.fields.map(f => buildControl(C, f, o));
     errBox = el('div', { class: 'notice error', role: 'alert', hidden: true });
     flag = el('span', { class: 'ord-dirty tip', hidden: true, title: 'W tej sekcji są niezapisane zmiany' }, '● niezapisane zmiany');
@@ -242,7 +249,8 @@ function section(C, cfg) {
 
 function itemsCard(C) {
   const host = el('div', { class: 'card', id: 'ordItemsCard' });
-  let editing = C.editDefault, rows = [], addOpen = false;
+  let editing = C.editDefault, rows = [], addOpen = false, show = { disc: true, cmt: true, wh: true };
+  const discOf = p => { const b = Number(p.pricetax_without_discount) || 0, pr = Number(p.price_with_tax) || 0; return b > pr ? r2((1 - pr / b) * 100) : 0; };
   const sec = { host, dirty: () => editing && rows.some(r => r.fields()), render, setEditing: on => { editing = on; render(); } };
   const vatName = id => { const v = (C.meta.vat || []).find(x => String(x.id) === String(id)); return v ? v.name : (id == null || id === '' ? '—' : '#' + id); };
 
@@ -286,19 +294,24 @@ function itemsCard(C) {
       const d = num(row.disc.value); if (!isFinite(d) || d < 0 || d > 100) return 'Rabat musi być między 0 a 100%.';
       return '';
     };
-    const nm = el('div', null, el('div', { class: 'cell-name' }, p.name || '—'),
-      el('div', { class: 'cell-sub' }, [p.producer_code || p.symbol, textFeat(p.variant_features)].filter(Boolean).join(' · ')), row.err,
-      editing ? null : itemDeleteButton(C, p));   // usunięcie pozycji formularzem Selly — tylko administrator panelu (zamowieniaKartaSelly.js)
+    // zdjęcie z kopii panelu (wiersz listy zamówień — C.photos, dochodzi po chwili); brak zdjęć w całym zamówieniu = bez pustych kwadratów
+    const ph = editing ? null : el('span', { class: 'ord-it-ph' });
+    row.photo = () => { if (ph) ph.replaceChildren(thumb(C.photos.get(String(p.product_id)) || '', p.name, 44)); };
+    row.photo();
+    const sub = [p.producer_code || p.symbol, textFeat(p.variant_features)].filter(Boolean).join(' · ');
+    const nm = el('div', { class: 'ord-it-name' }, ph, el('div', { class: 'ord-it-txt' }, el('div', { class: 'cell-name' }, p.name || '—'),
+      sub ? el('div', { class: 'cell-sub' }, sub) : null, row.err,
+      editing ? null : itemDeleteButton(C, p)));   // usunięcie pozycji formularzem Selly — tylko administrator panelu (zamowieniaKartaSelly.js)
     row.tr = el('tr', { 'data-pid': pid },
-      el('td', { class: 'n' }, String(idx + 1)), el('td', null, nm), el('td', { class: 'n' }, str(p.quantity)),
+      el('td', { class: 'n ord-it-nr' }, String(idx + 1)), el('td', { class: 'ord-it-prod' }, nm), el('td', { class: 'n', 'data-label': 'Ilość' }, str(p.quantity)),
       editing ? el('td', null, row.qty) : null,
-      editing ? el('td', null, row.disc) : el('td', { class: 'n' }, disc0 ? fmtIn(disc0) + '%' : ''),
-      editing ? el('td', null, row.price) : el('td', { class: 'n nw' }, money(p.price_with_tax)),
-      editing ? el('td', null, row.vat) : el('td', null, vatName(p.vat_rate_id)),
-      el('td', { class: 'n nw' }, money(p.price_total)),
+      editing ? el('td', null, row.disc) : show.disc ? el('td', { class: 'n', 'data-label': 'Rabat' }, disc0 ? fmtIn(disc0) + '%' : '') : null,
+      editing ? el('td', null, row.price) : el('td', { class: 'n nw', 'data-label': 'Cena brutto (zł)' }, money(p.price_with_tax)),
+      editing ? el('td', null, row.vat) : el('td', { 'data-label': 'VAT' }, vatName(p.vat_rate_id)),
+      el('td', { class: 'n nw ord-it-val', 'data-label': 'Wartość (zł)' }, money(p.price_total)),
       editing ? row.nv : null,
-      editing ? el('td', null, row.comment) : el('td', null, str(p.personel_comment)),
-      el('td', null, (p.warehouses || []).map(w => (w.name || w.warehouse_id) + ' × ' + w.quantity).join(', ')));
+      editing ? el('td', null, row.comment) : show.cmt ? el('td', { 'data-label': 'Komentarz' }, str(p.personel_comment)) : null,
+      show.wh ? el('td', { 'data-label': 'Magazyn wg Selly' }, (p.warehouses || []).map(w => (w.name || w.warehouse_id) + ' × ' + w.quantity).join(', ')) : null);
     calc();
     return row;
   }
@@ -310,8 +323,9 @@ function itemsCard(C) {
     const saved = orderTotals(C.o).items;
     const nu = rows.reduce((a, r) => { const q = parseInt(r.qty.value, 10), pr = num(r.price.value); return a + (q > 0 && isMoney(r.price.value) ? q * pr : (Number(r.p.price_total) || 0)); }, 0);
     const changed = editing && rows.some(r => r.fields());
-    foot.replaceChildren(el('td', { colspan: editing ? '7' : '6', class: 'n' }, el('strong', null, 'Razem pozycje')), el('td', { class: 'n nw' }, el('strong', null, money(saved))),
-      editing ? el('td', { class: 'n nw', title: 'Suma pozycji po wprowadzonych (jeszcze niezapisanych) zmianach' }, changed ? el('strong', { id: 'ordItemsNew' }, money(r2(nu))) : '') : null, el('td', { colspan: '2' }));
+    const tail = (show.cmt ? 1 : 0) + (show.wh ? 1 : 0);
+    foot.replaceChildren(el('td', { colspan: String(editing ? 7 : 5 + (show.disc ? 1 : 0)), class: 'n ord-it-sumlbl' }, el('strong', null, 'Razem pozycje')), el('td', { class: 'n nw' }, el('strong', { id: 'ordItemsSum' }, money(saved))),
+      editing ? el('td', { class: 'n nw', title: 'Suma pozycji po wprowadzonych (jeszcze niezapisanych) zmianach' }, changed ? el('strong', { id: 'ordItemsNew' }, money(r2(nu))) : '') : null, tail ? el('td', { colspan: String(tail), class: 'ord-it-tail' }) : null);
   }
 
   // Opis zmian pozycji do podglądu: [etykieta, było, będzie]
@@ -419,6 +433,8 @@ function itemsCard(C) {
 
   function render() {
     const prods = C.o.products || [];
+    // podgląd: kolumny „Rabat”, „Komentarz”, „Magazyn” tylko, gdy którakolwiek pozycja ma w nich dane; edycja — zawsze wszystkie
+    show = editing ? { disc: true, cmt: true, wh: true } : { disc: prods.some(p => discOf(p) > 0), cmt: prods.some(p => str(p.personel_comment)), wh: prods.some(p => (p.warehouses || []).length) };
     rows = prods.map(mkRow);
     const addBtn = gw(el('button', { type: 'button', class: 'secondary', id: 'ordAddToggle', disabled: sec.dirty(), title: 'Wyszukaj produkt i dodaj go jako nową pozycję zamówienia', onclick: () => { addOpen = !addOpen; render(); } }, addOpen ? 'Zwiń dodawanie' : 'Dodaj produkt'));
     const msg = el('div', { class: 'notice warn', id: 'ordItemsMsg', hidden: true });
@@ -435,10 +451,10 @@ function itemsCard(C) {
     const th = (label, tip, cls, tipped) => el('th', { class: cls || null }, el('span', { title: tip, class: tipped ? 'tip' : null }, label));
     const head = el('tr', null, th('Nr', 'Numer pozycji w zamówieniu', 'n'), th('Produkt', 'Nazwa produktu, kod i wariant'),
       th('Ilość', 'Zamówiona liczba sztuk (zapisana w Selly)', 'n', true), editing ? th('Nowa ilość', 'Wpisz nową ilość — zapisze się po kliknięciu „Zapisz zmiany w pozycjach”', null, true) : null,
-      th('Rabat %', editing ? 'Rabat od ceny przed rabatem. Zmiana rabatu od razu przelicza cenę, a zmiana ceny — rabat.' : 'Rabat od ceny przed rabatem', editing ? null : 'n', true),
+      editing || show.disc ? th('Rabat %', editing ? 'Rabat od ceny przed rabatem. Zmiana rabatu od razu przelicza cenę, a zmiana ceny — rabat.' : 'Rabat od ceny przed rabatem', editing ? null : 'n', true) : null,
       th('Cena brutto (zł)', 'Cena jednostkowa brutto po rabacie', editing ? null : 'n'), th('VAT', 'Stawka VAT pozycji'),
       th('Wartość (zł)', 'Zapisana wartość pozycji: cena razy ilość', 'n', true), editing ? th('Nowa wartość (zł)', 'Wartość po wprowadzonych zmianach (liczona na żywo, jeszcze niezapisana)', 'n', true) : null,
-      th('Komentarz', 'Wewnętrzny komentarz do pozycji'), th('Magazyn wg Selly', 'Z którego magazynu Selly pobiera towar (według przypisania w Selly, nie według ruchów z panelu)', null, true));
+      show.cmt ? th('Komentarz', 'Wewnętrzny komentarz do pozycji') : null, show.wh ? th('Magazyn wg Selly', 'Z którego magazynu Selly pobiera towar (według przypisania w Selly, nie według ruchów z panelu)', null, true) : null);
     foot = el('tr');
     const body = el('tbody', null, rows.map(r => r.tr));
     updateFoot();
@@ -449,11 +465,13 @@ function itemsCard(C) {
             : sellyLink('Usunięcie pozycji — w panelu Selly ↗', C.sellyUrl, 'API Selly nie pozwala usuwać pozycji zamówienia, a z panelu usuwa je tylko administrator — otwiera to zamówienie w panelu Selly w nowej karcie')) : null),
       el('div', { class: 'ord-head-actions' }, dirtyFlag, addBtn, editing ? null : gw(el('button', { type: 'button', class: 'secondary', id: 'ordEdit-items', title: 'Edytuj pozycje: ilość, cenę, rabat, VAT, komentarz', disabled: !prods.length, onclick: () => sec.setEditing(true) }, 'Edytuj pozycje')))),
       addOpen ? addPanel() : null, editing && prods.length > 1 ? bulkTools() : null, msg,
-      prods.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'ordItems' }, el('thead', null, head), body, el('tfoot', null, foot))) : el('div', { class: 'empty' }, 'Zamówienie nie ma pozycji.'),
+      prods.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'ordItems', class: editing ? null : 'ord-it-view' + ([...C.photos.values()].some(Boolean) ? '' : ' no-ph') }, el('thead', null, head), body, el('tfoot', null, foot))) : el('div', { class: 'empty' }, 'Zamówienie nie ma pozycji.'),
       editing && prods.length ? (actions = el('div', { class: 'ord-actions' }, saveBtn, el('button', { type: 'button', class: 'secondary', id: 'ordCancel-items', title: 'Odrzuć niezapisane zmiany w pozycjach', onclick: () => sec.setEditing(false) }, 'Anuluj'))) : null, pv);
     sec.onChange();
   }
   render();
+  // zdjęcia pozycji dochodzą z wiersza listy (kopia panelu) — podmiana w miejscu, bez przerysowania tabeli (edycja nie traci fokusu)
+  C.onRow.push(() => { for (const r of rows) r.photo(); const t = host.querySelector('#ordItems.ord-it-view'); if (t) t.classList.toggle('no-ph', ![...C.photos.values()].some(Boolean)); });
   return sec;
 }
 
@@ -496,7 +514,7 @@ function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=c9d4379');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=3169baf');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -535,6 +553,8 @@ function invoicesCard(C) {
       kinds = k;
       const list = r.invoices || [];
       links = linksFor(list.some(i => Number(i.status_id) !== 4));
+      C.inv = { active: list.some(i => Number(i.status_id) !== 4), count: list.length };
+      for (const fn of C.onInv) { try { fn(); } catch (e) { /* nagłówek nie psuje sekcji faktur */ } }
       const cols = [['Numer', 'Numer faktury (prefiks + numer + sufiks)'], ['Data', 'Data wystawienia'], ['Wartość (zł)', 'Wartość faktury (brutto)'],
         ['Zapłacono (zł)', 'Kwota zapłacona za fakturę (pole „Zapłacono za fakturę” w Selly)'], ['Termin', 'Termin płatności z faktury'], ['Status', 'Stan rozliczenia faktury w Selly'], ['Działania', 'Działania']];
       const openEdit = inv => editHost.replaceChildren(invoiceEditor({ orderId: C.id, inv, key: 'c' + inv.invoice_id,
@@ -628,9 +648,182 @@ const addrFields = (p, who) => [
   { k: p + '_address', label: 'Ulica i numer', wide: true }, { k: p + '_postcode', label: 'Kod pocztowy', tip: 'Format 00-000', check: 'postcode' }, { k: p + '_city', label: 'Miejscowość' },
 ];
 
-/** deps: { id, order, meta, adminUrl, sellyUrl, onSaved() } → { sections: węzły kart, dirty(), refresh(), toggle, secs } */
+// ─── Nagłówek karty: najważniejsze w jednym spojrzeniu, oznaczenia, „Następny krok”, „Więcej ▾”, sąsiednie zamówienia ─────────
+
+/** „dzisiaj” / „wczoraj” / „N dni temu” z daty zamówienia (dni kalendarzowe przeglądarki); nieznana albo przyszła data → ''. */
+export function daysAgo(date, now) {
+  const d = new Date(String(date || '').slice(0, 10) + 'T00:00:00'), n = now ? new Date(now) : new Date();
+  if (isNaN(d)) return '';
+  const k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - d) / 864e5);
+  return k < 0 ? '' : k === 0 ? 'dzisiaj' : k === 1 ? 'wczoraj' : k + ' ' + plural(k, 'dzień', 'dni', 'dni') + ' temu';
+}
+// Zakładka przewoźnika w Przesyłkach z nazwy sposobu dostawy (przypisania sposobów zna dopiero moduł Przesyłki — tu tylko skrót do właściwej kolejki)
+const CARRIER_HINTS = [[/inpost|paczkomat/i, 'inpost'], [/\bdpd\b/i, 'dpd'], [/\bdhl\b/i, 'dhl'], [/orlen/i, 'orlenpaczka'], [/\bups\b/i, 'ups'], [/furgonetk/i, 'furgonetka'], [/suus/i, 'suus'], [/poczt/i, 'poczta']];
+/** Adres kolejki przewoźnika z tym zamówieniem w wyszukiwarce; nieznany przewoźnik → ekran Przesyłki. */
+export function shipQueueHref(o) {
+  const hit = CARRIER_HINTS.find(x => x[0].test(String(o.delivery_name || ''))), nr = clean(o.order_number || o.number);
+  return '#/przesylki' + (hit ? '/' + hit[1] + (nr ? '?scope=all&q=' + encodeURIComponent(nr) : '') : '');
+}
+/** ‹ Poprzednie / Następne › — sąsiednie zamówienia listy, z której otwarto kartę (kolejność i filtry listy; te same adresy co skróty [ i ]). Bez listy → null. */
+export function neighborLinks(id) {
+  const cur = '#/zamowienia/' + encodeURIComponent(id), hrefs = [neighborRecord(cur, -1), neighborRecord(cur, 1)];
+  if (!hrefs[0] && !hrefs[1]) return null;
+  const mk = (h, label, nid, kbd, what, edge) => (h
+    ? el('a', { href: h, class: 'btn-secondary ord-nb', id: nid, 'data-kbd': kbd, title: what + ' zamówienie z listy (w kolejności i z filtrami listy, z której otwarto kartę)' }, label)
+    : el('span', { class: 'btn-secondary ord-nb is-off', id: nid, 'aria-disabled': 'true', title: 'To ' + edge + ' zamówienie na tej stronie listy' }, label));
+  return el('span', { class: 'ord-nbs', role: 'group', 'aria-label': 'Sąsiednie zamówienia z listy' },
+    mk(hrefs[0], '‹ Poprzednie', 'ordPrevRec', '[', 'Poprzednie', 'pierwsze'), mk(hrefs[1], 'Następne ›', 'ordNextRec', ']', 'Następne', 'ostatnie'));
+}
+
+/** Menu „Więcej ▾” w pasku karty: rzadsze działania (linki zostają linkami — Ctrl+klik, nowa karta) i narzędzie administratora. */
+function cardMenu(C, card) {
+  const item = (tag, attrs, label, desc) => el(tag, { class: 'menu-item', role: 'menuitem', ...attrs }, label, desc ? el('span', { class: 'menu-desc' }, desc) : null);
+  const admin = !!(ctx.boot && ctx.boot.isAdmin), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
+  const pop = el('div', { class: 'menu-pop', role: 'menu', 'aria-label': 'Więcej działań' },
+    item('a', { href: '#/zamowienia/kompletacja?ids=' + encodeURIComponent(C.id), id: 'ordPickOne', title: 'Widok do druku: produkty do zebrania z półek i kartka pakowania tego zamówienia' }, 'Lista kompletacyjna'),
+    safe ? item('a', { href: C.sellyUrl, target: '_blank', rel: 'noopener', id: 'ordSellyOpen', title: 'Otwiera to zamówienie w panelu administracyjnym Selly (nowa karta)' }, 'Otwórz w panelu Selly ↗') : null,
+    item('button', { type: 'button', id: 'ordLayoutBtn', title: 'Zmień kolejność sekcji karty (przeciąganie albo strzałki), zwiń te, których nie potrzebujesz, albo włącz otwieranie sekcji od razu do edycji — zapamiętane w tej przeglądarce',
+      onclick: () => card.layout && card.layout() }, 'Dostosuj kartę…', 'kolejność i zwijanie sekcji, tryb edycji'),
+    // administrator: budowa formularza przesyłki przewoźnika bez API (Przesyłki → „Sprawdź budowę formularza (Selly)”) — dostępna z każdego zamówienia
+    admin ? el('div', { class: 'menu-head tip', role: 'presentation', title: 'Tylko administrator: otwiera formularz „Utwórz przesyłkę” przewoźnika z Selly dla tego zamówienia i pokazuje samą budowę (bez zapisu w Selly)' }, 'Sprawdź budowę formularza (Selly)') : null,
+    admin ? el('div', { id: 'ordShipInspect' }, [['furgonetka', 'Furgonetka.pl'], ['suus', 'Rohlig Suus'], ['poczta', 'Poczta Polska']].map(([k, n]) =>
+      item('a', { href: '#/przesylki/' + k + '?scope=all&inspect=' + encodeURIComponent(C.id), title: 'Budowa formularza ' + n + ' dla tego zamówienia' }, n))) : null);
+  const sum = el('summary', { class: 'btn-secondary', id: 'ordMoreBtn', 'aria-haspopup': 'menu', title: 'Rzadziej używane: lista kompletacyjna, panel Selly, dostosowanie karty' }, 'Więcej ', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+  const det = el('details', { class: 'menu ord-more', id: 'ordMore' }, sum, pop);
+  const close = focus => { det.open = false; if (focus) sum.focus(); };
+  const onDoc = ev => { if (!det.isConnected || !det.contains(ev.target)) close(false); };
+  det.addEventListener('toggle', () => { if (det.open) document.addEventListener('mousedown', onDoc, true); else document.removeEventListener('mousedown', onDoc, true); });
+  pop.addEventListener('click', ev => { if (ev.target.closest('.menu-item')) close(false); });
+  det.addEventListener('keydown', ev => {
+    if (!det.open) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    const l = [...pop.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
+    ev.preventDefault(); l[(i + (ev.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus();
+  });
+  return det;
+}
+
+/** Przewija do sekcji karty (rozwija, jeśli zwinięta). */
+function jumpTo(key) {
+  const t = document.querySelector('#ordTiles .ord-tile[data-tile="' + key + '"]');
+  if (!t) return null;
+  if (t.classList.contains('folded')) { const b = t.querySelector('.ord-fold'); if (b) b.click(); }
+  try { t.scrollIntoView({ block: 'start' }); } catch (e) { /* bez przewijania */ }
+  return t;
+}
+
+/**
+ * Nagłówek: oznaczenia (uwaga wewnętrzna, komentarz klienta, SpeedMail, przedsprzedaż), cztery fakty (status, wartość i płatność, dostawa, klient)
+ * i pasek „Następny krok” (lib/payState.js → orderSteps): etapy płatność → przesyłka → dokument oraz JEDNA akcja główna; pozostałe drugorzędne.
+ * Jest „sekcją” karty (C.secs) — po każdym zapisie odświeża się razem z resztą.
+ */
+function heroCard(C) {
+  const marks = el('div', { class: 'ord-marks', id: 'ordMarks' });
+  const pay = el('div', { class: 'ord-fact', id: 'ordFactPay' }), ship = el('div', { class: 'ord-fact', id: 'ordFactShip' }), client = el('div', { class: 'ord-fact', id: 'ordFactClient' });
+  const host = el('div', { class: 'ord-facts', id: 'ordFacts' },
+    el('div', { class: 'ord-fact ord-detail-status', id: 'ordFactStatus' }, el('div', { class: 'ord-eyebrow' }, 'Status'), el('div', { class: 'ord-fact-row' }, C.status.nodes || C.status.name)), pay, ship, client);
+  const next = el('div', { class: 'ord-next', id: 'ordStepBar', role: 'region', 'aria-label': 'Następny krok w obsłudze zamówienia' });
+  // Telefon: gdy pasek „Następny krok” zniknie z ekranu przy przewijaniu, akcja główna zostaje przyklejona u dołu (jeden przycisk — to samo działanie)
+  const dock = el('div', { class: 'ord-dock', id: 'ordDock', role: 'region', 'aria-label': 'Następny krok' });
+  if (typeof IntersectionObserver === 'function') new IntersectionObserver(es => { for (const e of es) dock.classList.toggle('show', !e.isIntersecting); }).observe(next);
+  let preview = false;
+  const mark = (id, cls, text, tip) => el('span', { class: 'ord-mark ' + cls, id, title: tip }, text);
+
+  function renderMarks() {
+    const o = C.o, pre = (o.products || []).some(p => /przedsprzeda/i.test(String(p.name || ''))) || /przedsprzeda/i.test(String(o.delivery_time || ''));
+    marks.replaceChildren(...[
+      o.order_attention ? mark('ordMarkAttn', cmClass('internal'), 'Uwaga wewnętrzna', 'Zamówienie ma uwagę wewnętrzną (klient jej nie widzi) — treść w sekcji „Uwagi”') : null,
+      o.client_comment ? mark('ordMarkComment', cmClass('client'), 'Komentarz klienta', 'Klient dopisał komentarz przy składaniu zamówienia — treść w sekcji „Uwagi”') : null,
+      /speedmail/i.test(C.status.name) ? el('a', { class: 'ord-mark sm', id: 'ordMarkSm', href: '#/speedmail', title: 'Status „' + C.status.name + '” — zamówienie przekazane do SpeedMail (magazyn zewnętrzny). Otwiera Wysyłkę SpeedMail.' }, 'SpeedMail') : null,
+      pre ? mark('ordMarkPre', 'pre', 'Przedsprzedaż', 'W nazwie pozycji albo w terminie dostawy jest „przedsprzedaż” — towar może być wysyłany później niż zwykle') : null,
+    ].filter(Boolean));
+    marks.hidden = !marks.firstChild;
+  }
+
+  function renderFacts() {
+    const o = C.o, t = orderTotals(o), ps = payState(t.paid, t.total);
+    pay.replaceChildren(el('div', { class: 'ord-eyebrow' }, 'Wartość i płatność'),
+      el('div', { class: 'ord-fact-row' },
+        el('strong', { class: 'ord-fact-big tip', id: 'ordHeroTotal', title: 'Wartość zamówienia: pozycje + dostawa + koszt płatności − rabat (rozbicie w sekcji „Podsumowanie płatności”)' }, money(t.total) + ' zł'),
+        t.total > 0 || t.paid > 0 ? el('span', { class: 'ord-ico ' + ps.cls, id: 'ordHeroPay', title: ps.tip }, ps.label) : null),
+      paymentTag(o.payment_name) || el('div', { class: 'muted small' }, 'Nie wybrano sposobu płatności'));
+    const trk = clean(o.tracking_code), pt = clean(o.inpost_parcel_locker) || clean(o.poczta_polska_pickup_point), due = dayOf(o.required_completion_date);
+    ship.replaceChildren(el('div', { class: 'ord-eyebrow' }, 'Dostawa'),
+      deliveryTag(o.delivery_name, o.delivery_price) || el('div', { class: 'muted small' }, 'Nie wybrano sposobu dostawy'),
+      trk ? el('div', { class: 'ord-cval small' }, el('span', { class: 'muted' }, 'Nr przesyłki'), el('span', { class: 'ord-code', id: 'ordHeroTracking' }, trk), copyBtn(trk, 'numer przesyłki', 'ordHeroTrackingCopy')) : null,
+      pt ? el('div', { class: 'small tip', title: 'Klient wybrał odbiór w punkcie — przesyłka trafia tam, nie pod adres wysyłki' }, el('span', { class: 'muted' }, 'Punkt odbioru '), el('span', { class: 'ord-code' }, pt)) : null,
+      due ? el('div', { class: 'small tip', title: 'Wymagana data realizacji zamówienia' }, 'Realizacja do ' + due) : null);
+    const s = addrParts(o, 'ship'), i = addrParts(o, 'invoice'), name = s.name || i.name || s.company || i.company, co = s.name || i.name ? (s.company || i.company) : '';
+    const mail = clean(o.email), tel = clean(o.phone), telHref = tel.replace(/[^\d+]/g, ''), cid = C.row && C.row.clientId;
+    client.replaceChildren(el('div', { class: 'ord-eyebrow' }, 'Klient'),
+      name ? el('div', { class: 'ord-fact-name' }, cid ? el('a', { href: '#/klienci/' + encodeURIComponent(cid), id: 'ordHeroClient', title: 'Otwiera kartę klienta przypisanego do zamówienia' }, name) : name) : el('div', { class: 'muted small' }, 'Brak danych klienta'),
+      co || s.city || i.city ? el('div', { class: 'small muted' }, [co, s.city || i.city].filter(Boolean).join(' · ')) : null,
+      mail || tel ? el('div', { class: 'small ord-fact-contact' }, mail ? el('a', { href: 'mailto:' + mail, title: 'Napisz e-mail: ' + mail }, mail) : null,
+        tel && telHref ? el('a', { href: 'tel:' + telHref, title: 'Zadzwoń: ' + tel }, tel) : tel || null) : null);
+  }
+
+  function renderNext() {
+    if (preview) return;
+    const o = C.o, t = orderTotals(o), r = orderSteps(o, { total: t.total, paid: t.paid, tone: C.status.tone, statusName: C.status.name, inv: C.inv });
+    const state = k => r.steps.find(x => x.key === k).state, cancelled = r.closed === 'cancelled';
+    const SIGN = { done: '✓', todo: '●', wait: '…', na: '–' };
+    const steps = el('ol', { class: 'ord-steps', id: 'ordSteps', 'aria-label': 'Etapy obsługi zamówienia' }, r.steps.map(x =>
+      el('li', { class: 'ord-step ' + x.state + ((x.key === 'doc' ? 'invoice' : x.key) === r.next ? ' now' : ''), 'data-step': x.key, 'data-state': x.state, title: x.tip },
+        el('span', { class: 'ord-step-i', 'aria-hidden': 'true' }, SIGN[x.state]), el('span', { class: 'ord-step-l' }, x.label + ': '), el('span', { class: 'ord-step-t' }, x.text))));
+    const kind = k => (r.next === k ? 'primary' : 'secondary');
+    const make = {
+      pay: () => gw(el('button', { type: 'button', class: kind('pay'), id: 'ordMarkPaid', title: 'Ustawia kwotę zapłaconą = wartość zamówienia (' + money(t.total) + ' zł); przed zapisem pokażemy podgląd', onclick: () => {
+        preview = true; next.classList.add('pv'); dock.replaceChildren();
+        next.replaceChildren(previewBox('paid', [['Zapłacono', money(t.paid) + ' zł', money(t.total) + ' zł']], {
+          onBack: () => { preview = false; renderNext(); const b = next.querySelector('#ordMarkPaid'); if (b) b.focus({ preventScroll: true }); },
+          onConfirm: async () => {
+            await api('orders:update', { id: C.id, fields: { paid_price: t.total } });
+            flash('', 'Oznaczono jako opłacone: ' + money(t.total) + ' zł'); preview = false;
+            try { await C.refresh(); } catch (e) { /* zapis się udał; dane odświeży ponowne otwarcie karty */ }
+            renderNext();
+          },
+        }));
+      } }, 'Oznacz jako opłacone (' + money(t.total) + ' zł)')),
+      ship: () => el('a', { href: shipQueueHref(o), class: r.next === 'ship' ? 'btn-primary' : 'btn-secondary', id: 'ordShipGo',
+        title: 'Otwiera Przesyłki: kolejkę przewoźnika dobraną z nazwy sposobu dostawy, z tym zamówieniem w wyszukiwarce — tam utworzysz list przewozowy i etykietę' }, 'Utwórz list przewozowy →'),
+      invoice: () => gateWrite(el('button', { type: 'button', class: kind('invoice'), id: 'ordNextInvoice', title: 'Przechodzi do sekcji „Faktury i paragon” i otwiera podgląd faktury VAT przygotowanej przez Selly (wystawienie dopiero po potwierdzeniu)',
+        onclick: () => { jumpTo('invoices'); const b = document.getElementById('ordInvIssue'); if (b && !b.disabled) b.click(); } }, 'Wystaw fakturę…'), 'faktury'),
+    };
+    const want = { pay: Math.abs(t.diff) >= 0.005, ship: !cancelled && state('ship') === 'todo', invoice: !cancelled && state('doc') === 'todo' };
+    // drugorzędne najpierw, akcja główna (następny krok) ostatnia — po prawej
+    const acts = ['pay', 'ship', 'invoice'].filter(k => want[k]).sort((a, b) => (a === r.next) - (b === r.next)).map(k => make[k]());
+    const say = cancelled ? 'Zamówienie anulowane — nic więcej do zrobienia.' : r.closed === 'done' ? 'Zamówienie zrealizowane.'
+      : r.next === 'pay' ? 'Następny krok: płatność' : r.next === 'ship' ? 'Następny krok: przesyłka' : r.next === 'invoice' ? 'Następny krok: faktura' : 'Żaden etap nie czeka teraz na Ciebie.';
+    next.classList.remove('pv');
+    next.classList.toggle('has-next', !!r.next);
+    next.replaceChildren(el('div', { class: 'ord-next-info' }, el('div', { class: 'ord-next-say', id: 'ordNextSay', 'data-next': r.next || r.closed || 'none' }, say), steps),
+      acts.length ? el('div', { class: 'ord-next-acts' }, acts) : null);
+    // przyklejony odpowiednik akcji głównej (telefon): link zostaje linkiem, przycisk wywołuje ten sam przycisk paska (ten sam podgląd / uprawnienia)
+    const main = r.next ? acts[acts.length - 1] : null;
+    const real = main && (main.matches('button, a') ? main : main.querySelector('button, a'));
+    dock.replaceChildren(...(!real ? [] : [real.tagName === 'A'
+      ? el('a', { href: real.getAttribute('href'), class: 'btn-primary', id: 'ordDockGo', title: real.title }, real.textContent)
+      : gateWrite(el('button', { type: 'button', class: 'primary', id: 'ordDockGo', title: real.title, onclick: () => { try { next.scrollIntoView({ block: 'center' }); } catch (e) { /* bez przewijania */ } real.click(); } }, real.textContent), r.next === 'invoice' ? 'faktury' : 'zamowienia')]));
+  }
+  const render = () => { renderMarks(); renderFacts(); renderNext(); };
+  C.onInv.push(renderNext);
+  C.onRow.push(renderFacts);
+  render();
+  return { host, marks, next, dock, render, dirty: () => false, setEditing: () => {} };
+}
+
+/** deps: { id, order, meta, adminUrl, sellyUrl, status: { name, tone, nodes }, row: Promise<wiersz listy | null>, onSaved() } → { sections: węzły kart, dirty(), refresh(), toggle, secs } */
 export function buildOrderCard(deps) {
-  const C = { id: String(deps.id), o: deps.order, meta: deps.meta, sellyUrl: deps.sellyUrl, editDefault: !!store(EDIT_KEY), secs: [], onStatus: null, split: null, onSplit: [] };
+  const C = { id: String(deps.id), o: deps.order, meta: deps.meta, sellyUrl: deps.sellyUrl, editDefault: !!store(EDIT_KEY), secs: [], onStatus: null, split: null, onSplit: [],
+    status: deps.status || { name: '', tone: 'neutral', nodes: null }, inv: null, onInv: [], row: null, photos: new Map(), onRow: [] };
+  // wiersz listy zamówień (kopia panelu): identyfikator klienta do linku w nagłówku i zdjęcia pozycji — bez dodatkowych zapytań (ten sam wiersz co sekcja „Orszak”)
+  if (deps.row) deps.row.then(r => {
+    if (!r) return;
+    C.row = r;
+    try { for (const x of JSON.parse(r.itemsJson || '[]')) { const u = photoSrc(x.ph, deps.adminUrl); if (x.p != null && u) C.photos.set(String(x.p), u); } } catch (e) { /* starszy backend: bez zdjęć */ }
+    for (const f of C.onRow) { try { f(); } catch (e) { /* jeden fragment nie psuje reszty */ } }
+  }, () => {});
   C.dirty = () => C.secs.some(s => s.dirty());
   C.refresh = async () => {
     const r = await api('orders:get', { id: C.id, events: false });
@@ -641,7 +834,7 @@ export function buildOrderCard(deps) {
   const mk = f => { const s = f(C); C.secs.push(s); return s; };
 
   const notes = mk(c => section(c, {
-    id: 'notes', title: 'Uwagi', sub: 'Uwagi do zamówienia (wewnętrzne) i komentarz klienta', attention: true,
+    id: 'notes', title: 'Uwagi', sub: 'Uwagi do zamówienia (wewnętrzne) i komentarz klienta', attention: true, isEmpty: o => !o.order_attention && !o.client_comment,
     fields: [{ k: 'order_attention', label: 'Uwagi do zamówienia (wewnętrzne)', type: 'textarea', wide: true, cls: 'ord-attn-in', tip: 'Wewnętrzna uwaga dla obsługi — klient jej nie widzi' },
       { k: 'client_comment', label: 'Komentarz klienta', type: 'textarea', wide: true, tip: 'Komentarz wpisany przez klienta przy składaniu zamówienia' }],
     view: o => el('div', null,
@@ -711,26 +904,7 @@ export function buildOrderCard(deps) {
         // paczkomat / punkt odbioru — wyróżniony w „Adres wysyłki” (tam trafia przesyłka)
         return groups.length ? el('div', { class: 'ord-dgroups' }, groups) : el('p', { class: 'muted' }, 'Brak danych dostawy i płatności.');
       },
-      // Szybkie „Oznacz jako opłacone” — też przez podgląd zmian (jedno pole: Zapłacono)
-      extraView: o => {
-        // administrator: budowa formularza przesyłki przewoźnika bez API (Przesyłki → „Sprawdź budowę formularza (Selly)”) — dostępna z każdego zamówienia
-        const insp = ctx.boot && ctx.boot.isAdmin ? el('details', { class: 'menu ord-ship-insp', id: 'ordShipInspect' },
-          el('summary', { class: 'ghost small-btn', title: 'Tylko administrator: otwiera formularz „Utwórz przesyłkę” przewoźnika z Selly dla tego zamówienia i pokazuje samą budowę (bez zapisu w Selly)' }, 'Sprawdź budowę formularza (Selly) ▾'),
-          el('div', { class: 'menu-pop' }, [['furgonetka', 'Furgonetka.pl'], ['suus', 'Rohlig Suus'], ['poczta', 'Poczta Polska']].map(([k, n]) =>
-            el('a', { class: 'menu-item', href: '#/przesylki/' + k + '?scope=all&inspect=' + encodeURIComponent(c.id), title: 'Budowa formularza ' + n + ' dla tego zamówienia' }, n)))) : null;
-        const t = orderTotals(o);
-        if (Math.abs(t.diff) < 0.005) return insp;
-        const box = el('div', { class: 'ord-actions' });
-        const btn = gw(el('button', { type: 'button', class: 'secondary', id: 'ordMarkPaid', title: 'Ustawia kwotę zapłaconą = wartość zamówienia (' + money(t.total) + ' zł); przed zapisem pokażemy podgląd', onclick: () => {
-          box.replaceChildren(previewBox('paid', [['Zapłacono', money(t.paid) + ' zł', money(t.total) + ' zł']], {
-            onBack: () => box.replaceChildren(btn),
-            onConfirm: async () => { await api('orders:update', { id: c.id, fields: { paid_price: t.total } }); flash('', 'Oznaczono jako opłacone: ' + money(t.total) + ' zł'); await c.refresh(); s.render(); },
-          }));
-        } }, 'Oznacz jako opłacone (' + money(t.total) + ' zł)'));
-        box.append(btn);
-        if (insp) box.append(insp);
-        return box;
-      },
+      // „Oznacz jako opłacone” (z podglądem) i narzędzie administratora „budowa formularza przesyłki” — w nagłówku karty: pasek „Następny krok” i „Więcej ▾”
     });
     return s;
   });
@@ -748,13 +922,14 @@ export function buildOrderCard(deps) {
       C.editDefault = on; store(EDIT_KEY, C.editDefault);
       for (const s of C.secs) s.setEditing && s.setEditing(C.editDefault);
     } });
-  toggle.classList.add('ord-editdef');
   const sellyFields = sellyFieldsCard(C);   // opiekun, data sprzedaży, paczka… — formularz Selly (API ich nie zapisuje)
   const splitHost = el('div', { id: 'ordSplit', class: 'ord-split' });
   C.onSplit.push(() => splitHost.replaceChildren(...splitLinks(C)));
   loadSplit(C);
+  const hero = mk(heroCard);
   const card = { C, toggle, notes: notes.host, grid: [contact.host, ship.host, inv.host, delivery.host], items: items.host, totals: totals.host, invoices: invoices.host,
-    sellyFields: sellyFields.host, sellyOnly: sellyOnlyCard(C), split: splitHost };
+    sellyFields: sellyFields.host, sellyOnly: sellyOnlyCard(C), split: splitHost, facts: hero.host, marks: hero.marks, next: hero.next, dock: hero.dock, layout: null };
+  card.menu = cardMenu(C, card);
   // Układ karty (kolejność i zwijanie sekcji, numer w nagłówku, historia zdarzeń): po wstawieniu węzłów przez zamowienia.js (ta sama ramka zadania)
   queueMicrotask(() => { try { arrangeDetail(card); } catch (e) { /* karta działa w układzie domyślnym */ } });
   return card;
@@ -855,17 +1030,21 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=c9d4379').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=3169baf').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────
 
 const LAYOUT_KEY = 'osa-ord-layout';
 // [klucz, nazwa, wąska (kafelek obok innych)] — kolejność = układ domyślny
-const TILES = [['notes', 'Uwagi'], ['contact', 'Klient i kontakt', 1], ['ship', 'Adres wysyłki', 1], ['invoice', 'Dane do faktury', 1], ['delivery', 'Dostawa i płatność', 1],
-  ['items', 'Pozycje'], ['totals', 'Podsumowanie płatności'], ['invoices', 'Faktury i paragon'], ['sellyFields', 'Pola z Selly (opiekun, paczka…)'], ['sellyOnly', 'Czego tu nie zmienisz'],
-  ['osa', 'Orszak (z notatki)'], ['moves', 'Ruchy magazynowe'], ['events', 'Historia zdarzeń']];
+// Hierarchia: uwagi (to, co trzeba wiedzieć przed pracą) → co jest w zamówieniu i ile kosztuje → dokąd i jak jedzie → kto zamawia → dokumenty → kontekst i historia → rzadkie
+const TILES = [['notes', 'Uwagi'], ['items', 'Pozycje'], ['totals', 'Podsumowanie płatności'],
+  ['delivery', 'Dostawa i płatność', 1], ['ship', 'Adres wysyłki', 1], ['contact', 'Klient i kontakt', 1], ['invoice', 'Dane do faktury', 1],
+  ['invoices', 'Faktury i paragon'], ['osa', 'Orszak (z notatki)'], ['events', 'Historia zdarzeń'], ['moves', 'Ruchy magazynowe'],
+  ['sellyFields', 'Pola z Selly (opiekun, paczka…)'], ['sellyOnly', 'Czego tu nie zmienisz']];
 const DEF_ORDER = TILES.map(t => t[0]);
+// Domyślnie zwinięte (do samego nagłówka z licznikiem): długie listy „do wglądu”; użytkownik rozwija jednym kliknięciem i wybór jest zapamiętany
+const DEF_FOLDED = ['events', 'moves'];
 
 /** Zapisana kolejność + sekcje, których w niej brak (nowe), na miejscu z układu domyślnego (za poprzednią obecną). */
 export function mergeOrder(saved, present) {
@@ -902,6 +1081,7 @@ export function arrangeDetail(card) {
     [card.totals, 'totals'], [card.invoices, 'invoices'], [card.sellyFields, 'sellyFields'], [card.sellyOnly, 'sellyOnly']]);
   const found = [];
   for (const ch of [...box.children].slice(1)) {
+    if (ch === card.next || ch === card.dock) continue;   // pasek „Następny krok” zostaje nad sekcjami, a jego przyklejony odpowiednik (telefon) — pod nimi; to nie kafelki
     if (ch.classList.contains('ord-grid') && card.grid.includes(ch.firstElementChild)) { for (const g of [...ch.children]) found.push([known.get(g) || 'x' + found.length, g]); continue; }
     const h2 = ch.querySelector('h2');
     const k = known.get(ch) || (ch.id === 'ordOsaCard' ? 'osa' : ch.querySelector('#ordMoves') ? 'moves'
@@ -909,7 +1089,7 @@ export function arrangeDetail(card) {
     found.push([k, ch]);
   }
   const saved = store(LAYOUT_KEY) || {};
-  const folded = new Set(Array.isArray(saved.folded) ? saved.folded.filter(k => typeof k === 'string') : []);
+  const folded = new Set(Array.isArray(saved.folded) ? saved.folded.filter(k => typeof k === 'string') : DEF_FOLDED);
   const tiles = new Map();
   const container = el('div', { class: 'ord-tiles', id: 'ordTiles' });
   const save = () => store(LAYOUT_KEY, { v: 1, order: [...container.children].map(t => t.dataset.tile), folded: [...folded].filter(k => tiles.has(k)) });
@@ -941,6 +1121,8 @@ export function arrangeDetail(card) {
     if (!h || h.querySelector('.ord-fold')) return;
     h.prepend(el('button', { type: 'button', class: 'ord-fold', 'data-fold': k, 'aria-expanded': String(!folded.has(k)),
       title: (folded.has(k) ? 'Rozwiń' : 'Zwiń') + ' sekcję „' + labelOf(k) + '” (zapamiętane w tej przeglądarce)', onclick: () => { setFold(k, !folded.has(k)); save(); } }, '▾'));
+    // zwinięta sekcja: klik w cały nagłówek ją rozwija (mała strzałka to za mały cel)
+    h.addEventListener('click', e => { if (folded.has(k) && !e.target.closest('button, a, input, select')) { setFold(k, false); save(); } });
   };
   for (const [k, node] of found) {
     const def = TILES.find(t => t[0] === k), label = labelOf(k);
@@ -955,7 +1137,8 @@ export function arrangeDetail(card) {
   }
   const order = mergeOrder(saved.order, [...tiles.keys()]);
   container.replaceChildren(...order.map(k => tiles.get(k)));
-  box.replaceChildren(header, container);
+  const mine = n => (n && n.parentNode === box ? n : null);
+  box.replaceChildren(...[header, mine(card.next), container, mine(card.dock)].filter(Boolean));
   syncButtons();
   enhanceEvents(tiles.get('events'));
 
@@ -988,27 +1171,28 @@ export function arrangeDetail(card) {
   });
   container.addEventListener('dragend', () => { dragKey = null; clearMarks(); });
 
-  // Przycisk „Układ sekcji” w wierszu statusu + pasek trybu układu
-  const status = header.querySelector('.ord-detail-status');
+  // „Dostosuj kartę…” (menu „Więcej ▾”) → pasek dostosowania: układ sekcji, zwijanie, tryb edycji
   const allFold = on => { for (const k of tiles.keys()) if (!tiles.get(k).querySelector(':scope > details')) setFold(k, on); save(); };
   const layoutBar = el('div', { class: 'notice info ord-layout-bar', id: 'ordLayoutBar', hidden: true, role: 'region', 'aria-label': 'Układ sekcji karty' },
     el('span', null, 'Przeciągnij sekcję za pasek nad nią albo użyj strzałek ↑ ↓. Układ i zwinięte sekcje zapamiętujemy w tej przeglądarce dla wszystkich zamówień.'),
+    card.toggle,
     el('span', { class: 'ord-layout-acts' },
       el('button', { type: 'button', class: 'ghost small-btn', id: 'ordFoldAll', title: 'Zwija wszystkie sekcje do samych nagłówków', onclick: () => allFold(true) }, 'Zwiń wszystkie'),
       el('button', { type: 'button', class: 'ghost small-btn', id: 'ordUnfoldAll', title: 'Rozwija wszystkie sekcje', onclick: () => allFold(false) }, 'Rozwiń wszystkie'),
-      el('button', { type: 'button', class: 'secondary small-btn', id: 'ordLayoutReset', title: 'Przywraca domyślną kolejność sekcji i rozwija wszystkie', onclick: () => {
+      el('button', { type: 'button', class: 'secondary small-btn', id: 'ordLayoutReset', title: 'Przywraca domyślną kolejność sekcji; zwinięte zostają tylko „Historia zdarzeń” i „Ruchy magazynowe”', onclick: () => {
         container.replaceChildren(...mergeOrder([], [...tiles.keys()]).map(k => tiles.get(k)));
-        for (const k of [...folded]) setFold(k, false);
+        for (const k of tiles.keys()) if (!tiles.get(k).querySelector(':scope > details')) setFold(k, DEF_FOLDED.includes(k));
         store(LAYOUT_KEY, null); syncButtons(); flash('', 'Przywrócono domyślny układ karty zamówienia');
       } }, 'Przywróć domyślny układ'),
       el('button', { type: 'button', class: 'secondary small-btn', id: 'ordLayoutDone', title: 'Kończy zmianę układu (zmiany są już zapisane)', onclick: () => setMode(false) }, 'Gotowe')));
-  const btn = el('button', { type: 'button', class: 'secondary small-btn', id: 'ordLayoutBtn', 'aria-pressed': 'false',
-    title: 'Zmień kolejność sekcji karty (przeciąganie albo strzałki) i zwiń te, których nie potrzebujesz — zapamiętane w tej przeglądarce', onclick: () => setMode(!container.classList.contains('layout-on')) }, 'Układ sekcji');
+  const moreBtn = () => header.querySelector('#ordMoreBtn');
   function setMode(on) {
-    container.classList.toggle('layout-on', on); layoutBar.hidden = !on; btn.setAttribute('aria-pressed', String(on));
-    if (on) { const f = container.querySelector('.ord-mv-down:not(:disabled), .ord-mv-up:not(:disabled)'); if (f) f.focus({ preventScroll: true }); } else btn.focus({ preventScroll: true });
+    container.classList.toggle('layout-on', on); layoutBar.hidden = !on;
+    if (on) { try { layoutBar.scrollIntoView({ block: 'nearest' }); } catch (e) { /* bez przewijania */ } const f = container.querySelector('.ord-mv-down:not(:disabled), .ord-mv-up:not(:disabled)'); if (f) f.focus({ preventScroll: true }); }
+    else { const b = moreBtn(); if (b) b.focus({ preventScroll: true }); }
   }
+  card.layout = () => setMode(!container.classList.contains('layout-on'));
   layoutBar.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); setMode(false); } });
   container.addEventListener('keydown', e => { if (e.key === 'Escape' && container.classList.contains('layout-on') && e.target.closest('.ord-tile-bar')) { e.preventDefault(); setMode(false); } });
-  if (status) { if (card.toggle && card.toggle.parentNode === status) card.toggle.before(btn); else status.append(btn); status.after(layoutBar); } else header.append(btn, layoutBar);
+  header.append(layoutBar);
 }

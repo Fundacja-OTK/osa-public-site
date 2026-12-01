@@ -32,3 +32,36 @@ export function payMatches(keys, paid, total) {
   return (ks.has('paid') && t > 0 && p >= t - 0.01) || (ks.has('unpaid') && t > 0 && p <= 0.009)
     || (ks.has('partial') && p > 0.009 && p < t - 0.01) || (ks.has('over') && p > t + 0.01);
 }
+
+// ─── Etapy obsługi zamówienia i „następny krok” (nagłówek karty zamówienia) ───
+const COD_RE = /pobran|przy odbiorze|got[oó]wk/i;
+const SELF_RE = /odbi[oó]r osobist|osobisty/i;
+/**
+ * Etapy: płatność → przesyłka → dokument sprzedaży, i jeden następny krok. Bez DOM; tylko pola zamówienia i to, co karta już wie.
+ * o: zamówienie z Selly (payment_name, delivery_name, tracking_code, invoice_type, receipt_number);
+ * x: { total, paid, tone (ton statusu: ok | warn | bad | acc | info | neutral), statusName, inv: null | { active: bool } (null = faktury jeszcze nie wczytane) }
+ * → { steps: [{ key: 'pay'|'ship'|'doc', label, state: 'done'|'todo'|'wait'|'na', text, tip }], next: 'pay'|'ship'|'invoice'|'', closed: ''|'cancelled'|'done' }
+ */
+export function orderSteps(o, x) {
+  const ps = payState(x.paid, x.total);
+  const cod = COD_RE.test(String(o.payment_name || '')), cancelled = x.tone === 'bad', finished = x.tone === 'ok';
+  const pay = ps.state === 'paid' || ps.state === 'over' ? { state: 'done', text: ps.label.toLowerCase(), tip: ps.tip }
+    : !(Number(x.total) > 0) ? { state: 'na', text: 'bez kwoty', tip: 'Zamówienie ma wartość 0 zł — nie ma czego opłacać' }
+      : cod ? { state: 'wait', text: 'przy odbiorze', tip: 'Płatność przy odbiorze (' + o.payment_name + ') — klient zapłaci przy doręczeniu. ' + ps.tip }
+        : { state: 'todo', text: ps.label.toLowerCase(), tip: ps.tip };
+  const trk = String(o.tracking_code || '').trim(), sm = /speedmail/i.test(String(x.statusName || '')), sent = x.tone === 'info' || finished;
+  const ship = trk ? { state: 'done', text: 'nadana', tip: 'Zamówienie ma numer przesyłki: ' + trk }
+    : SELF_RE.test(String(o.delivery_name || '')) ? { state: 'na', text: 'odbiór osobisty', tip: 'Klient odbiera zamówienie osobiście — bez listu przewozowego' }
+      : sm ? { state: 'wait', text: 'SpeedMail', tip: 'Zamówienie przekazane do SpeedMail (status „' + x.statusName + '”) — przesyłkę nadaje magazyn zewnętrzny' }
+        : sent ? { state: 'done', text: 'wysłane', tip: 'Status „' + x.statusName + '” oznacza wysłane zamówienie (bez numeru przesyłki w Selly)' }
+          : { state: 'todo', text: 'bez listu przewozowego', tip: 'Zamówienie nie ma jeszcze numeru przesyłki' };
+  const wantsInv = String(o.invoice_type || '') === 'faktura';
+  const doc = x.inv && x.inv.active ? { state: 'done', text: 'faktura', tip: 'Do zamówienia wystawiono fakturę' }
+    : o.receipt_number ? { state: 'done', text: 'paragon', tip: 'Do zamówienia wystawiono paragon' }
+      : !wantsInv ? { state: 'na', text: o.invoice_type ? 'paragon' : 'nie wybrano', tip: o.invoice_type ? 'Klient wybrał paragon (fakturę mimo to wystawisz w sekcji „Faktury i paragon”)' : 'Klient nie wybrał dokumentu sprzedaży' }
+        : !x.inv ? { state: 'wait', text: 'sprawdzam…', tip: 'Pobieram faktury zamówienia z Selly' }
+          : { state: 'todo', text: 'brak faktury', tip: 'Klient chce fakturę, a do zamówienia żadnej nie wystawiono' };
+  const steps = [{ key: 'pay', label: 'Płatność', ...pay }, { key: 'ship', label: 'Przesyłka', ...ship }, { key: 'doc', label: 'Dokument', ...doc }];
+  const next = cancelled ? '' : pay.state === 'todo' ? 'pay' : ship.state === 'todo' ? 'ship' : doc.state === 'todo' ? 'invoice' : '';
+  return { steps, next, closed: cancelled ? 'cancelled' : !next && finished ? 'done' : '' };
+}

@@ -4,12 +4,12 @@
 // Zaawansowane (zwijane): edycja pojedynczych cen i nadpisania, elastyczny cennik, rabaty kwotowe, „Skąd ta cena?”, ustawienia zespołu.
 // Serwer rozstrzyga: Worker sam przelicza cennik i odrzuca zapis przy rozbieżności (modules/priceHelper.js) — tu nic nie jest „ukryte dla ochrony”.
 // Klawiatura: strzałki chodzą po tabeli, Enter / F2 = zmiana ceny, Enter = zatwierdź, Esc = anuluj.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=c9d4379';
-import { BREAKDOWN } from './cenyTeksty.js?v=c9d4379';
-import { el, flash, segmented, toggleSwitch, downloadMenuButton, loadingBox } from '../core/ui.js?v=c9d4379';
-import { confirmDialog } from '../core/confirm.js?v=c9d4379';
-import { api, ctx } from '../core/client.js?v=c9d4379';
-import { addLeaveGuard } from '../core/router.js?v=c9d4379';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=3169baf';
+import { BREAKDOWN } from './cenyTeksty.js?v=3169baf';
+import { el, flash, segmented, toggleSwitch, downloadMenuButton, loadingBox } from '../core/ui.js?v=3169baf';
+import { confirmDialog } from '../core/confirm.js?v=3169baf';
+import { api, ctx } from '../core/client.js?v=3169baf';
+import { addLeaveGuard } from '../core/router.js?v=3169baf';
 
 const R = P.R;
 const NB = ' ';
@@ -441,7 +441,7 @@ export function mountPriceView(host, id, o = {}) {
       if (!settings.open || settingsLoaded) return;
       settingsLoaded = true;
       settingsHost.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-      import('./cenyUstawienia.js?v=c9d4379').then(m => { if (alive) settingsHost.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, onSaved: () => { S.notice = 'Zapisano ustawienia kalkulatora — ceny przeliczone wg nowych ustawień.'; dropManual('zmiana ustawień'); load(true); } })); })
+      import('./cenyUstawienia.js?v=3169baf').then(m => { if (alive) settingsHost.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, onSaved: () => { S.notice = 'Zapisano ustawienia kalkulatora — ceny przeliczone wg nowych ustawień.'; dropManual('zmiana ustawień'); load(true); } })); })
         .catch(() => { settingsLoaded = false; settingsHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — zwiń i rozwiń tę sekcję, żeby spróbować ponownie.')); });
     } }, el('summary', { title: 'Koszty obsługi, minimalny zysk, pakiety, rodzaje klientów i ich pola w Selly, typy miesięcy, kalendarz — wspólne dla całego zespołu i wszystkich produktów' }, 'Ustawienia kalkulatora (wspólne dla zespołu)'), settingsHost);
 
