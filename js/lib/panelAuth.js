@@ -69,7 +69,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'clients:list', 'clients:get', 'clients:meta', 'clients:addresses', 'clients:affiliate', 'clients:extra', 'clients:groups', 'clients:prices', 'clients:emailsExist',
     'products:list', 'products:get', 'products:facets', 'products:dicts', 'products:extra', 'products:warehouses',
     // „Ustalanie cen” (kalkulator, modules/priceHelper.js): konfiguracja zespołu, dane produktu do kalkulacji, lista ze statusem
-    'price:meta', 'price:get', 'price:list',
+    'price:meta', 'price:get', 'price:list', 'price:groupPlan',
     'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:manualForm', 'shipping:inspect',
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates',
@@ -99,7 +99,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:variantUpdate', 'products:photoAdd', 'products:photoUpdate', 'products:photoDelete',
     'products:variantAdd', 'products:variantDelete', 'products:stockAdd', 'products:stockRemove', 'products:delete', 'products:warehouseSave',
     // „Ustalanie cen”: konfiguracja wspólna, wejścia kalkulacji produktu (D1) i zapis cen do Selly (z przeliczeniem po stronie serwera)
-    'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet',
+    'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet', 'price:groupSave',
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
     'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
     'shipping:create', 'shipping:setMap', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',

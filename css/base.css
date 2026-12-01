@@ -378,6 +378,20 @@ tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .an-group[open] > summary::before { transform: rotate(90deg); }
 .an-group > summary:focus-visible { outline-offset: -2px; }
 .an-count { min-width: 28px; text-align: center; padding: 0 8px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--warn-soft); color: var(--warn); }
+/* Filtry grupy „Licencje bez danych orszaku”: etykieta + chipy z liczbą (wzór Zamówień) / segment; po prawej licznik i „Wyczyść filtry” */
+.nd-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3) var(--s4); margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); }
+.nd-groups { flex: 1 1 420px; min-width: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s3); align-items: center; }
+.nd-lab { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+.nd-opts { display: flex; flex-wrap: wrap; gap: 6px var(--s2); }
+.nd-filters .seg { justify-self: start; flex-wrap: wrap; }
+.seg button[aria-pressed=true] .ord-n { color: inherit; }
+.nd-sum { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); color: var(--muted); }
+.nd-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .nd-groups { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .nd-lab:not(:first-child) { margin-top: var(--s2); }
+  .nd-sum { margin-left: 0; width: 100%; justify-content: space-between; }
+}
 .an-group.sev-info .an-count { background: var(--info-soft); color: var(--accent); }
 .an-group.sev-bad .an-count { background: var(--no-soft); color: var(--no); }
 .an-body { padding: 0 var(--s4) var(--s4); }

@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=742c154';
-import { api, ctx } from '../core/client.js?v=742c154';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=742c154';
-import { loadingBox } from '../core/ui.js?v=742c154';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=9663b40';
+import { api, ctx } from '../core/client.js?v=9663b40';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=9663b40';
+import { loadingBox } from '../core/ui.js?v=9663b40';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -591,34 +591,68 @@ const ND_KEY = 'osa.lic.ndFilter';
 const ndF = (() => { try { const v = JSON.parse(sessionStorage.getItem(ND_KEY) || '{}'); return { y: String(v.y || ''), miss: Array.isArray(v.miss) ? v.miss.filter(k => SRC_FIELD[k]) : [], kind: v.kind === 'miss' || v.kind === 'bad' ? v.kind : '' }; } catch (e) { return { y: '', miss: [], kind: '' }; } })();
 const ndSave = () => { try { sessionStorage.setItem(ND_KEY, JSON.stringify(ndF)); } catch (e) { /* bez pamięci — filtry działają do odświeżenia */ } };
 const ndActive = () => !!(ndF.y || ndF.miss.length || ndF.kind);
-/** Wiersz pasuje do filtrów: rok; „czego brak” = pole brakujące LUB nieczytelne (którekolwiek z zaznaczonych); rodzaj: tylko braki / tylko nieczytelne. */
-function ndMatch(x) {
-  if (ndF.y && String(x.y || '') !== ndF.y) return false;
+/** Wiersz pasuje do filtrów f (domyślnie bieżących): rok; „czego brak” = pole brakujące LUB nieczytelne (którekolwiek z zaznaczonych); rodzaj: tylko braki / tylko nieczytelne. */
+function ndMatch(x, f = ndF) {
+  if (f.y && String(x.y || '') !== f.y) return false;
   const miss = x.miss || [], bad = x.bad || [];
-  if (ndF.kind === 'miss' && !miss.length) return false;
-  if (ndF.kind === 'bad' && !bad.length) return false;
-  if (ndF.miss.length) { const pool = ndF.kind === 'miss' ? miss : ndF.kind === 'bad' ? bad : miss.concat(bad); if (!ndF.miss.some(k => pool.includes(k))) return false; }
+  if (f.kind === 'miss' && !miss.length) return false;
+  if (f.kind === 'bad' && !bad.length) return false;
+  if (f.miss.length) { const pool = f.kind === 'miss' ? miss : f.kind === 'bad' ? bad : miss.concat(bad); if (!f.miss.some(k => pool.includes(k))) return false; }
   return true;
 }
 const ndFilterItems = items => (ndActive() ? items.filter(it => ndMatch(it.nd)) : items);
 const noDataSort = { key: 'd', dir: -1 };
+const ND_KIND = [['', 'Wszystkie', 'Braki i nieczytelne pola razem'],
+  ['miss', 'Braki', 'Tylko braki — pola nie ma ani w komentarzu do licencji, ani w adresie zamówienia'],
+  ['bad', 'Nieczytelne', 'Tylko nieczytelne — komentarz zawiera pole, ale nie da się go pewnie odczytać (nie zgadujemy)']];
+/**
+ * Pasek filtrów grupy (wzór: chipy z liczbą jak w Zamówieniach, segment `.seg`): rok i „czego brak” jako chipy, rodzaj jako segment.
+ * Liczba przy opcji = ile licencji zostanie po jej wybraniu przy pozostałych filtrach; opcja bez wyników jest wyłączona (z wyjaśnieniem).
+ */
+function noDataFilters(all, years, shown, onChange) {
+  const rows = all.map(it => it.nd);
+  const count = over => { const f = { ...ndF, ...over }; return rows.filter(x => ndMatch(x, f)).length; };
+  // Po zmianie widok rysuje się od nowa — fokus wraca na tę samą opcję (praca z klawiatury)
+  const apply = (over, focusKey) => {
+    Object.assign(ndF, over); ndSave(); onChange();
+    const b = document.querySelector('.nd-filters [data-nd="' + focusKey + '"]');
+    if (b) b.focus({ preventScroll: true });
+  };
+  const opt = (key, label, on, tip, over, chip = true) => {
+    const n = count(over), off = !on && !n;
+    return el('button', { type: 'button', class: chip ? 'chip' : null, 'data-nd': key, 'aria-pressed': String(on), disabled: off,
+      title: tip + (off ? ' — przy pozostałych filtrach nie ma takich licencji' : ''), onclick: () => apply(over, key) },
+      label, el('span', { class: 'ord-n' }, String(n)));
+  };
+  const group = (label, tip, ctl) => [el('span', { class: 'nd-lab tip', title: tip }, label), ctl];
+  const yearOpts = el('div', { class: 'nd-opts', role: 'group', 'aria-label': 'Rok licencji' },
+    opt('y:', 'Wszystkie', !ndF.y, 'Licencje ze wszystkich lat', { y: '' }),
+    years.map(y => opt('y:' + y, y, ndF.y === y, 'Tylko licencje na rok ' + y, { y: ndF.y === y ? '' : y })));
+  const missOpts = el('div', { class: 'nd-opts', role: 'group', 'aria-label': 'Czego brak' },
+    Object.keys(SRC_FIELD).map(k => {
+      const on = ndF.miss.includes(k);
+      return opt('m:' + k, SRC_FIELD[k], on, 'Licencje, którym brakuje pola „' + SRC_FIELD[k] + '” albo jest ono nieczytelne' + (on ? ' — kliknij, aby zdjąć' : ''),
+        { miss: on ? ndF.miss.filter(m => m !== k) : ndF.miss.concat(k) });
+    }));
+  const kindSeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Rodzaj problemu' },
+    ND_KIND.map(([v, label, tip]) => opt('k:' + v, label, ndF.kind === v, tip, { kind: v }, false)));
+  return el('div', { class: 'nd-filters' },
+    el('div', { class: 'nd-groups' },
+      years.length > 1 ? group('Rok licencji', 'Pokaż tylko licencje kupione na wybrany rok', yearOpts) : null,
+      group('Czego brak', 'Pola danych orszaku do uzupełnienia. Kilka zaznaczonych = licencje, którym brakuje któregokolwiek z nich (albo jest nieczytelne w komentarzu).', missOpts),
+      group('Rodzaj', 'Brak — pola nie ma ani w komentarzu do licencji, ani w adresie zamówienia. Nieczytelne — komentarz zawiera pole, ale nie da się go pewnie odczytać.', kindSeg)),
+    el('div', { class: 'nd-sum' },
+      el('span', { class: 'tip', id: 'ndCount', title: 'Ile licencji spełnia filtry / ile jest w grupie. „Pobierz tę grupę” pobiera tylko te spełniające filtry.' },
+        el('b', null, String(shown)), ' z ' + all.length + ' licencji'),
+      ndActive() ? el('button', { type: 'button', class: 'ghost small', id: 'ndClear', title: 'Pokaż całą grupę — zdejmij rok, „czego brak” i rodzaj',
+        onclick: () => apply({ y: '', miss: [], kind: '' }, 'y:') }, 'Wyczyść filtry') : null));
+}
 function noDataTable(all, full, onShowAll, onChange) {
   const years = [...new Set(all.map(it => String(it.nd.y || '')).filter(Boolean))].sort().reverse();
   if (ndF.y && !years.includes(ndF.y)) ndF.y = '';
   const list = ndFilterItems(all).map(it => it.nd);
   const lim = full ? list.length : Math.min(list.length, AN_LIMIT);
-  const set = (k, v) => { ndF[k] = v; ndSave(); onChange(); };
-  const yearSel = el('select', { 'aria-label': 'Rok licencji', title: 'Pokaż tylko licencje na wybrany rok', onchange: e => set('y', e.target.value) },
-    el('option', { value: '' }, 'Wszystkie lata'), years.map(y => el('option', { value: y, selected: ndF.y === y }, 'Licencja ' + y)));
-  const missBox = el('span', { class: 'nd-miss', title: 'Pokaż licencje, którym brakuje zaznaczonego pola (albo jest nieczytelne w komentarzu). Kilka zaznaczonych = którekolwiek z nich.' },
-    el('span', { class: 'muted small' }, 'Czego brak:'),
-    Object.keys(SRC_FIELD).map(k => el('label', { class: 'nd-chk' }, el('input', { type: 'checkbox', checked: ndF.miss.includes(k),
-      onchange: e => set('miss', e.target.checked ? ndF.miss.concat(k) : ndF.miss.filter(m => m !== k)) }), ' ' + SRC_FIELD[k])));
-  const kindSel = el('select', { 'aria-label': 'Rodzaj problemu', title: 'Brak — pola nie ma ani w komentarzu do licencji, ani w adresie zamówienia. Nieczytelne — komentarz zawiera pole, ale nie da się go pewnie odczytać (nie zgadujemy).', onchange: e => set('kind', e.target.value) },
-    el('option', { value: '' }, 'Braki i nieczytelne'), el('option', { value: 'miss', selected: ndF.kind === 'miss' }, 'Tylko braki'), el('option', { value: 'bad', selected: ndF.kind === 'bad' }, 'Tylko nieczytelne'));
-  const bar = el('div', { class: 'toolbar nd-filters' }, yearSel, missBox, kindSel,
-    el('span', { class: 'muted small', title: 'Ile licencji spełnia filtry / ile jest w grupie' }, list.length + ' z ' + all.length),
-    ndActive() ? el('button', { type: 'button', class: 'link', onclick: () => { ndF.y = ''; ndF.miss = []; ndF.kind = ''; ndSave(); onChange(); } }, 'Wyczyść filtry') : null);
+  const bar = noDataFilters(all, years, list.length, onChange);
   const COLS = [
     ['n', 'Zamówienie', 'Numer zamówienia z licencją — link otwiera je w panelu Selly'],
     ['d', 'Data', 'Data zamówienia', -1],
@@ -1508,8 +1542,9 @@ function computeAnomalies(Y) {
     const ph = uniqOrders(licY.filter(o => !o.x && o.v === 'p'));
     if (ph.length) G.phone.items.push({ e, orders: ph, action: 'Zweryfikuj, czy zamówienie na pewno należy do tego orszaka (ten sam telefon może mieć kilku organizatorów).' });
   }
-  const nd = (state.orszaki && state.orszaki.noData) || [], ndTotal = (state.orszaki && state.orszaki.noDataTotal) || nd.length;
-  G.nodata.items = nd.map(x => ({ e: {}, orders: [], nd: x, action: 'Uzupełnij w zamówieniu w Selly komentarz do licencji (miejscowość, województwo, podmiot) albo adres.' }));
+  // tylko licencje na bieżący rok licencyjny (Y) — poprzednich lat nie da się już poprawić z pożytkiem dla tego sezonu (decyzja właściciela 2026-12-01)
+  const ndAll = (state.orszaki && state.orszaki.noData) || [], nd = ndAll.filter(x => String(x.y) === String(Y)), ndTotal = nd.length;
+  G.nodata.title = 'Licencje ' + Y + ' bez danych orszaku'; G.nodata.items = nd.map(x => ({ e: {}, orders: [], nd: x, action: 'Uzupełnij w zamówieniu w Selly komentarz do licencji (miejscowość, województwo, podmiot) albo adres.' }));
   if (ndTotal > nd.length) G.nodata.why += ' Pokazano ' + nd.length + ' najnowszych z ' + ndTotal + '.';
   const groups = defs.filter(d => d.items.length);
   return { Y, groups, total: groups.reduce((n, g) => n + g.items.length, 0) };

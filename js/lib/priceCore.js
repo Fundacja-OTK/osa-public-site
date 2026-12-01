@@ -1581,6 +1581,36 @@
     }
     return { month, columns, rows, name };
   }
+  /**
+   * Progi grupy rabatowej do zapisu w Selly z planu groupPlan: mode 'kwota' = rabat kwotowy na sztuce (cena końcowa = kalkulacja co do grosza,
+   * jeśli Selly odejmuje go od tej samej ceny — do potwierdzenia sondą), 'procent' = rabat % do 0,01 (różnica groszowa pctDiffGr widoczna w planie).
+   * → [{ min, cells: { field: { typ, val } } }] (val w zł / % jako tekst z kropką; komórki z zerowym rabatem pominięte).
+   */
+  function groupTiers(plan, mode) {
+    const pct = mode === 'procent';
+    return ((plan && plan.rows) || []).map(r => ({ min: r.qty, cells: Object.fromEntries(r.cells.filter(c => (pct ? c.pctBp : c.amountGr) > 0)
+      .map(c => [c.field, { typ: pct ? 'procent' : 'kwota', val: ((pct ? c.pctBp : c.amountGr) / 100).toFixed(2) }])) }));
+  }
+  /** Czy progi są identyczne (próg, typ i wartość w każdej kolumnie; brak komórki = rabat 0). Wartości z Selly mogą mieć przecinek. */
+  function tiersEqual(a, b) {
+    const n = v => Math.round(Number(String(v == null ? '' : v).replace(',', '.')) * 100) || 0;
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    const sa = a.slice().sort((x, y) => n(x.min) - n(y.min)), sb = b.slice().sort((x, y) => n(x.min) - n(y.min));
+    return sa.every((x, i) => {
+      const y = sb[i];
+      if (n(x.min) !== n(y.min)) return false;
+      const keys = new Set([...Object.keys(x.cells || {}), ...Object.keys(y.cells || {})]);
+      return [...keys].every(k => { const cx = (x.cells || {})[k], cy = (y.cells || {})[k], vx = cx ? n(cx.val) : 0, vy = cy ? n(cy.val) : 0;
+        return vx === vy && (vx === 0 || cx.typ === cy.typ); });
+    });
+  }
+  /** Czytelna nazwa nowej grupy (≤ 60 znaków): z planu; w trybie kwotowym z dopiskiem „zł”. */
+  function groupName(plan, mode) {
+    if (!plan || !plan.rows || !plan.rows.length) return '';
+    let name = mode === 'procent' ? plan.name : 'Pakiety ' + plan.rows.map(r => r.qty).join('/') + ' (rabat zł)';
+    if (name.length > 60) name = name.slice(0, 59) + '…';
+    return name;
+  }
   const STATUS = {
     none: ['brak kalkulacji', 'Dla tego produktu nie zapisano jeszcze kalkulacji cen'],
     stale: ['do przeliczenia', 'Konfiguracja kalkulatora zmieniła się po zapisaniu tej kalkulacji — otwórz produkt, żeby przeliczyć'],
@@ -1590,7 +1620,7 @@
   };
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, vatBpOf, effectiveConfig, sellyGr, grToSelly,
-    currentMonth, monthLabel, targets, snapshot, compare, listStatus, groupPlan };
+    currentMonth, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
