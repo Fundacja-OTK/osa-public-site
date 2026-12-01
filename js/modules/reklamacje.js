@@ -1,9 +1,9 @@
 // Reklamacje (Selly ?a=reklamacje) — natywny ekran: serwer główny czyta i zapisuje Selly sesją zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md).
 // Lista, karta z historią zdarzeń, zmiana statusu / pracownika / RMA / uwag i dodawanie reklamacji (podgląd → potwierdzenie → zapis).
 // Zdarzenia wszystkich reklamacji i słownik statusów — osobne widoki tylko do podglądu (eksporty `zdarzenia`, `statusy`). Usuwanie zostaje w Selly.
-import { createNative } from './sellyNative.js?v=9663b40';
-import { createSettings } from './sellyNativeSettings.js?v=9663b40';
-import { panelLink } from './koszyki.js?v=9663b40';
+import { createNative } from './sellyNative.js?v=27a42aa';
+import { createSettings } from './sellyNativeSettings.js?v=27a42aa';
+import { panelLink } from './koszyki.js?v=27a42aa';
 
 const LINKS = [
   { href: '#/reklamacje', label: 'Reklamacje', tip: 'Lista reklamacji' },

@@ -2,13 +2,25 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P } from '../lib/priceCore.js?v=9663b40';
-import { T } from './cenyTeksty.js?v=9663b40';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=9663b40';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=9663b40';
-import { R, zl, num, zlRat, pct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=9663b40';
+import { PRICE as P } from '../lib/priceCore.js?v=27a42aa';
+import { T } from './cenyTeksty.js?v=27a42aa';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=27a42aa';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=27a42aa';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=27a42aa';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
+const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa (zapis grup: wkrótce).';
+const SALE_ANCHOR_TIP = 'Kotwica wyprzedaży: najgłębsza kombinacja pakiet × klient — ma dokładnie minimum wyprzedaży, pozostałe ceny wyprzedażowe są od niej wyższe wg rabatów';
+/** Wyprzedaż liczy się od kosztu, nie od ceny bazowej — objaśnienie nad tabelą (jak „Minimum wyprzedaży” w ustawieniach oryginału). */
+function saleInfo(list, cfg) {
+  const fee = cfg.fees.percentBp > 0;
+  return el('div', { class: 'cw-sale-note', id: 'cwSaleInfo' },
+    el('strong', null, 'Wyprzedaż — ceny liczone od kosztu, nie rabat od ceny detalicznej. '),
+    'Minimum wyprzedaży: ', el('strong', null, zlRat(list.sale.cost) + ' netto'), ' = koszt jednostkowy ' + zlRat(list.unitCost) + ' × ', tipSpanC(bpPct(cfg.sale.factorBp), 'Ustawienia → Wyprzedaż → „Minimum wyprzedaży”: % kosztu jednostkowego (100 % = sprzedaż po koszcie), netto; VAT doliczany'),
+    fee ? ' (z doliczoną prowizją ' + bpPct(cfg.fees.percentBp) + ')' : '', '. 100 % = sprzedaż po koszcie. ',
+    'Najgłębsza kombinacja (◆ kotwica wyprzedaży) ma dokładnie to minimum, pozostałe są od niej wyższe wg rabatów pakietów i klientów.');
+}
+const tipSpanC = (text, title) => el('span', { class: 'tip', title }, text);
 const moneyErr = v => (!v.ok ? parseError(v) : v.value <= 0n ? T.issues.costNonPositive : '');
 
 /** „o 4,51 zł (20,00 %) taniej niż cena bazowa 22,57 zł” — jak cena detaliczna miesiąca ma się do ceny bazowej. */
@@ -93,9 +105,10 @@ function rowScrub(V, row) {
 export function priceMatrix(V) {
   const S = V.S, list = V.list(), cfg = V.cfg(), d = V.data(), mapping = d.mapping;
   const byKey = new Map(list.rows.map(r => [r.key, r]));
-  const retail = P.monthRetail(list, cfg, S.month), retailKey = P.rowKey(1n, cfg.customers[0].id, S.month);
+  const retail = P.monthRetail(list, cfg, S.month), retailKey = P.rowKey(1n, cfg.customers[0].id, S.month), isSale = S.month === P.SALE;
+  const inSelly = cfg.customers.filter(c => mapping.customers[c.id]).map(c => c.label.pl), offSelly = cfg.customers.filter(c => !mapping.customers[c.id]).map(c => c.label.pl);
   const monthSeg = segmented({ id: 'cwMonth', label: 'Typ miesiąca', cls: 'wrap', value: S.month, key: 'month',
-    options: P.monthIds(cfg).map(m => [m, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : ''), m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)']),
+    options: P.monthIds(cfg).map(m => [m, [m === P.SALE ? el('span', { class: 'cw-sale-dot', 'aria-hidden': 'true' }) : null, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : '')], m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)']),
     onChange: v => V.act.setMonth(v) });
   const viewSeg = segmented({ id: 'cwView', label: 'Co pokazują komórki', value: S.view, key: 'view',
     options: [['price', T.matrix.view.price, 'Ceny za sztukę i za cały pakiet'], ['amount', T.matrix.view.amount, 'Rabat w złotych od ceny detalicznej tego miesiąca'], ['percent', T.matrix.view.percent, 'Rabat w % od ceny detalicznej tego miesiąca']],
@@ -113,11 +126,14 @@ export function priceMatrix(V) {
       return el('th', { scope: 'col', title: tip }, el('span', { class: 'cw-cust' }, c.label.pl), el('span', { class: 'cw-where tip' + (f ? '' : ' cw-off') }, f ? '→ Selly: ' + (f === 'price' ? 'cena sklepowa' : 'poziom ' + f.slice(-1)) : 'tylko kalkulacja'));
     }));
   const body = list.tiers.map((tier, r) => el('tr', null,
-    el('th', { scope: 'row', title: tier.implicit ? 'Cena pojedynczej sztuki — tę cenę zapisujemy w Selly' : 'Cena za sztukę przy zamówieniu co najmniej ' + tier.qty + ' szt. W Selly rabat ilościowy daje grupa rabatowa — zobacz krok 4.' },
-      el('span', { class: 'cw-tier' }, qtyLabel(tier.qty, tier.implicit))),
+    el('th', { scope: 'row', title: tier.implicit ? 'Cena pojedynczej sztuki — tę cenę zapisujemy w Selly' : 'Cena za sztukę przy zamówieniu co najmniej ' + tier.qty + ' szt. ' + PACK_TIP },
+      el('span', { class: 'cw-tier' }, qtyLabel(tier.qty, tier.implicit)),
+      tier.implicit ? el('span', { class: 'cw-where tip', title: 'Ten wiersz trafia do Selly: cena 1 szt. dla rodzajów klientów z polem w Selly (bieżący typ miesiąca)' }, '→ Selly')
+        : el('span', { class: 'cw-where cw-off tip', title: PACK_TIP }, 'tylko kalkulacja')),
     cfg.customers.map((c, ci) => {
       const row = byKey.get(P.rowKey(tier.qty, c.id, S.month)), key = row.key;
-      const cls = ['cw-cell', 'cw-st-' + row.status, row.aboveMax ? 'cw-max' : '', row.overridden ? 'cw-over' : '', S.sel === key ? 'cw-sel' : ''].filter(Boolean).join(' ');
+      const saleAnchor = row.status === 'sale' && R.cmp(row.multiplier, list.sale.deepMultiplier) === 0;
+      const cls = ['cw-cell', 'cw-st-' + row.status, saleAnchor ? 'cw-sale-anchor' : '', row.aboveMax ? 'cw-max' : '', row.overridden ? 'cw-over' : '', S.sel === key ? 'cw-sel' : ''].filter(Boolean).join(' ');
       if (S.editing === key) {
         const inp = el('input', { type: 'text', inputmode: 'decimal', id: 'cwEdit', class: 'cw-edit', value: P.formatMoneyInput(S.gross ? row.grossUnit : row.netUnit, 'pl'), 'aria-label': 'Nowa cena ' + (S.gross ? 'brutto' : 'netto') + ' za sztukę',
           onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); V.act.commitCell(key, inp.value); } else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); V.act.cancelCell(key); } },
@@ -127,12 +143,12 @@ export function priceMatrix(V) {
       const [main, second] = cellText(V, row, tier.implicit, retail, retailKey);
       const sy = tier.implicit ? V.selly(row) : null;
       const tip = [qtyLabel(tier.qty, tier.implicit) + ' · ' + c.label.pl + ' · ' + monthLabel(cfg, S.month), zl(row.netUnit) + ' netto · ' + zl(row.grossUnit) + ' brutto za szt.', 'Zysk na sztuce: ' + zlRat(row.profitUnit),
-        row.status !== 'ok' ? STATUS_TIP[row.status] : '', row.aboveMax ? 'Powyżej ceny maksymalnej' : '', 'Klik — wyliczenie i zmiana ceny · Enter / F2 — wpisz cenę · prawy przycisk + przeciągnięcie — przesuń ceny'].filter(Boolean).join('\n');
+        row.status !== 'ok' ? STATUS_TIP[row.status] : '', saleAnchor ? SALE_ANCHOR_TIP : '', row.aboveMax ? 'Powyżej ceny maksymalnej' : '', 'Klik — wyliczenie i zmiana ceny · Enter / F2 — wpisz cenę · prawy przycisk + przeciągnięcie — przesuń ceny'].filter(Boolean).join('\n');
       return el('td', { class: cls },
         el('button', { type: 'button', class: 'cw-btn', 'data-cell': key, 'data-r': r, 'data-c': ci, 'data-status': row.status, 'data-above-max': row.aboveMax ? '1' : null, title: tip,
           'aria-label': qtyLabel(tier.qty, tier.implicit) + ', ' + c.label.pl + ': ' + zl(S.gross ? row.grossUnit : row.netUnit) + (S.gross ? ' brutto' : ' netto'),
           onclick: () => V.act.select(key), ondblclick: () => V.act.startCell(key), onkeydown: ev => cellKeys(V, ev, r, ci, row), onmousedown: rowScrub(V, row) },
-        el('span', { class: 'cw-l1' }, row.aboveMax ? el('span', { class: 'cw-up', 'aria-hidden': 'true' }, '▲ ') : null, el('span', { class: 'cw-price' }, main.unit), linePart(main)),
+        el('span', { class: 'cw-l1' }, saleAnchor ? el('span', { class: 'cw-sa', 'aria-hidden': 'true' }, '◆ ') : null, row.aboveMax ? el('span', { class: 'cw-up', 'aria-hidden': 'true' }, '▲ ') : null, el('span', { class: 'cw-price' }, main.unit), linePart(main)),
         el('span', { class: 'cw-l2' }, second.label ? second.label + ' ' : null, second.unit, linePart(second))),
         sy ? el('span', { class: 'cw-now ' + (sy.same ? 'cw-same' : 'cw-diff'), title: sy.same ? 'W Selly jest już ta cena (' + V.fieldLabel(sy.field) + ')' : V.fieldLabel(sy.field) + ' w Selly teraz: ' + (sy.cur ? zl(sy.cur) : 'brak') + ' — po zapisie: ' + zl(sy.target) + ' (' + sy.basis + ')' },
           sy.same ? '✓ w Selly' : sy.cur ? 'w Selly: ' + zl(sy.cur) + ' → ' + delta(sy.target - sy.cur) : 'w Selly: brak') : null);
@@ -140,11 +156,15 @@ export function priceMatrix(V) {
   return el('div', { class: 'cw-mx' },
     el('div', { class: 'cw-mx-bar' }, el('div', { class: 'cw-scroll' }, monthSeg), el('span', { class: 'spacer' }), viewSeg, grossSeg),
     S.view !== 'price' ? el('p', { class: 'cw-retail', id: 'cwRetail' }, t('matrix.retailInfo', { month: monthLabel(cfg, S.month), customer: cfg.customers[0].label.pl, net: zl(retail.net), gross: zl(retail.gross), relation: retailRelation(list, retail) })) : null,
+    isSale ? saleInfo(list, cfg) : null,
     el('p', { class: 'cw-hint', id: 'cwCellHint' }, hint),
+    el('p', { class: 'cw-hint', id: 'cwSellyScope' }, el('strong', null, 'Do Selly trafia: '), 'wiersz „1 szt.” w kolumnach ' + (inSelly.length ? inSelly.join(', ') : '— (żaden rodzaj klienta nie ma pola w Selly)') + ' — ceny typu miesiąca ',
+      el('strong', null, monthLabel(cfg, S.month)), S.month === d.month ? ' (bieżący).' : ' (bieżący wg kalendarza: ' + monthLabel(cfg, d.month) + ').', ' Pakiety' + (offSelly.length ? ' i ' + offSelly.join(', ') : '') + ' zostają w kalkulacji.'),
     el('div', { class: 'cw-scroll' }, el('table', { class: 'cw-matrix', id: 'cwMatrix' }, el('thead', null, head), el('tbody', null, body))),
     S.cellNote ? el('div', { class: 'notice warn cw-small', id: 'cwCellNote', role: 'status' }, S.cellNote) : null,
     el('div', { class: 'cw-legend' }, el('span', { class: 'cw-hint' }, T.status.legend + ':'),
-      STATUSES.map(s => badge(T.status[s], s, STATUS_TIP[s])),
+      (isSale ? STATUSES.filter(s => s !== 'anchor') : STATUSES).map(s => badge(T.status[s], s, STATUS_TIP[s])),
+      isSale ? badge('◆ kotwica wyprzedaży', 'sale-anchor', SALE_ANCHOR_TIP) : null,
       list.input.maxPriceGr !== undefined ? badge('▲ ' + T.status.aboveMax, 'max', 'Cena powyżej ceny maksymalnej z kroku 1') : null,
       el('span', { class: 'cw-hint cw-legend-hint' }, T.matrix.clickHint + ' Klawiatura: strzałki, Enter / F2 — wpisz cenę, Delete — przywróć wyliczoną, Esc — zamknij.')));
 }

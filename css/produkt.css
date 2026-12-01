@@ -141,13 +141,14 @@
 /* Plakietki (te same tła co statusy komórek) */
 .cw-badge { display: inline-block; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; white-space: nowrap; background: var(--surface-2); color: var(--muted); border: 1px solid transparent; }
 .cw-b-anchor { background: var(--ok-soft); color: var(--ok); }
-.cw-b-sale { background: var(--info-soft); color: var(--accent-strong); }
+.cw-b-sale { background: var(--sale-soft); color: var(--sale); }
+.cw-b-sale-anchor { background: var(--sale-soft); color: var(--sale); border-color: var(--sale); }
 .cw-b-override, .cw-b-warn, .cw-b-flex { background: var(--warn-soft); color: var(--warn); }
 .cw-b-error { background: var(--no-soft); color: var(--no); }
 .cw-b-max { background: transparent; color: var(--warn); border-color: var(--warn-border); }
 
 /* Krok 3: macierz */
-.cw-mx { display: grid; gap: var(--s3); min-width: 0; }
+.cw-mx { display: grid; gap: var(--s3); min-width: 0; container-type: inline-size; }
 .cw-mx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .cw-mx-bar .cw-scroll { min-width: 0; flex: 0 1 auto; }
 .cw-retail { font-size: var(--fs-sm); color: var(--muted); }
@@ -163,6 +164,36 @@
 .cw-where { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 .cw-where.cw-off { font-style: italic; opacity: .8; }
 .cw-matrix td.cw-cell { padding: 0; min-width: 96px; }
+/* Zebra z base.css (tr:nth-child(even) > td) przykrywała tło statusu co drugi wiersz — statusy macierzy mają pierwszeństwo */
+.cw-matrix tbody tr:nth-child(n) > td.cw-st-ok { background: transparent; }
+.cw-matrix tbody tr:nth-child(n) > td.cw-st-anchor { background: var(--ok-soft); }
+.cw-matrix tbody tr:nth-child(n) > td.cw-st-sale { background: var(--sale-soft); }
+.cw-matrix tbody tr:nth-child(n) > td:is(.cw-st-override, .cw-st-warn) { background: var(--warn-soft); }
+.cw-matrix tbody tr:nth-child(n) > td.cw-st-error { background: var(--no-soft); }
+td.cw-sale-anchor { box-shadow: inset 0 0 0 2px var(--sale); }
+.cw-sa { color: var(--sale); font-size: var(--fs-xs); }
+/* Zakładka „Wyprzedaż”: kropka w kolorze wyprzedaży — znacznik, nie wygląd aktywnej zakładki */
+.cw-sale-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--sale); vertical-align: 1px; }
+.seg button[aria-pressed=true] .cw-sale-dot { box-shadow: 0 0 0 1.5px var(--accent-text); }
+.cw-sale-note { padding: var(--s2) var(--s3); border-radius: var(--r2); border: 1px solid var(--sale); border-left-width: 4px; background: var(--sale-soft); color: var(--text); font-size: var(--fs-sm); }
+.cw-sale-note > strong:first-child { color: var(--sale); }
+@container (min-width: 900px) {
+  .cw-matrix { table-layout: fixed; }
+  .cw-matrix .cw-corner { width: 8.5em; }
+  .cw-matrix .cw-now { white-space: normal; }
+}
+@media (min-width: 641px) {
+  /* stały układ kolumn: przy przeciąganiu / wpisywaniu tabela nie przelicza szerokości od treści (szybciej i bez skakania kolumn) */
+  .cw-matrix { width: 100%; }
+  .cw-mx > .cw-scroll { contain: layout paint; }
+  .cw-matrix .cw-btn { padding: clamp(4px, .7cqi, 10px) clamp(8px, 1cqi, 14px); min-height: clamp(44px, 4.6cqi, 64px); }
+  .cw-matrix .cw-l1 { font-size: clamp(var(--fs-sm), calc(7px + .95cqi), 18px); }
+  .cw-matrix .cw-l2, .cw-matrix .cw-now { font-size: clamp(var(--fs-xs), calc(6px + .75cqi), 14px); }
+  .cw-matrix .cw-l1 :is(.cw-pkg-sep, .cw-pkg) { font-size: .8em; }
+  .cw-matrix .cw-l2 :is(.cw-pkg-sep, .cw-pkg) { font-size: inherit; }
+  .cw-matrix thead th, .cw-matrix th[scope=row] { font-size: clamp(var(--fs-sm), .9cqi, 15px); }
+  .cw-matrix .cw-where { font-size: clamp(var(--fs-xs), .75cqi, 13px); }
+}
 .cw-btn { display: grid; justify-items: end; gap: 0; width: 100%; min-height: 44px; margin: 0; padding: var(--s1) var(--s2); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: right; cursor: pointer; }
 .cw-btn:hover { background: var(--hover); }
 .cw-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -172,7 +203,7 @@
 .cw-pkg-sep, .cw-pkg { color: var(--accent-strong); opacity: .75; font-size: var(--fs-sm); }
 .cw-up { color: var(--warn); font-size: var(--fs-xs); }
 .cw-st-anchor { background: var(--ok-soft); }
-.cw-st-sale { background: var(--info-soft); }
+.cw-st-sale { background: var(--sale-soft); }
 .cw-st-override, .cw-st-warn { background: var(--warn-soft); }
 .cw-st-error { background: var(--no-soft); }
 .cw-st-error .cw-btn { color: var(--no); }
@@ -253,7 +284,24 @@ tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--a
 
 /* Pasek zapisu (wspólny .save-bar z base.css: sticky, tło, cień) */
 .cw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.cw-not-h { display: block; font-size: var(--fs-sm); }
+.cw-not { display: grid; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px dashed var(--border-strong); border-radius: var(--r2); background: var(--surface-2); }
+.cw-not .cw-plan { margin: 0; padding-left: var(--s4); display: grid; gap: 2px; font-size: var(--fs-sm); }
+.cw-not p { margin: 0; }
+.cw-save-dlg { display: grid; gap: var(--s2); }
+.cw-save-dlg p { margin: 0; }
+.cw-diff-t .cw-where { display: block; }
+.cw-keep-info { position: relative; font-size: var(--fs-xs); color: var(--muted); }
+.cw-keep-info > summary { cursor: pointer; text-decoration: underline dotted; }
+.cw-keep-info > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cw-keep-pop { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; width: min(420px, 86vw); padding: var(--s3); background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r2); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); }
+.cw-keep-pop .cw-plan { margin: 0; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .cw-status { font-size: var(--fs-xs); color: var(--muted); }
+
+/* Płynność: rozmycie tła (backdrop-filter z base.css na każdym th i na pasku zapisu) przelicza się przy każdym przerysowaniu macierzy —
+   tu tła są nieprzezroczyste, więc rozmycie nic nie daje, a kosztuje klatki przy przeciąganiu i wpisywaniu. */
+.cw-root th, .cw-drawer th { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cw-actions.save-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
 
 /* Przeciąganie wartości */
 body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: none; }

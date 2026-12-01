@@ -13,7 +13,7 @@
   --lamp: 214, 150, 80; /* kanały akcentu — poświaty i wash */
   /* semantyka */
   --ok: #2f6a2c; --ok-soft: #e2ecd3; --no: #a3301d; --no-soft: #f6dfd5;
-  --warn: #7a5200; --warn-soft: #f7e6bf; --warn-border: #e3c98a; --info-soft: #f3e0cb;
+  --warn: #7a5200; --warn-soft: #f7e6bf; --warn-border: #e3c98a; --info-soft: #f3e0cb; --sale: #6e3d74; --sale-soft: #ecdcec;
   --bar: #d6a273; --focus: #9c4a17;
   --cost: #4a2a12; /* słupek kosztu zakupu wewnątrz słupka sprzedaży */
   /* rodzaje komentarzy zamówienia (lib/orderCells.js) i plakietki dostawy / płatności */
@@ -50,7 +50,7 @@
     --accent: #e5a561; --accent-soft: #3b2a17; --accent-text: #20150a; --accent-strong: #f2c18b; --link: #eeb27a;
     --lamp: 229, 165, 97;
     --ok: #8fd48a; --ok-soft: #1f3320; --no: #ff9c86; --no-soft: #3f211a;
-    --warn: #f0c868; --warn-soft: #3a2d10; --warn-border: #5e4a1c; --info-soft: #3b2a17;
+    --warn: #f0c868; --warn-soft: #3a2d10; --warn-border: #5e4a1c; --info-soft: #3b2a17; --sale: #dcaee0; --sale-soft: #34223a;
   --cm-client: #7fb6e3; --cm-internal: #f0b45a; --cm-groups: #c4a0e8; --dlv: #7fcfb8; --pay: #c3a8ee;
     --bar: #a8703a; --focus: #f2c18b;
     --cost: #5a3818;
@@ -72,7 +72,7 @@
   --accent: #e5a561; --accent-soft: #3b2a17; --accent-text: #20150a; --accent-strong: #f2c18b; --link: #eeb27a;
   --lamp: 229, 165, 97;
   --ok: #8fd48a; --ok-soft: #1f3320; --no: #ff9c86; --no-soft: #3f211a;
-  --warn: #f0c868; --warn-soft: #3a2d10; --warn-border: #5e4a1c; --info-soft: #3b2a17;
+  --warn: #f0c868; --warn-soft: #3a2d10; --warn-border: #5e4a1c; --info-soft: #3b2a17; --sale: #dcaee0; --sale-soft: #34223a;
   --cm-client: #7fb6e3; --cm-internal: #f0b45a; --cm-groups: #c4a0e8; --dlv: #7fcfb8; --pay: #c3a8ee;
   --bar: #a8703a; --focus: #f2c18b;
   --cost: #5a3818;
@@ -930,7 +930,7 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .ms-btn { transition: background-color var(--dur), border-color var(--dur); }
 
 /* Tabele */
-th { font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .07em; font-weight: 600; background: color-mix(in srgb, var(--surface-2) 94%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+th { font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .07em; font-weight: 600; background: color-mix(in srgb, var(--surface-2) 94%, var(--surface)); }
 th button { font-family: inherit; }
 td { font-size: var(--fs-sm); }
 td.n code, td.num code { font-family: var(--mono); }
