@@ -2,12 +2,12 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=3b33efd';
-import { confirmDialog } from '../core/confirm.js?v=3b33efd';
-import { sellyCall } from './sellyNative.js?v=3b33efd';
-import { ctx } from '../core/client.js?v=3b33efd';
-import { sellyUrl } from './_placeholder.js?v=3b33efd';
-import { invalidate } from '../core/cache.js?v=3b33efd';
+import { el, loadingBox } from '../core/ui.js?v=c9d4379';
+import { confirmDialog } from '../core/confirm.js?v=c9d4379';
+import { sellyCall } from './sellyNative.js?v=c9d4379';
+import { ctx } from '../core/client.js?v=c9d4379';
+import { sellyUrl } from './_placeholder.js?v=c9d4379';
+import { invalidate } from '../core/cache.js?v=c9d4379';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),

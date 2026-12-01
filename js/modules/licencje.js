@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=3b33efd';
-import { api, ctx } from '../core/client.js?v=3b33efd';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=3b33efd';
-import { loadingBox } from '../core/ui.js?v=3b33efd';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=c9d4379';
+import { api, ctx } from '../core/client.js?v=c9d4379';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=c9d4379';
+import { loadingBox } from '../core/ui.js?v=c9d4379';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -544,11 +544,24 @@ function wojCell(r) {
 }
 const orderUrl = id => BOOT.adminUrl + '?a=zamowienia.view&id=' + encodeURIComponent(id);
 const clientUrl = id => BOOT.adminUrl + '?a=klienci.view&id=' + encodeURIComponent(id);
+// Raport w panelu otwiera zamówienie / klienta w panelu OSA (karta; środkowy przycisk i Ctrl+klik = nowa karta);
+// obok mały, drugorzędny „↗ Selly” dla tych, którzy wolą panel Selly. Stary raport (Apps Script) zostaje przy Selly.
+const panelOrderUrl = id => '#/zamowienia/' + encodeURIComponent(id);
+const panelClientUrl = id => '#/klienci/' + encodeURIComponent(id);
+const sellyLink = (url, title) => el('a', { class: 'btn-quiet small sel-ext', href: url, target: '_blank', rel: 'noopener', title }, '↗ Selly');
+function orderLink(id, text) {
+  return el('span', { class: 'nw' }, el('a', { href: panelOrderUrl(id), class: 'order-link', title: 'Otwórz zamówienie w panelu OSA' }, text), ' ',
+    sellyLink(orderUrl(id), 'Otwórz to zamówienie w panelu Selly (nowa karta)'));
+}
+function clientLink(id, text) {
+  return el('span', { class: 'nw' }, el('a', { href: panelClientUrl(id), title: 'Otwórz klienta w panelu OSA' }, text), ' ',
+    sellyLink(clientUrl(id), 'Otwórz tego klienta w panelu Selly (nowa karta)'));
+}
 function orderLinksCell(r) {
   const links = r.orderLinks || [];
   if (!links.length) return r.orders || '';
   return el('span', null, links.map((o, i) => [i ? ', ' : null,
-    el('a', { class: 'ext', href: orderUrl(o.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, o.number || o.id)]));
+    orderLink(o.id, o.number || o.id)]));
 }
 
 /** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu („~” — podmiot przybliżony), 'n' — rodzaj rozpoznany z nazwy podmiotu, 'k' — komentarz klienta, 'a' — adres zamówienia (zapas). */
@@ -595,7 +608,7 @@ function noDataTable(items) {
             onclick: () => { noDataSort.dir = on ? -dir : firstDir || 1; noDataSort.key = k; draw(); } }, label + (on ? (dir > 0 ? ' ↑' : ' ↓') : '')));
       }))),
       el('tbody', null, rows.map(x => el('tr', null,
-        el('td', null, el('a', { class: 'ext', href: orderUrl(x.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, x.n || x.id)),
+        el('td', null, orderLink(x.id, x.n || x.id)),
         el('td', { class: 'nw' }, x.d || ''),
         el('td', null, String(x.y || '')),
         el('td', null, missText(x))))));
@@ -694,7 +707,7 @@ function listTable(rowsIn) {
   const rows = (rowsIn || visibleRows()).map(row => {
     const links = row.orderLinks || [];
     const first = links[0];
-    const order = first ? { text: first.number || first.id, url: orderUrl(first.id) } : row.orders || '';
+    const order = first ? { text: first.number || first.id, url: location.href.split('#')[0] + panelOrderUrl(first.id) } : row.orders || '';   // plik: link do karty w panelu OSA
     return [row.email, row.firstName, row.lastName, row.phone, row.clientId,
       wojText(row), row.town || '', row.org || '', row.kind || '', srcText(row),
       yn(row.licenses[0]), yn(row.licenses[1]), yn(row.licenses[2]),
@@ -1479,11 +1492,11 @@ function anomalyItem(it) {
     el('div', null,
       el('span', { class: 'cell-name' }, e.name || e.email || e.id || '—'),
       place ? el('span', { class: 'muted small' }, ' · ' + place) : null,
-      cid ? [' ', el('a', { class: 'ext small', href: clientUrl(cid), target: '_blank', rel: 'noopener', title: 'Otwórz klienta w panelu Selly' }, 'klient ' + cid)] : null),
+      cid ? [' ', clientLink(cid, 'klient ' + cid)] : null),
     e.email || e.phone ? el('div', { class: 'cell-sub' }, [e.email, e.phone].filter(Boolean).join(' · ')) : null,
     it.note ? el('div', { class: 'cell-sub' }, it.note) : null,
     it.orders.length ? el('div', { class: 'an-orders' }, it.orders.map(o => el('span', { class: 'an-order' },
-      el('a', { class: 'ext', href: orderUrl(o.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, '#' + (o.n || o.id)),
+      orderLink(o.id, '#' + (o.n || o.id)),
       el('span', { class: 'muted' }, statusName(o.st) + ' · ' + o.d),
       o.q > 1 ? el('span', null, '×' + o.q) : null,
       o.m ? el('span', { class: 'muted', title: 'E-mail w zamówieniu różni się od e-maila orszaka' }, 'inny e-mail') : null,
@@ -1656,8 +1669,8 @@ function renderChanges() {
       const k = CHG_KINDS[c.type] || ['order', c.type, 'order'];
       const isClient = k[0] === 'client';
       const ref = isClient
-        ? el('a', { class: 'ext', href: clientUrl(c.id), target: '_blank', rel: 'noopener', title: 'Otwórz klienta w panelu Selly' }, 'klient ' + c.id)
-        : el('a', { class: 'ext', href: orderUrl(c.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, c.number || c.id);
+        ? clientLink(c.id, 'klient ' + c.id)
+        : orderLink(c.id, c.number || c.id);
       const woj = WOJ_LABEL[c.woj] || c.woj || '';
       return el('tr', null,
         el('td', { class: 'cell-sub nw' }, c.at),
