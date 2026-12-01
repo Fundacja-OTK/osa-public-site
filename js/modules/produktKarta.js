@@ -1,17 +1,17 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): zakładki, pasek zapisu ze strażnikiem wyjścia, walidacja pól.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=1b21b60';
-import { askConfirm } from '../core/confirm.js?v=1b21b60';
-import { api, ctx } from '../core/client.js?v=1b21b60';
-import { cachedRead } from '../core/cache.js?v=1b21b60';
-import { go, addLeaveGuard } from '../core/router.js?v=1b21b60';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=1b21b60';
-import { noteVisit } from '../core/recents.js?v=1b21b60';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=1b21b60';
-import { previewModal, shownValue } from './produktPodglad.js?v=1b21b60';
-import { variantsPanel } from './produktWarianty.js?v=1b21b60';
-import { sameValue } from '../core/dirty.js?v=1b21b60';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=1b21b60';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=e8a2d83';
+import { askConfirm } from '../core/confirm.js?v=e8a2d83';
+import { api, ctx } from '../core/client.js?v=e8a2d83';
+import { cachedRead } from '../core/cache.js?v=e8a2d83';
+import { go, addLeaveGuard } from '../core/router.js?v=e8a2d83';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=e8a2d83';
+import { noteVisit } from '../core/recents.js?v=e8a2d83';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=e8a2d83';
+import { previewModal, shownValue } from './produktPodglad.js?v=e8a2d83';
+import { variantsPanel } from './produktWarianty.js?v=e8a2d83';
+import { sameValue } from '../core/dirty.js?v=e8a2d83';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=e8a2d83';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -30,9 +30,9 @@ const PROMOS = [['hit', 'Hit dnia', 'Produkt w sekcji „hit dnia” w sklepie']
   ['wyprzedaz', 'Wyprzedaż', 'Oznaczenie „wyprzedaż”'], ['cena', 'Najlepsza cena', 'Oznaczenie „najlepsza cena”']];
 const TABS_NEW = ['podstawowe', 'ceny', 'opisy', 'seo', 'wysylka'];
 const TABS = [['podstawowe', 'Podstawowe'], ['ceny', 'Ceny'], ['magazyn', 'Magazyn'], ['opisy', 'Opisy'], ['seo', 'SEO'], ['wysylka', 'Wymiary i wysyłka'],
-  ['zdjecia', 'Zdjęcia'], ['warianty', 'Warianty'], ['atrybuty', 'Atrybuty'], ['powiazane', 'Powiązane'], ['gpsr', 'GPSR'],
+  ['zdjecia', 'Zdjęcia'], ['warianty', 'Warianty'], ['atrybuty', 'Atrybuty'], ['powiazane', 'Powiązane'], ['sprzedaz', 'Opcje sprzedaży'], ['gpsr', 'GPSR'],
   ['platnosci', 'Płatności i dostawa'], ['konfigurator', 'Konfigurator wymiarów'], ['dodatkowe', 'Dodatkowe'], ['historia', 'Historia']];
-const SELLY_TABS = new Set(['platnosci', 'konfigurator', 'dodatkowe', 'historia']);   // zakładki z ekranów Selly (produktZakladki.js), ładowane po otwarciu
+const SELLY_TABS = new Set(['sprzedaz', 'platnosci', 'konfigurator', 'dodatkowe', 'historia']);   // zakładki z ekranów Selly (produktZakladki.js), ładowane po otwarciu
 const LAZY_TABS = new Set(['opisy', 'wysylka', 'zdjecia', 'atrybuty', 'powiazane']);   // te zakładki potrzebują danych „na żądanie” (products:extra)
 
 // ─── Strażnik wyjścia (jak w karcie zamówienia) ──────────────────────────────
@@ -198,7 +198,8 @@ export async function renderProductCard(box, id, o) {
     el('div', { class: 'pk-f pk-wide' }, el('span', { class: 'pk-l tip', title: 'Oznaczenia wyróżniające produkt w sklepie' }, 'Wyróżnienia'),
       el('div', { class: 'pk-chks' }, chk('promotion_new', 'podstawowe', 'Nowość', 'Oznaczenie „nowość”'), ...promoChecks,
         chk('promotion_category', 'podstawowe', 'Promocja w kategorii', 'Produkt wyróżniony na liście swojej kategorii', Number(p.promotion_category) > 0)),
-      el('span', { class: 'pk-hint' }, 'Bestseller, przedsprzedaż i negocjację ceny ustawisz tylko w Selly: ', sellyLink('Edytuj w Selly ↗', sellyRoute(creating ? 'produkty.nowyProdukt' : 'produkty.zmienProdukt', creating ? '' : id), 'Otwiera pełny formularz produktu w Selly (te oznaczenia nie są dostępne w API)'))),
+      creating ? el('span', { class: 'pk-hint' }, 'Bestseller, przedsprzedaż i negocjację ceny ustawisz po dodaniu produktu — w zakładce „Opcje sprzedaży” jego karty.')
+        : el('span', { class: 'pk-hint' }, 'Bestseller, przedsprzedaż i negocjacja ceny: ', el('button', { type: 'button', class: 'linkbtn', id: 'prodGoSprzedaz', title: 'Przechodzi do zakładki „Opcje sprzedaży” (pola formularza Selly, których nie ma w API)', onclick: () => goTab('sprzedaz') }, 'zakładka „Opcje sprzedaży”'))),
     filterSection('Opcje dodatkowe', el('div', { class: 'pk-grid' },
       inp('product_name_additional', 'podstawowe', 'Dopisek do nazwy', { tip: 'Krótki tekst dopisany do nazwy (np. wariant lub rozmiar)', max: 500 }),
       inp('provider_code', 'podstawowe', 'Kod dostawcy', { tip: 'Kod produktu u dostawcy / w hurtowni', max: 100 }),
@@ -226,7 +227,7 @@ export async function renderProductCard(box, id, o) {
       inp('price_accounting', 'ceny', 'Cena ewidencyjna (zł)', { tip: 'Cena do ewidencji księgowej', kind: 'num', init: n0(p.price_accounting), check: numCheck('Cena ewidencyjna') }),
       inp('fixed_standard_price', 'ceny', 'Cena standardowa stała (zł)', { tip: 'Stała cena standardowa produktu', kind: 'num', init: n0(p.fixed_standard_price), check: numCheck('Cena standardowa') }),
       inp('min_margin', 'ceny', 'Marża minimalna (%)', { tip: 'Najniższa dopuszczalna marża', kind: 'num', init: n0(p.min_margin), check: numCheck('Marża') })), { fold: true, tip: 'Opcje dodatkowe' }),
-    el('div', { class: 'pk-note' }, 'Ceny indywidualne klientów, historię cen i ceny wg wymiarów edytujesz w Selly: ', sellyLink('Ceny indywidualne ↗', sellyRoute('produkty.indywidualneCeny', id), 'Otwiera ceny indywidualne tego produktu w Selly'), ' ', sellyLink('Historia cen ↗', sellyRoute('produkty.historiaCeny', id), 'Otwiera historię zmian ceny w Selly')));
+    creating ? null : el('div', { class: 'pk-note' }, 'Ceny indywidualne klientów — zakładka „Dodatkowe”, historia cen — „Historia”, ceny wg wymiarów — „Konfigurator wymiarów”, cena specjalna i ceny prezentu — „Opcje sprzedaży”.'));
   panels.ceny.addEventListener('input', updNet);
 
   // ── Magazyn ────────────────────────────────────────────────────────────────────────────────────
@@ -334,6 +335,8 @@ export async function renderProductCard(box, id, o) {
         isUrl(ph.image_url) ? el('img', { src: ph.image_url, alt: ph.description || 'Zdjęcie ' + (i + 1), loading: 'lazy' }) : el('div', { class: 'pk-noimg' }, 'brak podglądu'),
         i === mainIdx ? el('span', { class: 'pk-badge', title: 'To zdjęcie jest główne — pokazuje się na listach produktów' }, 'Główne') : null,
         dsc, saveDsc,
+        el('label', { class: 'pk-chk small', title: 'Zdjęcie nie trafi do galerii aukcji (np. Allegro) — zapis od razu' }, el('input', { type: 'checkbox', write: 'produkty', 'data-gallery': String(ph.photo_id), checked: isOn(ph.action_gallery) ? true : null,
+          onchange: ev => act(() => api('products:photoUpdate', { id, photoId: ph.photo_id, fields: { action_gallery: ev.target.checked } }), ev.target.checked ? 'Zdjęcie zablokowane w aukcjach' : 'Zdjęcie odblokowane w aukcjach') }), el('span', { class: 'tip' }, 'Blokuj w aukcjach')),
         el('div', { class: 'pk-photo-act' },
           el('button', { type: 'button', class: 'secondary small', write: 'produkty', disabled: i === 0, title: i === 0 ? 'To zdjęcie jest już pierwsze' : 'Przesuń zdjęcie wcześniej w galerii', 'aria-label': 'Przesuń zdjęcie ' + (i + 1) + ' wcześniej', onclick: () => move(i, -1) }, '◀'),
           el('button', { type: 'button', class: 'secondary small', write: 'produkty', disabled: i === list.length - 1, title: i === list.length - 1 ? 'To zdjęcie jest ostatnie' : 'Przesuń zdjęcie później w galerii', 'aria-label': 'Przesuń zdjęcie ' + (i + 1) + ' później', onclick: () => move(i, 1) }, '▶'),
@@ -343,13 +346,13 @@ export async function renderProductCard(box, id, o) {
     const fileIn = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true, id: 'prodPhotoFile', 'aria-label': 'Wybierz zdjęcia z dysku' });
     const urlIn = el('input', { type: 'url', id: 'prodPhotoUrl', placeholder: 'https://… adres zdjęcia', 'aria-label': 'Adres zdjęcia w internecie', title: 'Selly pobierze zdjęcie z podanego adresu' });
     const msg = el('div', { class: 'muted small', role: 'status', id: 'prodPhotoMsg' });
-    const upBtn = el('button', { type: 'button', class: 'primary', write: 'produkty', id: 'prodPhotoUp', title: 'Wysyła wybrane pliki do Selly (JPG, PNG, WebP lub GIF, do 6 MB każdy)', onclick: async () => {
+    const upBtn = el('button', { type: 'button', class: 'primary', write: 'produkty', id: 'prodPhotoUp', title: 'Wysyła wybrane pliki do Selly (JPG, PNG, WebP lub GIF, do 5 MB każdy)', onclick: async () => {
       const files = [...fileIn.files];
       if (!files.length) { msg.textContent = 'Najpierw wybierz plik.'; return; }
       upBtn.disabled = true;
       let okN = 0;
       for (const f of files) {
-        if (f.size > 6 * 1024 * 1024) { msg.textContent = f.name + ': plik większy niż 6 MB.'; continue; }
+        if (f.size > 5 * 1024 * 1024) { msg.textContent = f.name + ': plik większy niż 5 MB.'; continue; }
         try { msg.textContent = 'Wysyłam ' + f.name + '…'; await api('products:photoAdd', { id, name: f.name, mime: f.type, base64: await fileToBase64(f) }); okN++; } catch (e) { msg.textContent = f.name + ': ' + (e.message || 'błąd'); }
       }
       upBtn.disabled = false; fileIn.value = '';
@@ -364,7 +367,7 @@ export async function renderProductCard(box, id, o) {
     photosHost.replaceChildren(
       list.length ? el('ul', { class: 'pk-photos' }, cards) : el('div', { class: 'empty' }, 'Produkt nie ma jeszcze zdjęć.'),
       el('div', { class: 'pk-sec' }, el('h3', null, 'Dodaj zdjęcia'), el('div', { class: 'pk-upload' }, fileIn, upBtn), el('div', { class: 'pk-upload' }, urlIn, urlBtn), msg),
-      el('div', { class: 'pk-note' }, 'Zdjęcia zapisują się od razu (nie przez pasek zapisu). Kolejność: strzałki ◀ ▶. Blokady w aukcjach i opisy AI — w Selly: ',
+      el('div', { class: 'pk-note' }, 'Zdjęcia zapisują się od razu (nie przez pasek zapisu). Kolejność: strzałki ◀ ▶. Rodzaj zdjęcia dla opisów AI i planowane blokady — w Selly: ',
         sellyLink('Zdjęcia w Selly ↗', sellyRoute('produkty.zmienProdukt', id), 'Otwiera produkt w Selly')));
   }
 
@@ -395,7 +398,7 @@ export async function renderProductCard(box, id, o) {
         (d.relatedNamed || []).length ? el('div', { class: 'pk-chips' }, 'Wskazane produkty: ', d.relatedNamed.map(x => el('a', { class: 'pk-chip', href: '#/produkty/' + encodeURIComponent(x.id), title: 'Otwiera kartę produktu' }, x.name || '#' + x.id))) : null,
         same.length ? el('div', null, el('div', { class: 'muted small' }, 'Inne produkty z tym samym kodem powiązania (' + same.length + '):'), el('ul', { class: 'pk-chips', id: 'prodSame' }, same.map(x => el('li', null, el('a', { class: 'pk-chip', href: '#/produkty/' + encodeURIComponent(x.id), title: 'Otwiera kartę produktu' }, x.name || '#' + x.id, x.code ? ' · ' + x.code : ''))))) : null),
       (d.shops || []).length ? el('div', { class: 'pk-sec' }, el('h3', null, 'Sklepy'), el('div', { class: 'pk-chips' }, d.shops.map(s => el('span', { class: 'pk-chip', title: 'Sklep, w którym produkt jest dostępny (multisklep) — zmiana w Selly' }, s.shop_name || '#' + s.shop_id)))) : null,
-      el('div', { class: 'pk-note' }, 'Produkty polecane w koszyku, tagi i subskrypcje — w Selly: ', sellyLink('Polecane w koszyku ↗', sellyRoute('produkty.koszykPolecane', ''), 'Otwiera ustawienia produktów polecanych w koszyku w Selly'), ' ', sellyLink('Tagi ↗', sellyRoute('produkty.produktTagi', id), 'Otwiera tagi produktu w Selly')));
+      el('div', { class: 'pk-note' }, 'Produkty polecane w koszyku, tagi, subskrypcje i pliki do pobrania — zakładka „Dodatkowe”; wygląd bloku powiązanych i produkt kanoniczny — „Opcje sprzedaży”.'));
   }
   const panelsRel = {
     binding: inp('binding_code', 'powiazane', 'Kod powiązania', { tip: 'Produkty z tym samym kodem są łączone w sklepie (np. ten sam model w różnych kolorach)', max: 100 }),
@@ -546,8 +549,8 @@ export async function renderProductCard(box, id, o) {
     lastTab = { id, tab: t };
     for (const [k, b] of tabBtns) { const on = k === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); panels[k].hidden = !on; }
     if (LAZY_TABS.has(t)) loadExtra(false);
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=1b21b60').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=1b21b60').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=e8a2d83').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=e8a2d83').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const [k, label] of tabs) {
     const b = el('button', { type: 'button', role: 'tab', id: 'prodTab_' + k, 'data-tab': k, 'aria-selected': 'false', 'aria-controls': 'prodPanel_' + k, class: 'pk-tab', onclick: () => activate(k),
@@ -573,8 +576,8 @@ export async function renderProductCard(box, id, o) {
     nm.focus(); nm.select();
   }
   const sellyMenu = menuButton({ id: 'prodSellyMenu', label: 'Więcej w Selly', cls: 'secondary', title: 'Funkcje produktu, których nie ma w panelu OSA — otwierają się w Selly w nowej karcie', items: () => [
-    ['Pełny formularz produktu', 'produkty.zmienProdukt'], ['Warianty', 'produkty.produktWarianty'], ['Atrybuty', 'produkty.produktAtrybuty'], ['Ceny indywidualne', 'produkty.indywidualneCeny'], ['Historia cen', 'produkty.historiaCeny'],
-    ['Wymiary i cennik wg wymiarów', 'produkty.produktWymiary'], ['Aukcje', 'produkty.produktAukcje'], ['Subskrypcje', 'produkty.produktSubskrypcje'], ['Tagi', 'produkty.produktTagi'], ['Zdarzenia produktu', 'produkty.produktZdarzenia'], ['Bezpieczeństwo produktu (GPSR)', 'produkty.bezpieczenstwoProduktu'], ['Usuń produkt', 'produkty.zmienProdukt']]
+    ['Pełny formularz produktu', 'produkty.zmienProdukt'], ['Warianty: zdjęcia i blokady dostaw', 'produkty.produktWarianty'], ['Tagi (zmiana)', 'produkty.produktTagi'], ['Pliki do pobrania (wysyłanie)', 'menadzer.produktPliki'],
+    ['Pliki i katalogi GPSR', 'produkty.bezpieczenstwoProduktu']]
     .map(([label, route]) => ({ label: label + ' ↗', title: 'Otwiera w Selly: ' + label, run: () => window.open(sellyRoute(route, id), '_blank', 'noopener') })) });
 
   const head = el('div', { class: 'card' },

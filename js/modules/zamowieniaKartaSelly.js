@@ -3,11 +3,11 @@
 // w Selly na sesji zalogowanego użytkownika (Worker: orders:cardForm / orders:cardSave / orders:itemDelete; ekran `zamowienie-karta`).
 // Przebieg: dane z Selly dopiero po rozwinięciu sekcji (jedna strona Selly) → zmiany → podgląd z serwera (dryRun, nic nie wysyła) → potwierdzenie
 // → zapis z kluczem opId (powtórka po zerwanym połączeniu nie wysyła drugi raz) → weryfikacja. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=1b21b60';
-import { confirmDialog } from '../core/confirm.js?v=1b21b60';
-import { dateInput } from '../core/datepicker.js?v=1b21b60';
-import { api } from '../core/client.js?v=1b21b60';
-import { newOpId } from '../core/api.js?v=1b21b60';
+import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=e8a2d83';
+import { confirmDialog } from '../core/confirm.js?v=e8a2d83';
+import { dateInput } from '../core/datepicker.js?v=e8a2d83';
+import { api } from '../core/client.js?v=e8a2d83';
+import { newOpId } from '../core/api.js?v=e8a2d83';
 
 const gw = e => gateWrite(e, 'zamowienia');
 const GROUP = /^notatki_grupy\[\d+\]$/;
@@ -86,7 +86,7 @@ export function mountSellyFields(C, body) {
       by.notatki_grupowe ? el('div', { class: 'ord-sf-notes ord-cm ord-cm-groups', title: 'Notatka grupowa — widoczna dla wybranych grup administratorów Selly' }, pick(['notatki_grupowe']).map(c => c.node),
         groups.length ? el('div', { class: 'ord-add-row', title: 'Grupy administratorów Selly, które zobaczą notatkę grupową' }, groups.map(c => c.node)) : null) : null,
       cron.length ? el('details', { class: 'ord-bulk-items', id: 'ordSFCron' },
-        el('summary', { title: 'Selly samo zmieni status zamówienia we wskazanym dniu i godzinie (bez e-maila do klienta)' }, 'Zaplanowana zmiana statusu ▾'),
+        el('summary', { title: 'Selly samo zmieni status zamówienia we wskazanym dniu i godzinie (bez e-maila do klienta)' }, 'Zaplanowana zmiana statusu'),
         el('div', { class: 'ord-grid' }, cron.map(c => c.node))) : null,
       !ctls.length ? el('p', { class: 'muted' }, 'Selly nie pokazało żadnego z tych pól do zmiany (brak uprawnień w Selly albo inny układ formularza).') : null,
       el('div', { class: 'ord-actions' }, save, sellyLink('Otwórz w Selly ↗', C.sellyUrl, 'Otwiera to zamówienie w panelu Selly w nowej karcie')));

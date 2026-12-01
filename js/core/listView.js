@@ -2,11 +2,12 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=1b21b60';
-import { go } from './router.js?v=1b21b60';
-import { cachedRead } from './cache.js?v=1b21b60';
-import { liveRefresh } from './liveRefresh.js?v=1b21b60';
-import * as LL from './listLogic.js?v=1b21b60';
+import { el, debounce, store, cnt, loadingBox, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=e8a2d83';
+import { go } from './router.js?v=e8a2d83';
+import { cachedRead } from './cache.js?v=e8a2d83';
+import { liveRefresh } from './liveRefresh.js?v=e8a2d83';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=e8a2d83';
+import * as LL from './listLogic.js?v=e8a2d83';
 
 const td = (c, v) => (v instanceof Node && v.tagName === 'TD' ? v : el('td', { class: [c.num ? 'n' : '', c.cls || ''].filter(Boolean).join(' ') || null }, v == null ? '' : v));
 
@@ -190,7 +191,21 @@ export function listView(o) {
         el('button', { type: 'button', class: 'link', onclick: () => { S.only = false; render(); } }, 'Wróć do listy')) : null,
       el('div', { class: 'table-wrap' }, el('table', { id: p + 'Table', class: 'lv-table' + (o.tableClass ? ' ' + o.tableClass : '') }, el('thead', null, head), body)),
       S.only ? null : pagerNode());
+    // Shift + klik w pole wyboru = zakres od poprzednio klikniętego wiersza (stan jak klikniętego pola)
+    if (o.select) body.addEventListener('click', ev => {
+      const cb = ev.target.closest && ev.target.closest('td.c input[type=checkbox]'); if (!cb) return;
+      const i = ids.indexOf(cb.closest('tr').dataset.id), from = S.lastClick;
+      S.lastClick = i;
+      if (!ev.shiftKey || from == null || from < 0 || from >= rows.length || from === i) return;
+      for (const k of LL.rangeBetween(from, i)) { const r = rows[k]; if (noSel(r)) continue; if (cb.checked) S.sel.set(ids[k], r); else S.sel.delete(ids[k]); }
+      syncSel();
+    });
+    // klik w wiersz (np. numer zamówienia) zapamiętuje go — po powrocie z karty jest podświetlony i ↓ / ↑ idą od niego
+    body.addEventListener('click', ev => { const tr = ev.target.closest && ev.target.closest('tr[data-id]'); if (tr) noteRow(p + 'Table', tr.dataset.id); });
+    S.lastClick = null;
+    rememberRecords([...body.querySelectorAll('tr[data-id]')].map(tr => { const a = tr.querySelector('a[href^="#/"]'); return a ? a.getAttribute('href') : ''; }));
     syncSel();
+    restoreRow(p + 'Table');
   }
   function pagerNode() {
     const d = S.data, st = S.st, size = o.local ? st.size : (d.pageSize || st.size);
@@ -255,6 +270,12 @@ export function listView(o) {
       if (!S.built) build();
       S.st = LL.readState(k => (query && query.get(k)) || '', spec, o.sizeStore ? store(o.sizeStore) : undefined);
       sync();
+      // skróty listy (F C / R N J K Enter X) — te same litery na każdej liście; moduł może dopisać swoje (registerListKeys), `keys: false` wyłącza
+      if (o.keys !== false) {
+        const add = [...(o.headActions || []), ...(o.actions || [])].find(n => n && n.matches && n.matches('.primary, .btn-primary, .btn-primary-link, .zs-add') && /^\s*(\+|Dodaj|Now)/.test(n.textContent));
+        registerListKeys({ auto: true, screen: (o.keys && o.keys.screen) || shortcuts.screen(), table: p + 'Table', filters: u.filtersBtn, cols: u.cols ? (o.columnsId || p + 'Cols') : null, search: u.search,
+          select: !!o.select, refresh: u.live ? p + 'LiveBtn' : null, add, addLabel: add ? add.textContent.replace(/^[\s+]+/, '').trim().toLowerCase() : '' });
+      }
       if (u.live) u.live.start();
       return load();
     },

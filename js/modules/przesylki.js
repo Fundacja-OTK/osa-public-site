@@ -3,11 +3,11 @@
 // sortowanie w adresie, tworzenie listów w porcjach, etykiety, zmiana statusu oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote (Furgonetka: wycena → wybór oferty → utworzenie), orders:meta, orders:setStatus).
-import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone } from '../core/ui.js?v=1b21b60';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=1b21b60';
-import { listView } from '../core/listView.js?v=1b21b60';
-import { api, ctx } from '../core/client.js?v=1b21b60';
-import { registerListKeys } from '../core/listKeys.js?v=1b21b60';
+import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone } from '../core/ui.js?v=e8a2d83';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=e8a2d83';
+import { listView } from '../core/listView.js?v=e8a2d83';
+import { api, ctx } from '../core/client.js?v=e8a2d83';
+import { registerListKeys } from '../core/listKeys.js?v=e8a2d83';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -530,7 +530,6 @@ function lvFor(key) {
     extra: EXTRA, panelActive: activeFilters, panelNodes: nodes,
     filtersTip: 'Pokaż lub ukryj filtry: etykieta, status, data, wartość, sposób dostawy' + (key === 'inpost' ? ', nieprawidłowy paczkomat' : '') + '. Liczba w nawiasie = aktywne filtry. Wybór jest zapamiętywany.',
     actions: [scopeSwitch(name), el('button', { type: 'button', class: 'secondary', id: 'shipReload', title: 'Wczytaj kolejkę ponownie (z kopii zamówień panelu — bez zapytań do Selly)', onclick: () => lv.reload() }, '↻ Odśwież')],
-    info: el('a', { href: '#/przesylki/ustawienia', class: 'muted small', title: 'Zmień przypisanie sposobów dostawy do przewoźników' }, 'Ustawienia przewoźników'),
     top: [hint, note, m ? null : paramsPanel(key), dlg].filter(Boolean),
     noun: ['zamówienie', 'zamówienia', 'zamówień'], loadingText: 'Pobieram zamówienia do nadania…',
     get empty() { return emptyText(key, false); }, get emptyFiltered() { return emptyText(key, true); },
@@ -1106,7 +1105,8 @@ async function mountRoute() {
   const lv = lvFor(view);
   S.lv = lv; S.sel = lv.selection; S.ui.dlg = lv.ship.dlg;
   if (!lv.node.isConnected) S.ui.body.replaceChildren(lv.node);
-  registerListKeys({ screen: 'przesylki', table: 'shipTable', select: true, extra: [{ keys: ['r'], label: 'R', desc: 'Odśwież kolejkę', id: 'shipReload' }] });
+  registerListKeys({ screen: 'przesylki', table: 'shipTable', select: true, extra: [{ keys: ['r'], label: 'R', desc: 'Odśwież kolejkę', id: 'shipReload' },
+    { keys: ['u'], label: 'U', desc: 'Utwórz listy przewozowe dla zaznaczonych (otwiera potwierdzenie)', id: 'shipCreate' }, { keys: ['l'], label: 'L', desc: 'Pobierz etykiety (po utworzeniu listów)', id: 'shipLabels' }] });
   lv.mount(S.routeQuery);
   const insp = lv.state.inspect;
   if (insp && manualOf(view) && manualOf(view).inspect && ctx.boot && ctx.boot.isAdmin) { lv.state.inspect = ''; startInspect({ id: insp }); }

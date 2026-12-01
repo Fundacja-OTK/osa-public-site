@@ -1,8 +1,9 @@
 // Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
 // Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, debounce, flash, money } from '../core/ui.js?v=1b21b60';
-import { askConfirm } from '../core/confirm.js?v=1b21b60';
-import { api } from '../core/client.js?v=1b21b60';
+import { el, debounce, flash, money } from '../core/ui.js?v=e8a2d83';
+import { askConfirm } from '../core/confirm.js?v=e8a2d83';
+import { api } from '../core/client.js?v=e8a2d83';
+import { imageUploadCard } from '../core/imageUpload.js?v=e8a2d83';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
 const fmtQty = v => (v == null ? '—' : String(Math.round(Number(v) * 1000) / 1000));
@@ -140,4 +141,17 @@ export function marginsCard(id, producerId, canEdit) {
     el('div', { class: 'card-head' }, el('h2', null, 'Marża minimalna producenta'),
       el('div', { class: 'sub' }, 'Jak „Marża minimalna” w panelu Selly („Producenci — rabaty”). Funkcja niezweryfikowana na prawdziwym Selly: jeśli zapis zwróci błąd, ustaw ją w panelu Selly.')),
     el('label', { class: 'field-inline' }, 'Marża minimalna (%)', inp), el('div', { class: 'zs-actions' }, save), msg);
+}
+
+/**
+ * Karta „Logo” producenta: aktualne logo, wybór pliku z podglądem, okno potwierdzenia, wgranie przez res:logoUpload
+ * (serwer sprawdza typ z zawartości, rozmiar, wymiary i limit wgrań). Ten sam komponent (core/imageUpload.js) nadaje się do zdjęć produktów.
+ */
+export function logoCard(id, producerId, currentUrl, canEdit) {
+  return imageUploadCard({
+    id: 'zsLogo', write: id, title: 'Logo', canEdit, currentUrl, alt: 'Logo producenta',
+    sub: 'Plik PNG, JPG lub WebP do 5 MB. Przed wysłaniem zobaczysz podgląd i potwierdzisz zmianę.',
+    confirmTitle: 'Zmienić logo producenta?', confirmText: 'Nowe logo zostanie wysłane do Selly i od razu pokaże się w sklepie.',
+    upload: base64 => api('res:logoUpload', { res: id, id: producerId, base64, opId: 'logo-' + producerId + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }),
+  });
 }

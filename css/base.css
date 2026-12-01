@@ -1204,3 +1204,22 @@ table:has(th.col-sized) td { overflow-wrap: anywhere; }
 :is(button.secondary, button).fbtn { border-color: var(--accent); color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent); }
 :is(button.secondary, button).fbtn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 :is(button.secondary, button).fbtn.on:hover:not(:disabled) { background: var(--accent-strong); color: var(--accent-text); }
+
+/* ─── Spójność ekranów (audyt docs/ui-audit-2026-11.md) ───────────────────── */
+/* Jeden tytuł na ekran: tytuł karty równy nagłówkowi strony zostaje tylko dla czytników ekranu (core/shell.js syncTitle) */
+.dup-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 641px) {
+  .lv-head:has(> h2.dup-title) { float: right; margin: 0 0 var(--s2) var(--s4); }
+  .lv-head:has(> h2.dup-title) ~ .lv-toolbar { clear: both; }
+}
+.lv-head:has(> h2.dup-title):not(:has(> :not(h2))) { display: none; }
+.lv-head:has(> h2.dup-title) { justify-content: flex-start; }
+/* Zwijane sekcje: jeden znacznik ▸ (obraca się po rozwinięciu) zamiast trójkąta przeglądarki — te same w całym panelu */
+:where(main.content, .nat-dialog, .ord-dialog) details > summary { list-style: none; cursor: pointer; }
+:where(main.content, .nat-dialog, .ord-dialog) details > summary::-webkit-details-marker { display: none; }
+:where(main.content, .nat-dialog, .ord-dialog) details > summary::before { content: "▸"; color: var(--muted); display: inline-block; width: 1em; margin-right: 2px; transition: transform var(--dur) var(--ease); }
+:where(main.content, .nat-dialog, .ord-dialog) details[open] > summary::before { transform: rotate(90deg); }
+details > summary:is(.ghost, .secondary, .small-btn, .btn, .tab, .chip)::before { content: none; } /* summary-przycisk ma własny znacznik ▾ */
+/* Stronicowanie: jedna strona = bez nawigacji stron, pusta lista = bez paska */
+.pg-nav.one, .ord-pager.none { display: none; }
+.ord-pager:has(> .pg-nav.one) { justify-content: flex-end; gap: var(--s2) var(--s5); }

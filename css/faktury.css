@@ -11,7 +11,8 @@
 .inv-sum { margin: var(--s3) 0 var(--s2); }
 .inv-table td { vertical-align: middle; }
 .inv-buyer { max-width: 260px; overflow-wrap: anywhere; }
-.inv-acts { display: flex; flex-wrap: wrap; gap: var(--s1); }
+td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma wysokość jednej linii */
+.inv-acts > * + * { margin-left: var(--s1); }
 .inv-acts .small-btn { margin-top: 0; }
 .inv-late { color: var(--no); font-weight: 700; }
 .inv-edit-row > td { background: var(--surface-2); }

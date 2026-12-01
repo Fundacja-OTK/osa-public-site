@@ -215,6 +215,15 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       if (b) { ev.preventDefault(); b.click(); }
       return;
     }
+    // Enter w polu okna = akcja główna — tylko gdy jest dokładnie jedna i nie jest niebezpieczna (usuwanie zawsze kliknięciem);
+    // pola z własnym Enterem (wyszukiwarki, podpowiedzi, formularze <form>) zostają przy swoim zachowaniu
+    if (ev.key === 'Enter' && d && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing) {
+      const t = ev.target;
+      if (t.tagName !== 'INPUT' || /^(checkbox|radio|button|submit|file|search)$/i.test(t.type) || t.closest('form') || t.matches('[role=combobox], [aria-autocomplete], [list], [data-no-enter]')) return;
+      const prim = [...d.querySelectorAll('button.primary')].filter(x => !x.disabled && shown(x));
+      if (prim.length === 1 && !prim[0].matches('.danger')) { ev.preventDefault(); prim[0].click(); }
+      return;
+    }
     if (ev.key !== 'Tab') return;
     const m = [...document.querySelectorAll('[aria-modal="true"]')].filter(shown).pop();
     if (!m || !m.matches(DIALOG_SEL)) return;
@@ -652,8 +661,9 @@ export function pager(o) {
   const inp = el('input', { type: 'number', class: 'pg-in', id: o.prefix + 'Page', min: '1', max: String(o.pages), value: String(cur), 'aria-label': 'Numer strony', title: 'Wpisz numer strony i naciśnij Enter',
     onchange: () => goTo(inp.value), onkeydown: ev => { if (ev.key === 'Enter') goTo(inp.value); } });
   const arrow = (id, label, dis, tip, to) => el('button', { type: 'button', class: 'secondary pg-btn', id: o.prefix + id, disabled: dis, 'aria-label': tip, title: dis ? (id === 'Prev' ? 'To pierwsza strona' : 'To ostatnia strona') : tip, onclick: () => o.onPage(to) }, label);
-  return el('div', { class: 'ord-pager' },
-    el('div', { class: 'pg-nav' }, arrow('Prev', '‹', cur <= 1, 'Poprzednia strona', cur - 1), el('span', { class: 'muted' }, 'Strona'), inp, el('span', { class: 'muted' }, 'z ' + o.pages), arrow('Next', '›', cur >= o.pages, 'Następna strona', cur + 1)),
+  // jedna strona: bez „Strona 1 z 1” i strzałek; pusta lista: bez paska (komunikat „pusto” wystarcza) — elementy zostają w DOM
+  return el('div', { class: 'ord-pager' + (Number(o.total) === 0 ? ' none' : '') },
+    el('div', { class: 'pg-nav' + (o.pages <= 1 ? ' one' : '') }, arrow('Prev', '‹', cur <= 1, 'Poprzednia strona', cur - 1), el('span', { class: 'muted' }, 'Strona'), inp, el('span', { class: 'muted' }, 'z ' + o.pages), arrow('Next', '›', cur >= o.pages, 'Następna strona', cur + 1)),
     el('span', { class: 'muted' }, cnt(o.total, ...o.noun)),
     o.sizes ? el('label', { class: 'field-inline', title: 'Ile pozycji pokazać na jednej stronie' }, 'Na stronie',
       el('select', { id: o.prefix + 'PageSize', 'aria-label': 'Pozycji na stronie', onchange: ev => o.onSize(Number(ev.target.value)) }, o.sizes.map(n => el('option', { value: String(n), selected: n === o.size }, String(n))))) : null);
@@ -918,7 +928,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=1b21b60';   // pole daty i zakres dat
+export * from './datepicker.js?v=e8a2d83';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

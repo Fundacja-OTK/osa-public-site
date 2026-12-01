@@ -1,12 +1,13 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState } from '../lib/payState.js?v=1b21b60';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=1b21b60';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=1b21b60';
-import { askConfirm } from '../core/confirm.js?v=1b21b60';
-import { go } from '../core/router.js?v=1b21b60';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=1b21b60';
+import { payState } from '../lib/payState.js?v=e8a2d83';
+import { registerListKeys } from '../core/shortcuts.js?v=e8a2d83';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=e8a2d83';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=e8a2d83';
+import { askConfirm } from '../core/confirm.js?v=e8a2d83';
+import { go } from '../core/router.js?v=e8a2d83';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=e8a2d83';
 
 const KEYS = ['dec', 'reason', 'status', 'delivery', 'from', 'to', 'product', 'stock', 'pre', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason'];
@@ -117,6 +118,9 @@ const countBy = (rows, f) => { const m = new Map(); for (const x of rows) { cons
 const opts = (m, labelOf) => [...m].map(([key, n]) => ({ key: String(key), label: labelOf(key), n })).sort((a, b) => collator.compare(a.label, b.label));
 
 export function viewOrders() {
+  // skróty listy (jak na listach z core/listView.js): / F C, ↓ ↑ J K, X, Shift ↓ ↑, A = pasek akcji, W = przekaż
+  setTimeout(() => registerListKeys({ screen: 'speedmail', table: 'smTable', search: 'smQ', filters: 'smFiltersBtn', cols: 'smCols', select: true, bar: 'smBulk',
+    extra: [{ keys: ['w'], label: 'W', desc: 'Przekaż zaznaczone do SpeedMail (otwiera potwierdzenie)', id: 'smSend' }] }), 0);
   if (!u) build();
   const v = S.d.v, Q = readQ(S.query);
   const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), q: norm(Q.q) };

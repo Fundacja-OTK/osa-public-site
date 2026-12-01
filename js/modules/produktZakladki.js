@@ -1,11 +1,13 @@
 // Karta produktu — zakładki z ekranów Selly (ekrany osadzone `produkt-*`, shared/native/asortyment.js), ładowane leniwie po otwarciu zakładki:
 //   „Płatności i dostawa” (edycja), „Konfigurator wymiarów” (edycja), „Dodatkowe” (edycja zapisem budowanym skryptem Selly — jsSave: polecane w koszyku,
-//   kategorie dodatkowe, ceny indywidualne; podgląd: subskrypcje, aukcje), „Historia” (podgląd: historia ceny, zdarzenia). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
+//   kategorie dodatkowe, ceny indywidualne; zwykły zapis: subskrypcje, aukcje, pliki (znakowanie PDF); podgląd: tagi), „Historia” (podgląd: historia ceny, zdarzenia),
+//   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
+//   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=1b21b60';
-import { confirmDialog } from '../core/confirm.js?v=1b21b60';
-import { ctx } from '../core/client.js?v=1b21b60';
-import { sellyCall } from './sellyNative.js?v=1b21b60';
+import { el, sellyLink, flash } from '../core/ui.js?v=e8a2d83';
+import { confirmDialog } from '../core/confirm.js?v=e8a2d83';
+import { ctx } from '../core/client.js?v=e8a2d83';
+import { sellyCall } from './sellyNative.js?v=e8a2d83';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
@@ -49,6 +51,35 @@ const LABELERS = {
   },
 };
 
+// Zakładka „Opcje sprzedaży” (produkt-formularz): grupy i podpowiedzi. Pokazujemy tylko te pola — reszta formularza Selly ma zapis przez API (inne zakładki).
+const FORM_GROUPS = [
+  ['Wyróżnienia', { bestseller: 'Oznaczenie „bestseller” przy produkcie w sklepie', przedsprzedaz: 'Produkt w przedsprzedaży — klient zamawia przed dostępnością',
+    negocjacja_ceny: 'Klient może zaproponować własną cenę (negocjacja)' }],
+  ['Ceny specjalne i prezenty', { cena_specjalna: 'Cena specjalna produktu wg ustawień Selly (zł); puste = brak', prezent_cena: 'Za ile produkt jest dodawany jako prezent do koszyka (zł); puste = nie jest prezentem',
+    prezent_wartosc_min: 'Od jakiej wartości koszyka klient może dostać produkt jako prezent (zł)', prezent_subskrypcja_cena: 'Cena produktu jako prezentu do subskrypcji (zł)',
+    prezent_subskrypcja_min: 'Od jakiej wartości subskrypcji produkt może być prezentem (zł)' }],
+  ['Szczegóły produktu', { stan_id: 'Nowy albo używany — pokazywane w sklepie i w eksportach', gwarancja: 'Tekst o gwarancji, np. „24 miesiące”', kod_pcn: 'Kod CN/PCN (towar w obrocie zagranicznym)',
+    cena_jednostkowa_wspolczynnik: 'Ile jednostek ceny jednostkowej jest w produkcie (np. 0.5 dla 500 ml przy cenie za litr)', cena_jednostkowa_jm: 'Jednostka ceny jednostkowej (np. za kg, za litr)' }],
+  ['Zamawianie', { 'meta[produkt_ilosc_max]': 'Najwięcej sztuk w jednym zamówieniu; puste = bez limitu', ilosc_karta_produktu: 'Czy na karcie produktu jest pole wyboru ilości',
+    komentarz_produktu_checked: 'Klient może dopisać komentarz do tego produktu w koszyku', komentarz_produktu_label: 'Napis nad polem komentarza (np. „Tekst grawerunku”)' }],
+  ['Pozycjonowanie i powiązane', { canonical_produkt_id: 'Numer produktu, który wyszukiwarki mają traktować jako główny (link kanoniczny); puste = ten produkt',
+    'meta[produkty_powiazane_blok]': 'Jak w sklepie pokazać produkty powiązane: siatka, lista lub suwak' }],
+  ['Porównywarki (Ceneo)', { ceneo_basket: 'Udział w „Kup Teraz” Ceneo', ceneo_cat: 'Kategoria produktu w Ceneo', ceneo_id: 'Numer produktu w Ceneo' }],
+  ['Import i automatyzacja', { import_blokada_dane: 'Import z hurtowni nie nadpisze danych produktu', import_blokada_ceny: 'Import nie nadpisze cen', import_blokada_ilosc: 'Import nie nadpisze stanów',
+    import_blokada_wyswietlenie: 'Import nie zmieni widoczności', import_marza_procent: 'Marża doliczana przy imporcie (%)', import_marza_kwota: 'Marża doliczana przy imporcie (zł)',
+    'meta[selly_sync_to_export]': 'Eksportuj produkt do osobnego panelu w ramach automatyzacji Selly' }],
+];
+const FORM_INFO = new Map(FORM_GROUPS.flatMap(([g, m]) => Object.entries(m).map(([n, tip]) => [n, { group: g, tip }])));
+LABELERS['produkt-formularz'] = () => f => ({ label: f.label || f.name, ...(FORM_INFO.get(f.name) || { group: 'Inne', tip: '' }) });
+const SIMPLE_TIPS = {
+  sposob_wyswietlania_wariantow: 'Jak klient wybiera wariant na stronie produktu: lista rozwijalna, pola wyboru albo wg ustawień grup atrybutów',
+  subskrypcja_cena_wzor: 'Wzór ceny produktu w subskrypcji (jak w Selly)', subskrypcja_prezenty_ids: 'Numery produktów-prezentów do subskrypcji, oddzielone przecinkami',
+  cena_aukcji: 'Cena produktu na aukcji (zł)', aukcja_zakonczenie_prog: 'Przy jakim stanie aukcja kończy się automatycznie',
+  'znakowanie_sprzedanych_plików_pdf_wlacz': 'Selly dopisze tekst w stopce każdej strony sprzedanego pliku PDF', 'znakowanie_sprzedanych_plików_pdf_text': 'Tekst w stopce sprzedanych plików PDF',
+};
+/** Etykiety ekranów bez własnego opisu: etykieta z serwera (labels ekranu), jedna grupa. */
+const simpleLabeler = group => () => f => ({ label: f.label || f.name, group, tip: SIMPLE_TIPS[f.name] || '' });
+
 function control(f, can) {
   const dis = can && f.editable ? null : true, id = 'pzF_' + f.name.replace(/[^\w]/g, '_');
   if (f.type === 'checkbox') return el('input', { type: 'checkbox', id, 'data-on': f.onValue || 'on', checked: str(f.value) !== '' ? true : null, disabled: dis });
@@ -65,10 +96,10 @@ async function editable(host, id, screen, o) {
   host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen, view: 'record', id });
   const d = r && r.ok && r.data;
-  const fields = d ? (d.fields || []).filter(f => f.name !== 'shopid') : [];
+  const fields = d ? (d.fields || []).filter(f => f.name !== 'shopid' && (!o.pick || o.pick(f))) : [];
   const open = el('p', null, sellyLink('Otwórz w Selly ↗', sUrl(o.route, id), 'Pełny ekran w Selly, w nowej karcie'));
   if (!d || !fields.length) { host.replaceChildren(el('p', { class: 'muted' }, (r && r.error) || 'Nie udało się wczytać (brak uprawnień lub Selly nie odpowiada).'), open); return; }
-  const can = !!d.canSave, lab = LABELERS[screen](fields, d.tables || []);
+  const can = !!d.canSave, lab = (LABELERS[screen] || simpleLabeler(o.group || o.title || 'Ustawienia'))(fields, d.tables || []);
   const ctl = new Map(), orig = {}, info = new Map(), groups = new Map();
   for (const f of fields) {
     const li = lab(f), c = control(f, can);
@@ -89,7 +120,7 @@ async function editable(host, id, screen, o) {
       el('ul', null, pre.data.diff.map(x => el('li', null, el('strong', null, (info.get(x.name) || { label: x.name }).label + ': '),
         (x.beforeText || text(x.name, x.before) || '(puste)') + ' → ' + (x.afterText || text(x.name, x.after) || '(puste)')))),
       pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-    confirmDialog({ id: 'pzConfirm', title: o.confirmTitle, body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
+    confirmDialog({ id: 'pzConfirm', title: o.confirmTitle, body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', danger: pre.data.diff.some(x => x.danger) || null, onConfirm: async ({ close }) => {
       const w = await sellyCall({ op: 'save', screen, id, changes, expect });
       close();
       if (!w || !w.ok) {
@@ -216,9 +247,16 @@ async function readOnly(host, id, s, pre) {
     el('p', { class: 'muted small tip', title: s.tip }, s.intro),
     d.jsForm && d.note ? el('p', { class: 'muted small', id: 'pzNote_' + s.screen }, d.note) : null,
     info.length ? el('dl', { class: 'ord-dl' }, info.flatMap(f => [el('dt', null, f.label), el('dd', null, shown(f))])) : null,
+    s.list ? listChips(d, s) : null,
     ...tables.map(tableEl),
     tables.length || info.length ? null : el('p', { class: 'muted', id: 'pzEmpty_' + s.screen }, 'Brak danych w Selly dla tego produktu.'),
     link);
+}
+
+/** Pozycje listy z formularza Selly (opcje pola s.list, np. przypisane tagi) jako chipy — tylko tekst. */
+function listChips(d, s) {
+  const f = (d.fields || []).find(x => x.name === s.list), items = f && f.options ? f.options.map(o => str(o.text).trim()).filter(Boolean) : [];
+  return items.length ? el('div', { class: 'pk-chips', id: 'pzList_' + s.screen }, items.map(t => el('span', { class: 'pk-chip' }, t))) : el('p', { class: 'muted small', id: 'pzList_' + s.screen }, s.emptyList || 'Brak pozycji.');
 }
 
 const SECTIONS = {
@@ -226,8 +264,14 @@ const SECTIONS = {
     { screen: 'produkt-polecane', route: 'produkty.koszykPolecane', title: 'Polecane w koszyku', js: true, intro: 'Produkty i kategorie proponowane klientowi w koszyku przy tym produkcie.', tip: 'Lista powiązań „kup razem”.', tipEdit: 'Dodajesz produkty po numerze (ID); pozycje-kategorie i producentów zmienisz w Selly — zostają bez zmian.', edit: 'Edytuj w Selly ↗' },
     { screen: 'produkt-kategorie-dod', route: 'produkty.produktKategorieDodatkowe', title: 'Kategorie dodatkowe', js: true, intro: 'Dodatkowe kategorie, w których produkt jest widoczny w sklepie.', tip: 'Główną kategorię zmieniasz w zakładce „Podstawowe”.', tipEdit: 'Główną kategorię zmieniasz w zakładce „Podstawowe”. Kategorie nadrzędne nie są dodawane automatycznie.', edit: 'Edytuj w Selly ↗' },
     { screen: 'produkt-ceny-indyw', route: 'produkty.indywidualneCeny', title: 'Ceny indywidualne', js: true, intro: 'Ceny ustalone dla wybranych klientów (adresy e-mail i telefony są maskowane).', tip: 'Ceny indywidualne klientów dla tego produktu.', tipEdit: 'Tylko klienci z pierwszej strony listy Selly; pozostałych ustawisz w Selly albo w karcie klienta.', edit: 'Edytuj w Selly ↗' },
-    { screen: 'produkt-subskrypcje', route: 'produkty.produktSubskrypcje', title: 'Subskrypcje', intro: 'Ustawienia sprzedaży tego produktu w subskrypcji (okresy, wzór ceny).', tip: 'Tylko podgląd — edycja w Selly.', edit: 'Edytuj w Selly ↗' },
-    { screen: 'produkt-aukcje', route: 'produkty.produktAukcje', title: 'Aukcje', intro: 'Ustawienia aukcji tego produktu (tytuł, cena, limity).', tip: 'Tylko podgląd — edycja i zdjęcia w Selly.', edit: 'Edytuj w Selly ↗' },
+    { screen: 'produkt-subskrypcje', route: 'produkty.produktSubskrypcje', title: 'Subskrypcje', ed: true, group: 'Subskrypcja', confirmTitle: 'Zapisać ustawienia subskrypcji produktu?', saveLabel: 'Zapisz subskrypcje',
+      intro: 'Ustawienia sprzedaży tego produktu w subskrypcji (okresy, wzór ceny, prezenty).', tip: 'Zmiana dotyczy nowych subskrypcji tego produktu.' },
+    { screen: 'produkt-aukcje', route: 'produkty.produktAukcje', title: 'Aukcje', ed: true, group: 'Aukcja', confirmTitle: 'Zapisać ustawienia aukcji produktu?', saveLabel: 'Zapisz aukcje',
+      intro: 'Ustawienia aukcji tego produktu (tytuł, cena, limity). Zdjęcie i opis aukcji zmieniasz w Selly.', tip: 'Zdjęcie i opis aukcji — w Selly (pole pliku i edytor treści).' },
+    { screen: 'produkt-pliki', route: 'menadzer.produktPliki', title: 'Pliki do pobrania', ed: true, group: 'Znakowanie plików PDF', confirmTitle: 'Zapisać znakowanie plików produktu?', saveLabel: 'Zapisz znakowanie',
+      intro: 'Pliki wydawane klientom po zakupie i ich znakowanie. Lista plików poniżej to podgląd — wysyłanie i usuwanie plików w Selly.', tip: 'Wysyłanie plików wymaga pola pliku — robisz to w Selly.' },
+    { screen: 'produkt-tagi', route: 'produkty.produktTagi', title: 'Tagi', list: 'tags_assigned', emptyList: 'Produkt nie ma tagów.', intro: 'Tagi przypisane do produktu (filtrowanie i grupowanie w sklepie).',
+      tip: 'Tylko podgląd: w Selly przypisane tagi przenosi skrypt strony, a zapis z panelu mógłby je wyczyścić — zmieniasz je w Selly.', edit: 'Zmień tagi w Selly ↗' },
   ],
   historia: [
     { screen: 'produkt-historia-ceny', route: 'produkty.historiaCeny', title: 'Historia ceny', intro: 'Zmiany ceny tego produktu zapisane w Selly.', tip: 'Selly udostępnia tylko historię — nie da się jej edytować.' },
@@ -241,7 +285,7 @@ function sections(host, id, kind) {
     const body = el('div', { class: 'pz-body' });
     let loaded = false;
     const det = el('details', { class: 'pz-sec', id: 'pzSec_' + s.screen }, el('summary', { title: s.tip }, s.title), body);
-    det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; (s.js ? jsEditor : readOnly)(body, id, s); } });
+    det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; if (s.ed) editable(body, id, s.screen, s); else (s.js ? jsEditor : readOnly)(body, id, s); } });
     return det;
   }));
 }
@@ -252,5 +296,16 @@ export function mountProductTab(host, id, kind) {
     intro: 'Które formy płatności i dostawy są dostępne dla tego produktu oraz ich koszt. Domyślnie decyduje kategoria — własną listę włączasz przełącznikiem „wg ustawień produktu”.', tip: 'Zmiana wpływa na to, co klient zobaczy w koszyku przy tym produkcie' });
   if (kind === 'konfigurator') return editable(host, id, 'produkt-wymiary', { route: 'produkty.produktWymiary', confirmTitle: 'Zapisać konfigurator wymiarów produktu?', saveLabel: 'Zapisz wymiary',
     intro: 'Produkt sprzedawany na wymiar: cennik za jednostkę oraz kształty i zakresy wymiarów wpisywanych przez klienta.', tip: 'Dotyczy tylko produktów sprzedawanych na wymiar (np. banery, tkaniny)' });
+  if (kind === 'sprzedaz') return editable(host, id, 'produkt-formularz', { route: 'produkty.zmienProdukt', confirmTitle: 'Zapisać opcje sprzedaży produktu?', saveLabel: 'Zapisz opcje sprzedaży',
+    pick: f => FORM_INFO.has(f.name),
+    intro: 'Opcje z formularza produktu Selly, których nie ma w pozostałych zakładkach: bestseller, przedsprzedaż, negocjacja ceny, prezenty, limity ilości, import. Zapis zmienia tylko te pola.',
+    tip: 'Nazwę, ceny, opisy, SEO i wymiary zmieniasz w pozostałych zakładkach — tu ich nie ma, żeby jedno pole nie miało dwóch miejsc zapisu' });
   return sections(host, id, kind);
+}
+
+/** Pojedyncza edytowalna sekcja ekranu Selly w innej zakładce (np. „Sposób wyświetlania wariantów” w Warianty), wczytywana po rozwinięciu. */
+export function mountSellySection(host, id, key) {
+  const S = { 'warianty-ust': { screen: 'produkt-warianty-ust', route: 'produkty.produktWarianty', title: 'Sposób wyświetlania wariantów', group: 'Wyświetlanie w sklepie',
+    confirmTitle: 'Zapisać sposób wyświetlania wariantów?', saveLabel: 'Zapisz sposób wyświetlania', intro: 'Jak klient wybiera wariant na stronie produktu.', tip: 'Ustawienie Selly dla tego produktu' } }[key];
+  return editable(host, id, S.screen, S);
 }

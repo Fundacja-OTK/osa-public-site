@@ -71,3 +71,6 @@ a.pl-tile:hover::before { background: var(--accent); }
 .pl-sets { display: flex; flex-wrap: wrap; gap: var(--s3); padding: var(--s2) 0; }
 .pl-set { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .pl-set input { width: 5em; }
+/* Odświeżanie w wierszu tytułu strony (bez osobnego pustego rzędu) */
+@media (min-width: 641px) { .pl-top { margin-top: calc(-1 * (var(--s3) + 36px)); min-height: 36px; margin-bottom: var(--s3); align-items: center; } }
+.pl-none { font-size: 13px; }

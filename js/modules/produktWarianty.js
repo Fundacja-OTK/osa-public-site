@@ -1,11 +1,12 @@
-// Karta produktu → zakładka „Warianty”: edycja w wierszu (z polami zaawansowanymi), dodawanie i usuwanie wariantów.
+// Karta produktu → zakładka „Warianty”: edycja w wierszu (z polami zaawansowanymi), dodawanie, usuwanie i kolejność wariantów (▲ ▼ → pozycje przez API),
+// sekcja „Sposób wyświetlania wariantów” (ekran Selly produkt-warianty-ust, wczytywana po rozwinięciu — produktZakladki.mountSellySection).
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=1b21b60';
-import { api } from '../core/client.js?v=1b21b60';
-import { cachedRead } from '../core/cache.js?v=1b21b60';
-import { previewModal } from './produktPodglad.js?v=1b21b60';
+import { el, flash, money, filterSection } from '../core/ui.js?v=e8a2d83';
+import { api } from '../core/client.js?v=e8a2d83';
+import { cachedRead } from '../core/cache.js?v=e8a2d83';
+import { previewModal } from './produktPodglad.js?v=e8a2d83';
 
 const str = v => (v == null ? '' : String(v));
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -58,15 +59,57 @@ export function variantsPanel(host, o) {
   else if (!vs.length) host.append(el('div', { class: 'empty' }, 'Produkt nie ma wariantów. Dodaj pierwszy, jeśli sprzedajesz go np. w kilku kolorach lub rozmiarach.'));
   else {
     const body = el('tbody', null);
-    for (const v of vs) for (const tr of variantRows(v, o)) body.append(tr);
+    const order = sortedVariants(vs);
+    for (const v of order) for (const tr of variantRows(v, { ...o, order })) body.append(tr);
     host.append(el('div', { class: 'table-wrap' }, el('table', { id: 'prodVariants', class: 'pk-vtable' }, el('thead', null, el('tr', null,
       th('Wariant', 'Cechy wariantu (np. kolor, rozmiar) — z „Warianty i opcje”'), th('Kod', 'Kod producenta wariantu'), th('EAN', 'Kod EAN wariantu'), th('Cena (zł)', 'Cena brutto wariantu', 'n'),
       th('Stan', 'Stan wariantu w Selly (szt.) — korekta liczby w Selly, bez ruchu w module Magazyny', 'n'), th('Poz.', 'Pozycja na liście wariantów (mniejsza = wyżej)', 'n'),
       th('Domyślny', 'Wariant wybrany domyślnie na stronie produktu'), th('Promocja', 'Wariant oznaczony jako promowany na karcie produktu'), th('Akcje', 'Więcej pól, zapis i usuwanie wariantu'))), body)));
   }
   if (!variantsError) host.append(el('div', { class: 'pk-actions pk-vadd' }, addBtn), addHost);
-  host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem). Zdjęcie wariantu, sposób wyświetlania wariantów w sklepie, blokady importu i blokady form dostawy — w Selly: ',
+  if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
+    const body = el('div', { class: 'pz-body' });
+    const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=e8a2d83').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    host.append(det);
+  }
+  host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem); kolejność — strzałkami ▲ ▼. Zdjęcie wariantu, blokady importu i blokady form dostawy — w Selly: ',
     el('a', { href: sellyRoute('produkty.produktWarianty', id), target: '_blank', rel: 'noopener', class: 'btn-link', title: 'Otwiera warianty tego produktu w Selly' }, 'Warianty w Selly ↗')));
+}
+
+const vidOf = v => str(v.variant_id != null ? v.variant_id : v.id);
+/** Warianty w kolejności sklepu: pozycja rosnąco (puste na końcu), potem numer. */
+export function sortedVariants(vs) {
+  const pos = v => (v.position === '' || v.position == null || !isFinite(Number(v.position)) ? Infinity : Number(v.position));
+  return vs.slice().sort((a, b) => pos(a) - pos(b) || Number(vidOf(a)) - Number(vidOf(b)));
+}
+/** Nowe pozycje po przesunięciu wariantu vid o d (−1 w górę, +1 w dół): numeracja 1..n; zwraca tylko zmienione { vid, from, to } (puste = bez zmian). */
+export function reorderPlan(order, vid, d) {
+  const ids = order.map(vidOf), i = ids.indexOf(String(vid)), j = i + d;
+  if (i < 0 || j < 0 || j >= ids.length) return [];
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  return ids.map((id, k) => ({ vid: id, from: str(order.find(v => vidOf(v) === id).position), to: String(k + 1) })).filter(x => x.from !== x.to);
+}
+function moveBtns(vid, name, o) {
+  const { id, order, reload, textVal } = o;
+  const k = order.findIndex(v => vidOf(v) === vid);
+  const mv = d => {
+    const plan = reorderPlan(order, vid, d);
+    if (!plan.length) return;
+    const nm = x => variantName(order.find(v => vidOf(v) === x), textVal);
+    previewModal({ id: 'prodVarOrder', title: 'Zmienić kolejność wariantów?', write: 'produkty', okLabel: 'Zapisz kolejność',
+      intro: 'Wariant „' + name + '” przesunie się ' + (d < 0 ? 'wyżej' : 'niżej') + '. Panel zapisze nowe pozycje wariantów (1, 2, 3…) w Selly.',
+      rows: plan.map(x => ({ label: 'Pozycja: ' + nm(x.vid), before: x.from || '(brak)', after: x.to })),
+      note: 'Zapis pozycja po pozycji — przy błędzie część wariantów może mieć już nową pozycję (zobaczysz to po odświeżeniu).',
+      onOk: async (close, fail) => {
+        let n = 0;
+        try { for (const x of plan) { await api('products:variantUpdate', { id, variantId: x.vid, fields: { position: x.to } }); n++; } close(); flash('', 'Kolejność wariantów zapisana'); reload(); }
+        catch (e) { fail('Zapisano ' + n + ' z ' + plan.length + ' pozycji. Błąd: ' + (e.message || 'błąd')); if (n) reload(); }
+      } });
+  };
+  return el('span', { class: 'pk-vmove' },
+    el('button', { type: 'button', class: 'ghost small', write: 'produkty', 'data-vup': vid, disabled: k <= 0 ? true : null, 'aria-label': 'Przesuń wariant ' + name + ' wyżej', title: k <= 0 ? 'Ten wariant jest już pierwszy' : 'Przesuń wyżej na liście wariantów (z podglądem)', onclick: () => mv(-1) }, '▲'),
+    el('button', { type: 'button', class: 'ghost small', write: 'produkty', 'data-vdown': vid, disabled: k >= order.length - 1 ? true : null, 'aria-label': 'Przesuń wariant ' + name + ' niżej', title: k >= order.length - 1 ? 'Ten wariant jest już ostatni' : 'Przesuń niżej na liście wariantów (z podglądem)', onclick: () => mv(1) }, '▼'));
 }
 
 function variantRows(v, o) {
@@ -119,7 +162,7 @@ function variantRows(v, o) {
   function toggleMore() { moreRow.hidden = !moreRow.hidden; moreBtn.setAttribute('aria-expanded', String(!moreRow.hidden)); moreBtn.textContent = moreRow.hidden ? 'Więcej ▾' : 'Mniej ▴'; }
   const chg = () => { const d = Object.keys(changes()).length > 0; save.disabled = !d; tr.classList.toggle('dirty-row', d); moreRow.classList.toggle('dirty-row', d); };
   const tr = el('tr', { 'data-variant': vid }, el('td', null, name, err), el('td', null, ins.code), el('td', null, ins.ean), el('td', { class: 'n' }, ins.price), el('td', { class: 'n' }, ins.quantity),
-    el('td', { class: 'n' }, ins.position), el('td', null, def), el('td', null, promo), el('td', { class: 'nw pk-vact' }, moreBtn, save, del));
+    el('td', { class: 'n nw' }, ins.position, moveBtns(vid, name, o)), el('td', null, def), el('td', null, promo), el('td', { class: 'nw pk-vact' }, moreBtn, save, del));
   for (const n of [tr, moreRow]) { n.addEventListener('input', chg); n.addEventListener('change', chg); }
   return [tr, moreRow];
 }

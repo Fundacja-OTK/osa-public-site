@@ -1,20 +1,20 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=1b21b60';
-import { listView } from '../core/listView.js?v=1b21b60';
-import { api, ctx } from '../core/client.js?v=1b21b60';
-import { go, setLeaveGuard } from '../core/router.js?v=1b21b60';
-import { noteVisit } from '../core/recents.js?v=1b21b60';
-import { registerListKeys } from '../core/listKeys.js?v=1b21b60';
-import { clientForm } from './klienciForm.js?v=1b21b60';
-import { mountBlockToggle } from './klienciBlokada.js?v=1b21b60';
-import { askConfirm } from '../core/confirm.js?v=1b21b60';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=1b21b60';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=1b21b60';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=1b21b60';
-import { renderImport } from './klienciImport.js?v=1b21b60';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=1b21b60';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=e8a2d83';
+import { listView } from '../core/listView.js?v=e8a2d83';
+import { api, ctx } from '../core/client.js?v=e8a2d83';
+import { go, setLeaveGuard } from '../core/router.js?v=e8a2d83';
+import { noteVisit } from '../core/recents.js?v=e8a2d83';
+import { registerListKeys } from '../core/listKeys.js?v=e8a2d83';
+import { clientForm } from './klienciForm.js?v=e8a2d83';
+import { mountBlockToggle } from './klienciBlokada.js?v=e8a2d83';
+import { askConfirm } from '../core/confirm.js?v=e8a2d83';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=e8a2d83';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=e8a2d83';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=e8a2d83';
+import { renderImport } from './klienciImport.js?v=e8a2d83';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=e8a2d83';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -130,7 +130,7 @@ function buildList() {
     search: { placeholder: 'Szukaj: nazwisko, e-mail, telefon, firma, miasto, NIP, notatka', label: 'Szukaj klientów', tip: 'Szuka w nazwie, e-mailu, telefonie, firmie, mieście wysyłki, NIP, notatce klienta i numerze ID' },
     filters: FILTER_DEFS, filtersTip: 'Dodatkowe filtry: rejestracja, NIP, poziom cen, grupa, kraj, rodzaj konta, newsletter',
     extra: { read: readOsa, write: writeOsa, clear: OSA_CLEAR, active: osaActive },
-    actions: [u.exportBtn, u.moreBtn, u.addBtn], info: u.info, top: [u.osa.node, u.dlg],
+    headActions: [u.addBtn], actions: [u.exportBtn, u.moreBtn], info: u.info, top: [u.osa.node, u.dlg],
     noun: ['klient', 'klienci', 'klientów'], loadingText: 'Pobieram klientów…', errorText: 'Nie udało się pobrać klientów',
     emptyFiltered: 'Brak klientów pasujących do wyszukiwania i filtrów.', empty: 'Brak klientów.',
     errorBox: (e, retry) => (isUnavailable(e) ? el('div', { class: 'empty error' }, MSG_UNAVAILABLE, ' ', sellyList(),
@@ -339,7 +339,7 @@ function mountRoute() {
   const route = S.route;
   if (!S.lv) buildList();
   registerListKeys({ screen: 'klienci', table: 'cliTable', filters: 'cliFiltersBtn', export: 'cliExport', search: 'cliSearch', cols: 'cliCols', back: 'cliBack',
-    extra: [{ keys: ['n'], label: 'N', desc: 'Dodaj klienta', id: 'cliAdd' }, { keys: ['r'], label: 'R', desc: 'Edytuj dane klienta (na karcie)', id: 'cliEdit' }, { keys: ['b'], label: 'B', desc: 'Zablokuj lub odblokuj konto (na karcie)', id: 'cliBlockBtn' }] });
+    extra: [{ keys: ['n'], label: 'N', desc: 'Dodaj klienta', id: 'cliAdd' }, { keys: ['e'], label: 'E', desc: 'Karta: edytuj dane klienta', id: 'cliEdit' }, { keys: ['t'], label: 'T', desc: 'Karta: edytuj notatkę', id: 'cliNoteEdit' }, { keys: ['b'], label: 'B', desc: 'Zablokuj lub odblokuj konto (na karcie)', id: 'cliBlockBtn' }] });
   S.lv.node.hidden = !!route.id; S.detailBox.hidden = !route.id;
   dropGuard();
   if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash }); return; }

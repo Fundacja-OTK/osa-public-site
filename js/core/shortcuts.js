@@ -1,9 +1,13 @@
 // Wspólny rejestr skrótów klawiszowych. Skróty globalne i skróty ekranu (moduł rejestruje je z opisem — widać je w oknie „?”).
-// Ignorowane podczas pisania w polach (input / textarea / select / contenteditable) — poza Ctrl/Cmd+K.
-// Nigdy nie nadpisują skrótów przeglądarki (Ctrl/Cmd/Alt + klawisz poza Ctrl/Cmd+K).
+// Ignorowane podczas pisania w polach (input / textarea / select / contenteditable) — poza Ctrl/Cmd+K i Ctrl/Cmd+S.
+// Nigdy nie nadpisują skrótów przeglądarki: z Ctrl/Cmd działają tylko klawisze z MOD_OK (K = szukaj, S = zapisz), z Alt żadne.
+// Konwencja liter (jedna litera = jedno znaczenie na wszystkich ekranach): F filtry · C kolumny · E eksport · R odśwież · N nowy ·
+// X zaznacz · J/K lub ↓/↑ wiersz · Enter otwórz · [ ] poprzedni / następny rekord · Esc wróć · Ctrl+S zapisz · ? pomoc.
 
-/** „G, potem Z/P/K/M” = przejście do ekranu. */
-export const GOTO = { z: 'zamowienia', p: 'produkty', k: 'klienci', m: 'magazyny' };
+/** „G, potem litera” = przejście do ekranu (pozycje bez uprawnień pomija powłoka — core/palette.js). */
+export const GOTO = { h: 'pulpit', z: 'zamowienia', s: 'speedmail', e: 'przesylki', p: 'produkty', m: 'magazyny', k: 'klienci', w: 'wplaty', r: 'raporty', l: 'licencje' };
+/** Klawisze dozwolone z Ctrl/Cmd — reszta zostaje przeglądarce. */
+const MOD_OK = new Set(['k', 's']);
 const SEQ_MS = 1500;
 
 export function isTyping(t) {
@@ -27,7 +31,8 @@ export function createRegistry(opts) {
   let screen = '';
   let pending = null;         // { k, t } — pierwszy klawisz sekwencji
 
-  const active = () => (scopes.get(screen) || []).concat(scopes.get('global') || []);
+  const on = e => !e.when || e.when();   // wpis z when() → false jest nieaktywny i niewidoczny w „?” (np. ekran bez uprawnień)
+  const active = () => (scopes.get(screen) || []).concat(scopes.get('global') || []).filter(on);
   const find = key => active().find(e => e.keys.includes(key));
 
   return {
@@ -35,15 +40,15 @@ export function createRegistry(opts) {
     scope(id, entries) { scopes.set(id, entries.map(e => ({ ...e, keys: e.keys.map(k => k.toLowerCase()) }))); },
     setScreen(id) { screen = id || ''; pending = null; },
     screen: () => screen,
-    list(id) { return (scopes.get(id) || []).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })); },
+    list(id) { return (scopes.get(id) || []).filter(on).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })); },
     /** Zwraca true, gdy zdarzenie obsłużono. */
     handle(e) {
       if (e.defaultPrevented || e.isComposing) return false;
       const key = normKey(e.key), mod = e.ctrlKey || e.metaKey;
-      if (mod && !e.altKey && key === 'k') {
-        const en = (scopes.get('global') || []).find(x => x.keys.includes('ctrl+k'));
-        if (!en) return false;
-        e.preventDefault(); en.run(e); return true;
+      if (mod && !e.altKey && !e.shiftKey && MOD_OK.has(key)) {   // działa także podczas pisania w polu
+        const en = find('ctrl+' + key);
+        if (!en || (key !== 'k' && o.blocked && o.blocked()) || en.run(e) === false) return false;
+        e.preventDefault(); return true;
       }
       if (mod || e.altKey) return false;
       if (o.blocked && o.blocked()) return false;
@@ -57,10 +62,10 @@ export function createRegistry(opts) {
       }
       pending = null;
       if (active().some(x => x.keys.some(k => k.startsWith(key + ' ')))) { pending = { k: key, t: now() }; return false; }
-      const en = find(key);
-      if (!en || en.run(e) === false) return false;
-      e.preventDefault();
-      return true;
+      // ta sama litera może mieć kilka znaczeń zależnych od tego, co widać (E = eksport na liście, edycja na karcie) — pierwszy wpis, który coś zrobił
+      const full = e.shiftKey && key.startsWith('arrow') ? 'shift+' + key : key;
+      for (const en of active()) if (en.keys.includes(full) && en.run(e) !== false) { e.preventDefault(); return true; }
+      return false;
     },
   };
 }
@@ -73,5 +78,157 @@ export function addKeyTip(node, label) {
   return node;
 }
 
+// ─── Poprzedni / następny rekord ([ i ]) ─────────────────────────────────────
+// Lista (core/listView.js) zapamiętuje adresy kart swoich wierszy w kolejności na ekranie; karta otwarta z tej listy
+// przechodzi do sąsiedniej bez wracania. Tylko adresy (#/…/id) — bez treści wierszy; pamięć żyje do przeładowania strony.
+const pathOf = h => String(h || '').replace(/^#/, '').split('?')[0];
+let listCtx = [];
+/** hrefs: adresy kart („#/klienci/12”) w kolejności wierszy. Pusta lista nie kasuje poprzedniej (karta mogła ją właśnie przesłonić). */
+export function rememberRecords(hrefs) { const l = [...new Set((hrefs || []).filter(Boolean))]; if (l.length) listCtx = l; }
+/** Adres sąsiedniego rekordu (delta ±1) względem bieżącego adresu albo '' (brak listy, pierwszy / ostatni, nie karta z tej listy). */
+export function neighborRecord(hash, delta) {
+  const i = listCtx.findIndex(h => pathOf(h) === pathOf(hash));
+  return i < 0 ? '' : (listCtx[i + delta] || '');
+}
+
+// ─── Ctrl+S: „Zapisz” bieżącego formularza ───────────────────────────────────
+/** Czy przycisk jest „zapisem” (a nie inną akcją główną, np. „Utwórz listy przewozowe”): tekst „Zapisz…” / „Zatwierdź…”, id z „Save” albo jawne data-save-key. */
+export const isSaveButton = (text, id, flagged) => !!flagged || /^(zapisz|zatwierdź)/i.test(String(text || '').trim()) || /Save/.test(String(id || ''));
+/**
+ * Wybór przycisku dla Ctrl+S spośród kandydatów [{ node, scope }] (scope = formularz / sekcja / okno przycisku):
+ * ten, w którego zakresie jest fokus; bez fokusu w żadnym — jedyny kandydat; przy kilku — żaden (nie zgadujemy, co zapisać).
+ */
+export function pickSave(cands, focused) {
+  const inScope = cands.filter(c => c.scope && focused && c.scope.contains(focused));
+  if (inScope.length) return inScope[inScope.length - 1].node;   // najgłębszy zakres jest ostatni w kolejności dokumentu
+  return cands.length === 1 ? cands[0].node : null;
+}
+/** Klik w „Zapisz…” (ten sam przebieg co myszą: podgląd zmian, potwierdzenie). Zwraca false, gdy nie ma czego zapisać. */
+export function saveCurrent(doc) {
+  const d = doc || document;
+  const vis = n => !n.disabled && n.offsetParent !== null && !n.closest('[hidden]');
+  const modal = [...d.querySelectorAll('[aria-modal="true"]')].filter(n => n.offsetParent !== null).pop();
+  const root = modal || d.querySelector('main.content') || d.body;
+  const cands = [...root.querySelectorAll('button.primary:not(.danger), button[type=submit]:not(.danger), [data-save-key]')]
+    .filter(n => vis(n) && isSaveButton(n.textContent, n.id, n.hasAttribute('data-save-key')))
+    .map(node => ({ node, scope: node.closest('form, section, .card, [role=dialog], [role=alertdialog]') }));
+  const b = pickSave(cands, d.activeElement);
+  if (!b) return false;
+  b.click();
+  return true;
+}
+
 export const shortcuts = createRegistry({ blocked: () => typeof document !== 'undefined' && !!document.querySelector('.pal-overlay') });
 export function installShortcuts(doc) { (doc || document).addEventListener('keydown', e => shortcuts.handle(e)); }
+
+// ─── Skróty list („lista → karta”) ───────────────────────────────────────────
+// Skróty ekranu „lista → karta” (Zamówienia, Produkty, Klienci): F filtry, E eksport, C kolumny, / szukaj, ↑↓ / J K wiersz,
+// Enter otwiera, X zaznacza, R odświeża, N nowy, Esc wraca z karty. Listy na core/listView.js rejestrują się same (auto);
+// moduł dopisuje tylko to, czego lista nie zna (back, export, extra) — id istniejących kontrolek.
+const byId = id => (id && typeof id !== 'string' ? id : id ? document.getElementById(id) : null);   // id albo gotowy węzeł (core/listView.js)
+const shown = n => !!n && !n.disabled && n.offsetParent !== null;
+const HL = 'kb-hl';
+
+const hlMem = new Map();   // tabela → id ostatnio podświetlonego / otwartego wiersza (wraca po powrocie z karty)
+const rowsOf = tableId => { const t = document.getElementById(tableId); return t && t.offsetParent !== null ? [...t.querySelectorAll('tbody tr[data-id]')] : []; };
+const mark = (tableId, row, scroll) => {
+  for (const r of document.querySelectorAll('#' + tableId + ' tbody tr.' + HL)) if (r !== row) r.classList.remove(HL);
+  row.classList.add(HL); hlMem.set(tableId, row.dataset.id);
+  if (scroll) row.scrollIntoView({ block: 'nearest' });
+};
+/** Podświetlenie wiersza klawiaturą: delta ±1 od bieżącego (bez bieżącego: zapamiętany, inaczej pierwszy / ostatni). Ukryta tabela = false. */
+export function moveRow(tableId, delta) {
+  const rows = rowsOf(tableId);
+  if (!rows.length) return false;
+  const cur = rows.findIndex(r => r.classList.contains(HL));
+  if (cur < 0 && hlMem.has(tableId)) { const m = rows.findIndex(r => r.dataset.id === hlMem.get(tableId)); if (m >= 0) { mark(tableId, rows[m], true); return true; } }
+  const i = Math.min(rows.length - 1, Math.max(0, cur < 0 ? (delta > 0 ? 0 : rows.length - 1) : cur + delta));
+  mark(tableId, rows[i], true);
+  return true;
+}
+/** Zapamiętaj wiersz (np. kliknięty myszą przed otwarciem karty) — po powrocie z karty będzie podświetlony. */
+export function noteRow(tableId, id) { if (id != null) hlMem.set(tableId, String(id)); }
+/** Po przerysowaniu tabeli: przywróć podświetlenie zapamiętanego wiersza (bez przewijania — miejsce przywraca router). */
+export function restoreRow(tableId) {
+  const id = hlMem.get(tableId); if (id == null) return false;
+  const row = rowsOf(tableId).find(r => r.dataset.id === id); if (!row) return false;
+  mark(tableId, row, false);
+  return true;
+}
+const hlRow = tableId => { const r = document.querySelector('#' + tableId + ' tbody tr.' + HL); return r && r.offsetParent !== null ? r : null; };
+const checkOf = r => r && r.querySelector('td input[type=checkbox]:not(:disabled)');
+const wired = new WeakSet();
+
+const autoIds = new Map(), ownIds = new Map();   // ekran → kontrolki listy z core/listView.js / podane przez moduł
+/**
+ * Skróty ekranu „lista → karta”. Rejestracja z modułu albo automatyczna z listView (`auto: true`); oba źródła się łączą — moduł dopisuje to,
+ * czego lista nie zna (back, export, extra), a lista daje resztę (tabela, filtry, kolumny, szukanie, R = odśwież, N = nowy).
+ * ids: { screen, table, filters, export, cols, search, refresh, add, back, bar, select? (true = X zaznacza pole wyboru),
+ *        extra: [{ keys, label, desc, id | sel, focus? }] } — id / węzeł istniejących kontrolek; `sel` = selektor (pierwszy widoczny),
+ *        `focus: true` = sam fokus. Dopisuje też klawisze do podpowiedzi przycisków.
+ */
+export function registerListKeys(ids) {
+  (ids.auto ? autoIds : ownIds).set(ids.screen, ids);
+  return applyListKeys({ ...(autoIds.get(ids.screen) || {}), ...(ownIds.get(ids.screen) || {}), auto: undefined });
+}
+function applyListKeys(ids) {
+  const target = x => (x.sel ? [...document.querySelectorAll(x.sel)].find(shown) : byId(x.id));
+  const click = id => () => { const n = byId(id); if (!shown(n)) return false; n.click(); return true; };
+  const entries = [];
+  const add = (keys, label, desc, run) => entries.push({ keys, label, desc, run });
+  // skróty modułu pierwsze: gdy ich kontrolki nie widać (np. karta zamknięta), litera przechodzi do skrótu listy
+  for (const x of ids.extra || []) {
+    add(x.keys, x.label, x.desc, () => { const n = target(x); if (!shown(n)) return false; if (x.focus) n.focus(); else { n.focus({ preventScroll: true }); n.click(); } return true; });
+    if (x.id) addKeyTip(byId(x.id), x.label);
+  }
+  if (ids.filters) { add(['f'], 'F', 'Pokaż lub ukryj panel filtrów', click(ids.filters)); addKeyTip(byId(ids.filters), 'F'); }
+  if (ids.export) { add(['e'], 'E', 'Otwórz menu eksportu', click(ids.export)); addKeyTip(byId(ids.export), 'E'); }
+  if (ids.cols) { add(['c'], 'C', 'Otwórz menu kolumn', click(ids.cols)); addKeyTip(byId(ids.cols), 'C'); }
+  if (ids.search) {
+    add(['/'], '/', 'Przejdź do pola wyszukiwania (↓ w polu = do wyników)', () => { const n = byId(ids.search); if (!shown(n)) return false; n.focus(); if (n.select) n.select(); return true; });
+    const sn = byId(ids.search);
+    addKeyTip(sn, '/');
+    // z pola szukania: ↓ przechodzi do pierwszego wyniku, Esc w pustym polu oddaje fokus liście (dalej działają J / K / Enter)
+    if (sn && !wired.has(sn)) {
+      wired.add(sn);
+      sn.addEventListener('keydown', ev => {
+        if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        if (ev.key === 'ArrowDown') {
+          for (const r of document.querySelectorAll('#' + ids.table + ' tbody tr.' + HL)) r.classList.remove(HL);
+          hlMem.delete(ids.table);
+          if (moveRow(ids.table, 1)) { ev.preventDefault(); sn.blur(); }
+        } else if (ev.key === 'Escape' && !sn.value) { ev.preventDefault(); sn.blur(); }
+      });
+    }
+  }
+  if (ids.refresh) { add(['r'], 'R', 'Odśwież listę', click(ids.refresh)); addKeyTip(byId(ids.refresh), 'R'); }
+  if (ids.add) { add(['n'], 'N', 'Nowy: ' + (ids.addLabel || 'dodaj pozycję'), click(ids.add)); addKeyTip(byId(ids.add), 'N'); }
+  add(['arrowdown', 'j'], '↓ / J', 'Następny wiersz listy', () => moveRow(ids.table, 1));
+  add(['arrowup', 'k'], '↑ / K', 'Poprzedni wiersz listy', () => moveRow(ids.table, -1));
+  add(['enter'], 'Enter', 'Otwórz podświetlony wiersz', e => {
+    const r = hlRow(ids.table); if (!r || (e && e.target && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return false;
+    const a = r.querySelector('a[href^="#/"]'); (a || r).click(); return true;
+  });
+  if (ids.select) {
+    add(['x'], 'X', 'Zaznacz lub odznacz podświetlony wiersz', () => { const c = checkOf(hlRow(ids.table)); if (!c) return false; c.click(); return true; });
+    const extend = d => () => {
+      const on = r => { const c = checkOf(r); if (c && !c.checked) c.click(); };
+      if (!rowsOf(ids.table).length) return false;
+      const r0 = hlRow(ids.table); if (r0) on(r0);
+      moveRow(ids.table, d); on(hlRow(ids.table));
+      return true;
+    };
+    add(['shift+arrowdown'], 'Shift ↓', 'Zaznacz wiersz i następny (zakres w dół)', extend(1));
+    add(['shift+arrowup'], 'Shift ↑', 'Zaznacz wiersz i poprzedni (zakres w górę)', extend(-1));
+    add(['a'], 'A', 'Przejdź do akcji dla zaznaczonych (pasek u dołu; Tab = kolejna akcja)', () => {
+      const bar = ids.bar ? byId(ids.bar) : [...document.querySelectorAll('main.content .lv-bar')].find(shown);
+      const b = shown(bar) && [...bar.querySelectorAll('button, a[href]')].find(n => shown(n) && !n.matches('.link, .linkbtn'));
+      if (!b) return false; b.focus(); return true;
+    });
+  }
+  if (ids.back) add(['escape', 'backspace'], 'Esc / Backspace', 'Wróć z karty do listy (to samo miejsce, filtry i podświetlony wiersz)', () => {
+    if ([...document.querySelectorAll('.menu-pop:not([hidden]), .ms-pop:not([hidden]), [aria-modal="true"]')].some(n => n.getClientRects().length > 0 && !n.closest('details:not([open])'))) return false;   // otwarte menu / okno: Esc należy do niego
+    const n = byId(ids.back); if (!shown(n)) return false; n.click(); return true;
+  });
+  shortcuts.scope(ids.screen, entries);
+}

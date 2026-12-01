@@ -3,12 +3,12 @@
 // „Uzupełnij z Selly” sprawdza porcjami zamówienia jeszcze niesprawdzone (orders:invoiceScan; po jednym zapytaniu do Selly na zamówienie,
 // z przerwami i bezpiecznikiem limitu API). „Do wystawienia”: zamówienia z dokumentem „faktura” bez faktury (orders:invoiceTodo) — wystawianie
 // formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
-import { el, gateWrite, debounce, money, cnt, plural, sortTh, pager, pageToolbar, loadingBox, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=1b21b60';
-import { dateRange } from '../core/datepicker.js?v=1b21b60';
-import { api, ctx } from '../core/client.js?v=1b21b60';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=1b21b60';
+import { el, gateWrite, debounce, money, cnt, plural, sortTh, pager, pageToolbar, loadingBox, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=e8a2d83';
+import { dateRange } from '../core/datepicker.js?v=e8a2d83';
+import { api, ctx } from '../core/client.js?v=e8a2d83';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=e8a2d83';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=1b21b60');
+const wystaw = () => import('./fakturaWystaw.js?v=e8a2d83');
 
 const SIZE = 50;
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
@@ -57,7 +57,7 @@ function build() {
   u.recheck = el('button', { type: 'button', class: 'secondary small-btn', id: 'invRecheck', title: 'Sprawdza w Selly jeszcze raz także zamówienia już sprawdzone (np. gdy faktury wystawiono lub zmieniono w Selly). Zużywa jedno zapytanie do Selly na zamówienie.',
     onclick: () => runScan(true) }, 'Sprawdź ponownie cały okres');
   u.opts = el('details', { class: 'inv-opts', id: 'invOpts' },
-    el('summary', { title: 'Dokładniejsze filtry i ustawienia uzupełniania listy z Selly' }, 'Więcej opcji ▾'),
+    el('summary', { title: 'Dokładniejsze filtry i ustawienia uzupełniania listy z Selly' }, 'Więcej opcji'),
     el('div', { class: 'inv-opts-body' },
       el('label', { class: 'field-inline' }, 'Stan rozliczenia', u.more),
       el('label', { class: 'field-inline' }, el('span', { class: 'tip', title: 'Selly nie ma listy wszystkich faktur — panel sprawdza zamówienia po kolei. Domyślnie tylko te, w których klient wybrał dokument „faktura”.' }, 'Uzupełniaj z'), u.scope),
@@ -90,7 +90,7 @@ function todoCard() {
   T.body = el('div', { id: 'invTodoBody' }, el('p', { class: 'muted small' }, 'Wczytuję…'));
   T.box = el('details', { class: 'inv-todo', id: 'invTodo' },
     el('summary', { title: 'Zamówienia, w których klient wybrał fakturę, sprawdzone w Selly i jeszcze bez faktury — tu wystawisz fakturę (po jednej albo kilka naraz)' },
-      'Zamówienia bez faktury ', T.count, ' ▾'), T.body);
+      'Zamówienia bez faktury ', T.count), T.body);
   T.box.addEventListener('toggle', () => { if (T.box.open && !T.loaded) loadTodo(); });
   return T.box;
 }

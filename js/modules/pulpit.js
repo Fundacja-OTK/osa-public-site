@@ -1,9 +1,9 @@
 // Pulpit: sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, „Do zrobienia” (otwarte statusy),
 // najnowsze zamówienia, ostatnie zmiany i szybkie skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=1b21b60';
-import { api } from '../core/client.js?v=1b21b60';
-import { liveRefresh } from '../core/liveRefresh.js?v=1b21b60';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=1b21b60';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=e8a2d83';
+import { api } from '../core/client.js?v=e8a2d83';
+import { liveRefresh } from '../core/liveRefresh.js?v=e8a2d83';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=e8a2d83';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -86,10 +86,14 @@ function chart(d, m) {
   const max = niceMax(Math.max(...vals, ...(withCost ? d.days.map(x => costValue(x.cost)) : []), 0));
   const fmt = m === 'value' ? zl0 : v => String(Math.round(v));
   const s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'pl-svg', role: 'img', 'aria-label': 'Wykres sprzedaży z ostatnich 30 dni' });
-  for (let i = 0; i <= 4; i++) {
-    const y = T + ih - ih * i / 4;
-    s.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'pl-grid' }), svg('text', { x: L - 6, y: y + 4, class: 'pl-axis', 'text-anchor': 'end' }, fmt(max * i / 4)));
+  const flat = !vals.some(v => v > 0);   // brak sprzedaży: sama linia zera (bez wymyślonej skali)
+  for (let i = 0, last = null; i <= (flat ? 0 : 4); i++) {
+    const y = T + ih - ih * i / 4, label = fmt(max * i / 4);
+    if (label === last) continue;   // ta sama etykieta po zaokrągleniu (np. 1, 1, 1 przy 1–3 zamówieniach) — nie powtarzamy linii
+    last = label;
+    s.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'pl-grid' }), svg('text', { x: L - 6, y: y + 4, class: 'pl-axis', 'text-anchor': 'end' }, label));
   }
+  if (flat) s.append(svg('text', { x: L + iw / 2, y: T + ih / 2, class: 'pl-axis pl-none', 'text-anchor': 'middle' }, 'Brak sprzedaży w tym okresie'));
   const bw = iw / d.days.length;
   const tip = document.createElement('div');
   tip.className = 'pl-tip'; tip.hidden = true;

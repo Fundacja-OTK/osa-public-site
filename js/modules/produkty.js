@@ -1,13 +1,13 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..) i szczegóły (#/produkty/<id>).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=1b21b60';
-import { listView } from '../core/listView.js?v=1b21b60';
-import { api, ctx } from '../core/client.js?v=1b21b60';
-import { cachedRead } from '../core/cache.js?v=1b21b60';
-import { go, addLeaveGuard } from '../core/router.js?v=1b21b60';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=1b21b60';
-import { warehousesScreen } from './produktMagazyny.js?v=1b21b60';
-import { registerListKeys } from '../core/listKeys.js?v=1b21b60';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=e8a2d83';
+import { listView } from '../core/listView.js?v=e8a2d83';
+import { api, ctx } from '../core/client.js?v=e8a2d83';
+import { cachedRead } from '../core/cache.js?v=e8a2d83';
+import { go, addLeaveGuard } from '../core/router.js?v=e8a2d83';
+import { renderProductCard, closeProductCard } from './produktKarta.js?v=e8a2d83';
+import { warehousesScreen } from './produktMagazyny.js?v=e8a2d83';
+import { registerListKeys } from '../core/listKeys.js?v=e8a2d83';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -157,7 +157,7 @@ function buildList() {
       { key: 'price', label: 'Ceny i magazyn', locked: true, tip: PRICE_TIP, tipHeader: true, sorts: [
         { label: 'Cena', sort: 'price', num: true, tip: 'Sortuj po cenie brutto w złotych' }, { label: 'Stan', sort: 'qty', num: true, tip: 'Sortuj po stanie wg Selly' },
         { label: 'Lok.', sort: 'loc', tip: 'Sortuj po lokalizacji magazynowej (regał, półka); puste lokalizacje są zawsze na końcu' }], cell: r => ctxOf(r).price },
-      { key: 'opts', label: 'Opcje', tip: 'Widoczność produktu w sklepie (do zmiany w tabeli). Pozostałe opcje z Selly (hit dnia, promocje, porównywarki) zmienisz w panelu Selly — API sklepu ich nie udostępnia.', tipHeader: true, cell: r => ctxOf(r).opts },
+      { key: 'opts', label: 'Opcje', tip: 'Widoczność produktu w sklepie (do zmiany w tabeli). Hit dnia, promocje i eksport do porównywarek zmienisz w karcie produktu (Podstawowe → Wyróżnienia) (nowość i eksport do porównywarek także dla wielu produktów naraz w „Masowa zmiana danych”).', tipHeader: true, cell: r => ctxOf(r).opts },
       { key: 'act', label: 'Działanie', tip: 'Skróty: szczegóły produktu, podgląd w sklepie, zamówienia z tym produktem, otwarcie w Selly', tipHeader: true, cell: r => ctxOf(r).act },
     ],
     filters: [
@@ -237,7 +237,7 @@ function buildCtx(r) {
       { label: 'edytuj produkt', href: detailHref, icon: '✎', tip: 'Szczegóły produktu: stany w magazynach, warianty, ruchy magazynowe', onclick: () => openProduct(r.id) },
       /^https?:\/\//i.test(r.uri || '') ? { label: 'podgląd', href: r.uri, icon: '👁', ext: true, tip: 'Strona produktu w sklepie (nowa karta)' } : null,
       { label: ['zamówienia produktu ', el('span', { class: 'muted' }, '(' + (r.ordersCount || 0) + ')')], href: '#/zamowienia?product=' + encodeURIComponent(r.id) + '&pname=' + encodeURIComponent(r.name || ''), icon: '🧾', tip: 'Zamówienia zawierające ten produkt: ' + (r.ordersCount || 0) },
-      { label: 'w panelu Selly', href: sellyProductUrl(r.id), icon: '↗', ext: true, tip: 'Otwiera produkt w panelu Selly (tam: hit dnia, promocje, porównywarki, Allegro, usuwanie)' }]))));
+      { label: 'w panelu Selly', href: sellyProductUrl(r.id), icon: '↗', ext: true, tip: 'Otwiera produkt w panelu Selly (np. Allegro, wysyłanie plików)' }]))));
   S.edits.set(r.id, {
     id: r.id, el: inName, label,
     fields: () => [inName.isDirty() && 'name', inPrice.isDirty() && 'price', inLoc.isDirty() && 'warehouse_localisation', inVis.checked !== visOrig && 'visible'].filter(Boolean),
@@ -287,7 +287,8 @@ function renderDetail(id) {
 function mountRoute() {
   const route = S.route;
   if (!S.lv) buildList();
-  registerListKeys({ screen: 'produkty', table: 'prodTable', filters: 'prodFiltersBtn', export: 'prodExport', cols: 'prodCols', search: 'prodSearch', back: 'prodBack' });
+  registerListKeys({ screen: 'produkty', table: 'prodTable', filters: 'prodFiltersBtn', export: 'prodExport', cols: 'prodCols', search: 'prodSearch', back: 'prodBack',
+    extra: [{ keys: ['d'], label: 'D', desc: 'Karta: duplikuj produkt', id: 'prodDup' }] });
   S.listBox.hidden = !!route.id; S.detailBox.hidden = !route.id;
   if (route.id) { S.lv.stop(); renderDetail(route.id); return; }
   S.routeSeq++;

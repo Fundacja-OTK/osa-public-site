@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=1b21b60';
-import { api } from './client.js?v=1b21b60';
-import { go } from './router.js?v=1b21b60';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=1b21b60';
-import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=1b21b60';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=1b21b60';
-import { shortcuts, GOTO } from './shortcuts.js?v=1b21b60';
+import { el } from './ui.js?v=e8a2d83';
+import { api } from './client.js?v=e8a2d83';
+import { go } from './router.js?v=e8a2d83';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=e8a2d83';
+import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=e8a2d83';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=e8a2d83';
+import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=e8a2d83';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -182,12 +182,21 @@ export function openHelp() {
     el('div', { class: 'hlp-body' },
       sect('Wszędzie', shortcuts.list('global')),
       local.length ? sect('Ten ekran' + (it ? ': ' + it.title : ''), local) : el('p', { class: 'muted small' }, 'Ten ekran nie ma własnych skrótów.'),
-      el('p', { class: 'muted small' }, 'Skróty nie działają podczas pisania w polach (poza Ctrl+K i Esc) i nie zastępują skrótów przeglądarki.')));
+      el('p', { class: 'muted small' }, 'Skróty nie działają podczas pisania w polach (poza Ctrl+K, Ctrl+S i Esc) i nie zastępują innych skrótów przeglądarki. W oknach: Enter potwierdza (nie przy usuwaniu), Esc anuluje. Shift + klik w pole wyboru zaznacza zakres wierszy.')));
   const ov = overlay('hlp-overlay', 'Skróty klawiszowe', box);
   const close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); open = null; };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   document.addEventListener('keydown', onKey, true);
   open = { close };
+}
+
+/** [ / ]: sąsiedni rekord listy, z której otwarto kartę (zwykła zmiana adresu — strażnik niezapisanych zmian działa jak przy linku). */
+function stepRecord(delta) {
+  if (document.querySelector('[aria-modal="true"]')) return false;
+  const h = neighborRecord(location.hash, delta);
+  if (!h) return false;
+  location.hash = h;
+  return true;
 }
 
 /** Rejestruje skróty globalne i podaje powłoce zależności (adres Selly, rola). */
@@ -197,7 +206,11 @@ export function initPalette(o) {
     { keys: ['ctrl+k'], label: 'Ctrl K', desc: 'Szukaj w panelu (ekrany, zamówienia, klienci, produkty)', run: () => openPalette() },
     { keys: ['?'], label: '?', desc: 'Pokaż skróty klawiszowe', run: () => openHelp() },
     { keys: ['/'], label: '/', desc: 'Szukaj w panelu (na ekranach z listą: pole szukania listy)', run: () => openPalette() },
-    ...Object.entries(GOTO).map(([k, id]) => ({ keys: ['g ' + k], label: 'G ' + k.toUpperCase(), desc: 'Przejdź do: ' + (itemById(id) || { title: id }).title, run: () => { go('/' + id); } })),
+    { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Zapisz otwarty formularz (z podglądem zmian, jeśli ekran go ma)', run: () => saveCurrent() },
+    { keys: ['['], label: '[', desc: 'Poprzedni rekord z listy, z której otwarto kartę', run: () => stepRecord(-1) },
+    { keys: [']'], label: ']', desc: 'Następny rekord z listy, z której otwarto kartę', run: () => stepRecord(1) },
+    ...Object.entries(GOTO).map(([k, id]) => ({ keys: ['g ' + k], label: 'G ' + k.toUpperCase(), desc: 'Przejdź do: ' + (id === 'pulpit' ? 'Pulpit' : (itemById(id) || { title: id }).title),
+      when: () => id === 'pulpit' || (!!itemById(id) && cfg.canSee(id)), run: () => { go('/' + id); } })),
   ]);
 }
 export { openPalette as open };

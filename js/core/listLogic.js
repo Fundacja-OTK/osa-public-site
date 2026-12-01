@@ -114,3 +114,10 @@ export function matchQuery(row, q, fields) {
   const hay = normText((typeof fields === 'function' ? fields(row) : fields.map(f => row[f])).join(' '));
   return words.every(w => hay.includes(w));
 }
+
+/** Indeksy wierszy między dwoma kliknięciami włącznie (Shift + klik w pole wyboru), rosnąco. */
+export function rangeBetween(a, b) {
+  const lo = Math.min(a, b), hi = Math.max(a, b), out = [];
+  for (let i = lo; i <= hi; i++) out.push(i);
+  return out;
+}

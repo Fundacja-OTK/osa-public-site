@@ -1,12 +1,12 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard } from '../core/ui.js?v=1b21b60';
-import { sameValue } from '../core/dirty.js?v=1b21b60';
-import { askConfirm } from '../core/confirm.js?v=1b21b60';
-import { api, ctx } from '../core/client.js?v=1b21b60';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=1b21b60';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch } from '../core/ui.js?v=e8a2d83';
+import { sameValue } from '../core/dirty.js?v=e8a2d83';
+import { askConfirm } from '../core/confirm.js?v=e8a2d83';
+import { api, ctx } from '../core/client.js?v=e8a2d83';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=e8a2d83';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=1b21b60');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=e8a2d83');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -18,7 +18,7 @@ function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
   const host = el('details', { class: 'card ord-selly-fields', id: 'ordSellyFields' },
     el('summary', { title: 'Pola karty zamówienia, których API Selly nie zapisuje — panel zmienia je formularzem Selly na Twojej sesji (tylko zmienione pola, po podglądzie i potwierdzeniu)' },
-      'Opiekun, data sprzedaży, paczka i inne pola z Selly ▾'), body);
+      'Opiekun, data sprzedaży, paczka i inne pola z Selly'), body);
   let started = false;
   host.addEventListener('toggle', () => {
     if (!host.open || started) return;
@@ -496,7 +496,7 @@ function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=1b21b60');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=e8a2d83');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -680,12 +680,14 @@ export function buildOrderCard(deps) {
   const invoices = invoicesCard(C);
 
   // przełącznik „Domyślnie w trybie edycji”
-  const toggle = el('label', { class: 'osa-chk ord-editdef', title: 'Po włączeniu wszystkie sekcje karty zamówienia od razu otwierają się do edycji (zapamiętane w tej przeglądarce). Domyślnie widzisz podgląd z przyciskami „Edytuj”.' },
-    el('input', { type: 'checkbox', id: 'ordEditDefault', checked: C.editDefault, onchange: async ev => {
-      if (C.dirty() && !await askConfirm('W karcie są niezapisane zmiany — przełączenie trybu je odrzuci. Kontynuować?', { title: 'Niezapisane zmiany', confirmLabel: 'Kontynuuj' })) { ev.target.checked = !ev.target.checked; return; }
-      C.editDefault = ev.target.checked; store(EDIT_KEY, C.editDefault);
+  const toggle = toggleSwitch({ id: 'ordEditDefault', label: 'Domyślnie w trybie edycji', checked: C.editDefault,
+    tip: 'Po włączeniu wszystkie sekcje karty zamówienia od razu otwierają się do edycji (zapamiętane w tej przeglądarce). Domyślnie widzisz podgląd z przyciskami „Edytuj”.',
+    onChange: async on => {
+      if (C.dirty() && !await askConfirm('W karcie są niezapisane zmiany — przełączenie trybu je odrzuci. Kontynuować?', { title: 'Niezapisane zmiany', confirmLabel: 'Kontynuuj' })) { toggle.input.checked = !on; return; }
+      C.editDefault = on; store(EDIT_KEY, C.editDefault);
       for (const s of C.secs) s.setEditing && s.setEditing(C.editDefault);
-    } }), ' Domyślnie w trybie edycji');
+    } });
+  toggle.classList.add('ord-editdef');
   const sellyFields = sellyFieldsCard(C);   // opiekun, data sprzedaży, paczka… — formularz Selly (API ich nie zapisuje)
   const splitHost = el('div', { id: 'ordSplit', class: 'ord-split' });
   C.onSplit.push(() => splitHost.replaceChildren(...splitLinks(C)));
@@ -792,7 +794,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=1b21b60').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=e8a2d83').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

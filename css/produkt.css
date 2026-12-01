@@ -69,6 +69,9 @@
 .pz-sec > summary { cursor: pointer; font-weight: 600; }
 .pz-body { margin-top: var(--s2); }
 .pz-ref { margin: var(--s2) 0; }
+/* Pasek zakładek szerszy niż karta: prawa krawędź wygasa (widać, że jest ciąg dalszy), ostatnia zakładka daje się przewinąć spod wygaszenia */
+.pk-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.pk-tabs::after { content: ""; flex: none; width: 32px; }
 .pz-jslist { margin: 0 0 var(--s3); }
 .pz-items { list-style: none; margin: 0 0 var(--s2); padding: 0; display: grid; gap: var(--s1); }
 .pz-items li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); border-bottom: 1px solid var(--border); padding: 2px 0; }

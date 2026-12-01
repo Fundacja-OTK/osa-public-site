@@ -48,9 +48,9 @@ export const RESOURCES = {
 
   producenci: {
     id: 'producenci', a: 'producenci', idField: 'producer_id', one: 'producent', many: 'Producenci', addLabel: 'Dodaj producenta', newTitle: 'Nowy producent',
-    canCreate: true, canEdit: true, canDelete: true, usage: true, margins: true, titleField: 'name', defaultSort: { key: 'name', dir: 'asc' },
+    canCreate: true, canEdit: true, canDelete: true, usage: true, margins: true, logo: true, titleField: 'name', defaultSort: { key: 'name', dir: 'asc' },
     searchHint: 'Szukaj producenta po nazwie',
-    editNote: 'Logo producenta (wgranie pliku) zmienisz w panelu Selly — API przyjmuje tylko przesłany plik, nie adres obrazka.',
+    editNote: 'Logo wgrasz lub podmienisz w karcie „Logo” poniżej (plik PNG, JPG lub WebP z dysku).',
     deleteWarn: 'Produkty tego producenta stracą przypisanie do producenta.',
     columns: [
       { key: 'name', label: 'Nazwa', tip: 'Nazwa producenta' },
@@ -62,7 +62,7 @@ export const RESOURCES = {
     sections: [
       { title: 'Podstawowe', fields: [
         { key: 'name', label: 'Nazwa', type: 'text', required: true, help: 'Nazwa producenta' },
-        { key: 'image_url', label: 'Logo', type: 'image', readOnly: true, help: 'Aktualne logo producenta (adres obrazka). Zmienisz je w panelu Selly — przez API można tylko wgrać plik.' },
+        { key: 'image_url', label: 'Logo', type: 'image', readOnly: true, help: 'Aktualne logo producenta (adres obrazka). Nowe wgrasz w karcie „Logo” poniżej.' },
         flag('show_on_home', 'Pokaż na stronie głównej', 'Czy producent ma być pokazywany na stronie głównej sklepu'),
         { key: 'url_rewrite', label: 'Adres (URL)', type: 'text', help: 'Końcówka adresu strony producenta' },
         { key: 'promotion_text', label: 'Tekst promocyjny', type: 'text', help: 'Krótki tekst promocyjny przy produktach producenta' },
