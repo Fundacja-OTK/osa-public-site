@@ -1,7 +1,7 @@
 // Oferty (Selly ?a=offersAdm) — natywny ekran: serwer główny czyta i zapisuje Selly sesją zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md).
 // Lista, karta (status, opiekun, notatki, nazwa, ilość / rabat / cena / VAT istniejących pozycji), tworzenie oferty (szkic, bez e-maila) i WYSYŁKA DO KLIENTA
 // jako osobna akcja z potwierdzeniem „niebezpiecznym” (domyślnie nic nie jest wysyłane). Dodawanie nowych pozycji (wyszukiwarka produktów) — w Selly.
-import { createNative } from './sellyNative.js?v=25dba64';
+import { createNative } from './sellyNative.js?v=acc658f';
 
 const ITEM = /^(ilosc|discountProcentage|cena|stawka_vat_id)(\d{1,9})$/;
 const ITEM_NAMES = { ilosc: 'Ilość', discountProcentage: 'Rabat %', cena: 'Cena', stawka_vat_id: 'Stawka VAT' };

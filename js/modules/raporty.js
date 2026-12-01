@@ -4,17 +4,17 @@
 // Rodzaj raportu wybiera się zakładkami (linki) nad paskiem; panel „Ustawienia” pyta o okres i porównanie, a resztę chowa w „Więcej opcji” (docs/ui-system.md → „Wzorzec ustawień raportu”).
 // Na górze pasek „co oglądasz”: jedno krótkie zdanie (okres · porównanie · statusy) + „Szczegóły ▾” z pełnymi elementami; każdy fragment otwiera swoje ustawienie.
 // Zmiana ustawienia nie czyści ekranu: stare wyniki zostają przyciemnione do nadejścia nowych, a wykres „Okresu” jest aktualizowany w tym samym elemencie.
-import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=25dba64';
-import { api, ctx } from '../core/client.js?v=25dba64';
-import { go } from '../core/router.js?v=25dba64';
-import { wojLabel } from '../core/osa.js?v=25dba64';
-import { shortcuts } from '../core/shortcuts.js?v=25dba64';
-import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG } from './raportyKit.js?v=25dba64';
-import { zyskRender } from './raportyZysk.js?v=25dba64';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=25dba64';
-import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=25dba64';
-import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=25dba64';
-import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=25dba64';
+import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=acc658f';
+import { api, ctx } from '../core/client.js?v=acc658f';
+import { go } from '../core/router.js?v=acc658f';
+import { wojLabel } from '../core/osa.js?v=acc658f';
+import { shortcuts } from '../core/shortcuts.js?v=acc658f';
+import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG } from './raportyKit.js?v=acc658f';
+import { zyskRender } from './raportyZysk.js?v=acc658f';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=acc658f';
+import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=acc658f';
+import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=acc658f';
+import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=acc658f';
 
 /** Domyślne wartości ustawień — w adresie zapisujemy tylko to, co się od nich różni. */
 const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '' };

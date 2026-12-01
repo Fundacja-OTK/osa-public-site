@@ -1,8 +1,8 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=25dba64';
-import { api, ctx } from '../core/client.js?v=25dba64';
-import { loadingBox } from '../core/ui.js?v=25dba64';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=acc658f';
+import { api, ctx } from '../core/client.js?v=acc658f';
+import { loadingBox } from '../core/ui.js?v=acc658f';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -312,7 +312,7 @@ function updateTexts() {
     ? 'Lista osób, które miały licencję w ' + (y - 2) + ' lub ' + (y - 1) +
       ' — z informacją, czy kupiły już licencję na ' + y + '. Osoby rozpoznajemy po adresie e-mail z zamówienia w sklepie.'
     : 'Ile orszaków w każdym województwie ma licencję z wybranych lat — zakres „od–do” ustawiasz powyżej, każdy rok to osobna kolumna. ' +
-      'Województwo pochodzi z notatki klienta w Selly.';
+      'Województwo, miejscowość i podmiot pochodzą z zamówień licencji (nie z notatki klienta); licencje bez tych danych są wypisane na dole.';
   $('yearFrom').value = y - ors.span;
   $('fromNext').disabled = ors.span === 0;
   $('seasonHint').textContent = state.view === 'list'
@@ -482,7 +482,7 @@ function render() {
         ? 'Brak danych o licencjach — sklep nie został jeszcze zsynchronizowany. Spróbuj ponownie za kilka minut.'
         : missing.length
           ? 'Żaden produkt nie liczy się jako licencja ' + missing.join(' ani ') + '. Sprawdź listę produktów w ustawieniach zaawansowanych.'
-          : 'Nikt nie kupił licencji ' + y2 + ' ani ' + y1 + ' (w zaznaczonych statusach zamówień).'));
+          : 'Nikt nie kupił licencji ' + y2 + ' ani ' + y1 + ' (w zaznaczonych statusach zamówień).'), noDataSection(r, 'noDataList'));
     return;
   }
 
@@ -519,13 +519,14 @@ function render() {
     copyMenu, dlMenu);
 
   const notes = [];
-  notes.push('Województwo — z notatki orszaku w Selly (konto kupującego, a gdy go brak — po e-mailu lub telefonie); bez notatki — z kodu pocztowego zamówienia licencji (oznaczenie „kod”).');
+  notes.push('Miejscowość, województwo i podmiot — z zamówienia licencji (adres dostawy, a bez niego — faktury; podmiot = firma z faktury; województwo wg kodu pocztowego), najnowszego, które je ma. Notatka klienta w Selly — tylko tagi. Licencje bez tych danych — na dole strony.');
   if (c.skippedNoEmail) notes.push('Pominięto ' + c.skippedNoEmail + ' ' + plural(c.skippedNoEmail, 'zakup', 'zakupy', 'zakupów') + ' bez adresu e-mail.');
   notes.push('Dane: ' + (r.sync.dataUntil ? 'stan sklepu z ' + r.sync.dataUntil : 'w trakcie pobierania') + '.');
 
   wrap.replaceChildren(tabs, toolbar,
     el('div', { class: 'table-wrap' }, el('table', { id: 'table' })),
-    el('p', { class: 'muted small', style: 'margin-top:8px' }, notes.join(' ')));
+    el('p', { class: 'muted small', style: 'margin-top:8px' }, notes.join(' ')),
+    noDataSection(r, 'noDataList'));
   renderTable(rows);
 }
 
@@ -538,8 +539,8 @@ function wojCell(r) {
   const t = wojText(r);
   if (!t) return el('span', { class: 'muted' }, '—');
   return el('span', { title: r.town ? 'Orszak: ' + r.town : null }, t,
-    r.wojFrom ? el('span', { class: 'tag', style: 'margin-left:6px', title: 'Brak województwa w notatce — przybliżenie wg kodu pocztowego ' + r.wojFrom + ' z zamówienia licencji' }, 'kod') : null,
-    r.town ? el('div', { class: 'cell-sub' }, r.town) : null);
+        r.town ? el('div', { class: 'cell-sub' }, r.town) : null,
+    r.org ? el('div', { class: 'cell-sub', title: 'Podmiot z zamówienia licencji (firma z faktury)' }, r.org) : null);
 }
 const orderUrl = id => BOOT.adminUrl + '?a=zamowienia.view&id=' + encodeURIComponent(id);
 const clientUrl = id => BOOT.adminUrl + '?a=klienci.view&id=' + encodeURIComponent(id);
@@ -548,6 +549,53 @@ function orderLinksCell(r) {
   if (!links.length) return r.orders || '';
   return el('span', null, links.map((o, i) => [i ? ', ' : null,
     el('a', { class: 'ext', href: orderUrl(o.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, o.number || o.id)]));
+}
+
+/**
+ * „Licencje bez danych” (na dole obu widoków): zamówienia licencji w liczonych statusach bez miejscowości, kodu pocztowego
+ * (województwa) albo podmiotu — raport nie bierze tych danych z notatki klienta, więc trzeba je poprawić w zamówieniu w Selly.
+ * d.noData z serwera: [{ id, n, y, d, miss: ['town' | 'woj' | 'org'] }] (najnowsze, maks. 1000), d.noDataTotal — wszystkie.
+ */
+const MISS_LABEL = { town: 'miejscowość', woj: 'województwo (kod pocztowy)', org: 'podmiot (firma)' };
+const noDataSort = { key: 'd', dir: -1 };
+function noDataSection(d, id) {
+  if (!d || !Array.isArray(d.noData)) return '';   // odpowiedź starszego backendu — bez sekcji (pusty tekst: replaceChildren)
+  const list = d.noData, total = d.noDataTotal || list.length;
+  const box = el('section', { class: 'nodata-box', id, 'aria-label': 'Licencje bez danych', style: 'margin-top:16px' });
+  box.append(el('h2', null, 'Licencje bez danych ',
+    el('span', { class: 'muted small tip', style: 'font-weight:400', title: 'Liczba zamówień licencji (liczone statusy i produkty), którym brakuje co najmniej jednej z tych danych' }, String(total))),
+  el('p', { class: 'sub' }, 'Miejscowość, województwo i podmiot raport bierze tylko z zamówienia licencji (adres dostawy, a bez niego — faktury; podmiot = firma; ' +
+    'województwo wg kodu pocztowego) — nie z notatki klienta. Tym zamówieniom czegoś brakuje: uzupełnij je w Selly (link otwiera zamówienie).'));
+  if (!list.length) { box.append(el('div', { class: 'an-ok' }, '✓ Wszystkie licencje mają miejscowość, województwo i podmiot.')); return box; }
+  const missText = x => x.miss.map(m => MISS_LABEL[m] || m).join(', ');
+  const COLS = [
+    ['n', 'Zamówienie', 'Numer zamówienia z licencją — link otwiera je w panelu Selly'],
+    ['d', 'Data', 'Data zamówienia', -1],
+    ['y', 'Licencja', 'Rok licencji kupionej w zamówieniu', -1],
+    ['miss', 'Brakuje', 'Których danych nie ma w zamówieniu: miejscowość (adres dostawy lub faktury), województwo (kod pocztowy), podmiot (firma na fakturze lub w adresie dostawy)'],
+  ];
+  const table = el('table');
+  const draw = () => {
+    const { key, dir } = noDataSort;
+    const val = x => key === 'miss' ? missText(x) : key === 'y' ? Number(x.y) || 0 : String(x[key] || '');
+    const rows = list.slice().sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0));
+    table.replaceChildren(
+      el('thead', null, el('tr', null, COLS.map(([k, label, tip, firstDir]) => {
+        const on = key === k;
+        return el('th', { 'aria-sort': on ? (dir > 0 ? 'ascending' : 'descending') : 'none' },
+          el('button', { type: 'button', class: 'tip', title: tip + '\n\n' + (on ? 'Kliknij, aby odwrócić kolejność' : 'Kliknij, aby posortować'),
+            onclick: () => { noDataSort.dir = on ? -dir : firstDir || 1; noDataSort.key = k; draw(); } }, label + (on ? (dir > 0 ? ' ↑' : ' ↓') : '')));
+      }))),
+      el('tbody', null, rows.map(x => el('tr', null,
+        el('td', null, el('a', { class: 'ext', href: orderUrl(x.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, x.n || x.id)),
+        el('td', { class: 'nw' }, x.d || ''),
+        el('td', null, String(x.y || '')),
+        el('td', null, missText(x))))));
+  };
+  draw();
+  box.append(el('div', { class: 'table-wrap' }, table),
+    total > list.length ? el('p', { class: 'muted small' }, 'Pokazano ' + list.length + ' najnowszych z ' + total + '.') : '');
+  return box;
 }
 
 const yesNo = (v, yes, no) => el('span', { class: 'pill ' + (v ? 'yes' : 'no'), title: v ? yes : no }, v ? '✓' : '—');
@@ -574,7 +622,7 @@ function columns() {
     { key: 'name', label: 'Osoba', render: r => el('div', null,
       el('div', { class: 'cell-name' }, [r.lastName, r.firstName].filter(Boolean).join(' ') || el('span', { class: 'muted' }, '—')),
       contactLines(r.email, r.phone)) },
-    { key: 'woj', label: 'Województwo', tip: 'Województwo z notatki orszaku w Selly; „kod” — przybliżenie wg kodu pocztowego z zamówienia licencji. Pod spodem miejscowość orszaku.', render: r => wojCell(r) },
+    { key: 'woj', label: 'Województwo', tip: 'Województwo wg kodu pocztowego z zamówienia licencji; pod spodem miejscowość i podmiot z zamówienia (nie z notatki klienta).', render: r => wojCell(r) },
     { key: 'lic', label: packsActive([y2, y1, y]) ? 'Licencja lub pakiet' : 'Licencje', tip: (packsActive([y2, y1, y]) ? 'Licencja lub pakiet startowy ' : 'Licencje ') + y2 + ', ' + y1 + ' i ' + y + ': ✓ kupiona, — brak' +
       (packsActive([y2, y1, y]) ? '; „pakiet” = pakiet startowy (najedź, by zobaczyć składniki)' : '') + '. Sortowanie wg liczby kupionych.', render: r => licPills(r.licenses, [y2, y1, y], r.packs) },
     { key: 'date', label: 'Zakup ' + y, tip: 'Data zakupu licencji ' + y + ', numer zamówienia (link do panelu Selly) i jego status', render: r => r.purchaseDate || r.orders
@@ -632,7 +680,7 @@ function listTable(rowsIn) {
   const yn = b => (b ? 'tak' : 'nie');
   const columns = [
     { header: 'Email', type: 'text' }, { header: 'Imię', type: 'text' }, { header: 'Nazwisko', type: 'text' }, { header: 'Telefon', type: 'text' },
-    { header: 'client_id', type: 'text' }, { header: 'Województwo', type: 'text' }, { header: 'Województwo wg', type: 'text' }, { header: 'Miejscowość orszaku', type: 'text' },
+    { header: 'client_id', type: 'text' }, { header: 'Województwo', type: 'text' }, { header: 'Miejscowość orszaku', type: 'text' }, { header: 'Podmiot', type: 'text' },
     { header: LIC_WORD([y2]) + ' ' + y2, type: 'center' }, { header: LIC_WORD([y1]) + ' ' + y1, type: 'center' }, { header: LIC_WORD([y]) + ' ' + y, type: 'center' },
     { header: 'Data zakupu ' + y, type: 'date' }, { header: 'Zamówienie ' + y, type: 'link' }, { header: 'Kolejne zamówienia ' + y, type: 'text' },
     { header: 'Status ' + y, type: 'text' }, { header: 'Sztuk ' + y, type: 'number' },
@@ -642,7 +690,7 @@ function listTable(rowsIn) {
     const first = links[0];
     const order = first ? { text: first.number || first.id, url: orderUrl(first.id) } : row.orders || '';
     return [row.email, row.firstName, row.lastName, row.phone, row.clientId,
-      wojText(row), row.wojFrom ? 'kod pocztowy ' + row.wojFrom : wojText(row) ? 'notatka' : '', row.town || '',
+      wojText(row), row.town || '', row.org || '',
       yn(row.licenses[0]), yn(row.licenses[1]), yn(row.licenses[2]),
       row.purchaseDate, order, links.slice(1).map(o => o.number || o.id).join(', '), row.status, row.quantity || ''];
   });
@@ -796,7 +844,7 @@ function computeOrszaki() {
     stats.pop++;
     const g = group(wojGroup(e));
     if (g.key === UNKNOWN) { const v = e.wojLabel || e.woj; g.values.set(v, (g.values.get(v) || 0) + 1); }
-    if (isOrszak(e)) { g.known++; stats.known++; if (e.wojFrom) stats.fromPostcode++; }
+    if (isOrszak(e)) { g.known++; stats.known++; if (e.woj) stats.fromPostcode++; }
     hits.forEach((h, j) => { if (h) { g.tc[j]++; stats.tc[j]++; } });
     if (ors.lic) {
       const st = licStatus(e, ys);
@@ -874,7 +922,8 @@ function renderOrszaki() {
   const result = sectionCard(1, 'Orszaki ' + (what ? what + ' ' : '') + 'wg województw',
     'Każda kolumna liczona osobno. Kliknij wiersz, żeby w sekcji 2 zobaczyć listę orszaków z tego województwa.', '',
     ...[summaryTiles(C), missing, renderWojTable(C)].filter(Boolean));
-  wrap.replaceChildren(result, renderDetail(C), renderAnomalies(Y));
+  const noData = noDataSection(state.orszaki, 'noDataOrsz');
+  wrap.replaceChildren(result, renderDetail(C), renderAnomalies(Y), noData ? el('section', { class: 'card' }, noData) : '');
   afterRender();
 }
 
@@ -1087,7 +1136,7 @@ function renderWojTable(C) {
   const two = cols.some(c => c.grp);
   const rs = two ? { rowspan: '2' } : {};
   const r1 = [el('th', Object.assign({ 'aria-sort': ariaSort('name') }, rs), sortBtn('name', 'Województwo',
-    'Województwo orszaku z notatki klienta w Selly (gdy brak — z kodu pocztowego zamówienia licencji). Kliknij wiersz, żeby zobaczyć listę orszaków.'))];
+    'Województwo orszaku wg kodu pocztowego z zamówienia licencji (najnowszego z kodem). Kliknij wiersz, żeby zobaczyć listę orszaków.'))];
   for (let j = 0; j < cols.length;) {
     const c = cols[j];
     if (c.grp) {
@@ -1120,7 +1169,7 @@ function renderWojTable(C) {
     } else if (g.key === NO_WOJ) label = el('span', { class: 'muted' }, g.label);
     return el('tr', { class: 'pick' + (selected ? ' sel' : '') + (cols.some(c => c.val(g)) ? '' : ' muted'), tabindex: '0', 'aria-selected': String(selected),
       title: (g.key === UNKNOWN ? 'Województwo w notatce zapisane tak, że nie pasuje do żadnego z 16 — popraw notatkę w Selly.\n'
-        : g.key === NO_WOJ ? 'Ani notatka, ani kod pocztowy z zamówienia licencji nie wskazują województwa.\n' : '') +
+        : g.key === NO_WOJ ? 'Zamówienia licencji nie mają kodu pocztowego (albo orszak nie ma licencji) — nie wiemy, z którego województwa.\n' : '') +
         'Kliknij, aby zobaczyć listę orszaków: ' + g.label,
       onclick: () => { ors.woj = selected ? null : g.key; ors.query = ''; renderOrszaki(); },
       onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.currentTarget.click(); } } },
@@ -1135,7 +1184,7 @@ function renderWojTable(C) {
   if (extra.length) {
     parts.push(el('tbody', { class: 'subtotal' }, totalRow('Razem w województwach', main, 'sum')));
     parts.push(el('tbody', null,
-      el('tr', null, el('td', { colspan: String(1 + cols.length), class: 'small muted', style: 'padding-top:12px' }, 'Poza województwami — notatka nie wskazuje województwa:')),
+      el('tr', null, el('td', { colspan: String(1 + cols.length), class: 'small muted', style: 'padding-top:12px' }, 'Poza województwami — brak kodu pocztowego w zamówieniu licencji:')),
       extra.map(row)));
   }
   parts.push(el('tfoot', null, totalRow(extra.length ? 'Razem (wszystkie wiersze)' : 'Razem', main.concat(extra))));
@@ -1149,11 +1198,11 @@ function renderWojTable(C) {
     notes.push('„Nierozpoznane” — w notatce jest województwo, ale zapisane tak, że nie pasuje do żadnego z 16 (wartości pod nazwą wiersza); popraw notatkę w Selly.');
   }
   if (extra.some(g => g.key === NO_WOJ)) {
-    notes.push('„Bez województwa” — ani notatka, ani adres zamówienia licencji nie wskazują województwa' +
+    notes.push('„Bez województwa” — zamówienie licencji nie ma kodu pocztowego (lista „Licencje bez danych” na dole) albo orszak nie ma licencji' +
       (ors.reg ? '.' : ' (tu także kupujący, którzy nie są orszakami).'));
   }
   if (stats.fromPostcode) {
-    notes.push(orszakow(stats.fromPostcode) + ' bez województwa w notatce (np. licencja kupiona bez konta) przypisano wg kodu pocztowego z zamówienia licencji — to przybliżenie, oznaczone na liście „wg kodu pocztowego”.');
+    notes.push('Województwo wg kodu pocztowego z zamówienia licencji — przybliżenie (granice obszarów pocztowych nie pokrywają się dokładnie z województwami).');
   }
   notes.push('Kliknij wiersz, żeby zobaczyć listę orszaków.');
   const L = state.orszaki.link;
@@ -1193,10 +1242,9 @@ const DETAIL_FILTERS = [
   { key: 'noEmail', label: 'Pomiń bez e-maila', test: e => !e.email },
   { key: 'noPhone', label: 'Pomiń bez telefonu', test: e => !e.phone },
   { key: 'noName', label: 'Pomiń bez nazwy orszaku / klienta', test: e => !e.name },
-  { key: 'noTown', label: 'Pomiń bez miejscowości', test: e => !e.town },
-  { key: 'noWoj', label: 'Pomiń bez województwa', note: 'także z nierozpoznanym województwem', test: e => !WOJ_LABEL[e.woj] },
-  { key: 'postcode', label: 'Pomiń z województwem wg kodu pocztowego', note: 'brak województwa w notatce — przybliżenie', test: e => !!e.wojFrom },
-];
+  { key: 'noTown', label: 'Pomiń bez miejscowości', note: 'brak miejscowości w zamówieniu licencji', test: e => !e.town },
+  { key: 'noWoj', label: 'Pomiń bez województwa', note: 'brak kodu pocztowego w zamówieniu licencji', test: e => !WOJ_LABEL[e.woj] },
+  ];
 
 /** Lista orszaków wybranego województwa (albo wszystkich): liczone / pozostałe znane. */
 function renderDetail(C) {
@@ -1237,7 +1285,7 @@ function renderDetail(C) {
     const cmp = key === 'lic' || key === 'ord'
       ? (a, b) => (num(a) - num(b)) * dir || txt(a).localeCompare(txt(b), 'pl')
       : (a, b) => (!txt(a) - !txt(b)) || txt(a).localeCompare(txt(b), 'pl') * dir;
-    return list.filter(e => !q || norm([e.name, e.town, e.email, e.phone, e.wojLabel].join(' ')).includes(q)).sort(cmp);
+    return list.filter(e => !q || norm([e.name, e.org, e.town, e.email, e.phone].join(' ')).includes(q)).sort(cmp);
   };
   // Nagłówek z sortowaniem w obie strony: ponowny klik odwraca; tooltip opisuje kolumnę
   const dHead = (key, label, tip, firstDir) => {
@@ -1270,7 +1318,7 @@ function renderDetail(C) {
     const head = el('tr', null,
       dHead('name', 'Orszak / klient', 'Orszak / klient'),
       dHead('town', ors.woj === null ? 'Miejscowość · województwo' : 'Miejscowość',
-        'Miejscowość orszaku z notatki klienta w Selly' + (ors.woj === null ? '; pod nią województwo' : '')),
+        'Miejscowość orszaku z zamówienia licencji (nie z notatki klienta)' + (ors.woj === null ? '; pod nią województwo wg kodu pocztowego' : '') + '; niżej podmiot z zamówienia'),
       dHead('lic', packsActive(licYears) ? 'Licencja lub pakiet' : 'Licencje', (packsActive(licYears) ? 'Licencje i pakiety startowe z lat ' : 'Licencje z lat ') + yearsLabel(licYears) + ': ✓ kupiona, — brak' +
         (packsActive(licYears) ? '; „pakiet” = pakiet startowy (najedź, by zobaczyć składniki)' : '') + '. Sortowanie wg liczby kupionych.', -1),
       dHead('ord', 'Zam. ' + seasonLabel(Y), 'Czy orszak złożył dowolne zamówienie w sezonie ' + seasonLabel(Y) + ' (1 lipca ' + (Y - 1) + ' – 30 czerwca ' + Y + ')', -1),
@@ -1288,8 +1336,8 @@ function renderDetail(C) {
         el('td', null, el('div', { class: 'cell-name' }, e.name || el('span', { class: 'muted' }, '—')), contactLines(e.email, e.phone)),
         el('td', null, e.town || el('span', { class: 'muted' }, '—'),
           ors.woj === null && (WOJ_LABEL[e.woj] || e.wojLabel) ? el('div', { class: 'cell-sub' }, WOJ_LABEL[e.woj] || e.wojLabel) : null,
-          // Województwo z kodu pocztowego to nie tag — opis pod miejscowością (jak kolumna „Województwo wg” w eksporcie)
-          e.wojFrom ? el('div', { class: 'cell-sub', title: 'Brak województwa w notatce — przybliżenie wg kodu pocztowego z zamówienia licencji' }, 'wg kodu pocztowego ' + e.wojFrom) : null),
+          // Podmiot (firma z faktury zamówienia licencji) — pod miejscowością
+          e.org ? el('div', { class: 'cell-sub', title: 'Podmiot z zamówienia licencji (firma z faktury)' }, e.org) : null),
         el('td', null, licPills(licYears.map(y => (e.lic || []).indexOf(y) >= 0), licYears, licYears.map(y => (e.packs || []).find(p => p.y === y)))),
         el('td', null, el('span', { class: 'lp' + (hasOrd ? ' yes' : ''), title: hasOrd ? 'Zamówienie w sezonie' : 'Bez zamówień w sezonie' }, hasOrd ? '✓' : '—')),
         el('td', null, (e.tags || []).map(t => el('span', { class: 'tag', title: 'Tag z notatki klienta w Selly — można go pominąć w opcjach zaawansowanych' }, '#' + t)))));
@@ -1340,10 +1388,10 @@ function detailTable(rows, licYears, label, C) {
   const Y = licYears[licYears.length - 1];
   const yn = b => (b ? 'tak' : 'nie');
   const T = h => ({ header: h, type: 'text' }), Cn = h => ({ header: h, type: 'center' });
-  const columns = [T('Orszak / klient'), T('Miejscowość orszaku'), T('Województwo'), T('Województwo wg'), T('Rodzaj podmiotu'), T('Email'), T('Telefon')]
+  const columns = [T('Orszak / klient'), T('Miejscowość orszaku'), T('Województwo'), T('Podmiot'), T('Email'), T('Telefon')]
     .concat(licYears.map(y => Cn(LIC_WORD([y]) + ' ' + y)), [Cn('Zamówienie w sezonie ' + seasonLabel(Y)), T('Tagi'), Cn(cap(countedName(C).yes))]);
   const data = rows.map(e => [e.name, e.town, WOJ_LABEL[e.woj] || e.wojLabel || '',
-    e.wojFrom ? 'kod pocztowy ' + e.wojFrom : e.woj || e.wojLabel ? 'notatka' : '', e.kind, e.email, e.phone]
+    e.org || '', e.email, e.phone]
     .concat(licYears.map(y => { const p = (e.packs || []).find(x => x.y === y); return p ? (p.lic ? 'licencja + pakiet' : 'pakiet') : yn((e.lic || []).indexOf(y) >= 0); }),
       [yn((e.ord || []).indexOf(Y) >= 0), (e.tags || []).map(t => '#' + t).join(' '), ors.list === 'inactive' ? 'nie' : 'tak']));
   const slug = norm(label).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1376,13 +1424,9 @@ function computeAnomalies(Y) {
     { key: 'uncounted', sev: 'warn', short: 'Status się nie liczy', title: 'Licencja w statusie, który się nie liczy',
       why: 'Zamówienie z licencją ' + Y + ' ma status wyłączony z zakupów (np. „Nieopłacone – Dostarczone”) i nie wchodzi do raportu. Anulowane i zwrócone pomijamy.' },
     { key: 'noreg', sev: 'warn', short: 'Bez notatki orszaku', title: 'Licencja bez notatki orszaku',
-      why: 'Orszak kupił licencję ' + Y + ', ale klient nie ma notatki orszaku — województwo pochodzi tylko z kodu pocztowego zamówienia albo go brak.' },
+      why: 'Orszak kupił licencję ' + Y + ', ale nie łączy się z klientem z notatką orszaku (konto, e-mail, telefon) — tagi z notatki go nie obejmą.' },
     { key: 'phone', sev: 'info', short: 'Tylko po telefonie', title: 'Połączone tylko po telefonie',
       why: 'Zamówienie z licencją ' + Y + ' dopasowano do orszaka wyłącznie po numerze telefonu (nie po koncie ani e-mailu) — dopasowanie bywa błędne.' },
-    { key: 'wojbad', sev: 'warn', short: 'Nierozpoznane woj.', title: 'Nierozpoznane województwo w notatce',
-      why: 'W notatce jest województwo, ale zapisane tak, że nie pasuje do żadnego z 16 (dotyczy wszystkich sezonów).' },
-    { key: 'nowoj', sev: 'info', short: 'Notatka bez woj.', title: 'Notatka bez województwa',
-      why: 'Klient ma notatkę orszaku (miejscowość), ale bez województwa — orszak wpada do „bez województwa” (dotyczy wszystkich sezonów).' },
   ];
   const G = Object.fromEntries(defs.map(d => [d.key, Object.assign(d, { items: [] })]));
   for (const e of state.orszaki.orszaki) {
@@ -1406,17 +1450,11 @@ function computeAnomalies(Y) {
     if (qty.length) G.qty.items.push({ e, orders: qty, action: 'Sprawdź, dla ilu orszaków kupiono licencje; w razie potrzeby załóż osobne konta lub notatki.' });
     const unc = uniqOrders(licY.filter(o => o.x && !CANCEL_STATUS.test(norm(statusName(o.st)))));
     if (unc.length) G.uncounted.items.push({ e, orders: unc, action: 'Sprawdź w Selly, czy zamówienie jest opłacone; jeśli tak — zmień status na liczony albo włącz ten status w ustawieniach zaawansowanych.' });
-    if (counted.length && !e.reg && (!e.woj || e.wojFrom)) {
-      G.noreg.items.push({ e, orders: counted, action: 'Uzupełnij notatkę orszaku u klienta w Selly (miejscowość, województwo) albo załóż konto.' });
+    if (counted.length && !e.reg) {
+      G.noreg.items.push({ e, orders: counted, action: 'Sprawdź, czy kupujący to znany orszak — załóż konto albo dopisz notatkę orszaku (tagi) u właściwego klienta w Selly.' });
     }
     const ph = uniqOrders(licY.filter(o => !o.x && o.v === 'p'));
     if (ph.length) G.phone.items.push({ e, orders: ph, action: 'Zweryfikuj, czy zamówienie na pewno należy do tego orszaka (ten sam telefon może mieć kilku organizatorów).' });
-    if (wojGroup(e) === UNKNOWN && isOrszak(e)) {
-      G.wojbad.items.push({ e, orders: [], note: 'W notatce: „' + (e.wojLabel || e.woj) + '”', action: 'Popraw zapis województwa w notatce klienta w Selly (np. „mazowieckie”).' });
-    }
-    if (e.reg && !e.woj && !e.wojLabel) {
-      G.nowoj.items.push({ e, orders: [], action: 'Dopisz województwo w notatce klienta w Selly.' });
-    }
   }
   const groups = defs.filter(d => d.items.length);
   return { Y, groups, total: groups.reduce((n, g) => n + g.items.length, 0) };
@@ -1425,7 +1463,7 @@ function computeAnomalies(Y) {
 function anomalyItem(it) {
   const e = it.e;
   const cid = clientIdOf(e);
-  const place = [e.town, WOJ_LABEL[e.woj] || e.wojLabel, e.wojFrom ? '(z kodu pocztowego)' : ''].filter(Boolean).join(' · ');
+  const place = [e.org, e.town, WOJ_LABEL[e.woj]].filter(Boolean).join(' · ');
   return el('div', { class: 'an-item' },
     el('div', null,
       el('span', { class: 'cell-name' }, e.name || e.email || e.id || '—'),
@@ -1449,8 +1487,8 @@ function renderAnomalies(Y) {
   box.append(el('div', { class: 'section-title card-head' },
     el('div', null,
       el('h2', null, el('span', { class: 'step', 'aria-hidden': 'true' }, '3'), 'Dane do poprawienia w Selly',
-        el('span', { class: 'muted small', style: 'font-weight:400' }, 'licencje ' + Y + ' i notatki orszaków')),
-      el('p', { class: 'sub' }, 'Zamówienia i notatki, przez które zestawienie może być niedokładne: zdublowane zakupy, licencje bez orszaku, brak województwa. ' +
+        el('span', { class: 'muted small', style: 'font-weight:400' }, 'licencje ' + Y)),
+      el('p', { class: 'sub' }, 'Zamówienia, przez które zestawienie może być niedokładne: zdublowane zakupy, licencje bez orszaku, statusy. Licencje bez miejscowości, województwa lub podmiotu — w sekcji „Licencje bez danych” poniżej. ' +
         'Pokazujemy wszystko, niezależnie od ustawień zestawienia. Linki otwierają zamówienie lub klienta w panelu Selly. ' +
         'Pobierz wszystko jednym plikiem albo jedną grupę przyciskiem w jej środku.')),
     A.total ? el('div', { class: 'toolbar', style: 'margin-top:0' }, anGroupsMenu(A), anDownload(A)) : null));
