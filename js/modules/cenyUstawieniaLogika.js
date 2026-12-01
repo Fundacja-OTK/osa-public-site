@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=b6737dd';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=742c154';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
