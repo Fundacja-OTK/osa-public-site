@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=264094e';
-import { api, ctx } from '../core/client.js?v=264094e';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=264094e';
-import { loadingBox } from '../core/ui.js?v=264094e';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=b6737dd';
+import { api, ctx } from '../core/client.js?v=b6737dd';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=b6737dd';
+import { loadingBox } from '../core/ui.js?v=b6737dd';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -586,9 +586,39 @@ function srcTag(r) {
 const MISS_LABEL = SRC_FIELD;
 const missText = x => [x.miss.length ? 'brak: ' + x.miss.map(m => MISS_LABEL[m] || m).join(', ') : '',
   (x.bad || []).length ? 'nieczytelny komentarz: ' + x.bad.map(m => MISS_LABEL[m] || m).join(', ') : ''].filter(Boolean).join('; ');
+// Filtry grupy (rok, czego brak, rodzaj problemu): stan w pamięci karty przeglądarki — po odświeżeniu zostaje; eksport bierze przefiltrowane wiersze
+const ND_KEY = 'osa.lic.ndFilter';
+const ndF = (() => { try { const v = JSON.parse(sessionStorage.getItem(ND_KEY) || '{}'); return { y: String(v.y || ''), miss: Array.isArray(v.miss) ? v.miss.filter(k => SRC_FIELD[k]) : [], kind: v.kind === 'miss' || v.kind === 'bad' ? v.kind : '' }; } catch (e) { return { y: '', miss: [], kind: '' }; } })();
+const ndSave = () => { try { sessionStorage.setItem(ND_KEY, JSON.stringify(ndF)); } catch (e) { /* bez pamięci — filtry działają do odświeżenia */ } };
+const ndActive = () => !!(ndF.y || ndF.miss.length || ndF.kind);
+/** Wiersz pasuje do filtrów: rok; „czego brak” = pole brakujące LUB nieczytelne (którekolwiek z zaznaczonych); rodzaj: tylko braki / tylko nieczytelne. */
+function ndMatch(x) {
+  if (ndF.y && String(x.y || '') !== ndF.y) return false;
+  const miss = x.miss || [], bad = x.bad || [];
+  if (ndF.kind === 'miss' && !miss.length) return false;
+  if (ndF.kind === 'bad' && !bad.length) return false;
+  if (ndF.miss.length) { const pool = ndF.kind === 'miss' ? miss : ndF.kind === 'bad' ? bad : miss.concat(bad); if (!ndF.miss.some(k => pool.includes(k))) return false; }
+  return true;
+}
+const ndFilterItems = items => (ndActive() ? items.filter(it => ndMatch(it.nd)) : items);
 const noDataSort = { key: 'd', dir: -1 };
-function noDataTable(items) {
-  const list = items.map(it => it.nd);
+function noDataTable(all, full, onShowAll, onChange) {
+  const years = [...new Set(all.map(it => String(it.nd.y || '')).filter(Boolean))].sort().reverse();
+  if (ndF.y && !years.includes(ndF.y)) ndF.y = '';
+  const list = ndFilterItems(all).map(it => it.nd);
+  const lim = full ? list.length : Math.min(list.length, AN_LIMIT);
+  const set = (k, v) => { ndF[k] = v; ndSave(); onChange(); };
+  const yearSel = el('select', { 'aria-label': 'Rok licencji', title: 'Pokaż tylko licencje na wybrany rok', onchange: e => set('y', e.target.value) },
+    el('option', { value: '' }, 'Wszystkie lata'), years.map(y => el('option', { value: y, selected: ndF.y === y }, 'Licencja ' + y)));
+  const missBox = el('span', { class: 'nd-miss', title: 'Pokaż licencje, którym brakuje zaznaczonego pola (albo jest nieczytelne w komentarzu). Kilka zaznaczonych = którekolwiek z nich.' },
+    el('span', { class: 'muted small' }, 'Czego brak:'),
+    Object.keys(SRC_FIELD).map(k => el('label', { class: 'nd-chk' }, el('input', { type: 'checkbox', checked: ndF.miss.includes(k),
+      onchange: e => set('miss', e.target.checked ? ndF.miss.concat(k) : ndF.miss.filter(m => m !== k)) }), ' ' + SRC_FIELD[k])));
+  const kindSel = el('select', { 'aria-label': 'Rodzaj problemu', title: 'Brak — pola nie ma ani w komentarzu do licencji, ani w adresie zamówienia. Nieczytelne — komentarz zawiera pole, ale nie da się go pewnie odczytać (nie zgadujemy).', onchange: e => set('kind', e.target.value) },
+    el('option', { value: '' }, 'Braki i nieczytelne'), el('option', { value: 'miss', selected: ndF.kind === 'miss' }, 'Tylko braki'), el('option', { value: 'bad', selected: ndF.kind === 'bad' }, 'Tylko nieczytelne'));
+  const bar = el('div', { class: 'toolbar nd-filters' }, yearSel, missBox, kindSel,
+    el('span', { class: 'muted small', title: 'Ile licencji spełnia filtry / ile jest w grupie' }, list.length + ' z ' + all.length),
+    ndActive() ? el('button', { type: 'button', class: 'link', onclick: () => { ndF.y = ''; ndF.miss = []; ndF.kind = ''; ndSave(); onChange(); } }, 'Wyczyść filtry') : null);
   const COLS = [
     ['n', 'Zamówienie', 'Numer zamówienia z licencją — link otwiera je w panelu Selly'],
     ['d', 'Data', 'Data zamówienia', -1],
@@ -599,7 +629,7 @@ function noDataTable(items) {
   const draw = () => {
     const { key, dir } = noDataSort;
     const val = x => key === 'miss' ? missText(x) : key === 'y' ? Number(x.y) || 0 : String(x[key] || '');
-    const rows = list.slice().sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0));
+    const rows = list.slice().sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0)).slice(0, lim);
     table.replaceChildren(
       el('thead', null, el('tr', null, COLS.map(([k, label, tip, firstDir]) => {
         const on = key === k;
@@ -614,7 +644,8 @@ function noDataTable(items) {
         el('td', null, missText(x))))));
   };
   draw();
-  return el('div', { class: 'table-wrap' }, table);
+  return el('div', null, bar, list.length ? el('div', { class: 'table-wrap' }, table) : el('p', { class: 'muted' }, 'Żadna licencja nie spełnia filtrów.'),
+    list.length > lim ? el('div', { style: 'padding-top:12px' }, el('button', { type: 'button', class: 'link', onclick: onShowAll }, 'Pokaż wszystkie (' + list.length + ')')) : null);
 }
 
 const yesNo = (v, yes, no) => el('span', { class: 'pill ' + (v ? 'yes' : 'no'), title: v ? yes : no }, v ? '✓' : '—');
@@ -1533,10 +1564,10 @@ function renderAnomalies(Y) {
         el('span', null, el('b', null, g.title), el('div', { class: 'muted small' }, g.why))),
       el('div', { class: 'an-body' },
         el('div', { class: 'toolbar', style: 'margin-top:0;justify-content:flex-end' },
-          downloadMenuButton('anDl-' + g.key, () => anomaliesTable(A, [g]), 'anToast', false,
+          downloadMenuButton('anDl-' + g.key, () => anomaliesTable(A, [g.key === 'nodata' ? { ...g, items: ndFilterItems(g.items) } : g]), 'anToast', false,
             { label: 'Pobierz tę grupę', cls: 'secondary small', title: 'Pobierz tylko „' + g.title + '” (' + g.items.length + ') jako plik' })),
-        g.key === 'nodata' ? noDataTable(shown) : shown.map(anomalyItem),
-        g.items.length > shown.length ? el('div', { style: 'padding-top:12px' },
+        g.key === 'nodata' ? noDataTable(g.items, full, () => { an.full.add(g.key); an.open.add(g.key); renderOrszaki(); }, () => { an.open.add(g.key); renderOrszaki(); }) : shown.map(anomalyItem),
+        g.key !== 'nodata' && g.items.length > shown.length ? el('div', { style: 'padding-top:12px' },
           el('button', { type: 'button', class: 'link', onclick: () => { an.full.add(g.key); an.open.add(g.key); renderOrszaki(); } },
             'Pokaż wszystkie (' + g.items.length + ')')) : null));
     d.addEventListener('toggle', () => { if (d.open) an.open.add(g.key); else an.open.delete(g.key); });
