@@ -3,12 +3,12 @@
 // w bazie panelu (orders:invoiceList), a przycisk „Uzupełnij z Selly” sprawdza porcjami zamówienia jeszcze niesprawdzone (orders:invoiceScan; po jednym
 // zapytaniu do Selly na zamówienie, z przerwami i bezpiecznikiem limitu API). „Do wystawienia”: zamówienia z dokumentem „faktura” bez faktury
 // (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=c2dd4cf';
-import { listView } from '../core/listView.js?v=c2dd4cf';
-import { api, ctx } from '../core/client.js?v=c2dd4cf';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=c2dd4cf';
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=9cd2d36';
+import { listView } from '../core/listView.js?v=9cd2d36';
+import { api, ctx } from '../core/client.js?v=9cd2d36';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=9cd2d36';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=c2dd4cf');
+const wystaw = () => import('./fakturaWystaw.js?v=9cd2d36');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)

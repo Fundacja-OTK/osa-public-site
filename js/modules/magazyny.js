@@ -5,12 +5,12 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=c2dd4cf';
-import { api } from '../core/client.js?v=c2dd4cf';
-import { listView } from '../core/listView.js?v=c2dd4cf';
-import { go } from '../core/router.js?v=c2dd4cf';
+import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=9cd2d36';
+import { api } from '../core/client.js?v=9cd2d36';
+import { listView } from '../core/listView.js?v=9cd2d36';
+import { go } from '../core/router.js?v=9cd2d36';
 
-const TEMPLATE = `<div id="modMag"><nav class="viewnav" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
+const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
 const mag = {
   data: null, loading: false, view: 'stany', err: '',
@@ -27,9 +27,11 @@ const mag = {
 const MAG_VIEWS = [
   ['stany', 'Stany', 'Ile sztuk każdego produktu jest w każdym magazynie wg Selly'],
   ['zmiana', 'Zmień stan', 'Przyjęcie, przesunięcie między magazynami albo poprawka stanu — zapis od razu w Selly, z podglądem „było → będzie”'],
-  ['wysylka', 'Wysyłka SpeedMail ↗', 'Kreator wysyłki do SpeedMail (osobny ekran) — tam jest też stan towaru w SpeedMail'],
   ['ewidencja', 'Ewidencja fizyczna (opcjonalnie)', 'Dla chętnych: własne liczenie towaru w panelu i porównanie z Selly. Nie zmienia stanów w Selly'],
 ];
+// Wspólny pasek zakładek Magazynów i Wysyłki SpeedMail (nav.viewnav.wh-views — CSS: speedmail.css). Link do innego ekranu nie udaje zakładki:
+// stoi osobno, na końcu paska (.wh-aside).
+const SM_LINK = ['#/speedmail', 'Wysyłka SpeedMail →', 'Osobny ekran: przekazywanie zamówień do SpeedMail i stan towaru w SpeedMail'];
 const LEDGER_VIEWS = [
   ['porownanie', 'Porównanie z Selly', 'Stan z ewidencji panelu (policzony i zapisany w panelu) obok stanu w Selly, z różnicą'],
   ['inwentaryzacja', 'Inwentaryzacja', 'Policz towar w magazynie i wpisz, ile faktycznie jest — panel sam wyliczy korekty w ewidencji'],
@@ -109,8 +111,9 @@ function magRender() {
   const root = $('magBody'), nav = $('magnav');
   if (!root) return;
   const inLedger = LEDGER_KEYS.has(mag.view) || mag.view === 'ewidencja';
-  nav.replaceChildren(...MAG_VIEWS.map(([k, label, tip]) => el('a', { href: k === 'wysylka' ? '#/speedmail' : '#/magazyny/' + k,
-    'aria-current': mag.view === k || (k === 'ewidencja' && inLedger) ? 'page' : null, title: tip }, label)));
+  nav.replaceChildren(...MAG_VIEWS.map(([k, label, tip]) => el('a', { href: '#/magazyny/' + k,
+    'aria-current': mag.view === k || (k === 'ewidencja' && inLedger) ? 'page' : null, title: tip }, label)),
+  el('a', { class: 'wh-aside', href: SM_LINK[0], title: SM_LINK[2] }, SM_LINK[1]));
   if (mag.loading && !mag.data) { root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'loading' }, el('div', { class: 'line' }, el('span', { class: 'spinner' }), 'Pobieram stany magazynów…')))); return; }
   if (!mag.data) {
     root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się otworzyć magazynów: ' + mag.err, el('div', null, el('button', { type: 'button', class: 'secondary', onclick: () => magLoad() }, 'Spróbuj ponownie')))));
@@ -128,7 +131,7 @@ function magRender() {
 
 /** Podnawigacja ewidencji fizycznej (linki). */
 function magLedgerNav() {
-  return el('nav', { class: 'viewnav', id: 'magLedgerNav', 'aria-label': 'Ewidencja fizyczna' }, LEDGER_VIEWS.map(([k, label, tip]) => {
+  return el('nav', { class: 'viewnav wh-views wh-sub', id: 'magLedgerNav', 'aria-label': 'Ewidencja fizyczna' }, LEDGER_VIEWS.map(([k, label, tip]) => {
     const cnt = k === 'rozliczenie' && !isPartial() ? ' (' + mag.data.pending.length + ')' : '';
     return el('a', { href: '#/magazyny/' + k, 'aria-current': mag.view === k ? 'page' : null, title: tip + (cnt ? '\n\nLiczba w nawiasie = pozycje zamówień czekające na rozliczenie' : '') }, label + cnt);
   }));

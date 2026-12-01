@@ -1,17 +1,17 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): zakładki, pasek zapisu ze strażnikiem wyjścia, walidacja pól.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=c2dd4cf';
-import { askConfirm } from '../core/confirm.js?v=c2dd4cf';
-import { api, ctx } from '../core/client.js?v=c2dd4cf';
-import { cachedRead } from '../core/cache.js?v=c2dd4cf';
-import { go, addLeaveGuard } from '../core/router.js?v=c2dd4cf';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=c2dd4cf';
-import { noteVisit } from '../core/recents.js?v=c2dd4cf';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=c2dd4cf';
-import { previewModal, shownValue } from './produktPodglad.js?v=c2dd4cf';
-import { variantsPanel } from './produktWarianty.js?v=c2dd4cf';
-import { sameValue } from '../core/dirty.js?v=c2dd4cf';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=c2dd4cf';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=9cd2d36';
+import { askConfirm } from '../core/confirm.js?v=9cd2d36';
+import { api, ctx } from '../core/client.js?v=9cd2d36';
+import { cachedRead } from '../core/cache.js?v=9cd2d36';
+import { go, addLeaveGuard } from '../core/router.js?v=9cd2d36';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=9cd2d36';
+import { noteVisit } from '../core/recents.js?v=9cd2d36';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=9cd2d36';
+import { previewModal, shownValue } from './produktPodglad.js?v=9cd2d36';
+import { variantsPanel } from './produktWarianty.js?v=9cd2d36';
+import { sameValue } from '../core/dirty.js?v=9cd2d36';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=9cd2d36';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -549,8 +549,8 @@ export async function renderProductCard(box, id, o) {
     lastTab = { id, tab: t };
     for (const [k, b] of tabBtns) { const on = k === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); panels[k].hidden = !on; }
     if (LAZY_TABS.has(t)) loadExtra(false);
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=c2dd4cf').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=c2dd4cf').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=9cd2d36').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=9cd2d36').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const [k, label] of tabs) {
     const b = el('button', { type: 'button', role: 'tab', id: 'prodTab_' + k, 'data-tab': k, 'aria-selected': 'false', 'aria-controls': 'prodPanel_' + k, class: 'pk-tab', onclick: () => activate(k),

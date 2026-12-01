@@ -104,3 +104,33 @@
   #modSm .sm-bar.open .sm-bar-sec > * { flex: 1 1 auto; }
   #modSm .sm-bar-sec2 { display: flex; }
 }
+/* Wspólny pasek zakładek Magazynów i Wysyłki SpeedMail (#magnav, #magLedgerNav, #smNav): zwarte zakładki-linki jak rodzaj raportu —
+   szerokość wg nazwy (bez łamania w dwie linie), link do innego ekranu osobno na końcu (.wh-aside), nie jako zakładka. */
+.viewnav.wh-views { flex-wrap: wrap; align-items: center; }
+.viewnav.wh-views a { flex: 0 1 auto; white-space: nowrap; font-size: var(--fs-md); padding: 7px var(--s3); }
+.viewnav.wh-views a.wh-aside { margin-left: auto; color: var(--accent); font-weight: 600; font-size: var(--fs-sm); }
+.viewnav.wh-views a.wh-aside:hover { text-decoration: underline; background: transparent; }
+.viewnav.wh-sub { margin-top: 0; margin-bottom: var(--s3); background: transparent; box-shadow: none; }
+@media (max-width: 520px) {
+  #smNav.wh-views a, #magnav.wh-views a { flex: 1 1 auto; white-space: normal; }
+  .viewnav.wh-views a.wh-aside { flex: 1 1 100%; margin-left: 0; }
+}
+/* Ustawienia SpeedMail (wzorzec ustawień raportu): pytania na pierwszym planie, reszta w „Więcej opcji” z grupami wg intencji */
+#modSm .sm-now { display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: baseline; margin-top: var(--s2); font-size: var(--fs-sm); }
+#modSm .sm-now-l { color: var(--muted); }
+#modSm .sm-now button.link { font-size: var(--fs-sm); }
+#modSm .sm-q { margin: 0 0 var(--s3); }
+#modSm .sm-q + .sm-q, #modSm .sm-set > details.fold { margin-top: var(--s4); }
+#modSm .sm-qh { margin: 0 0 var(--s2); font-size: var(--fs-md); font-weight: 600; }
+#modSm .sm-hint { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); font-weight: 400; line-height: 1.4; }
+#modSm .sm-opt { display: grid; gap: 2px; }
+#modSm .sm-fields { display: grid; gap: var(--s3); max-width: 560px; }
+#modSm .sm-grps { display: grid; gap: var(--s4); padding-top: var(--s2); }
+#modSm .sm-grp { display: grid; gap: var(--s3); }
+#modSm .sm-gh { justify-self: start; margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+#modSm .sm-grp > details.fold { margin-top: 0; }
+#modSm .sm-chg { margin-left: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--warn); }
+#modSm .sm-chg[hidden] { display: none; }
+#modSm .sm-switches { display: grid; gap: 4px; }
+#modSm .sm-prodtools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; justify-content: space-between; margin: var(--s2) 0; }
+#modSm .sm-setbar { box-shadow: var(--shadow); }

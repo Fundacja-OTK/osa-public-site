@@ -2,14 +2,26 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=c2dd4cf';
-import { go } from './router.js?v=c2dd4cf';
-import { cachedRead } from './cache.js?v=c2dd4cf';
-import { liveRefresh } from './liveRefresh.js?v=c2dd4cf';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=c2dd4cf';
-import * as LL from './listLogic.js?v=c2dd4cf';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=9cd2d36';
+import { go } from './router.js?v=9cd2d36';
+import { cachedRead } from './cache.js?v=9cd2d36';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=9cd2d36';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=9cd2d36';
+import * as LL from './listLogic.js?v=9cd2d36';
 
-const td = (c, v) => (v instanceof Node && v.tagName === 'TD' ? v : el('td', { class: [c.num ? 'n' : '', c.cls || ''].filter(Boolean).join(' ') || null }, v == null ? '' : v));
+// data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
+const td = (c, v) => {
+  const t = v instanceof Node && v.tagName === 'TD' ? v : el('td', { class: [c.num ? 'n' : '', c.cls || ''].filter(Boolean).join(' ') || null }, v == null ? '' : v);
+  if (c.label && !t.hasAttribute('data-label')) t.setAttribute('data-label', String(c.label));
+  return t;
+};
+/** Opis listy (zwykły tekst bez kontrolek) — na telefonie zwinięty do jednej linii, dotknięcie rozwija (CSS .lv-desc). */
+function introNode(n) {
+  if (!(n instanceof Element) || n.querySelector('button, a, input, select, textarea, [tabindex]') || (n.textContent || '').trim().length < 60) return n;
+  n.classList.add('lv-desc');
+  n.addEventListener('click', ev => { if (ev.target.closest('.tip')) return; n.classList.toggle('open'); });
+  return n;
+}
 
 export function listView(o) {
   const p = o.id;
@@ -70,18 +82,20 @@ export function listView(o) {
     u.cols = o.columnsStore ? columnMenu({ id: o.columnsId || p + 'Cols', storeKey: o.columnsStore, cols: cols.map(c => ({ key: c.key, label: c.label, tip: c.tip, def: c.def, locked: c.locked, unavailable: c.unavailable })), extra: o.columnsExtra, onChange: () => render() }) : null;
     // szerokości kolumn (core/ui.js colWidths): uchwyt na krawędzi nagłówka, zapis per lista w tej przeglądarce; `resize: false` wyłącza
     u.widths = o.resize === false ? null : colWidths('osa-colw-' + (o.storeKey || p));
+    // świeżość: listy z liveRefresh mają swoją kontrolkę; pozostałe — znacznik „↻ Odśwież · dane sprzed …”, gdy dane mają syncedMs (`fresh: false` wyłącza)
+    u.fresh = !o.live && o.fresh !== false ? freshStamp({ id: p, source: (o.fresh && o.fresh.source) || 'kopii panelu', onRefresh: () => load({ manual: true }) }) : null;
     u.live = o.live ? liveRefresh({ id: p, ...o.live, reload: kind => load(kind),
       busy: () => (o.live.pauseOnSelect !== false && S.sel.size > 0) || !!(o.live.busy && o.live.busy()) }) : null;
     u.filtersBtn = hasPanel ? el('button', { type: 'button', class: 'secondary fbtn', id: p + 'FiltersBtn', 'aria-controls': p + 'Filters', 'aria-expanded': 'false',
       title: o.filtersTip || 'Pokaż lub ukryj panel filtrów', onclick: () => { u.layout.setOpen(!u.layout.isOpen()); syncFiltersBtn(); } }, 'Filtry') : null;
     u.results = el('div', { id: p + 'Results' });
     u.bar = o.select ? el('div', { class: 'save-bar lv-bar', id: p + 'Bulk', role: 'region', 'aria-label': 'Akcje dla zaznaczonych', hidden: true }) : null;
-    const toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.search, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, o.info || null);
+    const toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.search, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
     const panelNodes = [...groups.map(g => filterSection(g.t, el('div', { class: 'fp-list' }, g.nodes), { fold: g.fold })), ...(o.panelNodes || []), u.clearBtn];
     u.layout = filterLayout({ key: o.storeKey || p, panelId: p + 'Filters', panelNodes: hasPanel ? panelNodes : [], mainNodes: [...(o.top || []), u.results, u.bar] });
     if (!hasPanel) u.layout.setOpen(false, false);
     const head = o.title ? el('div', { class: 'toolbar head lv-head' }, el('h2', { id: o.titleId || null }, o.title), ...(o.headActions || [])) : null;
-    api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []), toolbar, u.layout.node);
+    api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []).map(introNode), toolbar, u.layout.node);
   }
   function syncFiltersBtn() {
     if (!u.filtersBtn) return;
@@ -118,7 +132,8 @@ export function listView(o) {
   async function load(kind) {
     const my = ++S.seq;
     S.err = null;
-    if (!S.data) u.results.replaceChildren(loadingBox(o.loadingText || 'Wczytuję…'));
+    // pierwsze wczytanie: szkielet tabeli z prawdziwymi nagłówkami (na telefonie — karty), później stare dane przyciemnione
+    if (!S.data) u.results.replaceChildren(loadingBox(o.loadingText || 'Wczytuję…', { variant: 'table', cols: visibleCols().map(c => c.label || ''), check: !!o.select, rows: Math.min(8, S.st.size || 8), cards: o.cards !== false }));
     else if (!(kind && kind.background)) u.results.classList.add('fade');
     let d;
     try { d = await fetchData(S.st, kind); } catch (e) {
@@ -136,7 +151,10 @@ export function listView(o) {
     }
     prepare();
     if (u.live) u.live.loaded(S.data.stamp);
+    if (u.fresh) u.fresh.set(S.data.syncedMs);
     if (o.onData) o.onData(S.data, S.st);
+    // przejściowo: moduły wpisywały własne „dane z: …” do `info` — przy wspólnym znaczniku chowamy duplikat
+    if (u.fresh && u.fresh.shown && o.info instanceof Element) o.info.hidden = /^\s*dane z:/i.test(o.info.textContent || '');
     if (kind && (kind.background || kind.manual)) keepScroll(render); else render();
   }
   /** Odświeżenie bez skoku: przewinięcie strony i poziome przewinięcie tabeli zostają. */
@@ -179,17 +197,12 @@ export function listView(o) {
           onchange: ev => { if (ev.target.checked) S.sel.set(id, r); else S.sel.delete(id); syncSel(); } })) : null,
         vc.map(c => td(c, c.cell ? c.cell(r, api) : r[c.key]))));
     }
-    if (!rows.length) {
-      const filtered = LL.isFiltered(st, spec);
-      body.append(el('tr', null, el('td', { colspan: String(vc.length + (o.select ? 1 : 0)), class: 'empty', id: p + 'Empty' },
-        ...(o.emptyBox ? [].concat(o.emptyBox(st, filtered)) : [filtered ? (o.emptyFiltered || 'Brak wyników dla wyszukiwania i filtrów.') : (o.empty || 'Brak pozycji.'), ' ',
-        filtered ? el('button', { type: 'button', class: 'secondary', id: p + 'EmptyClear', onclick: clear }, 'Wyczyść filtry') : (o.emptyAction ? o.emptyAction() : null)]))));
-    }
+    if (!rows.length) body.append(el('tr', { class: 'lv-empty' }, emptyCell(st, vc.length + (o.select ? 1 : 0))));
     u.results.replaceChildren(S.err ? el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się odświeżyć — pokazuję poprzednie dane. ', retryBtn()) : null,
       ...(o.above ? [].concat(o.above(S.data, st) || []) : []),
       S.only ? el('div', { class: 'notice info', id: p + 'OnlySel', role: 'status' }, 'Pokazuję tylko zaznaczone (' + rows.length + ') — ze wszystkich stron. ',
         el('button', { type: 'button', class: 'link', onclick: () => { S.only = false; render(); } }, 'Wróć do listy')) : null,
-      el('div', { class: 'table-wrap' }, el('table', { id: p + 'Table', class: 'lv-table' + (o.tableClass ? ' ' + o.tableClass : '') }, el('thead', null, head), body)),
+      el('div', { class: 'table-wrap' }, el('table', { id: p + 'Table', class: 'lv-table' + (o.cards === false ? '' : ' lv-cards') + (o.tableClass ? ' ' + o.tableClass : '') }, el('thead', null, head), body)),
       S.only ? null : pagerNode());
     // Shift + klik w pole wyboru = zakres od poprzednio klikniętego wiersza (stan jak klikniętego pola)
     if (o.select) body.addEventListener('click', ev => {
@@ -206,6 +219,20 @@ export function listView(o) {
     rememberRecords([...body.querySelectorAll('tr[data-id]')].map(tr => { const a = tr.querySelector('a[href^="#/"]'); return a ? a.getAttribute('href') : ''; }));
     syncSel();
     restoreRow(p + 'Table');
+  }
+  /** Pusta tabela: ∅ + co się stało + co dalej. Po filtrach — „Wyczyść filtry” jako link (adres listy bez filtrów; środkowy klik też działa). */
+  function emptyCell(st, colspan) {
+    const filtered = LL.isFiltered(st, spec);
+    const base = { tag: 'td', colspan, id: p + 'Empty' };
+    if (o.emptyBox) { const n = emptyState({ ...base, text: '' }); n.replaceChildren(...[].concat(o.emptyBox(st, filtered)).filter(x => x != null)); return n; }
+    if (filtered) {
+      const href = hrefOf(LL.patchState(st, { q: '', filters: {}, ...((spec.extra && spec.extra.clear) || {}) }));
+      return emptyState({ ...base, text: o.emptyFiltered || 'Brak wyników dla wyszukiwania i filtrów.',
+        hint: o.emptyFilteredHint || 'Zmień wyszukiwaną frazę lub filtry albo wyczyść je, żeby zobaczyć całą listę.',
+        action: { href, id: p + 'EmptyClear', label: 'Wyczyść filtry', tip: 'Usuń wyszukiwanie i wszystkie filtry tej listy',
+          onclick: ev => { if (ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); clear(); } } });
+    }
+    return emptyState({ ...base, text: o.empty || 'Brak pozycji.', hint: o.emptyHint || null, action: o.emptyAction ? o.emptyAction() : null });
   }
   function pagerNode() {
     const d = S.data, st = S.st, size = o.local ? st.size : (d.pageSize || st.size);
@@ -274,12 +301,12 @@ export function listView(o) {
       if (o.keys !== false) {
         const add = [...(o.headActions || []), ...(o.actions || [])].find(n => n && n.matches && n.matches('.primary, .btn-primary, .btn-primary-link, .zs-add') && /^\s*(\+|Dodaj|Now)/.test(n.textContent));
         registerListKeys({ auto: true, screen: (o.keys && o.keys.screen) || shortcuts.screen(), table: p + 'Table', filters: u.filtersBtn, cols: u.cols ? (o.columnsId || p + 'Cols') : null, search: u.search,
-          select: !!o.select, refresh: u.live ? p + 'LiveBtn' : null, add, addLabel: add ? add.textContent.replace(/^[\s+]+/, '').trim().toLowerCase() : '' });
+          select: !!o.select, refresh: u.live ? p + 'LiveBtn' : u.fresh ? p + 'FreshBtn' : null, add, addLabel: add ? add.textContent.replace(/^[\s+]+/, '').trim().toLowerCase() : '' });
       }
       if (u.live) u.live.start();
       return load();
     },
-    stop() { S.seq++; if (u.live) u.live.stop(); },
+    stop() { S.seq++; if (u.live) u.live.stop(); if (u.fresh) u.fresh.stop(); },
     reload: kind => load(kind),
     /** Otwarcie / zwinięcie panelu filtrów z kodu modułu (persist = zapamiętaj wybór). */
     openFilters(open, persist) { u.layout.setOpen(open, !!persist); syncFiltersBtn(); },
@@ -288,8 +315,9 @@ export function listView(o) {
     set, setFilter, clear,
     /** Opcje listy filtra (np. z meta po wczytaniu): [[wartość, etykieta]]. */
     setOptions(key, opts) { const c = u.filters && u.filters.find(x => x.f.key === key); if (c && JSON.stringify(S.filterOpts[key]) !== JSON.stringify(opts)) fillSelect(c, opts); },
-    hrefOf: st => '#' + o.route + LL.writeState(st || S.st, spec),
+    hrefOf: st => hrefOf(st || S.st),
   };
+  function hrefOf(st) { return '#' + o.route + LL.writeState(st, spec); }
   build();
   return api;
 }

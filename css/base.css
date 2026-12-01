@@ -1011,12 +1011,12 @@ button:active:not(:disabled) { translate: 0 1px; }
   main.content button:not(.icon):not(.pin):not(.zs-fold) { min-height: 44px; } /* jak system przycisków na telefonie (--ctl-h) */
   main.content a.muted.small[href], main.content a.cell-name { display: inline-flex; align-items: center; min-height: 40px; }
   /* Listy z identyfikującą pierwszą kolumną: przewijanie tabeli w poziomie zostawia ją na widoku */
-  .lv-table th:first-child, .lv-table td:first-child{ position: sticky; left: 0; box-shadow: 1px 0 0 var(--border); }
-  .lv-table th:first-child{ z-index: 4; }
-  .lv-table td:first-child{ z-index: 1; background: var(--surface); }
-  .lv-table tbody tr:nth-child(even) > td:first-child { background: var(--zebra); }
-  .lv-table tbody tr:hover > td:first-child, tr.kb-hl > td:first-child { background: var(--hover); }
-  .lv-table tbody tr.sel > td:first-child { background: var(--accent-soft); }
+  .lv-table:not(.lv-cards) th:first-child, .lv-table:not(.lv-cards) td:first-child{ position: sticky; left: 0; box-shadow: 1px 0 0 var(--border); }
+  .lv-table:not(.lv-cards) th:first-child{ z-index: 4; }
+  .lv-table:not(.lv-cards) td:first-child{ z-index: 1; background: var(--surface); }
+  .lv-table:not(.lv-cards) tbody tr:nth-child(even) > td:first-child { background: var(--zebra); }
+  .lv-table:not(.lv-cards) tbody tr:hover > td:first-child, tr.kb-hl > td:first-child { background: var(--hover); }
+  .lv-table:not(.lv-cards) tbody tr.sel > td:first-child { background: var(--accent-soft); }
 }
 /* Sterowania zapisu bez prawa zmian w sekcji (core/ui.js gateWrite): wyszarzone, ale fokusowalne — podpowiedź działa z klawiatury */
 .write-locked, button.write-locked:hover, button.secondary.write-locked:hover, button.primary.write-locked:hover { opacity: .5; cursor: not-allowed; }
@@ -1228,3 +1228,72 @@ details > summary:is(.ghost, .secondary, .small-btn, .btn, .tab, .chip)::before 
 .ord-foot { margin-top: var(--s2); text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .ord-foot:empty { display: none; }
 #ordTable .th-multi .th-lbl::after { content: ' · sortuj wg:'; font-weight: 400; color: var(--muted); }
+/* ═══ Stany wspólne (core/ui.js loadingBox / emptyState, core/listView.js, core/liveRefresh.js freshStamp) ═══ */
+/* Szkielet ładowania: kształt treści zamiast samego „Pobieram…”; pojawia się po 150 ms, więc szybkie wczytanie nie mruga */
+.loading { animation: osa-skel-in .2s .15s both; }
+@keyframes osa-skel-in { from { opacity: 0; } to { opacity: 1; } }
+.loading .line { justify-content: flex-start; font-size: var(--fs-sm); margin-bottom: var(--s3); }
+.loading .skel { margin: 0; }
+.loading .skel.w0 { width: 72%; } .loading .skel.w1 { width: 92%; } .loading .skel.w2 { width: 54%; } .loading .skel.w3 { width: 80%; }
+.skel-card { display: grid; gap: var(--s2); }
+.loading .skel.skel-h { height: 22px; width: 38%; }
+.loading .skel.skel-sub { height: 12px; width: 62%; margin-bottom: var(--s2); opacity: .45; }
+.skel-dl { display: grid; grid-template-columns: minmax(80px, 28%) minmax(0, 1fr); gap: 12px var(--s4); align-items: center; }
+.loading .skel.skel-lbl { height: 12px; width: 70%; opacity: .45; }
+.skel-form { display: grid; gap: var(--s3); max-width: 560px; }
+.skel-field { display: grid; gap: 6px; }
+.loading .skel.skel-input { height: var(--ctl-h); width: 100%; border-radius: var(--r1); opacity: .5; }
+.loading .skel.skel-btn { height: var(--ctl-h); width: 150px; border-radius: var(--r1); margin-top: var(--s2); }
+.skel-wrap { margin-top: 0; max-height: none; overflow: hidden; }
+.skel-table { width: 100%; }
+.skel-table td .skel { height: 12px; margin: 4px 0; }
+.skel-table td.c .skel.skel-box { width: 16px; height: 16px; margin: 2px auto; border-radius: 4px; }
+/* Pusty stan: ∅ + co się stało + co dalej (+ akcja jako link) — ten sam w kartach i tabelach */
+td.empty::before { content: "∅"; display: block; font-size: 20px; line-height: 1; margin-bottom: var(--s2); opacity: .35; }
+td.empty.error::before, td.empty.nobadge::before { content: none; }
+.es-hint { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); }
+.es-act { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s3); }
+/* Świeżość danych: znacznik ukryty, dopóki nie ma czasu synchronizacji (inline-flex zasłaniałby atrybut hidden) */
+.live-ctl[hidden] { display: none; }
+
+/* ═══ Telefon (≤ 640 px): listy na core/listView.js jako karty „etykieta – wartość”, opis zwinięty do jednej linii ═══ */
+@media (max-width: 640px) {
+  .lv-desc:not(.open) { display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .table-wrap:has(> table.lv-cards) { max-height: none; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  table.lv-cards { display: block; width: 100% !important; min-width: 0 !important; border: 0; }
+  table.lv-cards > thead, table.lv-cards > tbody { display: block; }
+  /* nagłówek = rząd przycisków sortowania (kolumny bez sortowania znikają; etykiety są w kartach) */
+  table.lv-cards > thead:not(:has(button, input)) { display: none; }
+  table.lv-cards > thead > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 var(--s2); }
+  table.lv-cards > thead > tr::before { content: "Sortuj:"; order: -1; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  table.lv-cards > thead > tr:not(:has(button))::before { content: none; }
+  table.lv-cards > thead > tr > th { display: none; }
+  table.lv-cards > thead > tr > th:has(button), table.lv-cards > thead > tr > th.c { display: inline-flex; align-items: center; gap: 4px; position: static; width: auto !important; min-width: 0 !important; max-width: none !important; padding: 0; border: 0; background: none; box-shadow: none; text-transform: none; letter-spacing: 0; }
+  table.lv-cards > thead > tr > th.c { order: -2; margin-right: var(--s2); }
+  table.lv-cards > thead > tr > th.c::after { content: "wszystkie"; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  table.lv-cards > thead th .col-rs, table.lv-cards > thead th .th-lbl { display: none; }
+  table.lv-cards > thead th button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: var(--fs-xs); font-weight: 600; }
+  table.lv-cards > thead th:is([aria-sort=ascending], [aria-sort=descending]) > button, table.lv-cards > thead th button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+  table.lv-cards > thead th .th-multi { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  /* wiersz = karta */
+  table.lv-cards > tbody > tr { display: block; position: relative; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); box-shadow: var(--shadow-card); }
+  table.lv-cards > tbody > tr.sel { border-color: var(--accent); background: var(--accent-soft); }
+  table.lv-cards > tbody > tr.pick:active { background: var(--hover); }
+  table.lv-cards.lv-table > tbody > tr > td, table.skel-table.lv-cards > tbody > tr > td { display: grid; grid-template-columns: minmax(88px, 36%) minmax(0, 1fr); gap: 2px var(--s3); align-items: baseline;
+    padding: 5px 0; border: 0; text-align: left; position: static; box-shadow: none; background: transparent; width: auto; max-width: none; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  table.lv-cards > tbody > tr > td::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; color: var(--muted); }
+  table.lv-cards > tbody > tr > td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
+  table.lv-cards > tbody > tr > td:not([data-label])::before { content: none; }
+  table.lv-cards > tbody > tr > td:empty { display: none; }
+  /* pierwsza kolumna (np. nazwa, numer) = nagłówek karty */
+  table.lv-cards.lv-table > tbody > tr > td:first-child:not(.c, .empty), table.lv-cards.lv-table > tbody > tr > td.c + td,
+  table.skel-table.lv-cards > tbody > tr > td:first-child:not(.c), table.skel-table.lv-cards > tbody > tr > td.c + td {
+    grid-template-columns: minmax(0, 1fr); font-weight: 600; font-size: var(--fs-md); padding-bottom: var(--s2); margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  table.lv-cards > tbody > tr > td:first-child::before, table.lv-cards > tbody > tr > td.c + td::before { content: none; }
+  table.lv-cards > tbody > tr > td.c + td { padding-right: 48px; }
+  table.lv-cards.lv-table > tbody > tr > td.c, table.skel-table.lv-cards > tbody > tr > td.c { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; }
+  table.lv-cards > tbody > tr > td.c::before { content: none; }
+  table.lv-cards > tbody > tr > td.n { text-align: left; }
+  table.lv-cards > tbody > tr.lv-empty { padding: 0; border-style: dashed; box-shadow: none; background: transparent; }
+  table.lv-cards.lv-table > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
+}

@@ -3,11 +3,11 @@
 // sortowanie w adresie, tworzenie listów w porcjach, etykiety, zmiana statusu oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote (Furgonetka: wycena → wybór oferty → utworzenie), orders:meta, orders:setStatus).
-import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone } from '../core/ui.js?v=c2dd4cf';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=c2dd4cf';
-import { listView } from '../core/listView.js?v=c2dd4cf';
-import { api, ctx } from '../core/client.js?v=c2dd4cf';
-import { registerListKeys } from '../core/listKeys.js?v=c2dd4cf';
+import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=9cd2d36';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=9cd2d36';
+import { listView } from '../core/listView.js?v=9cd2d36';
+import { api, ctx } from '../core/client.js?v=9cd2d36';
+import { registerListKeys } from '../core/listKeys.js?v=9cd2d36';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -181,35 +181,66 @@ function paramsText(key) {
   return parts.join(' · ') || 'wg ustawień integracji w Selly';
 }
 
-function paramField(key, d) {
-  const v = loadParams(key), id = 'shipP-' + d.key, upd = val => { v[d.key] = val; saveParams(key); };
+// Panel „Parametry przesyłki” wg wzorca ustawień raportu: zwinięty, w nagłówku jednym zdaniem, co obowiązuje (i ile zmieniono);
+// w środku najczęstsze opcje z jednozdaniowym opisem, rzadsze w „Więcej opcji”. Zmiana opcji odświeża tylko nagłówek panelu.
+const isDef = (d, x) => (d.type === 'checks' ? !x.length : d.type === 'flag' ? !x === !d.def : d.type === 'date' ? !x : x === (d.def || ''));
+const changedParams = (key, defs) => { const v = loadParams(key); return (defs || PARAMS[key] || []).filter(d => d.type !== 'date' && !isDef(d, v[d.key])).length; };
+const SEG_MAX = 5;   // lista z najwyżej tyloma krótkimi opcjami = przełącznik segmentowy
+const segLabel = o => (o[0] === '' ? 'jak w Selly' : o[1]);
+
+function paramField(key, d, changed) {
+  const v = loadParams(key), id = 'shipP-' + d.key, upd = val => { v[d.key] = val; saveParams(key); changed(); };
+  const help = el('p', { class: 'ship-hint' }, d.tip);
+  if (d.type === 'select' && d.options.length <= SEG_MAX) {
+    const seg = segmented({ id, label: d.label, cls: 'wrap', key: 'v', value: v[d.key], options: d.options.map(o => [o[0], segLabel(o), o[0] === '' ? o[2] || BY_SELLY[2] : o[2]]),
+      onChange: x => { seg.set(x); upd(x); } });
+    return el('div', { class: 'ship-f ship-opt' }, el('span', { class: 'ord-f-l' }, d.label), seg, help);
+  }
   if (d.type === 'select') {
     const sel = el('select', { id, 'aria-label': d.label, title: d.tip, onchange: ev => upd(ev.target.value) },
       d.options.map(o => el('option', { value: o[0], title: o[2] }, o[1])));
     sel.value = v[d.key];
-    return el('label', { class: 'ship-f' }, el('span', { class: 'ord-f-l tip', title: d.tip }, d.label), sel);
+    return el('label', { class: 'ship-f ship-opt' }, el('span', { class: 'ord-f-l' }, d.label), sel, help);
   }
   if (d.type === 'checks') {
-    return el('fieldset', { class: 'ship-f ship-checks', id }, el('legend', { class: 'ord-f-l tip', title: d.tip }, d.label),
+    return el('fieldset', { class: 'ship-f ship-opt ship-checks', id }, el('legend', { class: 'ord-f-l' }, d.label),
       d.options.map(o => el('label', { class: 'ship-check', title: o[2] }, el('input', { type: 'checkbox', value: o[0], checked: v[d.key].includes(o[0]),
-        onchange: ev => { const cur = new Set(v[d.key]); if (ev.target.checked) cur.add(o[0]); else cur.delete(o[0]); upd(d.options.map(q => q[0]).filter(c => cur.has(c))); } }), ' ' + o[1])));
+        onchange: ev => { const cur = new Set(v[d.key]); if (ev.target.checked) cur.add(o[0]); else cur.delete(o[0]); upd(d.options.map(q => q[0]).filter(c => cur.has(c))); } }), ' ' + o[1])), help);
   }
   if (d.type === 'flag') {
-    return el('label', { class: 'ship-f ship-check', title: d.tip }, el('input', { type: 'checkbox', id, checked: !!v[d.key], onchange: ev => upd(ev.target.checked) }), ' ' + d.label);
+    return el('div', { class: 'ship-f ship-opt' }, toggleSwitch({ id, label: d.label, tip: d.tip, checked: !!v[d.key], onChange: on => upd(on) }), help);
   }
-  const inp = d.type === 'date' ? dateInput({ id, label: d.label, title: d.tip, value: v[d.key], onChange: x => upd(x) }) : el('input', { type: 'text', id, 'aria-label': d.label, title: d.tip, placeholder: d.ph || (d.type === 'date' ? '' : null), value: v[d.key],
+  const inp = d.type === 'date' ? dateInput({ id, label: d.label, title: d.tip, value: v[d.key], onChange: x => upd(x) }) : el('input', { type: 'text', id, 'aria-label': d.label, title: d.tip, placeholder: d.ph || null, value: v[d.key],
     oninput: ev => upd(ev.target.value) });
-  return el('label', { class: 'ship-f' }, el('span', { class: 'ord-f-l tip', title: d.tip }, d.label), inp);
+  return el('label', { class: 'ship-f ship-opt' }, el('span', { class: 'ord-f-l' }, d.label), inp, help);
 }
 
 function paramsPanel(key) {
   const defs = PARAMS[key] || [], main = defs.filter(d => !d.adv), adv = defs.filter(d => d.adv);
+  const sum = el('span', { class: 'sum', id: 'shipParamsSum' }), advCount = el('span', { class: 'sum' }), inner = el('div');
+  const reset = el('button', { type: 'button', class: 'secondary small', id: 'shipParamsReset', onclick: () => {
+    S.params[key] = null; store(PARAMS_KEY + key, {}); loadParams(key); build(); changed();
+  } }, 'Przywróć ustawienia z Selly');
+  function changed() {
+    const n = changedParams(key);
+    sum.textContent = n ? ' — zmienione: ' + n + ' (' + paramsText(key) + ')' : ' — jak w ustawieniach integracji ' + courierName(key) + ' w Selly';
+    sum.title = n ? 'Tyle opcji różni się od ustawień integracji w Selly — obowiązują dla wszystkich listów tworzonych stąd' : 'Nic nie zmieniono: Selly bierze usługę, gabaryt i sposób nadania z konfiguracji integracji przewoźnika';
+    const a = changedParams(key, adv);
+    advCount.textContent = a ? ' · zmienione: ' + a : '';
+    reset.disabled = !n;
+    reset.title = n ? 'Wraca do ustawień integracji w Selly (nic nie wysyłamy — Selly wypełni parametry sama)' : 'Już obowiązują ustawienia integracji w Selly';
+  }
+  function build() {
+    inner.replaceChildren(
+      el('p', { class: 'ship-hint' }, 'Dotyczą wszystkich listów tworzonych stąd dla ' + courierName(key) + ' i są zapamiętywane w tej przeglądarce. „Jak w Selly” = panel nic nie wysyła, Selly bierze ustawienie z konfiguracji integracji.'),
+      el('div', { class: 'ship-form' }, main.map(d => paramField(key, d, changed))),
+      adv.length ? el('details', { class: 'ship-more' }, el('summary', { title: 'Rzadziej potrzebne opcje tego przewoźnika' }, 'Więcej opcji', advCount),
+        el('div', { class: 'ship-form' }, adv.map(d => paramField(key, d, changed)))) : null,
+      el('div', { class: 'ship-params-foot' }, reset));
+  }
+  build(); changed();
   return el('details', { class: 'ship-params', id: 'shipParams' },
-    el('summary', { title: 'Ustawienia listu przewozowego: usługa, gabaryt, sposób nadania. Zapamiętujemy je osobno dla każdego przewoźnika.' }, 'Parametry przesyłki'),
-    el('p', { class: 'muted small' }, 'Stosowane do wszystkich zaznaczonych zamówień. Ostatnie wybory są zapamiętywane dla ' + courierName(key) + '.'),
-    el('div', { class: 'ship-form' }, main.map(d => paramField(key, d))),
-    adv.length ? el('details', { class: 'ship-more' }, el('summary', { title: 'Rzadziej potrzebne opcje tego przewoźnika' }, 'Więcej opcji'),
-      el('div', { class: 'ship-form' }, adv.map(d => paramField(key, d)))) : null);
+    el('summary', { title: 'Ustawienia listu przewozowego: usługa, gabaryt, sposób nadania. Zapamiętujemy je osobno dla każdego przewoźnika.' }, 'Parametry przesyłki', sum), inner);
 }
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
@@ -564,14 +595,15 @@ function selectedRows() { return [...S.sel.values()]; }
 
 // ─── Zakres kolejki: przypisane do przewoźnika / wszystkie (jak w Selly) ───────
 function scopeSwitch(name) {
-  const b = (v, label, tip) => el('button', { type: 'button', class: 'chip', 'data-scope': v, 'aria-pressed': 'false', title: tip, onclick: () => S.lv.set({ scope: v }) }, label);
-  return el('span', { class: 'ship-scope', id: 'shipScope', role: 'group', 'aria-label': 'Które zamówienia pokazać' },
-    b('mapped', 'Tylko przypisane do przewoźnika', 'Zamówienia ze sposobem dostawy przypisanym do ' + name + ' w „Ustawieniach przewoźników”'),
-    b('all', 'Wszystkie zamówienia (jak w Selly)', 'Wszystkie zamówienia, jak na ekranie przewoźnika w Selly — każde można nadać przez ' + name));
+  return segmented({ id: 'shipScope', label: 'Które zamówienia pokazać', key: 'scope', cls: 'ship-scope', value: '',
+    options: [['mapped', 'Przypisane do ' + name, 'Zamówienia ze sposobem dostawy przypisanym do ' + name + ' w „Ustawieniach przewoźników”'],
+      ['all', 'Wszystkie (jak w Selly)', 'Wszystkie zamówienia, jak na ekranie przewoźnika w Selly — każde można nadać przez ' + name]],
+    onChange: v => S.lv.set({ scope: v }) });
 }
 function syncScope() {
   const sc = S.scope || (S.Q && S.Q.scope) || 'mapped';
-  for (const x of document.querySelectorAll('#shipScope [data-scope]')) x.setAttribute('aria-pressed', String(x.dataset.scope === sc));
+  const seg = document.getElementById('shipScope');
+  if (seg && seg.set) seg.set(sc);
   const hint = document.getElementById('shipScopeHint');
   if (hint) hint.replaceChildren(S.mapped === 0 && manualOf(S.view) ? el('div', { class: 'notice info', role: 'note', id: 'shipScopeNote' },
     'Żaden sposób dostawy nie jest przypisany do ' + courierName(S.view) + ' — pokazujemy wszystkie zamówienia (jak w Selly). ',
@@ -1044,35 +1076,59 @@ async function downloadLabels(items, btn) {
 
 // ─── Ustawienia przewoźników ────────────────────────────────────────────────
 
+// Wzorzec ustawień raportu: najpierw jedno pytanie („Co jeszcze nie ma przewoźnika?” — to wymaga działania), potem przewoźnicy jako zwijane grupy
+// z listą ich sposobów dostawy (przegląd „co gdzie trafia” bez długiej tabeli). Zmiana wyboru nie przerysowuje ekranu — wiersz dostaje znacznik,
+// a stopka liczy niezapisane zmiany. Zapis jednym przyciskiem (shipping:setMap — tylko zmienione przypisania).
 function renderSettings(msg) {
   const dels = (S.meta && S.meta.deliveries) || [];
   const orig = new Map(dels.map(d => [String(d.id), d.courier || '']));
   const selects = new Map();
-  const rows = dels.map(d => {
-    const sel = el('select', { id: 'shipMap-' + d.id, 'aria-label': 'Przewoźnik dla: ' + d.name, title: 'Przewoźnik, którego listy przewozowe dotyczą zamówień z tym sposobem dostawy' },
-      el('option', { value: '' }, '— brak / automatycznie —'),
-      el('optgroup', { label: 'Listy przewozowe z panelu' }, couriers().map(c => el('option', { value: c.key }, c.name))),
-      el('optgroup', { label: 'Przesyłki tworzone w Selly' }, manuals().map(c => el('option', { value: c.key }, c.name))));
-    sel.value = d.courier || ''; selects.set(String(d.id), sel);
-    return el('tr', null, el('td', null, d.name), el('td', null, sel),
-      el('td', { class: 'muted small' }, d.courier ? (d.manual ? el('span', { class: 'tip', title: 'Przypisane przez Ciebie ręcznie' }, 'ręcznie') : el('span', { class: 'tip', title: 'Przewoźnik rozpoznany po nazwie sposobu dostawy' }, 'wg nazwy')) : ''));
-  });
   const res = el('span', { class: 'muted small', id: 'shipMapRes', role: 'status' }, msg || '');
+  const pending = el('span', { class: 'ship-map-pending', id: 'shipMapPending', role: 'status' });
+  const changedIds = () => [...selects].filter(([id, sel]) => sel.value !== orig.get(id)).map(([id]) => id);
+  const updPending = () => {
+    const ch = new Set(changedIds());
+    for (const [id, sel] of selects) sel.closest('.ship-map-row').classList.toggle('chg', ch.has(id));
+    pending.textContent = ch.size ? 'Niezapisane zmiany: ' + ch.size : '';
+    if (ch.size) res.textContent = '';
+  };
+  const row = d => {
+    const sel = el('select', { id: 'shipMap-' + d.id, 'aria-label': 'Przewoźnik dla: ' + d.name, title: 'Przewoźnik, którego listy przewozowe dotyczą zamówień z tym sposobem dostawy', onchange: updPending },
+      el('option', { value: '' }, '— bez przewoźnika —'),
+      el('optgroup', { label: 'Listy przewozowe z panelu' }, couriers().map(c => el('option', { value: c.key }, c.name))),
+      el('optgroup', { label: 'Przesyłki tworzone formularzem Selly' }, manuals().map(c => el('option', { value: c.key }, c.name))));
+    sel.value = d.courier || ''; selects.set(String(d.id), sel);
+    const src = d.courier ? (d.manual ? el('span', { class: 'ship-map-src tip', title: 'Przypisane ręcznie (w tych ustawieniach)' }, 'ręcznie') : el('span', { class: 'ship-map-src tip', title: 'Przewoźnik rozpoznany po nazwie sposobu dostawy — możesz to zmienić' }, 'wg nazwy')) : null;
+    return el('div', { class: 'ship-map-row', 'data-id': String(d.id) }, el('label', { class: 'ship-map-name', for: 'shipMap-' + d.id }, d.name, src), sel,
+      el('span', { class: 'ship-map-chg', title: 'Zmienione — zapisz przyciskiem „Zapisz przypisania” na dole' }, 'zmienione'));
+  };
+  const free = dels.filter(d => !d.courier);
+  const groups = [...couriers(), ...manuals()].map(c => ({ c, rows: dels.filter(d => d.courier === c.key) })).filter(g => g.rows.length);
+  const short = (names, n) => names.slice(0, n).join(', ') + (names.length > n ? ' i ' + (names.length - n) + ' więcej' : '');
   const save = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipMapSave', title: 'Zapisuje zmiany przypisań — od razu wpływają na kolejki przewoźników', onclick: async () => {
     const map = {};
-    for (const [id, sel] of selects) if (sel.value !== orig.get(id)) map[id] = sel.value;
+    for (const id of changedIds()) map[id] = selects.get(id).value;
     if (!Object.keys(map).length) { res.textContent = 'Brak zmian do zapisania.'; return; }
     save.disabled = true; res.textContent = 'Zapisuję…';
     try { await api('shipping:setMap', { map }); S.meta = null; S.sel.clear(); await ensureMeta(); flash('', 'Zapisano przypisania przewoźników'); renderSegs(); renderSettings('Zapisano (' + Object.keys(map).length + ').'); }
-    catch (e) { res.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd'); save.disabled = false; }
+    catch (e) { res.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + ' — spróbuj ponownie.'; save.disabled = false; }
   } }, 'Zapisz przypisania');
-  S.ui.body.replaceChildren(el('div', { class: 'card' },
-    el('div', { class: 'card-head' }, el('h2', null, 'Ustawienia przewoźników'), el('div', { class: 'sub' }, 'Wskaż, którym przewoźnikiem wysyłasz zamówienia z danym sposobem dostawy. Bez przypisania kolejka przewoźnika jest pusta.')),
-    dels.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'shipMapTable' },
-      el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Sposób dostawy skonfigurowany w sklepie' }, 'Sposób dostawy')), el('th', null, el('span', { title: 'Przewoźnik, który realizuje ten sposób dostawy' }, 'Przewoźnik')),
-        el('th', null, el('span', { title: 'Skąd wiadomo, jaki to przewoźnik: z nazwy sposobu dostawy albo z Twojego ręcznego wyboru' }, 'Źródło')))),
-      el('tbody', null, rows))) : el('div', { class: 'empty' }, 'Sklep nie ma jeszcze skonfigurowanych sposobów dostawy.'),
-    el('div', { class: 'ord-actions' }, save, res)));
+  S.ui.body.replaceChildren(el('div', { class: 'card', id: 'shipMapCard' },
+    el('div', { class: 'card-head' }, el('h2', null, 'Ustawienia przewoźników'), el('div', { class: 'sub' }, 'Którym przewoźnikiem wysyłasz zamówienia z danym sposobem dostawy — od tego zależy, co trafia do kolejki przewoźnika.')),
+    !dels.length ? el('div', { class: 'empty' }, 'Sklep nie ma jeszcze skonfigurowanych sposobów dostawy.') : el('div', { id: 'shipMapTable', class: 'ship-map' },
+      el('section', { class: 'ship-map-q', id: 'shipMapFree' },
+        el('h3', { class: 'ship-map-qh tip', title: 'Zamówienia z tymi sposobami dostawy nie trafiają do kolejki żadnego przewoźnika (widać je tylko w widoku „Wszystkie (jak w Selly)”)' },
+          free.length ? 'Bez przewoźnika (' + free.length + ')' : 'Bez przewoźnika'),
+        free.length ? [el('p', { class: 'ship-hint' }, 'Wybierz przewoźnika albo zostaw „bez przewoźnika” (np. odbiór osobisty).'), ...free.map(row)]
+          : el('p', { class: 'ship-hint', id: 'shipMapAllSet' }, 'Każdy sposób dostawy ma przewoźnika. Zmienić przypisanie możesz niżej, w grupie przewoźnika.')),
+      groups.length ? el('section', { class: 'ship-map-q', id: 'shipMapGroups' },
+        el('h3', { class: 'ship-map-qh tip', title: 'Rozwiń przewoźnika, aby zobaczyć lub zmienić jego sposoby dostawy' }, 'Przypisane do przewoźników'),
+        groups.map(({ c, rows }) => el('details', { class: 'fold ship-map-grp', id: 'shipMapGrp-' + c.key },
+          el('summary', { title: 'Sposoby dostawy, których zamówienia trafiają do kolejki ' + c.name },
+            MONO[c.key] ? el('span', { class: 'ship-ico', 'aria-hidden': 'true' }, MONO[c.key]) : null, ' ', el('span', null, c.name),
+            el('span', { class: 'sum' }, ' — ' + cnt(rows.length, 'sposób dostawy', 'sposoby dostawy', 'sposobów dostawy') + ': ' + short(rows.map(d => d.name), 3))),
+          rows.map(row)))) : null),
+    el('div', { class: 'ord-actions' }, save, pending, res)));
 }
 
 function renderOther(key) {

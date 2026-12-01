@@ -11,20 +11,24 @@
 //   const live = liveRefresh({ id: 'ord', reload: ({ background, manual }) => loadList(...), busy: () => … });
 //   toolbar.append(live.node); live.start();   // po każdym wczytaniu danych: live.loaded(r.stamp); przy wyjściu z widoku: live.stop()
 
-import { el } from './ui.js?v=c2dd4cf';
-import { api as defaultApi } from './client.js?v=c2dd4cf';
+import { el } from './ui.js?v=9cd2d36';
+import { api as defaultApi } from './client.js?v=9cd2d36';
 
 const SEC = 1000;
 
-/** „dane sprzed 40 s” / „sprzed 3 min” / „z 14:05”. */
+/** „dane aktualne” / „dane sprzed 40 s” / „sprzed 3 min” / „dane z 14:05” / starsze niż doba: „dane z 28.11 14:05”. */
 export function ageText(ms) {
   const s = Math.max(0, Math.round(ms / SEC));
   if (s < 10) return 'dane aktualne';
   if (s < 60) return 'dane sprzed ' + s + ' s';
   const m = Math.floor(s / 60);
   if (m < 60) return 'dane sprzed ' + m + ' min';
-  return 'dane z ' + new Date(Date.now() - ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(Date.now() - ms), hm = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  if (m < 20 * 60) return 'dane z ' + hm;
+  return 'dane z ' + d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' }) + ' ' + hm;
 }
+/** Pełna data i godzina do podpowiedzi („28.11.2026, 14:05:12”). */
+export const fullTime = ms => new Date(ms).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'medium' });
 
 /** Wynik orders:refresh → krótki komunikat dla użytkownika (albo '' — wtedy pokazujemy wiek danych). */
 export function refreshMessage(r) {
@@ -56,7 +60,7 @@ export function liveRefresh(o) {
     if (S.msg && t < S.msgUntil) label.textContent = S.msg;
     else { S.msg = ''; label.textContent = S.checkedAt ? ageText(t - S.checkedAt) : ''; }
     label.classList.toggle('tip', !!S.checkedAt);
-    label.title = S.checkedAt ? 'Ostatnie sprawdzenie zmian: ' + new Date(Date.now() - (t - S.checkedAt)).toLocaleTimeString('pl-PL') : '';
+    label.title = S.checkedAt ? 'Ostatnie sprawdzenie zmian: ' + fullTime(Date.now() - (t - S.checkedAt)) + '.' : '';
   }
   const say = (text, ms = 6 * SEC) => { S.msg = text; S.msgUntil = now() + ms; render(); };
 
@@ -150,4 +154,38 @@ export function changedIds(prevRows, rows, key = r => r.id) {
   const out = new Set();
   for (const r of rows || []) { const k = String(key(r)), b = before.get(k); if (b !== JSON.stringify(r)) out.add(k); }
   return out;
+}
+
+/**
+ * Znacznik świeżości dla danych z kopii panelu (bez pobierania z Selly na żądanie) — ten sam wygląd co liveRefresh:
+ * „↻ Odśwież · dane sprzed 3 min” z podpowiedzią (skąd dane, dokładny czas synchronizacji). Bez zapytań w tle — tylko zegar co 30 s.
+ *   const f = freshStamp({ id: 'cli', onRefresh: () => lv.reload({ manual: true }), source: 'kopii klientów' });
+ *   toolbar.append(f.node); f.set(d.syncedMs);   // przy wyjściu z widoku: f.stop()
+ */
+export function freshStamp(o) {
+  const S = { ms: 0, timer: 0 };
+  const src = o.source || 'kopii panelu';
+  const label = el('span', { class: 'live-age tip', id: o.id + 'FreshAge' });
+  const btn = o.onRefresh ? el('button', { type: 'button', class: 'ghost live-btn', id: o.id + 'FreshBtn',
+    title: 'Wczytaj widok ponownie z ' + src + '. Kopia synchronizuje się z Selly w tle — najświeższe zmiany mogą pojawić się z opóźnieniem.',
+    onclick: async () => { btn.disabled = true; btn.classList.add('busy'); try { await o.onRefresh(); } finally { btn.disabled = false; btn.classList.remove('busy'); } } }, '↻ Odśwież') : null;
+  const node = el('span', { class: 'live-ctl fresh-ctl', id: o.id + 'Fresh', hidden: true }, btn, label);
+  const now = () => (o.now ? o.now() : Date.now());
+  function render() {
+    if (!S.ms) { node.hidden = true; return; }
+    node.hidden = false;
+    label.textContent = ageText(now() - S.ms);
+    label.title = 'Dane z ' + src + ', synchronizowanej z Selly w tle. Ostatnia synchronizacja: ' + fullTime(S.ms) + '.';
+  }
+  return {
+    node,
+    get shown() { return !!S.ms; },
+    /** Czas synchronizacji danych (ms); 0 / brak = znacznik ukryty. Włącza zegar (co 30 s) do stop(). */
+    set(ms) {
+      S.ms = Number(ms) || 0; render();
+      if (S.ms && !S.timer && typeof setInterval === 'function') S.timer = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState !== 'hidden') render(); }, 30 * SEC);
+    },
+    stop() { clearInterval(S.timer); S.timer = 0; },
+    render,
+  };
 }

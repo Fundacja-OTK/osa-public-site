@@ -51,8 +51,6 @@ td.ship-old { color: var(--no); font-weight: 700; }
 }
 .ship-insp-fields { font-size: var(--fs-sm); }
 .ship-insp-form { margin: var(--s2) 0; }
-.ship-scope { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.ship-scope .chip[aria-pressed=true] { background: var(--accent-soft); font-weight: 600; }
 .ord-ship-insp { display: inline-block; }
 .ship-insp-src { max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .ship-insp-msgtext { margin: 2px 0 6px; }
@@ -61,3 +59,31 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .ship-offer { display: grid; grid-template-columns: auto minmax(5em, max-content) minmax(0, 1fr) auto; gap: var(--s2); align-items: center; padding: 4px 0; cursor: pointer; }
 .ship-offer-car { font-weight: 600; }
 .ship-offer-price { white-space: nowrap; }
+/* Parametry przesyłki (wzorzec ustawień raportu): nagłówek mówi, co obowiązuje; opcje z jednozdaniowym opisem; rzadsze w „Więcej opcji” */
+.ship-params > summary .sum { font-weight: 400; color: var(--muted); font-size: var(--fs-sm); }
+.ship-hint { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); font-weight: 400; line-height: 1.4; max-width: 44ch; }
+.ship-params > div > .ship-hint { max-width: none; margin: var(--s2) 0 0; }
+.ship-opt { gap: 4px; }
+.ship-params .ship-form { align-items: flex-start; }
+.ship-more { margin-top: var(--s3); }
+.ship-more > summary .sum { font-weight: 400; color: var(--warn); font-size: var(--fs-xs); }
+.ship-params-foot { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--border); }
+/* Ustawienia przewoźników: „Bez przewoźnika” na pierwszym planie, przewoźnicy jako zwijane grupy */
+.ship-map { display: grid; gap: var(--s4); margin-top: var(--s3); }
+.ship-map-qh { margin: 0 0 var(--s2); font-size: var(--fs-md); font-weight: 600; justify-self: start; }
+.ship-map-q { display: grid; gap: var(--s1); }
+.ship-map-grp { margin-top: 0; }
+.ship-map-grp > summary .ship-ico { vertical-align: 1px; }
+.ship-map-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) 6.5em; gap: var(--s2) var(--s3); align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.ship-map-row:last-child { border-bottom: 0; }
+.ship-map-name { display: flex; flex-wrap: wrap; gap: 2px var(--s2); align-items: baseline; overflow-wrap: anywhere; }
+.ship-map-src { font-size: var(--fs-xs); color: var(--muted); }
+.ship-map-chg { visibility: hidden; font-size: var(--fs-xs); font-weight: 600; color: var(--warn); }
+.ship-map-row.chg .ship-map-chg { visibility: visible; }
+.ship-map-row.chg { background: var(--warn-soft); }
+.ship-map-pending { font-size: var(--fs-sm); font-weight: 600; color: var(--warn); }
+@media (max-width: 640px) {
+  .ship-map-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .ship-map-chg { display: none; }
+  .ship-map-row.chg .ship-map-chg { display: inline; }
+}

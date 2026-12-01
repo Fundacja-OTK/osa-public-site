@@ -615,9 +615,60 @@ export const cnt = (n, one, few, many) => n + ' ' + plural(n, one, few, many);
 export const isUnavailable = e => e && (e.code === 501 || e.code === 'd1_unavailable' || /nieznana akcja|unknown action/i.test(e.message || ''));
 export const syncedLabel = ms => (ms ? new Date(ms).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
-export function loadingBox(text) {
-  return el('div', { class: 'loading' }, el('div', { class: 'line' }, el('span', { class: 'spinner' }), text),
-    el('div', { class: 'skel' }), el('div', { class: 'skel' }), el('div', { class: 'skel' }), el('div', { class: 'skel' }));
+/**
+ * Szkielet ładowania (zamiast pustego miejsca i tekstu, po którym treść „wskakuje”). Zachowuje klasę `.loading` i tekst (dla czytników
+ * i testów); szkielet pokazuje kształt tego, co przyjdzie. Pojawia się z opóźnieniem ~150 ms (CSS), więc szybkie wczytanie nie mruga.
+ *   loadingBox('Pobieram…')                              — karta: nagłówek + pary „etykieta – wartość” (domyślnie)
+ *   loadingBox('Pobieram…', { variant: 'form' })         — formularz: etykiety nad polami + przycisk
+ *   loadingBox('Pobieram…', { variant: 'table', cols: ['Nr', 'Data'], rows: 6, check: true }) — tabela z prawdziwymi nagłówkami
+ *   loadingBox('Pobieram…', { variant: 'lines' })        — same linie (stary wygląd)
+ * Bez `variant` wariant wynika z tekstu: „…formularz… / ustawienia…” = formularz, „…listę / listy…” = tabela, reszta = karta.
+ */
+export const autoVariant = t => (/formularz|ustawie/i.test(t || '') ? 'form' : /list[ęya]/i.test(t || '') ? 'table' : 'card');
+export function loadingBox(text, opts) {
+  const o = opts || {}, v = o.variant || autoVariant(text);
+  const sk = cls => el('div', { class: 'skel' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' });
+  const line = el('div', { class: 'line' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }), text || 'Wczytuję…');
+  let body;
+  if (v === 'table') {
+    const cols = (o.cols && o.cols.length ? o.cols : ['', '', '', '']).slice(0, 12), n = Math.max(1, Math.min(12, o.rows || 6));
+    body = el('div', { class: 'table-wrap skel-wrap', 'aria-hidden': 'true' }, el('table', { class: 'skel-table' + (o.cards === false ? '' : ' lv-cards') },
+      el('thead', null, el('tr', null, o.check ? el('th', { class: 'c' }) : null, cols.map(c => el('th', { title: c || null }, c)))),
+      el('tbody', null, Array.from({ length: n }, (_, r) => el('tr', null, o.check ? el('td', { class: 'c' }, sk('skel-box')) : null,
+        cols.map((c, i) => el('td', { 'data-label': i && c ? c : null }, sk('w' + ((r + i) % 4)))))))));
+  } else if (v === 'form') {
+    body = el('div', { class: 'skel-form', 'aria-hidden': 'true' }, sk('skel-h'),
+      [0, 1, 2, 3].map(i => el('div', { class: 'skel-field' }, sk('skel-lbl w' + (i % 4)), sk('skel-input'))), sk('skel-btn'));
+  } else if (v === 'lines') {
+    body = el('div', { 'aria-hidden': 'true' }, sk(), sk(), sk(), sk());
+  } else {
+    body = el('div', { class: 'skel-card', 'aria-hidden': 'true' }, sk('skel-h'), sk('skel-sub'),
+      el('div', { class: 'skel-dl' }, [0, 1, 2, 3, 4].map(i => [sk('skel-lbl'), sk('w' + (i % 4))])));
+  }
+  return el('div', { class: 'loading loading-' + v, role: 'status', 'aria-live': 'polite', 'aria-busy': 'true' }, line, body);
+}
+
+/** Bezpieczny adres akcji: tylko własny hash (#/…) albo https. */
+const safeHref = h => (typeof h === 'string' && (/^#\//.test(h) || /^https:\/\//i.test(h)) ? h : null);
+/**
+ * Pusty stan — jeden wzór dla kart i tabel: znak ∅, co się stało (text), co zrobić dalej (hint) i akcja.
+ *   emptyState({ text: 'Brak kuponów.', hint: 'Dodaj pierwszy kupon.', action: { href: '#/kupony/nowy', label: '+ Dodaj kupon', tip, id } })
+ *   action: węzeł / tablica węzłów albo { href, label, tip?, id?, primary?, onclick? } → <a href> (nawigacja = link; tylko #/… lub https)
+ *   tag: 'td' (z colspan) dla pustej tabeli; id, cls — dodatkowe.
+ */
+export function emptyState({ text, hint, action, id, cls, tag, colspan, role } = {}) {
+  const act = [].concat(action || []).map(a => {
+    if (!a || a instanceof Node || typeof a !== 'object') return a;
+    const href = safeHref(a.href);
+    if (!href) return null;
+    const ext = /^https:/i.test(href);
+    return el('a', { href, id: a.id || null, class: a.primary ? 'btn-primary' : 'btn-secondary', title: a.tip || null,
+      target: ext ? '_blank' : null, rel: ext ? 'noopener' : null, onclick: a.onclick || null }, a.label);
+  }).filter(Boolean);
+  return el(tag || 'div', { class: ['empty', 'es', cls].filter(Boolean).join(' '), id: id || null, colspan: colspan ? String(colspan) : null, role: role || null },
+    text == null ? 'Brak pozycji.' : text,
+    hint ? el('span', { class: 'es-hint' }, hint) : null,
+    act.length ? el('span', { class: 'es-act' }, act) : null);
 }
 export const sellyLink = (text, url, tip) => el('a', { href: url, target: '_blank', rel: 'noopener', class: 'btn-link', title: tip }, text);
 
@@ -928,7 +979,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=c2dd4cf';   // pole daty i zakres dat
+export * from './datepicker.js?v=9cd2d36';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.
