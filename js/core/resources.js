@@ -225,7 +225,8 @@ export const RESOURCES = {
   statusy: {
     id: 'statusy', a: 'configuration.ordersStatuses', idField: 'status_id', one: 'status zamówienia', many: 'Statusy zamówień', addLabel: null, canCreate: false, canEdit: false, canDelete: false, noGet: true, titleField: 'name',
     defaultSort: { key: 'position', dir: 'asc' }, searchHint: 'Szukaj po nazwie',
-    readOnlyNote: 'API Selly udostępnia statusy zamówień tylko do odczytu (nazwy i numery). Ustawienia — szablony e-mail, kolory, koszty, parametry — zmienisz w panelu Selly („Edytuj w Selly ↗”). Te same nazwy są używane w filtrach i listach wyboru w całym panelu.',
+    readOnlyNote: 'API Selly udostępnia statusy zamówień tylko do odczytu (nazwy i numery). Nazwy, kolory, kolejność, szablon e-mail i parametry zmienisz w „Statusy zamówień — konfiguracja” (na Twojej sesji Selly). Te same nazwy są używane w filtrach i listach wyboru w całym panelu.',
+    panelLinks: [{ href: () => '#/statusy-konf', label: 'Zmień ustawienia statusów', tip: 'Nazwy, kolory, kolejność, szablon e-mail i parametry statusów — z podglądem zmian przed zapisem' }],
     columns: [
       { key: 'name', label: 'Nazwa', tip: 'Nazwa w Selly (słownik z API)' },
       { key: 'position', label: 'Pozycja', tip: 'Kolejność statusu na liście w Selly (mniejsza = wyżej)', num: true },
@@ -242,7 +243,8 @@ export const RESOURCES = {
   dostawy: {
     id: 'dostawy', a: 'configuration.deliveries', idField: 'delivery_id', one: 'forma dostawy', many: 'Formy dostawy', addLabel: null, canCreate: false, canEdit: false, canDelete: false, noGet: true, titleField: 'name',
     defaultSort: { key: 'name', dir: 'asc' }, searchHint: 'Szukaj po nazwie',
-    readOnlyNote: 'API Selly udostępnia formy dostawy tylko do odczytu (nazwy i numery). Ustawienia — szablony e-mail, kolory, koszty, parametry — zmienisz w panelu Selly („Edytuj w Selly ↗”). Te same nazwy są używane w filtrach i listach wyboru w całym panelu.',
+    readOnlyNote: 'API Selly udostępnia formy dostawy tylko do odczytu (nazwy i numery). Koszty, progi darmowej dostawy, limity, płatności i kraje zmienisz w „Koszty i warunki” (na Twojej sesji Selly). Te same nazwy są używane w filtrach i listach wyboru w całym panelu.',
+    panelLinks: [{ href: r => (/^\d{1,12}$/.test(String(r.delivery_id)) ? '#/dostawa/' + r.delivery_id : ''), label: 'Koszty i warunki', tip: 'Koszty, progi darmowej dostawy, limity wagi / wartości, płatności i kraje tej formy dostawy — z podglądem zmian przed zapisem' }],
     columns: [
       { key: 'name', label: 'Nazwa', tip: 'Nazwa w Selly (słownik z API)' },
       { key: 'delivery_id', label: 'ID', tip: 'Numer w Selly — używany przez API, filtry i integracje', num: true },
@@ -257,7 +259,8 @@ export const RESOURCES = {
   'platnosci-formy': {
     id: 'platnosci-formy', a: 'configuration.payments', idField: 'payment_id', one: 'forma płatności', many: 'Formy płatności', addLabel: null, canCreate: false, canEdit: false, canDelete: false, noGet: true, titleField: 'name',
     defaultSort: { key: 'name', dir: 'asc' }, searchHint: 'Szukaj po nazwie',
-    readOnlyNote: 'API Selly udostępnia formy płatności tylko do odczytu (nazwy i numery). Ustawienia — szablony e-mail, kolory, koszty, parametry — zmienisz w panelu Selly („Edytuj w Selly ↗”). Te same nazwy są używane w filtrach i listach wyboru w całym panelu.',
+    readOnlyNote: 'API Selly udostępnia formy płatności tylko do odczytu (nazwy i numery). Dostępność płatności i dopłaty przy każdej formie dostawy zmienisz w „Formy dostawy” → forma → „Koszty i warunki”; pozostałe ustawienia płatności — w Selly („Edytuj w Selly ↗”).',
+    panelLinks: [{ href: () => '#/dostawy', label: 'Płatności przy dostawach', tip: 'Lista form dostawy — w każdej ustawisz dostępne płatności i dopłaty' }],
     columns: [
       { key: 'name', label: 'Nazwa', tip: 'Nazwa w Selly (słownik z API)' },
       { key: 'payment_id', label: 'ID', tip: 'Numer w Selly — używany przez API, filtry i integracje', num: true },

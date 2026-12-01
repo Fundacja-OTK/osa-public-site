@@ -84,3 +84,4 @@
 .inv-issue-more { margin: var(--s2) 0; }
 .inv-issue-more > summary { cursor: pointer; color: var(--accent); }
 .inv-issue-items tfoot th, .inv-issue-items tfoot td { border-top: 2px solid var(--border-strong); }
+.inv-corr .inv-corr-in { width: 7em; max-width: 100%; text-align: right; }   /* korekta: ilość / brutto po korekcie */

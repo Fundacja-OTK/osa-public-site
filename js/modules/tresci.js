@@ -2,7 +2,7 @@
 // Lista + karta rekordu na sesji zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md); zapis tylko z allowlisty pól (extension/lib/sellyNative.js, blok „treści (CMS)”).
 // Treść HTML stron, bloków i nowych aktualności: edytor kodu + podgląd oczyszczony (tresciEdytor.js); do Selly idzie dokładnie wpisany tekst.
 // Formularze online i komentarze bloga — tylko podgląd listy (karty rekordu docs nie opisują). Usuwania nie ma — zawsze w Selly.
-import { createNative } from './sellyNative.js?v=9e50e6d';
+import { createNative } from './sellyNative.js?v=af5fc75';
 
 export const screens = {
   cms: createNative({
@@ -18,6 +18,7 @@ export const screens = {
   }),
   aktualnosci: createNative({
     id: 'aktualnosci', title: 'Aktualności', screen: 'aktualnosci', a: 'news', recordRoute: null, noun: 'aktualności',
+    remove: { title: 'Usunąć aktualność?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Wpis nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Aktualność ' + id,
     create: { title: 'Nowa aktualność', label: 'Dodaj aktualność', tip: 'Dodaje aktualność w Selly (przed wysłaniem pokażemy podsumowanie). Zdjęcie dodasz potem w Selly.' },
     labels: { tytul: 'Tytuł', skrot: 'Krótki opis (zajawka)', tresc: 'Treść aktualności', publikacjaDzien: 'Publikacja — dzień', publikacjaMiesiac: 'Publikacja — miesiąc', publikacjaRok: 'Publikacja — rok',
@@ -30,6 +31,7 @@ export const screens = {
   }),
   'menu-ed': createNative({
     id: 'menu-ed', title: 'Edytor menu', screen: 'menu-ed', a: 'menu.main', recordRoute: 'menu.record', noun: 'menu',
+    remove: { title: 'Usunąć menu?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Menu nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Menu nr ' + id,
     create: { title: 'Nowe menu', label: 'Dodaj menu', tip: 'Dodaje puste menu w Selly (po potwierdzeniu). Pozycje menu dodasz w Selly.' },
     labels: { name: 'Nazwa menu', tag: 'Zmienna w szablonach', status_id: 'Wyświetlanie', shop_id: 'Sklep' },
@@ -59,6 +61,7 @@ export const screens = {
   }),
   'blog-kategorie': createNative({
     id: 'blog-kategorie', title: 'Blog — kategorie', screen: 'blog-kategorie', a: 'artykulyAdm.kategorie', recordRoute: null, noun: 'kategorii',
+    remove: { title: 'Usunąć kategorię bloga?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Kategoria nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Kategoria ' + id,
     create: { title: 'Nowa kategoria bloga', label: 'Dodaj kategorię', tip: 'Dodaje kategorię bloga w Selly (po potwierdzeniu). Edycja i usuwanie — w Selly.' },
     labels: { kategoria: 'Nazwa kategorii', parent_id: 'Kategoria nadrzędna', kategoria_htaccess: 'Adres (URL) kategorii', pozycja: 'Pozycja', html_title: 'Tytuł (title)', html_description: 'Opis dla wyszukiwarek (description)', html_keywords: 'Słowa kluczowe (keywords)', kategoria_opis: 'Opis kategorii' },
@@ -68,6 +71,7 @@ export const screens = {
   }),
   'blog-tagi': createNative({
     id: 'blog-tagi', title: 'Blog — tagi', screen: 'blog-tagi', a: 'artykulyAdm.tagi', recordRoute: null, noun: 'tagu',
+    remove: { title: 'Usunąć tag bloga?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Tag nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Tag ' + id,
     create: { title: 'Nowy tag bloga', label: 'Dodaj tag', tip: 'Dodaje tag bloga w Selly (po potwierdzeniu). Edycja i usuwanie — w Selly.' },
     labels: { tag: 'Nazwa tagu', tag_htaccess: 'Adres (URL) tagu', rozmiar: 'Rozmiar w chmurze tagów', html_description: 'Opis dla wyszukiwarek (description)', html_keywords: 'Słowa kluczowe (keywords)' },
@@ -76,11 +80,13 @@ export const screens = {
   }),
   'blog-komentarze': createNative({
     id: 'blog-komentarze', title: 'Blog — komentarze', screen: 'blog-komentarze', a: 'artykulyAdm.komentarze', recordRoute: null, noun: 'komentarza',
+    remove: { title: 'Usunąć komentarz?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Komentarz nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Komentarz ' + id,
     headerTips: { 'Zatwierdzono': 'Czy komentarz jest widoczny pod wpisem', 'Działania': 'Zatwierdzanie i usuwanie — w Selly' },
   }),
   'przekierowania-grupy': createNative({
     id: 'przekierowania-grupy', title: 'Przekierowania — grupy', screen: 'przekierowania-grupy', a: 'redirection.group', recordRoute: null, noun: 'grupy',
+    remove: { title: 'Usunąć grupę przekierowań?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Grupa nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Grupa ' + id,
     create: { title: 'Nowa grupa przekierowań', label: 'Dodaj grupę', tip: 'Dodaje grupę przekierowań SEO (po potwierdzeniu). Usuwanie grup — w Selly.' },
     labels: { groupname: 'Nazwa grupy', ignore_query_string: 'Ignoruj ciągi zapytań' },
@@ -89,6 +95,7 @@ export const screens = {
   }),
   przekierowania: createNative({
     id: 'przekierowania', title: 'Przekierowania SEO', screen: 'przekierowania', a: 'redirection', recordRoute: 'redirection.edit', noun: 'przekierowania',
+    remove: { title: 'Usunąć przekierowanie?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Przekierowanie nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Przekierowanie nr ' + id,
     create: { title: 'Nowe przekierowanie', label: 'Dodaj przekierowanie', tip: 'Dodaje przekierowanie ze starego adresu na nowy (po potwierdzeniu, od razu w sklepie)' },
     labels: { match: 'Stary adres', match_action: 'Nowy adres', code: 'Kod przekierowania', group: 'Grupa', 'sklepy[]': 'Sklep podstawowy' },

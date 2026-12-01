@@ -3,13 +3,13 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=9e50e6d';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=9e50e6d';
-import { api, ctx } from '../core/client.js?v=9e50e6d';
-import { sellyUrl } from './_placeholder.js?v=9e50e6d';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=9e50e6d';
-import { addLeaveGuard } from '../core/router.js?v=9e50e6d';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=9e50e6d';
+import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=af5fc75';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=af5fc75';
+import { api, ctx } from '../core/client.js?v=af5fc75';
+import { sellyUrl } from './_placeholder.js?v=af5fc75';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=af5fc75';
+import { addLeaveGuard } from '../core/router.js?v=af5fc75';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=af5fc75';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 export function sellyCall(req) {
@@ -148,6 +148,8 @@ export function createNative(cfg) {
           paintList();
         } }, el('span', { class: headerTips[h] ? 'tip' : null }, h), sortMark(act, S.dir === 'asc')));
     };
+    const admin = !!(ctx.boot && ctx.boot.isAdmin);
+    const delCol = !!cfg.remove && admin && rows.some(r => r.delId);   // numer z linku usuwania pokazanego przez Selly w wierszu
     const cards = !!cfg.recordRoute && (!d.readOnly || rows.some(r => r.id));
     const open = r => { if (cfg.recordRoute && r.id) showRecord(r.id); };
     const anchor = (href, text) => {
@@ -156,10 +158,11 @@ export function createNative(cfg) {
     };
     const cellBody = c => c.links ? [el('span', null, c.text), el('div', { class: 'nat-links' }, c.links.map(l => [anchor(l.href, l.text), ' ']))] : c.href ? anchor(c.href, c.text) : c.text;
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'natTable' },
-      el('thead', null, el('tr', null, d.headers.map(th), cards ? el('th', { title: 'Otwiera kartę w panelu OSA' }, 'Karta') : null)),
+      el('thead', null, el('tr', null, d.headers.map(th), cards ? el('th', { title: 'Otwiera kartę w panelu OSA' }, 'Karta') : null, delCol ? el('th', { title: 'Usuwa wpis z Selly (tylko administrator, po potwierdzeniu)' }, 'Usuń') : null)),
       el('tbody', null, rows.map(r => el('tr', { class: cards && r.id ? 'pick' : null, 'data-id': r.id || null, onclick: tapOpen(() => open(r)) },
         r.cells.map(c => el('td', null, cellBody(c))),
-        cards ? el('td', null, r.id ? el('button', { type: 'button', class: 'secondary small', 'data-open': r.id, title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA', onclick: ev => { ev.stopPropagation(); open(r); } }, 'Otwórz') : '') : null))))) :
+        cards ? el('td', null, r.id ? el('button', { type: 'button', class: 'secondary small', 'data-open': r.id, title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA', onclick: ev => { ev.stopPropagation(); open(r); } }, 'Otwórz') : '') : null,
+        delCol ? el('td', null, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null))))) :
       el('div', { class: 'empty', id: 'natEmpty' }, el('p', { class: 'muted' }, d.readOnly && !(d.extra || []).length && !(d.settings || []).length
         ? 'Selly nie pokazuje tu listy do odczytu (strona może być zbudowana inaczej albo nic tu jeszcze nie ma). Otwórz ją w Selly.' : 'Brak pozycji dla tych filtrów.'));
     const pager = d.pages > 1 ? el('div', { class: 'nat-pager' },
@@ -168,7 +171,7 @@ export function createNative(cfg) {
       el('button', { type: 'button', class: 'secondary', disabled: S.page >= d.pages || null, title: 'Następna strona', onclick: () => { S.page++; showList(); } }, 'Następna ›')) : null;
     const add = cfg.create && d.canCreate ? el('button', { type: 'button', class: 'primary', id: 'natNew', title: cfg.create.tip || 'Dodaje nową pozycję w Selly (przed wysłaniem pokażemy podsumowanie)', onclick: showCreate }, cfg.create.label || 'Dodaj') : null;
     root.replaceChildren(
-      toolbar(rows.length + ' ' + (rows.length === 1 ? 'pozycja' : 'pozycji') + ' na tej stronie', [add, el('button', { type: 'button', class: 'secondary', id: 'natRefresh', title: 'Pobiera listę z Selly ponownie', onclick: showList }, '↻ Odśwież')]),
+      toolbar(rows.length + ' ' + (rows.length === 1 ? 'pozycja' : 'pozycji') + ' na tej stronie', [add, cfg.remove && admin && delNoneNote(d) && !delCol ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelNone', disabled: true, title: d.del.none }, 'Usuń…') : null, el('button', { type: 'button', class: 'secondary', id: 'natRefresh', title: 'Pobiera listę z Selly ponownie', onclick: showList }, '↻ Odśwież')]),
       d.filters.length || !d.readOnly ? el('div', { class: 'card' }, filterBox(d)) : null, el('div', { class: 'card nat-tablecard' }, table, pager),
       (d.settings || []).length ? el('div', { class: 'card', id: 'natSettings' }, el('h3', null, 'Ustawienia (tylko podgląd)'), el('dl', { class: 'ord-dl' }, d.settings.flatMap(f => [el('dt', null, f.label || f.name), el('dd', null, f.value)]))) : null,
       (d.extra || []).map(t => el('div', { class: 'card nat-extra' }, el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: h }, h)))), el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c))))))))));
@@ -304,7 +307,7 @@ export function createNative(cfg) {
       toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id)),
       message || null,
       el('p', null, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
-        !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [' ', el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: () => confirmDelete(id) }, 'Usuń')] : null,
+        !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [' ', delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         isNew || !cfg.copy || !d.canCreate ? null : [' ', el('button', { type: 'button', class: 'secondary', id: 'natCopy', title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label)],
         isNew || !cfg.recordRoute ? null : [' ', el('a', { href: sellyRecord(id), target: '_blank', rel: 'noopener', class: 'btn-link', title: 'Pełna karta w Selly (wszystkie pola, załączniki, wysyłka e-maila)' }, 'Pełna karta w Selly ↗')]),
       d.canSave || d.readOnly ? null : el('div', { class: 'card nat-err', id: 'natNoSave' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ' + (isNew ? 'dodawanie' : 'edycja') + ' wyłączona. Użyj Selly.')),
@@ -346,15 +349,17 @@ export function createNative(cfg) {
   }
 
   /** Usuwanie wpisu (cfg.remove; tylko administrator — serwer też to sprawdza): podgląd → okno „Usuń” → native:delete → powrót do listy. */
-  async function confirmDelete(id) {
+  /** Selly nie pokazało (jeszcze) przycisku usuwania, którego trasę odkrywa strażnik — przycisk wyłączony z wyjaśnieniem. */
+  const delNoneNote = d => !!(d && d.del && d.del.available === false);
+  async function confirmDelete(id, fromList) {
     const pre = await sellyCall({ op: 'delete', screen: cfg.screen, id, dryRun: true });
-    if (!pre || !pre.ok) { paintRecord(id, el('div', { class: 'card nat-err', id: 'natMsg' }, el('p', null, (pre && pre.error) || 'Nie udało się przygotować usunięcia'))); return; }
+    if (!pre || !pre.ok) { const eb = el('div', { class: 'card nat-err', id: 'natMsg' }, el('p', null, (pre && pre.error) || 'Nie udało się przygotować usunięcia')); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); } else paintRecord(id, eb); return; }
     confirmDialog({ id: 'natDelConfirm', title: cfg.remove.title || 'Usunąć wpis?', danger: true, confirmLabel: 'Usuń', focus: 'cancel',
       body: el('div', null, el('p', null, cfg.remove.body ? cfg.remove.body(id) : 'Usunąć ' + (cfg.recordTitle ? cfg.recordTitle(id) : 'wpis nr ' + id) + ' z Selly?'), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
       onConfirm: async ({ close }) => {
         const r = await sellyCall({ op: 'delete', screen: cfg.screen, id });
         close();
-        if (!r || !r.ok) { paintRecord(id, el('div', { class: 'card nat-err', id: 'natMsg' }, el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd')))); return; }
+        if (!r || !r.ok) { const eb = el('div', { class: 'card nat-err', id: 'natMsg' }, el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd'))); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); } else paintRecord(id, eb); return; }
         dirty = null; await showList();
         const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(el('div', { class: 'card nat-ok', id: 'natMsg' }, 'Usunięto w Selly.'));
       } });

@@ -1,14 +1,14 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=9e50e6d';
-import { askConfirm } from '../core/confirm.js?v=9e50e6d';
-import { listView } from '../core/listView.js?v=9e50e6d';
-import { api, ctx } from '../core/client.js?v=9e50e6d';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=9e50e6d';
-import { go, setLeaveGuard } from '../core/router.js?v=9e50e6d';
-import { RESOURCES } from '../core/resources.js?v=9e50e6d';
-import { registerListKeys } from '../core/listKeys.js?v=9e50e6d';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard } from './zasobExtra.js?v=9e50e6d';
+import { el, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=af5fc75';
+import { askConfirm } from '../core/confirm.js?v=af5fc75';
+import { listView } from '../core/listView.js?v=af5fc75';
+import { api, ctx } from '../core/client.js?v=af5fc75';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=af5fc75';
+import { go, setLeaveGuard } from '../core/router.js?v=af5fc75';
+import { RESOURCES } from '../core/resources.js?v=af5fc75';
+import { registerListKeys } from '../core/listKeys.js?v=af5fc75';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard } from './zasobExtra.js?v=af5fc75';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -360,6 +360,11 @@ export function createResource(id) {
     const o = S.lists[id];
     return o ? o.filter(x => String(x.parent) === String(pid)).length : null;
   }
+  /** Linki do innych widoków panelu (def.panelLinks: [{ href(item) → '#/…', label, tip }]) — np. edycja kosztów formy dostawy na sesji Selly. */
+  function panelLinks(item) {
+    const links = (def.panelLinks || []).map(l => ({ ...l, url: l.href(item) })).filter(l => /^#\/[\w/-]+$/.test(l.url));
+    return links.length ? el('div', { class: 'zs-links', id: 'zsPanelLinks' }, links.map(l => el('a', { href: l.url, class: 'btn-secondary', title: l.tip }, l.label))) : null;
+  }
   function cardLinks(item) {
     const links = (def.cardLinks || []).filter(l => item[l.key] && String(item[l.key]) !== '0');
     if (!links.length) return null;
@@ -410,10 +415,11 @@ export function createResource(id) {
         !create && def.editNote ? el('div', { class: 'sub muted zs-note' }, def.editNote) : null,
         create && def.createNote ? el('div', { class: 'sub muted zs-note', id: 'zsCreateNote' }, def.createNote) : null,
         def.readOnlyNote && (!def.canEdit || def.parent) ? el('div', { class: 'sub muted zs-note' }, def.readOnlyNote) : null,
-        !create ? usageBox(meta, item) : null, !create ? cardLinks(item) : null, !create ? quickActions(item) : null),
+        !create ? usageBox(meta, item) : null, !create ? cardLinks(item) : null, !create ? panelLinks(item) : null, !create ? quickActions(item) : null),
       buildForm(box, create ? null : item, meta));
     if (def.items && !create) box.append(def.setCard ? setComponentsCard(itemId, S.cardData || { items: items || [], item }, () => renderCard(itemId)) : itemsCard(itemId, items || [], meta));
     if (def.margins && !create) box.append(marginsCard(id, itemId, def.canEdit));
+    if (id === 'kategorie' && !create) box.append(el('div', { class: 'zs-links' }, el('a', { href: '#/kategorie-ust?kid=' + encodeURIComponent(itemId), id: 'zsCatExtra', class: 'btn-secondary', title: 'Promowani producenci, tagi i cechy produktów tej kategorii' }, 'Producenci, tagi i cechy kategorii')));
     setLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany. Wyjść bez zapisywania?' : null));
   }
 

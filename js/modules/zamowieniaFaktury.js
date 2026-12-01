@@ -3,12 +3,12 @@
 // „Uzupełnij z Selly” sprawdza porcjami zamówienia jeszcze niesprawdzone (orders:invoiceScan; po jednym zapytaniu do Selly na zamówienie,
 // z przerwami i bezpiecznikiem limitu API). „Do wystawienia”: zamówienia z dokumentem „faktura” bez faktury (orders:invoiceTodo) — wystawianie
 // formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
-import { el, gateWrite, debounce, money, cnt, plural, sortTh, pager, pageToolbar, loadingBox, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=9e50e6d';
-import { dateRange } from '../core/datepicker.js?v=9e50e6d';
-import { api, ctx } from '../core/client.js?v=9e50e6d';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=9e50e6d';
+import { el, gateWrite, debounce, money, cnt, plural, sortTh, pager, pageToolbar, loadingBox, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=af5fc75';
+import { dateRange } from '../core/datepicker.js?v=af5fc75';
+import { api, ctx } from '../core/client.js?v=af5fc75';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=af5fc75';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=9e50e6d');
+const wystaw = () => import('./fakturaWystaw.js?v=af5fc75');
 
 const SIZE = 50;
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
@@ -81,6 +81,9 @@ function build() {
 }
 
 // ─── Zamówienia bez faktury (do wystawienia) ─────────────────────────────────
+// Paragon / faktura wFirma / korekta: przyciski tylko dla rodzajów włączonych przez Strażnika Selly (invoices:forms; korekta — administrator)
+const kindsOf = () => api('invoices:forms', {}).then(r => (r && r.kinds) || {}).catch(() => ({}));
+const kindOn = k => !!(V.kinds && V.kinds[k] && V.kinds[k].enabled);
 function todoCard() {
   const T = V.todo = { rows: [], sel: new Set(), loaded: false, total: 0 };
   T.count = el('span', { id: 'invTodoCount', class: 'muted' });
@@ -94,7 +97,8 @@ function todoCard() {
 async function loadTodo() {
   const T = V.todo;
   try {
-    const r = await api('orders:invoiceTodo', { from: V.Q.from, to: V.Q.to });
+    const [r, kinds] = await Promise.all([api('orders:invoiceTodo', { from: V.Q.from, to: V.Q.to }), kindsOf()]);
+    V.kinds = kinds;
     T.rows = r.rows || []; T.total = r.total || 0; T.loaded = true;
     T.sel = new Set([...T.sel].filter(id => T.rows.some(x => x.orderId === id)));
     renderTodo();
@@ -143,9 +147,12 @@ function renderTodo() {
     });
     const one = gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodoIssue-' + x.orderId, title: 'Podgląd faktury przygotowanej przez Selly i wystawienie po potwierdzeniu',
       onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, onDone: refreshAll, onClose: () => panelHost.replaceChildren() })); } }, 'Wystaw…'), 'faktury');
+    const other = (kind, label, tip) => kindOn(kind) ? gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodo' + kind + '-' + x.orderId, title: tip,
+      onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, kind, onDone: refreshAll, onClose: () => panelHost.replaceChildren() })); } }, label), 'faktury') : null;
     return el('tr', { 'data-order': x.orderId }, el('td', null, cb),
       el('td', { class: 'nw' }, el('a', { href: '#/zamowienia/' + encodeURIComponent(x.orderId), title: 'Otwórz kartę zamówienia' }, x.orderNumber || x.orderId)),
-      el('td', { class: 'nw' }, plDay(x.date)), el('td', { class: 'inv-buyer' }, x.buyer || el('span', { class: 'muted' }, '—')), el('td', { class: 'nw' }, one));
+      el('td', { class: 'nw' }, plDay(x.date)), el('td', { class: 'inv-buyer' }, x.buyer || el('span', { class: 'muted' }, '—')), el('td', { class: 'nw' }, one, other('receipt', 'Paragon…', 'Podgląd paragonu przygotowanego przez Selly i wystawienie po potwierdzeniu (zamiast faktury)'),
+        other('wfirma', 'wFirma…', 'Podgląd faktury wystawianej przez integrację Selly z wFirma i wystawienie po potwierdzeniu')));
   }));
   const th = (t, tip) => el('th', null, el('span', { title: tip || t, class: tip ? 'tip' : null }, t));
   T.body.replaceChildren(
@@ -176,7 +183,8 @@ async function load() {
   if (!V.data) u.results.replaceChildren(loadingBox('Wczytuję faktury…'));
   else u.results.classList.add('is-loading');
   try {
-    const r = await api('orders:invoiceList', { ...params(), page: V.Q.page, pageSize: SIZE });
+    const [r, kinds] = await Promise.all([api('orders:invoiceList', { ...params(), page: V.Q.page, pageSize: SIZE }), kindsOf()]);
+    V.kinds = kinds;
     if (my !== V.seq) return;
     V.data = r;
     render();
@@ -288,6 +296,10 @@ function render() {
       } catch (e) { flash('ordToast', 'Nie udało się pobrać faktury: ' + (e.message || 'błąd')); }
       finally { editBtn.disabled = false; }
     });
+    const corrBtn = Number(r.statusId) === 4 || !kindOn('correction') ? null : gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invCorr-' + r.invoiceId,
+      title: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji',
+      onclick: async () => { const { issuePanel } = await wystaw(); editRow.firstChild.replaceChildren(issuePanel({ orderId: r.orderId, kind: 'correction', invoiceId: r.invoiceId,
+        onDone: () => { V.exportTable = null; load(); }, onClose: () => { editRow.hidden = true; } })); editRow.hidden = false; } }, 'Korekta…'), 'faktury');
     tr.append(
       el('td', { class: 'nw' }, el('strong', null, r.number || '#' + r.invoiceId)),
       el('td', { class: 'nw' }, plDay(r.date)),
@@ -297,7 +309,7 @@ function render() {
       el('td', { class: 'n nw' }, r.paid == null ? '—' : money(r.paid)),
       el('td', { class: 'nw' + (late ? ' inv-late' : ''), title: late ? 'Termin płatności minął, a faktura nie jest rozliczona' : null }, plDay(r.deadline)),
       el('td', null, invStatusPill(r.statusId)),
-      el('td', { class: 'nw inv-acts' }, printButton('invPrint-' + r.invoiceId, getInv, { orderNumber: r.orderNumber }), editBtn));
+      el('td', { class: 'nw inv-acts' }, printButton('invPrint-' + r.invoiceId, getInv, { orderNumber: r.orderNumber }), editBtn, corrBtn));
     tbody.append(tr, editRow);
   }
   const pages = Math.max(1, Math.ceil(d.total / SIZE));

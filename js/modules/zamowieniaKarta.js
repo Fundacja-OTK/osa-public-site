@@ -1,11 +1,11 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard } from '../core/ui.js?v=9e50e6d';
-import { askConfirm } from '../core/confirm.js?v=9e50e6d';
-import { api, ctx } from '../core/client.js?v=9e50e6d';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=9e50e6d';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard } from '../core/ui.js?v=af5fc75';
+import { askConfirm } from '../core/confirm.js?v=af5fc75';
+import { api, ctx } from '../core/client.js?v=af5fc75';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=af5fc75';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=9e50e6d');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=af5fc75');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -479,20 +479,41 @@ function totalsCard(C) {
 
 // ─── Faktury ────────────────────────────────────────────────────────────────
 
+// Rodzaje dokumentów włączone w panelu (invoices:forms; Strażnik Selly) — wspólne dla kart, odświeżane co minutę; brak prawa / błąd = {} (tylko faktura VAT)
+let kindsCache = null;
+const invoiceKinds = () => {
+  if (!kindsCache || Date.now() - kindsCache.ms > 60e3) kindsCache = { ms: Date.now(), p: api('invoices:forms', {}).then(r => (r && r.kinds) || {}).catch(() => ({})) };
+  return kindsCache.p;
+};
 function invoicesCard(C) {
   const host = el('div', { class: 'card', id: 'ordInvoices' });
   const pick = (inv, keys) => { for (const k of keys) if (inv[k] != null && inv[k] !== '') return inv[k]; return ''; };
   // Wystawianie: formularz Selly „Utworzenie faktury do zamówienia” na sesji użytkownika (fakturaWystaw.js → invoices:issue) — numer i dane
   // sprzedawcy nadaje Selly (nie REST API, które wymagałoby wpisania numeru ręcznie). Korekta i usunięcie: w Selly (administrator).
+  // Paragon, faktura wFirma i korekta (tylko administrator): przyciski tylko, gdy Strażnik Selly odnalazł i sprawdził formularz (invoices:forms);
+  // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=af5fc75');   // leniwie: karta bez dodatkowego pliku na starcie
+    if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
-    onclick: async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=9e50e6d');   // leniwie: karta bez dodatkowego pliku na starcie
-      if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); } }, 'Wystaw fakturę…'), 'faktury');
+    onclick: openIssue('vat') }, 'Wystaw fakturę…'), 'faktury');
+  const kindBtn = (kind, id, label, tip) => gateWrite(el('button', { type: 'button', class: 'secondary', id, title: tip, onclick: openIssue(kind) }, label), 'faktury');
   const isAdmin = !!(ctx.boot && ctx.boot.isAdmin);
+  let kinds = {};
+  const on = k => !!(kinds[k] && kinds[k].enabled);
+  const fallback = only => {
+    const off = only.filter(k => kinds[k] && !kinds[k].enabled && !(kinds[k].adminOnly && !isAdmin));
+    if (!off.length || !/^https:\/\//.test(String(C.sellyUrl || ''))) return null;
+    const names = off.map(k => kinds[k].title).join(', ');
+    return sellyLink(names + ' — zrób to w Selly ↗', C.sellyUrl, names + ': ' + (kinds[off[0]].reason || 'niedostępne w panelu') + ' Otwiera to zamówienie w Selly (nowa karta).');
+  };
   const linksFor = hasActive => el('div', { class: 'ord-actions' },
     hasActive ? null : issueBtn,
+    !hasActive && on('receipt') ? kindBtn('receipt', 'ordInvReceipt', 'Wystaw paragon…', 'Podgląd paragonu przygotowanego przez Selly (pozycje, kwoty) i wystawienie po potwierdzeniu') : null,
+    !hasActive && on('wfirma') ? kindBtn('wfirma', 'ordInvWfirma', 'Faktura wFirma…', 'Podgląd faktury, którą Selly wystawi przez integrację z wFirma, i wystawienie po potwierdzeniu') : null,
+    fallback(hasActive ? ['correction'] : ['receipt', 'wfirma']),
     hasActive && isAdmin ? sellyLink('Korekta / usunięcie w Selly ↗', issueUrl(admin, C.id), 'Tylko administrator: korekta i usunięcie faktury są w panelu Selly (numeracja korekt). Otwiera fakturę tego zamówienia w nowej karcie.') : null,
     hasActive ? null : sellyLink('Wystaw w Selly ↗', issueUrl(admin, C.id), 'Otwiera w nowej karcie ekran Selly „Utworzenie faktury do zamówienia” — gdy trzeba zmienić pozycje, kwoty albo dane nabywcy przed wystawieniem'),
     el('a', { href: '#/zamowienia/faktury', class: 'btn-link', id: 'ordInvAll', title: 'Lista faktur ze wszystkich zamówień: filtry, rozliczenia, eksport' }, 'Wszystkie faktury →'));
@@ -508,7 +529,8 @@ function invoicesCard(C) {
     host.replaceChildren(head, receipt, splitInv, el('p', { class: 'muted small' }, 'Pobieram faktury…'));
     editHost.replaceChildren();
     try {
-      const r = await api('orders:invoices', { id: C.id });
+      const [r, k] = await Promise.all([api('orders:invoices', { id: C.id }), invoiceKinds()]);
+      kinds = k;
       const list = r.invoices || [];
       links = linksFor(list.some(i => Number(i.status_id) !== 4));
       const cols = [['Numer', 'Numer faktury (prefiks + numer + sufiks)'], ['Data', 'Data wystawienia'], ['Wartość (zł)', 'Wartość faktury (brutto)'],
@@ -524,7 +546,10 @@ function invoicesCard(C) {
             el('td', null, invStatusPill(inv.status_id)),
             el('td', { class: 'nw inv-acts' }, printButton('ordInvPrint-' + inv.invoice_id, async () => inv, { orderNumber: o.order_number }),
               Number(inv.status_id) === 4 ? null : gw(el('button', { type: 'button', class: 'small-btn secondary', id: 'ordInvEdit-' + inv.invoice_id,
-                title: 'Zmień status rozliczenia, kwotę zapłaconą, termin lub formę płatności i uwagi (numer i pozycje bez zmian)', onclick: () => openEdit(inv) }, 'Rozliczenie')))); })))) :
+                title: 'Zmień status rozliczenia, kwotę zapłaconą, termin lub formę płatności i uwagi (numer i pozycje bez zmian)', onclick: () => openEdit(inv) }, 'Rozliczenie')),
+              Number(inv.status_id) === 4 || !on('correction') ? null : gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'ordInvCorr-' + inv.invoice_id,
+                title: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji',
+                onclick: openIssue('correction', String(inv.invoice_id)) }, 'Korekta…'), 'faktury'))); })))) :
         el('div', { class: 'empty' }, 'Do tego zamówienia nie wystawiono faktur.'), editHost, links, issueHost);
     } catch (e) { host.replaceChildren(head, receipt, splitInv, el('div', { class: 'notice warn', role: 'status' }, 'Nie udało się pobrać faktur z Selly: ' + (e.message || 'błąd')), links); }
   }
@@ -536,7 +561,7 @@ function invoicesCard(C) {
 
 const SELLY_ONLY = [
   ['Usuwanie pozycji z zamówienia (poza administratorem panelu)', 'API pozwala pozycje dodawać i zmieniać, ale nie usuwać. Administrator panelu usuwa pozycję przyciskiem „Usuń…” przy pozycji (formularzem Selly).'],
-  ['Korekta i usuwanie faktury oraz paragon', 'Numerację korekt i paragonów prowadzi Selly. Fakturę VAT wystawisz w sekcji „Faktury i paragon” (formularzem Selly); rozliczenie i wydruk — tamże.'],
+  ['Usuwanie faktury; paragon, korekta i faktura wFirma — dopóki Strażnik Selly ich nie włączy', 'Numerację prowadzi Selly. Fakturę VAT wystawisz w sekcji „Faktury i paragon” (formularzem Selly); paragon, fakturę wFirma i korektę (administrator) — tamże, gdy Strażnik Selly odnajdzie i sprawdzi ich formularze w Selly.'],
   ['Paragon (numer i data), komentarz do zdarzenia', 'Numerację paragonów prowadzi Selly; komentarz zdarzenia może wysłać e-mail do klienta. Opiekuna, datę sprzedaży, paczkę i wagę, notatkę grupową i zaplanowaną zmianę statusu zmienisz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”.'],
   ['Załączniki i SMS do klienta', 'Brak takich operacji w API; panel nie wysyła wiadomości do klienta.'],
   ['Ceny zakupu pozycji w magazynach', 'Brak zapisu w API zamówień.'],
@@ -765,7 +790,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=9e50e6d').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=af5fc75').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

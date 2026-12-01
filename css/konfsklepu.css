@@ -15,3 +15,9 @@
 .cfg-row input[type=text], .cfg-row select, .cfg-row textarea { width: 100%; max-width: 420px; }
 .cfg-actions { position: sticky; bottom: 0; padding: var(--s3) 0; background: var(--bg); }
 @media (max-width: 640px) { .cfg-row { grid-template-columns: 1fr; } }
+/* P10: pola wysokiego ryzyka (koszty, ceny, stawki, e-maile do klientów) i edytor formy dostawy (modules/konfDostawa.js) */
+.cfg-risk { color: var(--warn); }
+.cfg-risk-row td:first-child { font-weight: 600; }
+.dlv-countries { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s1) var(--s3); padding: var(--s3) var(--s4); }
+#dlvTiers, #dlvPays { width: 100%; margin: var(--s2) 0 var(--s3); }
+#dlvTiers input[type=text], #dlvPays input[type=text] { width: 9em; max-width: 100%; }

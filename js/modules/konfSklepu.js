@@ -1,6 +1,7 @@
 // Konfiguracja sklepu — natywne ekrany „strona ustawień” (extension/lib/sellyNative.js, blok `// === konfiguracja sklepu ===`).
 // Każdy eksport to moduł jednej pozycji menu (shell.js → LAZY). Edytowalne tylko proste, niskiego ryzyka ustawienia; reszta to podgląd + „Zmień w Selly ↗”.
-import { createSettings } from './sellyNativeSettings.js?v=9e50e6d';
+import { createSettings } from './sellyNativeSettings.js?v=af5fc75';
+export { dostawa } from './konfDostawa.js?v=af5fc75';
 
 export const konf = createSettings({ id: 'konf', title: 'Konfiguracja podstawowa', screen: 'konf', a: 'configuration' });
 export const panelKonf = createSettings({ id: 'panel-konf', title: 'Konfiguracja panelu', screen: 'panel-konf', a: 'configuration.panelOptions' });
@@ -14,7 +15,8 @@ export const dostepnosc = createSettings({ id: 'dostepnosc', title: 'Statusy dos
   intro: 'Które statusy dostępności klient widzi w filtrze produktów i jak filtr się wyświetla.' });
 
 // Marketplace, integracje, treści, konfiguracja zamówień (extension/lib/sellyNative.js → blok „marketplace, integracje…”). Uprawnienia egzekwuje Selly (NATIVE_SCREENS).
-const S = (id, title, a, intro) => [id, createSettings({ id, title, screen: id, a, intro })];
+const S = (id, title, a, intro, more) => [id, createSettings({ id, title, screen: id, a, intro, ...(more || {}) })];
+const DICTS = { dicts: true };   // po zapisie odśwież słowniki panelu (statusy, formy dostawy)
 export const extra = Object.fromEntries([
   S('allegro', 'Allegro — synchronizacja', 'allegro', 'Co sklep synchronizuje z Allegro (ceny, stany, kończenie aukcji). Tylko podgląd: zmiana masowo zmienia oferty.'),
   S('allegro-aukcje', 'Allegro — domyślne ustawienia aukcji', 'allegro', 'Wartości domyślne dla nowo wystawianych aukcji.'),
@@ -31,6 +33,9 @@ export const extra = Object.fromEntries([
   S('ai', 'Narzędzia AI — konfiguracja', 'narzedziaAI'),
   S('slajdy', 'Pokaz slajdów', 'scripts.slider', 'Slajdy strony głównej sklepu.'),
   S('ksztalty', 'Kształty produktów', 'configuration.shapes'),
-  S('dostawy-konf', 'Formy dostawy — konfiguracja', 'configuration.deliveries'),
-  S('statusy-konf', 'Statusy zamówień — konfiguracja', 'configuration.ordersStatuses'),
+  S('dostawy-konf', 'Formy dostawy — konfiguracja', 'configuration.deliveries', 'Kolejność i aktywność form dostawy. Koszty, progi darmowej dostawy, płatności i kraje: lista „Formy dostawy” → forma → „Koszty i warunki”.',
+    { ...DICTS, links: [{ href: '#/dostawy', label: 'Formy dostawy — koszty', tip: 'Lista form dostawy; z karty przejdziesz do edycji kosztów i warunków' }] }),
+  S('statusy-konf', 'Statusy zamówień — konfiguracja', 'configuration.ordersStatuses', 'Nazwy, kolory, kolejność, szablon e-mail i parametry statusów. Pola oznaczone ⚠ zmieniają wiadomości wysyłane klientom.', DICTS),
+  S('vat', 'Stawki VAT', 'configuration.taxRates', 'Nazwy, wartości i kolejność stawek podatku. Wypełnij „Nowa stawka”, aby dodać stawkę.'),
+  S('kraje', 'Kraje — przeliczanie cen', 'configuration.countries', 'Według której stawki VAT przeliczać ceny brutto dla klientów z danego kraju.'),
 ]);

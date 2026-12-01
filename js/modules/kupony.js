@@ -1,6 +1,6 @@
 // Kupony rabatowe (Selly ?a=rabaty.kuponyRabatowe) — natywny ekran: lista z filtrami, karta kuponu, dodawanie i edycja (rabat, ważność, limity).
 // Kopiowanie = dodanie nowego kuponu z wartościami z karty (przez zwykłe dodawanie, bez trasy kopiowania Selly). Usuwanie i raport wykorzystania zostają w Selly (akcje niszczące / osobne formularze).
-import { createNative } from './sellyNative.js?v=9e50e6d';
+import { createNative } from './sellyNative.js?v=af5fc75';
 
 const pad = n => String(n).padStart(2, '0');
 /** Wczorajsza data w tym samym zapisie, w jakim Selly podaje daty kuponu (RRRR-MM-DD albo DD.MM.RRRR); inny zapis → null (bez szybkiej akcji). */
@@ -13,6 +13,7 @@ export function yesterdayLike(sample, now = new Date()) {
 
 export default createNative({
   id: 'kupony', title: 'Kupony rabatowe', screen: 'kupony', a: 'rabaty.kuponyRabatowe', recordRoute: 'rabaty.kuponyRabatoweEdycja', noun: 'kuponu',
+  remove: { title: 'Usunąć kupon?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Kupon nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
   recordTitle: id => 'Kupon nr ' + id,
   create: { label: '+ Dodaj kupon', title: 'Nowy kupon', tip: 'Otwiera pusty formularz kuponu; przed wysłaniem do Selly pokażemy podsumowanie' },
   copy: {

@@ -1,11 +1,11 @@
 // Karta produktu — zakładki z ekranów Selly (ekrany osadzone `produkt-*`, shared/native/asortyment.js), ładowane leniwie po otwarciu zakładki:
-//   „Płatności i dostawa” (edycja), „Konfigurator wymiarów” (edycja), „Dodatkowe” (podgląd: polecane w koszyku, kategorie dodatkowe, ceny indywidualne,
-//   subskrypcje, aukcje), „Historia” (podgląd: historia ceny, zdarzenia). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
+//   „Płatności i dostawa” (edycja), „Konfigurator wymiarów” (edycja), „Dodatkowe” (edycja zapisem budowanym skryptem Selly — jsSave: polecane w koszyku,
+//   kategorie dodatkowe, ceny indywidualne; podgląd: subskrypcje, aukcje), „Historia” (podgląd: historia ceny, zdarzenia). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=9e50e6d';
-import { confirmDialog } from '../core/confirm.js?v=9e50e6d';
-import { ctx } from '../core/client.js?v=9e50e6d';
-import { sellyCall } from './sellyNative.js?v=9e50e6d';
+import { el, sellyLink, flash } from '../core/ui.js?v=af5fc75';
+import { confirmDialog } from '../core/confirm.js?v=af5fc75';
+import { ctx } from '../core/client.js?v=af5fc75';
+import { sellyCall } from './sellyNative.js?v=af5fc75';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
@@ -112,10 +112,100 @@ async function editable(host, id, screen, o) {
     can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
 }
 
-/** Sekcja tylko do podglądu (tabele + wypełnione pola). */
-async function readOnly(host, id, s) {
+/**
+ * Sekcja z zapisem budowanym skryptem Selly (jsSave): listy (dodaj / usuń) i ceny. Serwer pokazuje blok `jsSave` tylko, gdy skrypt strony Selly
+ * zgadza się z deklaracją — inaczej sekcja jest podglądem z linkiem do Selly. Zapis: podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
+ */
+async function jsEditor(host, id, s) {
   host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
+  const d = r && r.ok && r.data;
+  if (!d || !d.canSave || !d.jsSave) return readOnly(host, id, s, r);
+  const lists = d.jsSave.lists || [], prices = d.jsSave.prices || [];
+  const state = new Map(lists.map(l => [l.name, { orig: l.items.map(x => x.value), add: [], remove: new Set(), names: new Map(l.items.concat(l.options || []).map(x => [x.value, x.text])) }]));
+  const priceCtl = new Map();
+  const listBox = l => {
+    const st = state.get(l.name), box = el('div', { class: 'pz-jslist' });
+    const draw = () => {
+      const label = v => st.names.get(v) || (l.add === 'id' ? 'produkt nr ' + v : v);
+      const items = st.orig.concat(st.add).map(v => {
+        const isNew = st.add.includes(v), gone = st.remove.has(v);
+        return el('li', { class: gone ? 'pz-gone' : null },
+          el('span', { title: isNew ? 'Dodana w panelu — trafi do Selly po zapisaniu' : gone ? 'Zostanie usunięta po zapisaniu' : null, class: isNew || gone ? 'tip' : null }, label(v) + (isNew ? ' (nowa)' : '')),
+          el('button', { type: 'button', class: 'ghost', title: gone ? 'Cofnij usunięcie' : isNew ? 'Nie dodawaj' : 'Usuń z listy (zapis dopiero po potwierdzeniu)',
+            onclick: () => { if (isNew) st.add = st.add.filter(x => x !== v); else if (gone) st.remove.delete(v); else st.remove.add(v); draw(); } }, gone ? 'Przywróć' : 'Usuń'));
+      });
+      const taken = new Set(st.orig.concat(st.add));
+      const free = (l.options || []).filter(o => !taken.has(o.value));
+      const inp = l.add === 'id'
+        ? el('input', { type: 'text', inputmode: 'numeric', maxlength: 12, placeholder: 'numer produktu', id: 'pzAdd_' + s.screen, title: 'Numer (ID) produktu z listy produktów' })
+        : el('select', { id: 'pzAdd_' + s.screen, title: 'Wybierz pozycję z listy Selly' }, el('option', { value: '' }, '— wybierz —'), free.map(o => el('option', { value: o.value }, o.text)));
+      const add = () => {
+        const v = String(inp.value || '').trim();
+        if (!v) return;
+        if (l.add === 'id' && !/^\d{1,12}$/.test(v)) { flash('', 'Numer produktu to same cyfry'); return; }
+        if (taken.has(v)) { st.remove.delete(v); draw(); return; }
+        if (taken.size - st.remove.size >= l.max) { flash('', 'Limit pozycji: ' + l.max); return; }
+        st.add.push(v); draw();
+      };
+      box.replaceChildren(items.length ? el('ul', { class: 'pz-items' }, items) : el('p', { class: 'muted small' }, 'Lista jest pusta.'),
+        el('div', { class: 'pz-add' }, inp, el('button', { type: 'button', class: 'secondary', id: 'pzAddBtn_' + s.screen, onclick: add }, 'Dodaj')));
+    };
+    draw();
+    return box;
+  };
+  const changes = () => {
+    const ch = {}, ex = {};
+    for (const [n, st] of state) {
+      const rem = [...st.remove];
+      if (st.add.length || rem.length) { ch[n] = { add: st.add.slice(), remove: rem }; ex[n] = st.orig.slice(); }
+    }
+    for (const p of prices) { const v = priceCtl.get(p.name).value.trim(); if (v !== str(p.value)) { ch[p.name] = v; ex[p.name] = str(p.value); } }
+    return { ch, ex };
+  };
+  const line = x => x.kind === 'list'
+    ? [x.added && x.added.length ? 'dodane: ' + x.added.map(a => a.text).join(', ') : '', x.removed && x.removed.length ? 'usunięte: ' + x.removed.map(a => a.text).join(', ') : ''].filter(Boolean).join('; ')
+    : (x.beforeText || '(brak)') + ' → ' + (x.afterText || '(brak)');
+  const save = async () => {
+    const { ch, ex } = changes();
+    if (!Object.keys(ch).length) { flash('', 'Bez zmian — nic do zapisania'); return; }
+    const pre = await sellyCall({ op: 'save', screen: s.screen, id, changes: ch, expect: ex, dryRun: true });
+    if (!pre || !pre.ok) { flash('', (pre && pre.error) || 'Nie udało się przygotować zapisu'); return; }
+    if (!pre.data.diff.length) { flash('', 'Bez zmian — tak jest już w Selly'); return; }
+    const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
+      el('ul', null, pre.data.diff.map(x => el('li', null, el('strong', null, (x.kind === 'list' ? s.title : x.label || x.name) + ': '), line(x)))),
+      pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
+    confirmDialog({ id: 'pzConfirm', title: 'Zapisać: ' + s.title + '?', body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
+      const w = await sellyCall({ op: 'save', screen: s.screen, id, changes: ch, expect: ex });
+      close();
+      if (!w || !w.ok) {
+        flash('', (w && w.code === 'conflict' ? 'Dane w Selly zmieniły się w międzyczasie — wczytano je ponownie. ' : 'Zapis nie powiódł się: ') + ((w && w.error) || 'błąd'));
+        if (w && w.code === 'conflict') jsEditor(host, id, s);
+        return;
+      }
+      flash('', w.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło zmian — sprawdź w Selly');
+      jsEditor(host, id, s);
+    } });
+  };
+  const ref = (d.tables || []).filter(t => t.rows.length);
+  host.replaceChildren(
+    el('p', { class: 'muted small tip', title: s.tipEdit || s.tip }, s.intro),
+    ...lists.map(listBox),
+    prices.length ? el('fieldset', { class: 'pz-group' }, el('legend', null, 'Ceny netto dla klientów'), prices.map(p => {
+      const c = el('input', { type: 'text', id: 'pzF_' + p.name.replace(/[^\w]/g, '_'), value: str(p.value), maxlength: 14, inputmode: 'decimal', placeholder: 'brak' });
+      priceCtl.set(p.name, c);
+      return el('label', { class: 'field' }, el('span', { class: 'tip', title: 'Cena netto tylko dla tego klienta; puste = cena zwykła. Dane klienta — w tabeli poniżej (zamaskowane).' }, p.label), c);
+    })) : null,
+    ref.length ? el('details', { class: 'pz-ref' }, el('summary', { title: 'Tabela z ekranu Selly (dane osobowe zamaskowane)' }, 'Podgląd z Selly'), ...ref.map(tableEl)) : null,
+    el('div', { class: 'ord-actions' },
+      el('button', { type: 'button', class: 'primary', id: 'pzSave_' + s.screen, write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, 'Zapisz'),
+      sellyLink('Otwórz w Selly ↗', sUrl(s.route, id), 'Pełny ekran w Selly, w nowej karcie')));
+}
+
+/** Sekcja tylko do podglądu (tabele + wypełnione pola). pre = odpowiedź już pobrana (jsEditor bez zgodnego skryptu Selly — note mówi dlaczego). */
+async function readOnly(host, id, s, pre) {
+  host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
+  const r = pre || await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
   const d = r && r.ok && r.data;
   const link = el('p', null, sellyLink(s.edit || 'Otwórz w Selly ↗', sUrl(s.route, id), 'Edycja i szczegóły w Selly (nowa karta)'));
   if (!d) { host.replaceChildren(el('p', { class: 'muted' }, (r && r.error) || 'Nie udało się wczytać (brak uprawnień lub Selly nie odpowiada).'), link); return; }
@@ -124,6 +214,7 @@ async function readOnly(host, id, s) {
   const info = (d.fields || []).filter(f => f.name !== 'shopid' && f.label && f.label !== f.name && str(f.value) !== '' && f.type !== 'hidden');
   host.replaceChildren(
     el('p', { class: 'muted small tip', title: s.tip }, s.intro),
+    d.jsForm && d.note ? el('p', { class: 'muted small', id: 'pzNote_' + s.screen }, d.note) : null,
     info.length ? el('dl', { class: 'ord-dl' }, info.flatMap(f => [el('dt', null, f.label), el('dd', null, shown(f))])) : null,
     ...tables.map(tableEl),
     tables.length || info.length ? null : el('p', { class: 'muted', id: 'pzEmpty_' + s.screen }, 'Brak danych w Selly dla tego produktu.'),
@@ -132,9 +223,9 @@ async function readOnly(host, id, s) {
 
 const SECTIONS = {
   dodatkowe: [
-    { screen: 'produkt-polecane', route: 'produkty.koszykPolecane', title: 'Polecane w koszyku', intro: 'Produkty i kategorie proponowane klientowi w koszyku przy tym produkcie.', tip: 'Lista powiązań „kup razem”. Edycja zostaje w Selly (formularz budowany skryptem).', edit: 'Edytuj w Selly ↗' },
-    { screen: 'produkt-kategorie-dod', route: 'produkty.produktKategorieDodatkowe', title: 'Kategorie dodatkowe', intro: 'Dodatkowe kategorie, w których produkt jest widoczny w sklepie.', tip: 'Główną kategorię zmieniasz w zakładce „Podstawowe”. Dodatkowe zmienisz w Selly (lista wybierana skryptem).', edit: 'Edytuj w Selly ↗' },
-    { screen: 'produkt-ceny-indyw', route: 'produkty.indywidualneCeny', title: 'Ceny indywidualne', intro: 'Ceny ustalone dla wybranych klientów (adresy e-mail i telefony są maskowane).', tip: 'Ceny indywidualne ustawiasz w Selly albo w karcie klienta.', edit: 'Edytuj w Selly ↗' },
+    { screen: 'produkt-polecane', route: 'produkty.koszykPolecane', title: 'Polecane w koszyku', js: true, intro: 'Produkty i kategorie proponowane klientowi w koszyku przy tym produkcie.', tip: 'Lista powiązań „kup razem”.', tipEdit: 'Dodajesz produkty po numerze (ID); pozycje-kategorie i producentów zmienisz w Selly — zostają bez zmian.', edit: 'Edytuj w Selly ↗' },
+    { screen: 'produkt-kategorie-dod', route: 'produkty.produktKategorieDodatkowe', title: 'Kategorie dodatkowe', js: true, intro: 'Dodatkowe kategorie, w których produkt jest widoczny w sklepie.', tip: 'Główną kategorię zmieniasz w zakładce „Podstawowe”.', tipEdit: 'Główną kategorię zmieniasz w zakładce „Podstawowe”. Kategorie nadrzędne nie są dodawane automatycznie.', edit: 'Edytuj w Selly ↗' },
+    { screen: 'produkt-ceny-indyw', route: 'produkty.indywidualneCeny', title: 'Ceny indywidualne', js: true, intro: 'Ceny ustalone dla wybranych klientów (adresy e-mail i telefony są maskowane).', tip: 'Ceny indywidualne klientów dla tego produktu.', tipEdit: 'Tylko klienci z pierwszej strony listy Selly; pozostałych ustawisz w Selly albo w karcie klienta.', edit: 'Edytuj w Selly ↗' },
     { screen: 'produkt-subskrypcje', route: 'produkty.produktSubskrypcje', title: 'Subskrypcje', intro: 'Ustawienia sprzedaży tego produktu w subskrypcji (okresy, wzór ceny).', tip: 'Tylko podgląd — edycja w Selly.', edit: 'Edytuj w Selly ↗' },
     { screen: 'produkt-aukcje', route: 'produkty.produktAukcje', title: 'Aukcje', intro: 'Ustawienia aukcji tego produktu (tytuł, cena, limity).', tip: 'Tylko podgląd — edycja i zdjęcia w Selly.', edit: 'Edytuj w Selly ↗' },
   ],
@@ -150,7 +241,7 @@ function sections(host, id, kind) {
     const body = el('div', { class: 'pz-body' });
     let loaded = false;
     const det = el('details', { class: 'pz-sec', id: 'pzSec_' + s.screen }, el('summary', { title: s.tip }, s.title), body);
-    det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; readOnly(body, id, s); } });
+    det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; (s.js ? jsEditor : readOnly)(body, id, s); } });
     return det;
   }));
 }

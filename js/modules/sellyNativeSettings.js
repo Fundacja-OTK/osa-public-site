@@ -2,12 +2,14 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=9e50e6d';
-import { confirmDialog } from '../core/confirm.js?v=9e50e6d';
-import { sellyCall } from './sellyNative.js?v=9e50e6d';
-import { sellyUrl } from './_placeholder.js?v=9e50e6d';
+import { el, loadingBox } from '../core/ui.js?v=af5fc75';
+import { confirmDialog } from '../core/confirm.js?v=af5fc75';
+import { sellyCall } from './sellyNative.js?v=af5fc75';
+import { sellyUrl } from './_placeholder.js?v=af5fc75';
+import { invalidate } from '../core/cache.js?v=af5fc75';
 
-/** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu) } */
+/** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
+ *        dicts?: true — po zapisie odświeża słowniki panelu (statusy, formy dostawy / płatności: res:*, orders:meta) } */
 export function createSettings(cfg) {
   let root = null, seq = 0, open = {};
   const sellyLink = (label, tip) => el('a', { href: sellyUrl('', '?a=' + cfg.a), target: '_blank', rel: 'noopener', class: 'btn-link', id: 'cfgSelly', title: tip || 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, label);
@@ -49,7 +51,7 @@ export function createSettings(cfg) {
   }
 
   function row(f) {
-    const lbl = el('span', { class: 'cfg-lbl' + (f.help ? ' tip' : ''), title: f.help || (f.editable ? 'Możesz zmienić to ustawienie z panelu OSA' : f.secret ? 'Dane poufne — panel ich nie pokazuje i nie zmienia' : 'Tylko do podglądu — zmiana w Selly') }, f.label);
+    const lbl = el('span', { class: 'cfg-lbl' + (f.help || f.danger ? ' tip' : ''), title: [f.help, f.danger ? 'Ustawienie wysokiego ryzyka (koszty, ceny, stawki albo e-maile do klientów) — zapis wymaga dodatkowego potwierdzenia.' : ''].filter(Boolean).join(' ') || (f.editable ? 'Możesz zmienić to ustawienie z panelu OSA' : f.secret ? 'Dane poufne — panel ich nie pokazuje i nie zmienia' : 'Tylko do podglądu — zmiana w Selly') }, f.label, f.danger ? el('span', { class: 'cfg-risk', 'aria-label': 'wysokie ryzyko' }, ' ⚠') : null);
     const body = f.editable ? control(f)
       : el('span', { class: 'cfg-val' + (f.secret ? ' cfg-secret' : ''), title: f.secret ? 'Wartość ukryta z powodów bezpieczeństwa' : 'Tylko do podglądu' }, shownValue(f) || '—');
     return el('div', { class: 'cfg-row' + (f.editable ? ' cfg-edit' : ''), 'data-name': f.name }, lbl, body);
@@ -94,8 +96,8 @@ export function createSettings(cfg) {
       d.canSave ? el('div', { class: 'nat-actions cfg-actions' }, save) : null);
   }
 
-  function modal(title, body, okLabel, onOk) {
-    return confirmDialog({ id: 'cfgConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', onConfirm: ({ close }) => onOk(close) }).close;
+  function modal(title, body, okLabel, onOk, danger) {
+    return confirmDialog({ id: 'cfgConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', danger: !!danger, onConfirm: ({ close }) => onOk(close) }).close;
   }
 
   const msg = (text, cls) => el('div', { class: 'card ' + (cls || ''), id: 'cfgMsg' }, text);
@@ -107,15 +109,17 @@ export function createSettings(cfg) {
     if (!pre.data.diff.length) { load(msg('Bez zmian — wartości są już takie w Selly.')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
       el('table', { id: 'cfgDiff' }, el('thead', null, el('tr', null, el('th', null, 'Ustawienie'), el('th', null, 'Było'), el('th', null, 'Będzie'))),
-        el('tbody', null, pre.data.diff.map(x => el('tr', null, el('td', null, x.label), el('td', { class: 'nat-before' }, x.beforeText || '—'), el('td', null, el('strong', null, x.afterText || '—')))))),
+        el('tbody', null, pre.data.diff.map(x => el('tr', { class: x.danger ? 'cfg-risk-row' : null }, el('td', null, x.label, x.danger ? ' ⚠' : ''), el('td', { class: 'nat-before' }, x.beforeText || '—'), el('td', null, el('strong', null, x.afterText || '—')))))),
+      pre.data.danger ? el('p', { id: 'cfgRisk' }, el('strong', null, 'Uwaga: '), 'zmieniasz koszty, ceny, stawki albo wiadomości e-mail do klientów — działa od razu w sklepie. Sprawdź wartości w tabeli.') : null,
       pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-    modal('Zapisać zmiany w Selly?', body, 'Zapisz w Selly', async close => {
+    modal(pre.data.danger ? 'Zmienić koszty / ceny w Selly?' : 'Zapisać zmiany w Selly?', body, pre.data.danger ? 'Tak, zapisz w Selly' : 'Zapisz w Selly', async close => {
       const r = await sellyCall({ op: 'save', screen: cfg.screen, view: 'settings', changes, expect });
       close();
       if (!r.ok) { load(msg((r.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + (r.error || 'błąd'), 'nat-err')); return; }
       const v = r.data.verified;
+      if (cfg.dicts) { invalidate('res:'); invalidate('orders:meta'); }
       load(msg(v ? 'Zapisano w Selly i sprawdzono: wartości zgadzają się.' : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + r.data.mismatches.join(', ') + '). Sprawdź ekran w Selly.', v ? 'nat-ok' : 'nat-err'));
-    });
+    }, pre.data.danger);
   }
 
   return { id: cfg.id, title: cfg.title, routes: [], mount, unmount, native: true };

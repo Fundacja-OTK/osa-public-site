@@ -1,0 +1,124 @@
+// Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
+// Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
+// Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
+import { el, sellyLink, flash } from '../core/ui.js?v=af5fc75';
+import { confirmDialog } from '../core/confirm.js?v=af5fc75';
+import { api, ctx } from '../core/client.js?v=af5fc75';
+import { go } from '../core/router.js?v=af5fc75';
+import { createNative, sellyCall } from './sellyNative.js?v=af5fc75';
+
+const str = v => (v == null ? '' : String(v));
+const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
+
+export const screens = {
+  'grupy-cech': createNative({
+    id: 'grupy-cech', title: 'Grupy cech', screen: 'grupy-cech', a: 'grupyCech', recordRoute: 'grupyCech.edit', noun: 'grupy',
+    recordTitle: id => 'Grupa cech nr ' + id,
+    create: { title: 'Nowa grupa cech', label: 'Dodaj grupę cech', tip: 'Dodaje grupę, w której układasz wzorce cech produktów (przed wysłaniem pokażemy podsumowanie)' },
+    labels: { nazwa: 'Nazwa grupy', opis: 'Opis' }, fieldTips: { nazwa: 'Nazwa pokazywana przy wzorcach cech tej grupy', opis: 'Opis wewnętrzny (opcjonalny)' },
+    headerTips: { 'ID': 'Numer grupy w Selly', 'Nazwa': 'Nazwa grupy cech', 'Liczba wzorców': 'Ile wzorców cech należy do grupy', 'Działanie': 'Dostępne działania w Selly (usuwanie grupy tylko tam)' },
+    links: [{ href: '#/opisy', label: 'Wzorce cech', tip: 'Wzorce cech produktów (opisy zaawansowane)' }, { href: '#/slowniki', label: 'Słowniki cech', tip: 'Słowniki wartości cech' }],
+  }),
+  slowniki: createNative({
+    id: 'slowniki', title: 'Słowniki cech', screen: 'slowniki', a: 'slowniki', recordRoute: 'slowniki.edit', noun: 'słownika',
+    recordTitle: id => 'Słownik nr ' + id,
+    create: { title: 'Nowy słownik', label: 'Dodaj słownik', tip: 'Dodaje słownik wartości cech (np. Materiał, Kolor) — przed wysłaniem pokażemy podsumowanie' },
+    labels: { nazwa: 'Nazwa słownika', opis: 'Opis', filtr_pozycja: 'Pozycja w filtrze', filtr_karta: 'Linkowanie na kartach produktów', is_range_filter: 'Filtr typu zakres', czy_wyszukiwarka_produktow: 'Używaj w wyszukiwarce produktów' },
+    labelOf: f => { const m = /^wartosci\[(\d+)\]\[(wartosc|opis)\]$/.exec(f.name); return m ? (m[2] === 'wartosc' ? 'Wartość' : 'Opis wartości') + (m[1] === '0' ? ' (nowa)' : ' nr ' + m[1]) : null; },
+    fieldTips: { filtr_pozycja: 'Kolejność tego słownika wśród filtrów w kategoriach', filtr_karta: 'Czy wartości na karcie produktu są linkami do filtrowania', is_range_filter: 'Filtr jako zakres od–do zamiast listy wyboru', czy_wyszukiwarka_produktow: 'Czy wartości słownika są przeszukiwane w wyszukiwarce' },
+    headerTips: { 'ID': 'Numer słownika', 'Nazwa': 'Nazwa słownika', 'Liczba wartości': 'Ile wartości ma słownik', 'Filtr w kategoriach': 'Czy słownik jest filtrem w kategoriach sklepu', 'Filtr typu zakres': 'Filtr zakresowy (od–do)', 'Linkowanie na kartach produktów': 'Czy wartości linkują do filtrów z karty produktu', 'Filtr w zamówieniach i ofertach': 'Czy słownik jest filtrem w zamówieniach i ofertach', 'Pozycja': 'Kolejność wśród słowników', 'Działanie': 'Dostępne działania w Selly' },
+    links: [{ href: '#/grupy-cech', label: 'Grupy cech', tip: 'Grupy porządkujące wzorce cech' }],
+  }),
+};
+
+// ── Kategoria: dodatki ──────────────────────────────────────────────────────────────────────────────────────────────
+const PARTS = [
+  { screen: 'kategoria-promowani', route: 'kategorie.promowaniProducenci', title: 'Promowani producenci', save: 'Zapisz promowanych producentów', confirm: 'Zapisać promowanych producentów kategorii?',
+    tip: 'Producenci wyróżniani w tej kategorii w sklepie', label: f => (f.name === 'zapisz_w_podkategoriach' ? 'Zapisz te ustawienia także w podkategoriach' : (f.label && f.label !== f.name ? f.label : 'Producent nr ' + f.name.replace(/\D/g, ''))) },
+  { screen: 'kategoria-tagi', route: 'kategorie.kategoriaTagi', title: 'Tagi kategorii', save: 'Zapisz tagi kategorii', confirm: 'Zapisać tagi kategorii?',
+    tip: 'Tagi przypisane do tej kategorii', label: f => (f.label && f.label !== f.name ? f.label : 'Tag nr ' + f.name.replace(/\D/g, '')) },
+  { screen: 'kategoria-cechy', route: 'kategorie.edycjaCechProduktow', title: 'Cechy produktów w kategorii', ro: true,
+    tip: 'Które cechy (grupa / słownik / filtr / alias) są używane w tej kategorii — podgląd; edycja w Selly' },
+];
+
+const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', null, el('span', { title: h }, h))))),
+  el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
+
+async function mountPart(host, kid, P) {
+  host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
+  const r = await sellyCall({ op: 'read', screen: P.screen, view: 'record', id: kid });
+  const d = r && r.ok && r.data;
+  const open = sellyLink('Otwórz w Selly ↗', sUrl(P.route, kid), 'Pełny ekran w Selly, w nowej karcie');
+  if (!d) { host.replaceChildren(el('p', { class: 'muted' }, (r && r.error) || 'Nie udało się wczytać (brak uprawnień lub Selly nie odpowiada).'), open); return; }
+  const fields = (d.fields || []).filter(f => f.editable && f.type === 'checkbox');
+  const tables = (d.tables || []).filter(t => t.rows.length);
+  if (P.ro) {
+    host.replaceChildren(...tables.map(tableEl), tables.length ? null : el('p', { class: 'muted', id: 'ku_empty_' + P.screen }, 'Brak przypisanych cech w tej kategorii.'),
+      el('p', { class: 'muted small' }, 'Tylko podgląd — cechy kategorii zmienisz w Selly.'), open);
+    return;
+  }
+  const can = !!d.canSave, ctl = new Map(), orig = {};
+  const rows = fields.map(f => {
+    const id = 'ku_' + P.screen + '_' + f.name.replace(/\W/g, '_'), on = f.onValue || 'on';
+    const c = el('input', { type: 'checkbox', id, 'data-on': on, checked: str(f.value) !== '' ? true : null, disabled: can ? null : true });
+    ctl.set(f.name, c); orig[f.name] = c.checked ? on : '';
+    return el('label', { class: 'field check' }, el('span', null, P.label(f)), c);
+  });
+  const val = c => (c.checked ? c.dataset.on : '');
+  const save = async () => {
+    const changes = {}, expect = {};
+    for (const [n, c] of ctl) if (val(c) !== orig[n]) { changes[n] = val(c); expect[n] = orig[n]; }
+    if (!Object.keys(changes).length) { flash('', 'Bez zmian — nic do zapisania'); return; }
+    const pre = await sellyCall({ op: 'save', screen: P.screen, id: kid, changes, expect, dryRun: true });
+    if (!pre || !pre.ok) { flash('', (pre && pre.error) || 'Nie udało się przygotować zapisu'); return; }
+    if (!pre.data.diff.length) { flash('', 'Bez zmian — wartości są już takie w Selly'); return; }
+    const lbl = n => { const f = fields.find(x => x.name === n); return f ? P.label(f) : n; };
+    const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
+      el('ul', null, pre.data.diff.map(x => el('li', null, el('strong', null, lbl(x.name) + ': '), (x.before ? 'tak' : 'nie') + ' → ' + (x.after ? 'tak' : 'nie')))),
+      pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
+    confirmDialog({ id: 'kuConfirm', title: P.confirm, body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
+      const w = await sellyCall({ op: 'save', screen: P.screen, id: kid, changes, expect });
+      close();
+      if (!w || !w.ok) {
+        flash('', (w && w.code === 'conflict' ? 'Dane w Selly zmieniły się w międzyczasie — wczytano je ponownie. ' : 'Zapis nie powiódł się: ') + ((w && w.error) || 'błąd'));
+        if (w && w.code === 'conflict') mountPart(host, kid, P);
+        return;
+      }
+      flash('', w.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło pól — sprawdź w Selly');
+      mountPart(host, kid, P);
+    } });
+  };
+  host.replaceChildren(el('p', { class: 'muted small tip', title: P.tip }, P.tip + '.'),
+    rows.length ? el('div', { class: 'ku-list' }, rows) : el('p', { class: 'muted' }, 'Selly nie zwróciło żadnych pozycji do wyboru.'),
+    el('div', { class: 'ord-actions' },
+      can && rows.length ? el('button', { type: 'button', class: 'primary', id: 'kuSave_' + P.screen, write: 'kategorie', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, P.save) : null, open),
+    can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
+}
+
+let seq = 0;
+async function mountCat(host, params) {
+  const my = ++seq;
+  const kid = params && params.query ? params.query.get('kid') || '' : '';
+  const head = el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, 'Kategoria: dodatki'),
+    el('p', { class: 'muted' }, 'Promowani producenci, tagi i cechy produktów wybranej kategorii — na żywo z Selly, z Twoimi uprawnieniami')),
+    el('div', { class: 'pt-actions' }, el('a', { href: '#/kategorie', class: 'btn-secondary', title: 'Drzewo kategorii i karty kategorii' }, 'Kategorie')));
+  const sel = el('select', { id: 'kuCat', title: 'Wybierz kategorię' }, el('option', { value: '' }, '— wybierz kategorię —'));
+  host.replaceChildren(head, el('label', { class: 'field' }, el('span', null, 'Kategoria'), sel));
+  try {
+    const o = await api('res:options', { res: 'kategorie' });
+    if (my !== seq) return;
+    for (const x of (o.options || [])) sel.append(el('option', { value: str(x.value), selected: str(x.value) === kid ? true : null }, '  '.repeat(Math.min(+x.depth || 0, 6)) + str(x.label)));
+  } catch (e) { host.append(el('p', { class: 'muted' }, 'Nie udało się pobrać listy kategorii — podaj numer w adresie (?kid=…).')); }
+  sel.addEventListener('change', () => go('/kategorie-ust' + (sel.value ? '?kid=' + encodeURIComponent(sel.value) : '')));
+  if (!/^\d{1,12}$/.test(kid)) { host.append(el('p', { class: 'muted' }, 'Wybierz kategorię, aby zobaczyć jej producentów, tagi i cechy.')); return; }
+  host.append(...PARTS.map(P => {
+    const body = el('div', { class: 'pz-body' });
+    let loaded = false;
+    const det = el('details', { class: 'pz-sec', id: 'kuSec_' + P.screen, open: P.ro ? null : true }, el('summary', { title: P.tip }, P.title), body);
+    const load = () => { if (!loaded) { loaded = true; mountPart(body, kid, P); } };
+    det.addEventListener('toggle', () => { if (det.open) load(); });
+    if (det.open) load();
+    return det;
+  }));
+}
+screens['kategorie-ust'] = { id: 'kategorie-ust', title: 'Kategoria: dodatki', mount: mountCat, unmount() { seq++; } };
