@@ -1,8 +1,8 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=fa324fd';
-import { api, ctx } from '../core/client.js?v=fa324fd';
-import { loadingBox } from '../core/ui.js?v=fa324fd';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=0c1309d';
+import { api, ctx } from '../core/client.js?v=0c1309d';
+import { loadingBox } from '../core/ui.js?v=0c1309d';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -312,7 +312,7 @@ function updateTexts() {
     ? 'Lista osób, które miały licencję w ' + (y - 2) + ' lub ' + (y - 1) +
       ' — z informacją, czy kupiły już licencję na ' + y + '. Osoby rozpoznajemy po adresie e-mail z zamówienia w sklepie.'
     : 'Ile orszaków w każdym województwie ma licencję z wybranych lat — zakres „od–do” ustawiasz powyżej, każdy rok to osobna kolumna. ' +
-      'Województwo, miejscowość, podmiot i rodzaj podmiotu pochodzą z komentarza obsługi zamówienia licencji, potem z komentarza klienta, a gdy ich brak — z adresu zamówienia (nie z notatki klienta). Licencje bez tych danych — w „Dane do poprawienia w Selly”.';
+      'Województwo, miejscowość, podmiot i rodzaj podmiotu pochodzą z komentarza do licencji w zamówieniu (pozycja licencji), potem z komentarza klienta, a gdy ich brak — z adresu zamówienia (nie z notatki klienta). Licencje bez tych danych — w „Dane do poprawienia w Selly”.';
   $('yearFrom').value = y - ors.span;
   $('fromNext').disabled = ors.span === 0;
   $('seasonHint').textContent = state.view === 'list'
@@ -519,7 +519,7 @@ function render() {
     copyMenu, dlMenu);
 
   const notes = [];
-  notes.push('Miejscowość, województwo, podmiot i rodzaj podmiotu — z komentarza obsługi zamówienia licencji, potem klienta (znacznik „kom.”), a gdy komentarze pola nie podają — z adresu zamówienia (znacznik „adres”; województwo wg kodu pocztowego), z najnowszego zamówienia, które je ma. Notatka klienta w Selly — tylko tagi. Licencje bez tych danych — w widoku orszaków, „Dane do poprawienia w Selly”.');
+  notes.push('Miejscowość, województwo, podmiot i rodzaj podmiotu — z komentarza do licencji w zamówieniu, potem z komentarza klienta (znacznik „kom.”), a gdy komentarze pola nie podają — z adresu zamówienia (znacznik „adres”; województwo wg kodu pocztowego), z najnowszego zamówienia, które je ma. Notatka klienta w Selly — tylko tagi. Licencje bez tych danych — w widoku orszaków, „Dane do poprawienia w Selly”.');
   if (c.skippedNoEmail) notes.push('Pominięto ' + c.skippedNoEmail + ' ' + plural(c.skippedNoEmail, 'zakup', 'zakupy', 'zakupów') + ' bez adresu e-mail.');
   notes.push('Dane: ' + (r.sync.dataUntil ? 'stan sklepu z ' + r.sync.dataUntil : 'w trakcie pobierania') + '.');
 
@@ -550,17 +550,17 @@ function orderLinksCell(r) {
     el('a', { class: 'ext', href: orderUrl(o.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, o.number || o.id)]));
 }
 
-/** Skąd dane orszaku (r.src): 'p' — komentarz obsługi zamówienia licencji, 'k' — komentarz klienta, 'a' — adres zamówienia (zapas). */
+/** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu, 'v' — wariant tej pozycji, 'k' — komentarz klienta, 'a' — adres zamówienia (zapas). */
 const SRC_FIELD = { town: 'miejscowość', woj: 'województwo', org: 'podmiot', kind: 'rodzaj podmiotu' };
 function srcText(r) {
   const s = (r && r.src) || {}, of = v => Object.keys(SRC_FIELD).filter(f => s[f] === v).map(f => SRC_FIELD[f]).join(', ');
-  return [of('p') ? 'z komentarza obsługi: ' + of('p') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '', of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
+  return [of('p') ? 'z komentarza do licencji w zamówieniu: ' + of('p') : '', of('v') ? 'z wariantu licencji w zamówieniu: ' + of('v') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '', of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
 }
 /** Dyskretny znacznik źródła przy wierszu: „kom.” (wszystko z komentarzy zamówienia — obsługi / klienta, szczegóły w tooltipie) albo „adres” (część z adresu). */
 function srcTag(r) {
   const vals = Object.values((r && r.src) || {});
   if (!vals.length) return null;
-  const allK = vals.every(v => v === 'k' || v === 'p');
+  const allK = vals.every(v => v !== 'a');
   return el('span', { class: 'tag', style: 'margin-left:6px', title: 'Dane orszaku ' + srcText(r) + (allK ? '.' : '. Adres to zapas, gdy komentarz zamówienia nie podaje pola.') }, allK ? 'kom.' : 'adres');
 }
 
@@ -1432,7 +1432,7 @@ function computeAnomalies(Y) {
     { key: 'phone', sev: 'info', short: 'Tylko po telefonie', title: 'Połączone tylko po telefonie',
       why: 'Zamówienie z licencją ' + Y + ' dopasowano do orszaka wyłącznie po numerze telefonu (nie po koncie ani e-mailu) — dopasowanie bywa błędne.' },
     { key: 'nodata', sev: 'info', short: 'Licencje bez danych', title: 'Licencje bez danych orszaku',
-      why: 'Zamówienia licencji (liczone statusy, wszystkie lata), w których komentarze zamówienia (obsługi, klienta) ani adres nie podają miejscowości, województwa lub podmiotu, ' +
+      why: 'Zamówienia licencji (liczone statusy, wszystkie lata), w których komentarze (do licencji, klienta) ani adres nie podają miejscowości, województwa lub podmiotu, ' +
         'albo komentarz ma pole nieczytelne. Raport nie uzupełnia ich z notatki klienta — popraw komentarz lub adres w zamówieniu.' },
   ];
   const G = Object.fromEntries(defs.map(d => [d.key, Object.assign(d, { items: [] })]));
@@ -1464,7 +1464,7 @@ function computeAnomalies(Y) {
     if (ph.length) G.phone.items.push({ e, orders: ph, action: 'Zweryfikuj, czy zamówienie na pewno należy do tego orszaka (ten sam telefon może mieć kilku organizatorów).' });
   }
   const nd = (state.orszaki && state.orszaki.noData) || [], ndTotal = (state.orszaki && state.orszaki.noDataTotal) || nd.length;
-  G.nodata.items = nd.map(x => ({ e: {}, orders: [], nd: x, action: 'Uzupełnij w zamówieniu w Selly komentarz obsługi (miejscowość, województwo, podmiot) albo adres.' }));
+  G.nodata.items = nd.map(x => ({ e: {}, orders: [], nd: x, action: 'Uzupełnij w zamówieniu w Selly komentarz do licencji (miejscowość, województwo, podmiot) albo adres.' }));
   if (ndTotal > nd.length) G.nodata.why += ' Pokazano ' + nd.length + ' najnowszych z ' + ndTotal + '.';
   const groups = defs.filter(d => d.items.length);
   return { Y, groups, total: groups.reduce((n, g) => n + g.items.length, 0) };

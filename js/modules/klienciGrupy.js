@@ -3,12 +3,12 @@
 // limit zamówień klienta (natywny ekran `klient-limit`: formularz klienta w Selly, tylko 4 pola limitu).
 // Przypisanie: Selly REST API (PUT /api/clients/{id}, pole group_id) przez clients:save. Tworzenie / nazwy / limity grup: API ich nie ma —
 // natywny ekran na sesji Selly użytkownika; edycja istniejącej grupy → „↗ Selly” (adres karty grupy nieopisany w docs/selly-screens).
-import { el, flash, loadingBox, sellyLink, cnt } from '../core/ui.js?v=fa324fd';
-import { confirmDialog } from '../core/confirm.js?v=fa324fd';
-import { api } from '../core/client.js?v=fa324fd';
-import { sellyCall, createNative } from './sellyNative.js?v=fa324fd';
-import { lazyFold } from './klienciExtra.js?v=fa324fd';
-import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=fa324fd';
+import { el, flash, loadingBox, sellyLink, cnt } from '../core/ui.js?v=0c1309d';
+import { confirmDialog } from '../core/confirm.js?v=0c1309d';
+import { api } from '../core/client.js?v=0c1309d';
+import { sellyCall, createNative } from './sellyNative.js?v=0c1309d';
+import { lazyFold } from './klienciExtra.js?v=0c1309d';
+import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=0c1309d';
 
 const SCREEN = 'klienci-grupy';
 let sellyCache = null;   // { ms, groups } — nazwy grup z Selly (5 min), wspólne dla listy, karty i importu

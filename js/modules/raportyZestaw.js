@@ -1,10 +1,10 @@
 // Widok „Zestaw” raportów sprzedaży: dowolny zestaw produktów (albo całych rodzin, kategorii, producentów) obok siebie w wybranym zakresie dat.
 // Wybór: wyszukiwarka + chipy; zestaw siedzi w adresie (set=p11,p12,c5,r3), więc link można wysłać; nazwane zestawy zapamiętuje przeglądarka (localStorage).
-import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=fa324fd';
-import { zl, zl0, int, qty } from './raportyKit.js?v=fa324fd';
-import { lineChart, sortState, sortRows } from './raportyLata.js?v=fa324fd';
-import { partialWeek } from './raportyDaty.js?v=fa324fd';
-import { MAX_SET, parseSet, setKeys, axisLabels } from './raportyZestawLogika.js?v=fa324fd';
+import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=0c1309d';
+import { zl, zl0, int, qty } from './raportyKit.js?v=0c1309d';
+import { lineChart, sortState, sortRows } from './raportyLata.js?v=0c1309d';
+import { partialWeek } from './raportyDaty.js?v=0c1309d';
+import { MAX_SET, parseSet, setKeys, axisLabels } from './raportyZestawLogika.js?v=0c1309d';
 export { MAX_SET, parseSet, setKeys, axisLabels };
 
 const SETS_KEY = 'osa.raporty.zestawy';
