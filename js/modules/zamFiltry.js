@@ -11,7 +11,7 @@ export const FKEYS = ['status', 'xstatus', 'pay', 'xpay', 'trk', 'min', 'max', '
 export const PAY_STATES = [
   { key: 'paid', label: 'Opłacone', low: 'opłacone', tip: 'Wpłacono co najmniej całą wartość zamówienia z dostawą (pole „wpłacono” w Selly ≥ wartość − 1 gr). Zamówienia za 0 zł nie są zaliczane.' },
   { key: 'unpaid', label: 'Nieopłacone', low: 'nieopłacone', tip: 'Nic nie wpłacono (pole „wpłacono” w Selly = 0), a zamówienie ma wartość większą od zera.' },
-  { key: 'partial', label: 'Częściowo', low: 'częściowo opłacone', tip: 'Wpłacono coś, ale mniej niż wartość zamówienia z dostawą.' },
+  { key: 'partial', label: 'Niedopłata', low: 'z niedopłatą', tip: 'Wpłacono coś, ale mniej niż wartość zamówienia z dostawą.' },
   { key: 'over', label: 'Nadpłata', low: 'z nadpłatą', tip: 'Wpłacono więcej niż wartość zamówienia (to podzbiór „Opłacone” — do sprawdzenia lub zwrotu).' },
   { key: 'cod', label: 'Pobranie', low: 'za pobraniem', tip: 'Sposób płatności zawiera słowo „pobranie” (płatność u kuriera). Selly nie ma osobnej flagi, więc rozpoznajemy to po nazwie sposobu płatności.' },
 ];
@@ -186,7 +186,7 @@ export function presetsOf(groups) {
       build: () => ({ ...EMPTY_F, pay: 'paid,cod', status: open, trk: 'without' }) },
     { id: 'unpaid-old', label: 'Nieopłacone starsze niż 7 dni', tip: 'Płatność: nieopłacone ORAZ złożone 7 dni temu lub wcześniej ORAZ status inny niż anulowane/zwroty — kandydaci do przypomnienia o płatności.',
       build: () => ({ ...EMPTY_F, pay: 'unpaid', older: '7', xstatus: bad }) },
-    { id: 'partial', label: 'Częściowo opłacone', tip: 'Wpłacono mniej niż wartość zamówienia (bez anulowanych) — do dopłaty lub wyjaśnienia.',
+    { id: 'partial', label: 'Z niedopłatą', tip: 'Wpłacono mniej niż wartość zamówienia (bez anulowanych) — do dopłaty lub wyjaśnienia.',
       build: () => ({ ...EMPTY_F, pay: 'partial', xstatus: bad }) },
     { id: 'over', label: 'Nadpłaty', tip: 'Wpłacono więcej niż wartość zamówienia (bez anulowanych) — do zwrotu lub sprawdzenia.',
       build: () => ({ ...EMPTY_F, pay: 'over', xstatus: bad }) },

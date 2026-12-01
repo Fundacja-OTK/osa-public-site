@@ -5,10 +5,11 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=0c1309d';
-import { api } from '../core/client.js?v=0c1309d';
-import { listView } from '../core/listView.js?v=0c1309d';
-import { go } from '../core/router.js?v=0c1309d';
+import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=f34a0f6';
+import { api } from '../core/client.js?v=f34a0f6';
+import { listView } from '../core/listView.js?v=f34a0f6';
+import { go } from '../core/router.js?v=f34a0f6';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=f34a0f6';
 
 const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -578,8 +579,8 @@ function magInwent() {
   const save = el('button', { type: 'button', write: 'magazyny' }, 'Zapisz inwentaryzację');
   const upd = () => { const n = diffs().length; save.disabled = (!n && !first) || !iv.wh; info.textContent = n ? 'Do zapisania: ' + n + ' ' + plural(n, 'korekta', 'korekty', 'korekt') + '.' : 'Wpisz ilości w kolumnie „Policzono” — zapisane zostaną tylko produkty, w których różnią się od „Teraz”.'; };
   const draw = () => {
-    const qn = norm(iv.q);
-    const rows = d.products.filter(p => !qn || norm(p.name + ' ' + p.code).includes(qn));
+    const qn = String(iv.q || '').trim();
+    const rows = d.products.filter(p => !qn || matchSearch([p.name, p.code], qn));
     const cols = [
       { key: 'name', label: 'Produkt', tip: 'Nazwa produktu i jego kod', val: p => p.name, cell: prodCell },
       { key: 'now', label: 'Teraz (wg panelu)', num: true, tip: 'Stan tego magazynu wg panelu: ruchy wpisane od startu ewidencji', val: now, cell: p => nf(now(p)) },
@@ -594,7 +595,7 @@ function magInwent() {
 
   const whSel = el('select', { 'aria-label': 'Magazyn do inwentaryzacji' }, d.warehouses.map(w => el('option', { value: w.id }, w.name)));
   whSel.value = iv.wh; whSel.addEventListener('change', () => { iv.wh = whSel.value; draw(); });
-  const q = el('input', { type: 'search', placeholder: 'Szukaj po nazwie lub kodzie…', 'aria-label': 'Szukaj produktu', value: iv.q });
+  const q = el('input', { type: 'search', placeholder: 'Szukaj po nazwie lub kodzie…', 'aria-label': 'Szukaj produktu', title: SEARCH_TIP, value: iv.q });
   q.addEventListener('input', () => { iv.q = q.value; draw(); });
 
   const pasteBox = el('textarea', { rows: '5', style: 'width:100%', placeholder: 'kod lub nazwa [Tab] ilość — po jednym produkcie w wierszu', 'aria-label': 'Wklej z Excela' }, iv.paste);

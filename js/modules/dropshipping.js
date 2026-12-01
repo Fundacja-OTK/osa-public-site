@@ -1,13 +1,14 @@
 // Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
 // Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
 // zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=0c1309d';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=0c1309d';
-import { listView } from '../core/listView.js?v=0c1309d';
-import { sortRows } from '../core/listLogic.js?v=0c1309d';
-import { api } from '../core/client.js?v=0c1309d';
-import { go } from '../core/router.js?v=0c1309d';
-import { registerListKeys } from '../core/listKeys.js?v=0c1309d';
+import { el, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=f34a0f6';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=f34a0f6';
+import { listView } from '../core/listView.js?v=f34a0f6';
+import { sortRows } from '../core/listLogic.js?v=f34a0f6';
+import { api } from '../core/client.js?v=f34a0f6';
+import { go } from '../core/router.js?v=f34a0f6';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=f34a0f6';
+import { registerListKeys } from '../core/listKeys.js?v=f34a0f6';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },
@@ -59,8 +60,8 @@ const lv = listView({
     return d;
   },
   view: rows => {
-    const st = lv.state, q = norm(st.q || '');
-    const out = rows.filter(p => (!st.filters.status || String(p.status_id) === st.filters.status) && (!q || norm([p.package_name, p.package_description, p.id].join(' ')).includes(q)));
+    const st = lv.state, q = String(st.q || '');
+    const out = rows.filter(p => (!st.filters.status || String(p.status_id) === st.filters.status) && (!q || matchSearch([p.package_name, p.package_description, p.id], q)));
     const key = SORT[st.sort];
     return key ? sortRows(out, { value: key, dir: st.dir }) : out;
   },

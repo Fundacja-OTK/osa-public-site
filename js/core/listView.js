@@ -2,12 +2,12 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths } from './ui.js?v=0c1309d';
-import { go } from './router.js?v=0c1309d';
-import { cachedRead } from './cache.js?v=0c1309d';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=0c1309d';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=0c1309d';
-import * as LL from './listLogic.js?v=0c1309d';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=f34a0f6';
+import { go } from './router.js?v=f34a0f6';
+import { cachedRead } from './cache.js?v=f34a0f6';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=f34a0f6';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=f34a0f6';
+import * as LL from './listLogic.js?v=f34a0f6';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -72,7 +72,7 @@ export function listView(o) {
   function build() {
     S.built = true;
     u.search = o.search === false ? null : el('input', { type: 'search', id: p + 'Search', placeholder: (o.search && o.search.placeholder) || 'Szukaj…',
-      'aria-label': (o.search && o.search.label) || (o.search && o.search.placeholder) || 'Szukaj', title: (o.search && o.search.tip) || null,
+      'aria-label': (o.search && o.search.label) || (o.search && o.search.placeholder) || 'Szukaj', title: ((o.search && o.search.tip) ? o.search.tip + '\n\n' : '') + SEARCH_TIP,
       oninput: debounce(() => { const v = u.search.value.trim(); if (v !== S.st.q) set({ q: v }, { replace: true }); }, 350) });
     u.filters = (o.filters || []).map(filterControl);
     u.clearBtn = el('button', { type: 'button', class: 'ghost', id: p + 'Clear', title: 'Usuń wyszukiwanie i wszystkie filtry', onclick: clear }, 'Wyczyść wyszukiwanie i filtry');
@@ -122,7 +122,7 @@ export function listView(o) {
   function prepare() {
     const d = S.data || { rows: [] }, st = S.st;
     if (!o.local) { S.view = d.rows || []; S.total = d.total; return; }
-    let rows = (d.rows || []).filter(r => LL.matchQuery(r, st.q, o.local.searchFields || (x => Object.values(x))) && (!o.local.match || o.local.match(r, st)));
+    let rows = (d.rows || []).filter(r => LL.matchQuery(r, st.q, o.local.searchFields || (x => Object.values(x)), matchSearch) && (!o.local.match || o.local.match(r, st)));
     if (o.select) LL.pruneSelection(S.sel, rows.map(rowId));
     const c = cols.find(x => LL.sortKeyOf(x) === st.sort);
     if (c) rows = LL.sortRows(rows, { value: c.value || c.key, num: c.num, dir: st.dir });

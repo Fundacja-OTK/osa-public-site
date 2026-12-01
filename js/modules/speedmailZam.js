@@ -1,15 +1,16 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState } from '../lib/payState.js?v=0c1309d';
-import { registerListKeys } from '../core/shortcuts.js?v=0c1309d';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=0c1309d';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=0c1309d';
-import { askConfirm } from '../core/confirm.js?v=0c1309d';
-import { go } from '../core/router.js?v=0c1309d';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=0c1309d';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=f34a0f6';
+import { registerListKeys } from '../core/shortcuts.js?v=f34a0f6';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=f34a0f6';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=f34a0f6';
+import { askConfirm } from '../core/confirm.js?v=f34a0f6';
+import { go } from '../core/router.js?v=f34a0f6';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=f34a0f6';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=f34a0f6';
 
-const KEYS = ['dec', 'reason', 'status', 'delivery', 'from', 'to', 'product', 'stock', 'pre', 'q'];
+const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason'];
 // Bez stronicowania: cała lista pasująca do filtrów to jeden zbiór roboczy. Wiersze rysujemy porcjami (kolejne przy przewijaniu),
 // żeby przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień.
@@ -60,7 +61,8 @@ function match(x, Q, f) {
   if (f.product.size && ![...f.product].some(k => x.r.need[k])) return false;
   if (Q.stock && x.b.stock !== Q.stock) return false;
   if (Q.pre && (Q.pre === '1') !== !!x.presale) return false;
-  if (f.q && !norm(x.num).includes(f.q)) return false;
+  if (f.pay.size && !payMatches(f.pay, x.r.o.paid, x.r.o.total)) return false;
+  if (f.q && !matchSearch([x.num], f.q)) return false;
   return true;
 }
 const collator = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' });
@@ -79,12 +81,13 @@ function sortRows(rows, Q) {
 let u = null;
 function build() {
   u = {};
-  u.search = el('input', { type: 'search', id: 'smQ', placeholder: 'Szukaj numeru zamówienia…', 'aria-label': 'Szukaj numeru zamówienia', title: 'Fragment numeru zamówienia' });
+  u.search = el('input', { type: 'search', id: 'smQ', placeholder: 'Szukaj numeru zamówienia…', 'aria-label': 'Szukaj numeru zamówienia', title: 'Fragment numeru zamówienia.\n\n' + SEARCH_TIP });
   u.search.addEventListener('input', () => setQ({ q: u.search.value.trim() }, true));
   const ms = (id, all, short, noun, tip, field) => multiSelect({ id, all, short, noun, tip, none: false, onChange: csv => setQ({ [field]: csv }) });
   u.reason = ms('smFReason', 'Każdy powód', 'Powód', 'powody decyzji', 'Pokaż tylko zamówienia z wybranym powodem decyzji (np. forma dostawy, brak towaru w SpeedMail)', 'reason');
   u.status = ms('smFStatus', 'Każdy status', 'Status', 'statusy zamówień', 'Status zamówienia w Selly', 'status');
   u.delivery = ms('smFDelivery', 'Każda dostawa', 'Dostawa', 'formy dostawy', 'Forma dostawy wybrana w zamówieniu', 'delivery');
+  u.pay = ms('smFPay', 'Każda płatność', 'Płatność', 'stany płatności', 'Stan płatności: wpłacono wobec wartości zamówienia (tolerancja 1 gr). Można wybrać kilka naraz.', 'pay');
   u.product = ms('smFProduct', 'Każdy produkt', 'Produkt', 'produkty SpeedMail', 'Zamówienia zawierające wybrany produkt z listy SpeedMail (także w zestawie, np. korony w licencji)', 'product');
   const pick = (id, label, tip, field, opts) => {
     const s = el('select', { id, 'aria-label': label, title: tip }, opts.map(([v, t]) => el('option', { value: v }, t)));
@@ -109,7 +112,7 @@ function build() {
   u.layout = filterLayout({ key: 'speedmail', panelId: 'smFilters', mainNodes: [u.segs, el('div', { class: 'toolbar' }, u.search, u.filtersBtn, u.cols.node, u.clear), u.results],
     panelNodes: [
       filterSection('Decyzja', u.dec), filterSection('Powód decyzji', u.reason.node, { tip: 'Która reguła zdecydowała' }), filterSection('Towar w SpeedMail', u.stock),
-      filterSection('Status w Selly', u.status.node), filterSection('Forma dostawy', u.delivery.node), filterSection('Data zamówienia', u.range.node),
+      filterSection('Status w Selly', u.status.node), filterSection('Forma dostawy', u.delivery.node), filterSection('Płatność', u.pay.node, { tip: 'Opłacone, nieopłacone, niedopłata, nadpłata — wg kwoty wpłaconej w Selly' }), filterSection('Data zamówienia', u.range.node),
       filterSection('Produkt', u.product.node), filterSection('Przedsprzedaż', u.pre)] });
   u.root = el('div', { id: 'smOrders' });
 }
@@ -123,7 +126,7 @@ export function viewOrders() {
     extra: [{ keys: ['w'], label: 'W', desc: 'Przekaż zaznaczone do SpeedMail (otwiera potwierdzenie)', id: 'smSend' }] }), 0);
   if (!u) build();
   const v = S.d.v, Q = readQ(S.query);
-  const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), q: norm(Q.q) };
+  const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), pay: new Set([...set(Q.pay)].filter(k => PAY_FILTERS.some(p => p.key === k))), q: String(Q.q || '').trim() };
   // Zbiór roboczy = zamówienia pasujące do filtrów (cała lista, bez stron). Zaznaczenie jest zawsze jego podzbiorem: po zmianie filtrów,
   // odświeżeniu albo przekazaniu reszta jest odznaczana (z krótką notką) — liczba w pasku = zaznaczone pola wyboru.
   const pickable = new Set(rowsOf(base, base).filter(x => x.b.result !== 'sent' && match(x, Q, f)).map(x => x.id));
@@ -141,6 +144,7 @@ export function viewOrders() {
   u.reason.set(opts(countBy(all, x => x.b.code), k => SM.REASONS[k].label), Q.reason);
   u.status.set(opts(countBy(all, x => String(x.statusId)), statusName), Q.status);
   u.delivery.set(opts(countBy(all, x => x.delivery), k => k), Q.delivery);
+  u.pay.set(PAY_FILTERS.map(p => ({ key: p.key, label: p.label, n: all.filter(x => payMatches([p.key], x.r.o.paid, x.r.o.total)).length, tip: p.tip })), Q.pay);
   const prodN = new Map();
   for (const x of all) for (const k in x.r.need) prodN.set(k, (prodN.get(k) || 0) + 1);
   u.product.set(opts(prodN, k => (prodOf(k) || { name: k }).name), Q.product);

@@ -1,7 +1,7 @@
 /* Powłoka panelu: górny pasek, boczne menu (główne pozycje, zwijane grupy, szukanie w menu), nagłówek strony. */
 :root { --top-h: 56px; --sb-w: 232px; --sb-w-col: 64px; --fly-w: 300px; }
 [hidden] { display: none !important; }
-html { scroll-padding-top: calc(var(--top-h) + 8px); }
+html { scroll-padding-top: calc(var(--top-h) + var(--stick-h, 0px) + 8px); }
 body { background: var(--bg); }
 .app { min-height: 100vh; display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); grid-template-rows: var(--top-h) 1fr; }
 .sb-collapsed .app { grid-template-columns: var(--sb-w-col) minmax(0, 1fr); }

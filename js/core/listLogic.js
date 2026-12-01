@@ -1,5 +1,5 @@
 // Czysta logika wspólnej listy (core/listView.js): stan ↔ adres, sortowanie, stronicowanie, zaznaczenie.
-// Bez DOM i bez importów — testy: tests/unit/listView.test.js. Opis API: docs/list-view.md.
+// Bez DOM i bez importów (matchQuery dostaje dopasowywacz z ui.js) — testy: tests/unit/listView.test.js. Opis API: docs/list-view.md.
 
 export const isEmptyVal = v => v == null || (typeof v === 'string' && v.trim() === '');
 const str = v => (v == null ? '' : String(v));
@@ -107,12 +107,10 @@ export function selectionInfo(sel, pageIds) {
   return { n: sel.size, onPage, off: sel.size - onPage, all: ids.length > 0 && onPage === ids.length, some: onPage > 0 && onPage < ids.length };
 }
 
-/** Wyszukiwanie po stronie przeglądarki (lista wczytana w całości): każde słowo musi wystąpić w którymś z pól. */
-export function matchQuery(row, q, fields) {
-  const words = normText(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const hay = normText((typeof fields === 'function' ? fields(row) : fields.map(f => row[f])).join(' '));
-  return words.every(w => hay.includes(w));
+/** Wyszukiwanie po stronie przeglądarki (lista wczytana w całości): składnia z shared/searchSyntax.js (blok w ui.js; matchSearch podaje wołający) (`*`, `.`, `+`, cudzysłów; frazę ze spacją pasuje w całości). */
+export function matchQuery(row, q, fields, matchSearch) {
+  const vals = typeof fields === 'function' ? fields(row) : fields.map(f => row[f]);
+  return matchSearch(vals.map(str), q);
 }
 
 /** Indeksy wierszy między dwoma kliknięciami włącznie (Shift + klik w pole wyboru), rosnąco. */

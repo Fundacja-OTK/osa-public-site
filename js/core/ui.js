@@ -979,7 +979,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=0c1309d';   // pole daty i zakres dat
+export * from './datepicker.js?v=f34a0f6';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.
@@ -1052,3 +1052,135 @@ export function colWidths(storeKey) {
   }
   return { decorate, get: () => ({ ...saved }), reset() { saved = {}; save(); } };
 }
+
+// ==== BEGIN searchSyntax (generowane z shared/searchSyntax.js — scripts/sync-search.js) ====
+// Składnia wyszukiwania wspólna dla wszystkich list panelu (przeglądarka i Worker; bez DOM i bez RegExp — testowane w Node).
+//   OTK        zawiera                      *OTK    kończy się na          OTK*   zaczyna się od      O*K  początek i koniec
+//   .          dokładnie jeden dowolny znak; wzorzec z kropką, ale bez gwiazdek, jest kotwiczony na początku (OTK.202. = zaczyna się od OTK?202?)
+//   A+B        obie frazy (w dowolnej kolejności)          OTK 2026   oba słowa w dowolnej kolejności i polach (jak dotąd)
+//   Kropka w zwykłym tekście jest najpierw dosłowna (jak dotąd: „50 szt.”, e-mail, 12.50); wzorzec „.” dochodzi jako dodatkowe trafienia.
+//   Frazą ciągłą jest dopiero zapytanie ze składnią: OTK 2026* · *OTK 2026 · "OTK 2026"
+//   "OTK 2026" wartość pola równa dokładnie                \. \* \+ \" \\   znak dosłownie
+// Wszystko inne to zwykłe znaki. Bez rozróżniania wielkości liter; wersja przeglądarkowa dodatkowo bez polskich znaków (jak dotąd).
+// Bezpieczeństwo: dopasowanie własnym algorytmem (nie budujemy RegExp z wejścia, brak nawrotów wykładniczych), limity długości i liczby członów.
+
+export const SEARCH_MAX_LEN = 200, SEARCH_MAX_TERMS = 6;
+export const SEARCH_TIP = 'Składnia: OTK = zawiera · *OTK = kończy się na · OTK* = zaczyna się od · . = jeden dowolny znak (OTK.202. = zaczyna się od OTK, znak, 202, znak; kropka w zwykłym tekście szuka też dosłownie) · A+B = obie frazy · kilka słów = wszystkie, w dowolnej kolejności (frazę ciągłą dają OTK 2026* i "OTK 2026") · "OTK 2026" = dokładnie ta wartość · \\. i \\* = dosłownie kropka i gwiazdka. Wielkość liter bez znaczenia.';
+
+const normText = s => String(s == null ? '' : s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Zapytanie → lista członów (rozdzielonych niecytowanym „+”): [{ mode, tokens }]. tokens: { c: 'x' } | { any: 1 } | { star: 1 }. */
+export function parseSearch(raw, opts) {
+  const fold = opts && opts.fold === false ? (s => String(s).toLowerCase()) : normText;
+  const q = String(raw == null ? '' : raw).slice(0, SEARCH_MAX_LEN).trim();
+  const parts = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < q.length; i++) {
+    const ch = q[i];
+    if (ch === '\\' && i + 1 < q.length) { cur += ch + q[++i]; continue; }
+    if (ch === '"') inQ = !inQ;
+    if (ch === '+' && !inQ) { parts.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  parts.push(cur);
+  const terms = [];
+  for (let p of parts) {
+    p = p.trim();
+    if (!p) continue;
+    if (terms.length >= SEARCH_MAX_TERMS) break;
+    if (!/[*"\\]/.test(p)) {
+      // Zwykły tekst (bez * " \): jak dotąd — wszystkie słowa w dowolnej kolejności i polach. Kropka jest najpierw zwykłym znakiem;
+      // wzorzec „kropka = jeden znak, kotwica na początku” dochodzi jako DODATKOWE trafienia (suma), więc nic dawnego nie znika.
+      const words = p.split(/\s+/).filter(Boolean).map(w => [{ star: 1 }, ...[...fold(w)].map(c => ({ c })), { star: 1 }]);
+      let alt = null;
+      if (p.includes('.') && /[^.\s]/.test(p)) {
+        alt = [];
+        for (const ch of p) for (const f of ch === '.' ? ['.'] : fold(ch)) alt.push(f === '.' ? { any: 1 } : { c: f });
+        alt.push({ star: 1 });
+      }
+      terms.push({ mode: 'words', words, alt, tokens: words[0] });
+      continue;
+    }
+    let exact = false;
+    if (p.length >= 2 && p[0] === '"' && p[p.length - 1] === '"' && p[p.length - 2] !== '\\') { exact = true; p = p.slice(1, -1); }
+    const tokens = [];
+    let hasStar = false, hasDot = false;
+    for (let i = 0; i < p.length; i++) {
+      const ch = p[i];
+      if (ch === '\\' && i + 1 < p.length && '.*+"\\'.includes(p[i + 1])) { tokens.push({ c: p[++i] }); continue; }
+      if (!exact && ch === '*') { if (!tokens.length || !tokens[tokens.length - 1].star) tokens.push({ star: 1 }); hasStar = true; continue; }
+      if (!exact && ch === '.') { tokens.push({ any: 1 }); hasDot = true; continue; }
+      for (const f of fold(ch)) tokens.push({ c: f });
+    }
+    if (!tokens.length || tokens.every(t => t.star)) continue;
+    let mode = 'contains';
+    if (exact) mode = 'exact';
+    else if (hasStar) mode = 'glob';
+    else if (hasDot) mode = 'start';
+    if (mode === 'contains' || mode === 'start') {
+      if (mode === 'contains') tokens.unshift({ star: 1 });
+      tokens.push({ star: 1 });
+    }
+    terms.push({ mode, tokens });
+  }
+  return terms;
+}
+
+/** Dopasowanie tokenów do całego tekstu (glob: * = dowolny ciąg, any = jeden znak) — iteracyjnie, O(n·m) w najgorszym razie. */
+export function globMatch(text, tokens) {
+  const n = text.length, m = tokens.length;
+  let i = 0, j = 0, star = -1, mark = 0;
+  while (i < n) {
+    const t = tokens[j];
+    if (j < m && t.star) { star = j++; mark = i; }
+    else if (j < m && (t.any || t.c === text[i])) { i++; j++; }
+    else if (star >= 0) { j = star + 1; i = ++mark; }
+    else return false;
+  }
+  while (j < m && tokens[j].star) j++;
+  return j === m;
+}
+
+/**
+ * Czy wiersz pasuje do zapytania. values: lista wartości pól (tekstów). Każdy człon musi pasować do któregoś pola
+ * (zwykła fraza także do wszystkich pól sklejonych spacją — „jan kowalski” w dwóch polach). Puste zapytanie pasuje do wszystkiego.
+ */
+export function matchSearch(values, q, opts) {
+  const terms = typeof q === 'string' ? parseSearch(q, opts) : q;
+  if (!terms.length) return true;
+  const fold = opts && opts.fold === false ? (s => String(s).toLowerCase()) : normText;
+  const vs = (Array.isArray(values) ? values : [values]).map(v => fold(v == null ? '' : v).slice(0, 2000));
+  const joined = vs.join(' ');
+  return terms.every(t => t.mode === 'words'
+    ? t.words.every(w => globMatch(joined, w)) || (t.alt && vs.some(v => globMatch(v, t.alt)))
+    : vs.some(v => globMatch(v, t.tokens)) || (t.mode === 'contains' && globMatch(joined, t.tokens)));
+}
+
+const esc = ch => (ch === '%' || ch === '_' || ch === '\\') ? '\\' + ch : ch;
+
+/** Człon → wzorzec SQL LIKE (z ESCAPE '\\'), małe litery (kolumna przez lower()). Bez zmiany polskich znaków — jak dotąd w Workerze. */
+export function termToLike(term) {
+  return term.tokens.map(t => t.star ? '%' : t.any ? '_' : esc(t.c)).join('');
+}
+
+/**
+ * Warunek SQL: każdy człon musi pasować do któregoś z pól. fields: wyrażenia SQL (tekstowe, zaufane — nigdy z wejścia użytkownika).
+ * → { sql, args } albo null (puste zapytanie). Pola owijane w lower(COALESCE(f, '')).
+ */
+export function searchSql(q, fields) {
+  const terms = parseSearch(q, { fold: false });
+  if (!terms.length) return null;
+  const args = [];
+  const cond = tokens => {
+    const like = termToLike({ tokens });
+    fields.forEach(() => args.push(like));
+    return '(' + fields.map(f => "lower(COALESCE(" + f + ", '')) LIKE ? ESCAPE '\\'").join(' OR ') + ')';
+  };
+  const per = terms.map(t => {
+    if (t.mode !== 'words') return cond(t.tokens);
+    const w = '(' + t.words.map(cond).join(' AND ') + ')';
+    return t.alt ? '(' + w + ' OR ' + cond(t.alt) + ')' : w;
+  });
+  return { sql: '(' + per.join(' AND ') + ')', args };
+}
+// ==== END searchSyntax ====

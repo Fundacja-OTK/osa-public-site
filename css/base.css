@@ -1303,3 +1303,14 @@ td.empty.error::before, td.empty.nobadge::before { content: none; }
   table.lv-cards > tbody > tr.lv-empty { padding: 0; border-style: dashed; box-shadow: none; background: transparent; }
   table.lv-cards.lv-table > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
 }
+
+/* Pływający pasek (I1, core/stickyBar.js): przełączniki widoków i narzędzia listy zostają pod górnym paskiem przy przewijaniu */
+.stick-bar { position: sticky; top: var(--top-h); z-index: 15; }
+.lv-toolbar.stick-bar { background: var(--surface); margin-top: 0; padding: var(--s2) 0; }
+.stick-bar { padding-right: 2.2em; }
+.stick-toggle { position: absolute; top: 2px; right: 2px; min-height: 0; height: 26px; padding: 0 8px; font-size: var(--fs-sm); line-height: 1; }
+.stick-collapsed { min-height: 32px; overflow: hidden; }
+.stick-collapsed > :not(.stick-toggle) { display: none !important; }
+.stick-collapsed .stick-toggle { position: static; }
+.stick-collapsed.stick-bar { padding-right: 0; }
+@media (max-width: 640px) { .stick-bar:not(.stick-collapsed) { max-height: 25vh; overflow-y: auto; } }

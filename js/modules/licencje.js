@@ -1,8 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=0c1309d';
-import { api, ctx } from '../core/client.js?v=0c1309d';
-import { loadingBox } from '../core/ui.js?v=0c1309d';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=f34a0f6';
+import { api, ctx } from '../core/client.js?v=f34a0f6';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=f34a0f6';
+import { loadingBox } from '../core/ui.js?v=f34a0f6';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -440,11 +441,11 @@ function showMessage(view, text, isError) {
 
 function visibleRows() {
   const r = state.report;
-  const q = norm(state.query).trim();
+  const q = String(state.query || '').trim();
   let rows = listSource(r).filter(row =>
     state.list === 'all' || state.list === 'first' || (state.list === 'bought') === row.licenses[2]);
   if (state.woj) rows = rows.filter(row => (row.woj || '') === state.woj);
-  if (q) rows = rows.filter(row => norm([row.email, row.firstName, row.lastName, row.phone, wojText(row), row.town].join(' ')).includes(q));
+  if (q) rows = rows.filter(row => matchSearch([row.email, row.firstName, row.lastName, row.phone, wojText(row), row.town], q));
   const { key, dir } = state.sort;
   const val = row => key === 'name' ? norm(row.lastName + ' ' + row.firstName + ' ' + row.email)
     : key === 'date' ? row.purchaseDate || '9999'
@@ -487,7 +488,7 @@ function render() {
   }
 
   const rows = visibleRows();
-  const search = el('input', { type: 'search', placeholder: 'Szukaj: nazwisko, e-mail, telefon, województwo…', 'aria-label': 'Szukaj na liście' });
+  const search = el('input', { type: 'search', placeholder: 'Szukaj: nazwisko, e-mail, telefon, województwo…', 'aria-label': 'Szukaj na liście', title: SEARCH_TIP });
   search.value = state.query;
   search.addEventListener('input', debounce(() => { state.query = search.value; renderTable(); }, 150));
   const wojSel = el('select', { 'aria-label': 'Województwo' });
@@ -550,11 +551,11 @@ function orderLinksCell(r) {
     el('a', { class: 'ext', href: orderUrl(o.id), target: '_blank', rel: 'noopener', title: 'Otwórz zamówienie w panelu Selly' }, o.number || o.id)]));
 }
 
-/** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu, 'v' — wariant tej pozycji, 'k' — komentarz klienta, 'a' — adres zamówienia (zapas). */
+/** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu („~” — podmiot przybliżony), 'n' — rodzaj rozpoznany z nazwy podmiotu, 'k' — komentarz klienta, 'a' — adres zamówienia (zapas). */
 const SRC_FIELD = { town: 'miejscowość', woj: 'województwo', org: 'podmiot', kind: 'rodzaj podmiotu' };
 function srcText(r) {
   const s = (r && r.src) || {}, of = v => Object.keys(SRC_FIELD).filter(f => s[f] === v).map(f => SRC_FIELD[f]).join(', ');
-  return [of('p') ? 'z komentarza do licencji w zamówieniu: ' + of('p') : '', of('v') ? 'z wariantu licencji w zamówieniu: ' + of('v') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '', of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
+  return [of('p') ? 'z komentarza do licencji w zamówieniu: ' + of('p') : '', of('p~') ? 'z komentarza do licencji, nazwa może zawierać początek adresu (brak separatora przed adresem): ' + of('p~') : '', of('n') ? 'rozpoznany z nazwy podmiotu: ' + of('n') : '', of('k~') ? 'z komentarza klienta, nazwa może zawierać początek adresu: ' + of('k~') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '', of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
 }
 /** Dyskretny znacznik źródła przy wierszu: „kom.” (wszystko z komentarzy zamówienia — obsługi / klienta, szczegóły w tooltipie) albo „adres” (część z adresu). */
 function srcTag(r) {
@@ -1272,7 +1273,7 @@ function renderDetail(C) {
     : unlinkedView ? 'kupujący bez przypisanego orszaku'
     : WOJ_LABEL[ors.woj] ? 'województwo ' + wojName : wojName;
 
-  const search = el('input', { type: 'search', placeholder: 'Szukaj: nazwa, miejscowość, e-mail…', 'aria-label': 'Szukaj orszaku' });
+  const search = el('input', { type: 'search', placeholder: 'Szukaj: nazwa, miejscowość, e-mail…', 'aria-label': 'Szukaj orszaku', title: SEARCH_TIP });
   search.value = ors.query;
   search.addEventListener('input', debounce(() => { ors.query = search.value; fill(); }, 150));
 
@@ -1289,7 +1290,7 @@ function renderDetail(C) {
     const cmp = key === 'lic' || key === 'ord'
       ? (a, b) => (num(a) - num(b)) * dir || txt(a).localeCompare(txt(b), 'pl')
       : (a, b) => (!txt(a) - !txt(b)) || txt(a).localeCompare(txt(b), 'pl') * dir;
-    return list.filter(e => !q || norm([e.name, e.org, e.kind, e.town, e.email, e.phone].join(' ')).includes(q)).sort(cmp);
+    return list.filter(e => !q || matchSearch([e.name, e.org, e.kind, e.town, e.email, e.phone], q)).sort(cmp);
   };
   // Nagłówek z sortowaniem w obie strony: ponowny klik odwraca; tooltip opisuje kolumnę
   const dHead = (key, label, tip, firstDir) => {

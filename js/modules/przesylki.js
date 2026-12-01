@@ -3,11 +3,12 @@
 // sortowanie w adresie, tworzenie listów w porcjach, etykiety, zmiana statusu oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote (Furgonetka: wycena → wybór oferty → utworzenie), orders:meta, orders:setStatus).
-import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=0c1309d';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=0c1309d';
-import { listView } from '../core/listView.js?v=0c1309d';
-import { api, ctx } from '../core/client.js?v=0c1309d';
-import { registerListKeys } from '../core/listKeys.js?v=0c1309d';
+import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=f34a0f6';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=f34a0f6';
+import { listView } from '../core/listView.js?v=f34a0f6';
+import { api, ctx } from '../core/client.js?v=f34a0f6';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=f34a0f6';
+import { registerListKeys } from '../core/listKeys.js?v=f34a0f6';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -343,13 +344,13 @@ const SORT_VAL = {
 };
 /** Zapasowy backend zwraca całą kolejkę bez `total` — wtedy filtrujemy, sortujemy i dzielimy na strony tutaj (te same reguły co Worker). */
 function localPage(all, Q) {
-  const st = Q.status ? Q.status.split(',') : [], dv = Q.deliv ? Q.deliv.split(',') : [], q = norm(Q.q);
+  const st = Q.status ? Q.status.split(',') : [], dv = Q.deliv ? Q.deliv.split(',') : [], q = String(Q.q || '').trim();
   const rows = all.filter(r => (!st.length || st.includes(String(r.statusId))) && (!dv.length || dv.includes(String(r.deliveryId)))
     && (Q.label === 'all' || (Q.label === 'with' ? !!r.tracking : !r.tracking))
     && (!Q.from || String(r.date).slice(0, 10) >= Q.from) && (!Q.to || String(r.date).slice(0, 10) <= Q.to)
     && (!Q.vmin || Number(r.total) >= Number(Q.vmin)) && (!Q.vmax || Number(r.total) <= Number(Q.vmax))
     && (Q.locker !== 'bad' || (lockerOf(r) && !LOCKER_RE.test(lockerOf(r)))) && (Q.locker !== 'missing' || !lockerOf(r))
-    && (!q || norm([r.number, r.firstName, r.lastName, r.company, r.city, r.postcode, r.tracking, r.locker, r.delivery].join(' ')).includes(q)));
+    && (!q || matchSearch([r.number, r.firstName, r.lastName, r.company, r.city, r.postcode, r.tracking, r.locker, r.delivery], q)));
   const f = SORT_VAL[Q.sort] || SORT_VAL.date, k = (Q.dir === 'asc' ? 1 : -1) * (Q.sort === 'age' ? -1 : 1);
   rows.sort((a, b) => {
     const x = f(a), y = f(b), ex = x == null || x === '', ey = y == null || y === '';
