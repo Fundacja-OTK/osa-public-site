@@ -1,14 +1,14 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=2e19852';
-import { registerListKeys } from '../core/shortcuts.js?v=2e19852';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=2e19852';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=2e19852';
-import { askConfirm } from '../core/confirm.js?v=2e19852';
-import { go } from '../core/router.js?v=2e19852';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=2e19852';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=2e19852';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=9148cdf';
+import { registerListKeys } from '../core/shortcuts.js?v=9148cdf';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=9148cdf';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=9148cdf';
+import { askConfirm } from '../core/confirm.js?v=9148cdf';
+import { go } from '../core/router.js?v=9148cdf';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=9148cdf';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=9148cdf';
 
 const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason'];
@@ -249,7 +249,7 @@ function results(v, Q, all, shown) {
     el('span', { class: 'muted small', id: 'smShown', title: 'Ile zamówień pasuje do filtrów / ile jest wszystkich' }, 'Pokazano ' + shown.length + ' z ' + all.length));
 
   return [picks,
-    el('div', { class: 'table-wrap' }, el('table', { id: 'smTable', class: 'sm-table rich' }, el('thead', null, head), body)),
+    el('div', { class: 'table-wrap' }, el('table', { id: 'smTable', class: 'sm-table rich sm-cards' }, el('thead', null, head), body)),
     el('p', { class: 'muted small' }, 'Reguła 4 (wysyłka pilna, prośba o innego kuriera niż FedEx) nie ma jeszcze źródła danych w zamówieniu — takie zamówienia oznacz ręcznie: „Zmień” → „pakujemy sami”.'),
     selBar(v, selRows, selSm, selMy, short, clearSel), modal(v)];
 }
@@ -489,10 +489,14 @@ function rowEl(x, cols) {
         : r.canForce ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Oznacz ręcznie: to zamówienie idzie do SpeedMail mimo reguł', onclick: () => { S.dlg = { kind: 'mark', to: 'sm', ids: [x.id] }; S.rerender(); } }, '→ SM')
           : el('span', { class: 'muted small tip', title: 'Tego zamówienia nie da się przekazać do SpeedMail: ma produkt spoza listy SpeedMail (albo z lokalizacją). Dopisz produkt do listy w Ustawieniach, jeśli SpeedMail go ma.' }, 'nie da się');
   const short = !!(u.shortIds && u.shortIds.has(x.id));
-  return el('tr', { 'data-id': x.id, 'data-dec': x.result, 'data-code': x.code, 'data-short': short ? '1' : null, class: [S.flashIds && S.flashIds.has(x.id) ? 'live-chg' : '', short ? 'sm-row-short' : ''].filter(Boolean).join(' ') || null },
+  const tr = el('tr', { 'data-id': x.id, 'data-dec': x.result, 'data-code': x.code, 'data-short': short ? '1' : null, class: [S.flashIds && S.flashIds.has(x.id) ? 'live-chg' : '', short ? 'sm-row-short' : ''].filter(Boolean).join(' ') || null },
     el('td', null, cb),
     ...cols.map(c => c.cell(x)),
     el('td', { class: 'nw' }, change));
+  // etykiety komórek: na telefonie wiersz jest kartą „etykieta nad wartością” (css/speedmail.css, blok fala 2)
+  cols.forEach((c, i) => { if (tr.children[i + 1]) tr.children[i + 1].setAttribute('data-label', c.label); });
+  tr.lastElementChild.setAttribute('data-label', 'Zmień');
+  return tr;
 }
 
 // ─── Okna potwierdzeń ───────────────────────────────────────────────────────

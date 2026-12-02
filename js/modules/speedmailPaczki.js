@@ -1,12 +1,12 @@
 // „Wysyłka SpeedMail” → zakładka Paczki zleceń (sekcja 7 specyfikacji): każda przekazana paczka jest zapisana (Zlecenia_SM) —
 // plik .xlsx w stałym układzie kolumn do pobrania w każdej chwili, statusy w Selly („Złożone SpeedMail” → „Przyjęte SpeedMail”) z ponowieniem,
 // anulowanie zlecenia (towar wraca na stan) i świadome ponowne przekazanie (z powodem — blokada duplikatów); raport wysyłek SpeedMail (speedmailImport.js).
-import { el, cnt, sortTh, flash } from '../core/ui.js?v=2e19852';
-import { askConfirm } from '../core/confirm.js?v=2e19852';
-import { api } from '../core/client.js?v=2e19852';
-import { go } from '../core/router.js?v=2e19852';
-import { S, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch } from './speedmailKit.js?v=2e19852';
-import { shipCard } from './speedmailImport.js?v=2e19852';
+import { el, cnt, sortTh, flash } from '../core/ui.js?v=9148cdf';
+import { askConfirm } from '../core/confirm.js?v=9148cdf';
+import { api } from '../core/client.js?v=9148cdf';
+import { go } from '../core/router.js?v=9148cdf';
+import { S, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch } from './speedmailKit.js?v=9148cdf';
+import { shipCard } from './speedmailImport.js?v=9148cdf';
 
 const SORTS = { no: b => b.no, day: b => b.day, orders: b => b.orders, cancelled: b => b.cancelled, author: b => b.author };
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }

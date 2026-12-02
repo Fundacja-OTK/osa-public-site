@@ -134,3 +134,93 @@
 #modSm .sm-switches { display: grid; gap: 4px; }
 #modSm .sm-prodtools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; justify-content: space-between; margin: var(--s2) 0; }
 #modSm .sm-setbar { box-shadow: var(--shadow); }
+
+/* Telefon i tablet — fala 2 (docs/ui-audit-2026-11.md → „Telefon i tablet — fala 2”): Pulpit, Magazyny, SpeedMail, Faktury zamówień, Przesyłki.
+   Wzór: Zamówienia (base.css → „Zamówienia — telefon i tablet”). Zasady: zakładki i sortowanie w jednym przewijanym rzędzie, karty zwarte
+   („etykieta nad wartością” w 2–3 kolumnach), cele dotyku 44 px na telefonie i 40–44 px na tablecie z dotykiem, brak przewijania strony w poziomie. */
+
+/* ── Telefon (≤ 640 px) ── */
+@media (max-width: 640px) {
+  /* zakładki ekranu (Magazyny, SpeedMail): jeden rząd przewijany palcem zamiast kilku wierszy */
+  :is(#magnav, #magLedgerNav, #smNav).viewnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; padding-right: 36px; }
+  :is(#magnav, #magLedgerNav, #smNav).viewnav::-webkit-scrollbar { display: none; }
+  :is(#magnav, #magLedgerNav, #smNav).viewnav > :is(a, button) { flex: 0 0 auto; display: inline-flex; align-items: center; white-space: nowrap; }
+  :is(#magnav, #magLedgerNav, #smNav).viewnav > a.wh-aside { margin-left: 0; flex: 0 0 auto; }
+
+  /* sortowanie kart: jeden przewijany rząd */
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards > thead > tr { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards > thead > tr::-webkit-scrollbar { display: none; }
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards > thead > tr > th { flex: 0 0 auto; white-space: nowrap; }
+
+  main.content summary { min-height: 44px; box-sizing: border-box; padding-top: 10px; padding-bottom: 10px; }
+  input[type=file] { min-height: 44px; padding-top: 10px; }
+  main.content td a.ord-no, main.content td a.cell-name, main.content td[data-label] > a, #smBody td a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* Pulpit: plakietka trendu może się zawinąć zamiast wychodzić poza kafelek */
+  .pl-trend { white-space: normal; max-width: 100%; }
+
+  /* Karty „etykieta nad wartością” w kolumnach: wspólna część */
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:not(:first-child):not(.c) { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 3px 0; }
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr { display: grid; column-gap: var(--s3); align-items: start; }
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:first-child:not(.c), :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td.c + td { grid-column: 1 / -1; }
+  :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td::before { font-size: 11px; }
+
+  /* Faktury: 2 kolumny; nabywca, status i działania na całą szerokość */
+  #invTable.lv-cards.lv-table > tbody > tr { grid-template-columns: 1fr 1fr; }
+  #invTable.lv-cards.lv-table > tbody > tr > td:is([data-label="Nabywca"], [data-label="Działania"]) { grid-column: 1 / -1; }
+  #invTable.lv-cards.lv-table > tbody > tr > td[data-label="Działania"] { display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s2); }
+  #invTable.lv-cards.lv-table > tbody > tr > td[data-label="Działania"]::before { content: none; }
+  #invTable.lv-cards.lv-table > tbody > tr > td[data-label="Działania"] > * { flex: 1 1 120px; }
+
+  /* Magazyny — Stany i Porównanie: stany magazynów jako kafelki po 3 w rzędzie */
+  :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr { display: flex; flex-wrap: wrap; }
+  :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:not(:first-child):not(.c) { flex: 1 1 72px; }
+  :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:first-child:not(.c), :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td.c + td { flex: 1 1 100%; padding-right: 96px; }
+  :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:last-child:not(:first-child) { position: absolute; top: 0; right: 0; flex: none; padding: 0; }
+  :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:last-child > a { display: inline-flex; align-items: center; min-height: 44px; }
+  :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td.n { font-size: var(--fs-md); }
+
+  /* Przesyłki: 2 kolumny; odbiorca, paczkomat, przesyłka i akcje na całą szerokość */
+  #shipTable.lv-cards.lv-table > tbody > tr { grid-template-columns: 1fr 1fr; }
+  #shipTable.lv-cards.lv-table > tbody > tr > td:is([data-label="Odbiorca"], [data-label="Paczkomat"], [data-label="Akcje"], [data-label="Przesyłka"]) { grid-column: 1 / -1; }
+  #shipTable.lv-cards.lv-table > tbody > tr > td[data-label="Akcje"]::before { content: none; }
+
+  /* SpeedMail */
+
+  /* SpeedMail → Zamówienia: wiersz = karta (komórki mają data-label z speedmailZam.js) */
+  #modSm .table-wrap:has(> #smTable.sm-cards) { max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  #smTable.sm-cards, #smTable.sm-cards > thead, #smTable.sm-cards > tbody { display: block; width: 100% !important; min-width: 0 !important; border: 0; }
+  #smTable.sm-cards > thead > tr { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: var(--s2); }
+  #smTable.sm-cards > thead > tr::-webkit-scrollbar { display: none; }
+  #smTable.sm-cards > thead > tr > th { display: none; }
+  #smTable.sm-cards > thead > tr > th:has(button, input) { display: inline-flex; flex: 0 0 auto; align-items: center; position: static; width: auto !important; min-width: 0 !important; padding: 0; border: 0; background: transparent; white-space: nowrap; }
+  #smTable.sm-cards > thead > tr > th:has(input) { min-width: 44px; min-height: 44px; justify-content: center; }
+  #smTable.sm-cards > thead th .col-rs { display: none; }
+  #smTable.sm-cards > thead th button { min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: var(--fs-xs); }
+  #smTable.sm-cards > thead th:is([aria-sort=ascending], [aria-sort=descending]) > button { border-color: var(--accent); background: var(--accent-soft); }
+  #smTable.sm-cards > tbody > tr[data-id] { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s3); position: relative; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); box-shadow: var(--shadow-card); }
+  #smTable.sm-cards > tbody > tr[data-id] > td { display: block; padding: 4px 0; border: 0; width: auto; max-width: none; min-width: 0; white-space: normal; overflow-wrap: anywhere; position: static; background: transparent; box-shadow: none; }
+  #smTable.sm-cards > tbody > tr[data-id] > td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
+  #smTable.sm-cards > tbody > tr[data-id] > td:empty { display: none; }
+  #smTable.sm-cards > tbody > tr[data-id] > td:first-child { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; }
+  #smTable.sm-cards > tbody > tr[data-id] > td:is([data-label="Zamówienie"], [data-label="Produkty"], [data-label="Towar w SM"], [data-label="Dlaczego"], [data-label="Komentarze"], [data-label="Zmień"], [data-label="Dostawa"]) { grid-column: 1 / -1; }
+  #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zamówienie"] { padding-right: 48px; font-size: var(--fs-lg); font-weight: 700; }
+  #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zamówienie"]::before, #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zmień"]::before { content: none; }
+  #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zmień"] { justify-self: end; }
+  #smTable.sm-cards > tbody > tr:not([data-id]) { display: block; }
+  #smTable.sm-cards > tbody > tr:not([data-id]) > td { display: block; }
+  #modSm .seg, #modSm .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
+
+/* ── Tablet z dotykiem (od 641 px): cele dotyku 40–44 px w modułach fali 2 ── */
+@media (min-width: 641px) and (pointer: coarse) {
+  :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) { --ctl-h: 44px; --ctl-h-sm: 40px; }
+  :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) :is(.chip, .pl-seg, .pl-more, summary, .live-btn, .pg-btn, .seg button, .stick-toggle, .viewnav :is(a, button), .small-btn, button.small, .ghost.small) { min-height: 40px; }
+  :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) :is(.viewnav a, .pl-more, td > a:not(.ord-no)) { display: inline-flex; align-items: center; }
+  :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) :is(thead th button) { min-height: 36px; }
+  :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) :is(td > a.ord-no, td > a.cell-name, td > a:not([class])) { min-height: 40px; display: inline-flex; align-items: center; }
+  :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) :is(label:has(> input[type=checkbox]), label:has(> input[type=radio])) { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+  :is(#mod-speedmail, #mod-przesylki) input[type=file] { min-height: 40px; }
+  :is(#mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) input[type=checkbox] { width: 20px; height: 20px; }
+  :is(#mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) td.c { padding-top: 12px; padding-bottom: 12px; }
+}

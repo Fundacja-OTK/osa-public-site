@@ -387,6 +387,8 @@ tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .seg button[aria-pressed=true] .ord-n { color: inherit; }
 .nd-sum { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); color: var(--muted); }
 .nd-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+/* „Klienci z licencją a poziom cen”: wiersz z detalicznym poziomem wyróżniony (do poprawienia) */
+.fix-table tr.fx-hl > td { background: var(--warn-soft); }
 @media (max-width: 640px) {
   .nd-groups { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .nd-lab:not(:first-child) { margin-top: var(--s2); }

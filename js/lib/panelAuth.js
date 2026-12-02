@@ -60,7 +60,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // Test: tests/unit/actionClassification.test.js — każda akcja z kodu (Worker, Apps Script, frontend) jest na dokładnie jednej liście.
   // Uwaga: mag:moves DODAJE ruchy magazynowe (Warehouses.gs addMoves) — to zapis; historia ruchów przychodzi w mag:init.
   const READ_ACTIONS = [
-    'init', 'whoami', 'report', 'orszaki', 'changes', 'refresh', 'auth:refresh', 'auth:perms',
+    'init', 'whoami', 'report', 'orszaki', 'changes', 'refresh', 'licfix', 'auth:refresh', 'auth:perms',
     'orders:list', 'orders:resolve', 'orders:split', 'orders:get', 'orders:meta', 'orders:invoices', 'orders:stamp', 'orders:refresh', 'orders:invoiceList', 'orders:invoiceScan', 'orders:invoiceTodo',
     // wystawianie faktur: podgląd faktury wypełnionej przez Selly (GET formularza sesją użytkownika, nic nie wysyła)
     'invoices:issueForm', 'invoices:forms', 'invoices:batchForm',   // batchForm: podgląd faktury zbiorczej (nic nie wysyła)
@@ -237,7 +237,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // nadzór stanów SpeedMail (Worker + D1): ustawienia wspólne dla wszystkich i przeliczenie sum — tylko administrator panelu
     [/^sm:(configSave|recount)$/, ADMIN],
     [/^sm:\w+$/, ['magazyny']],
-    [/^(report|orszaki|changes|refresh)$/, ['licencje']],
+    [/^(report|orszaki|changes|refresh|licfix)$/, ['licencje']],
     [/^res:(list|get|options)$/, p => { const r = String((p && p.res) || ''); return DICTS.includes(r) ? ANY : [r]; }],
     [/^res:\w+$/, p => [String((p && p.res) || '')]],
     // natywne ekrany: tylko z allowlisty; nieznany ekran / operacja = brak dostępu (pusta lista sekcji → 403)
