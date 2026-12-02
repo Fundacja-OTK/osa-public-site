@@ -32,3 +32,54 @@ export function normValue(kind, v) {
 
 /** true, gdy dwie wartości pola są równoważne (np. „10.00” i 10, null i '', 0/1 i false/true, CRLF i LF). */
 export function sameValue(kind, a, b) { return normValue(kind, a) === normValue(kind, b); }
+
+/**
+ * Wspólny stan „czy są niezapisane zmiany” — dla pasków zapisu i przycisków „Zapisz”, które mają być widoczne / aktywne
+ * tylko przy RZECZYWISTEJ zmianie (bez fałszywych „1 pole zmienione”). Punkt odniesienia każdego pola = wartość odczytana
+ * z kontrolki w chwili dodania (add) albo po zapisie (rebase); porównanie znormalizowane wg rodzaju pola (sameValue).
+ *
+ *   const t = dirtyTracker(() => bar.set(t.count()));
+ *   t.add('price', { read: () => input.value, write: v => { input.value = v; }, kind: 'num', label: 'Cena' });
+ *   input.addEventListener('input', t.notify);
+ *   t.changed() → ['price'];  t.values() → { price: '12.5' };  t.reset() (przywraca);  t.rebase() (po zapisie: bieżące = zapisane)
+ *
+ * Kontrolki bez pól (np. kalkulator ze stanem w pamięci): add(key, { read: () => migawkaJakoNapis }) — działa tak samo.
+ */
+export function dirtyTracker(onChange) {
+  const items = new Map();
+  const isCh = e => !sameValue(e.kind, e.read(), e.base);
+  const t = {
+    add(key, o) { items.set(key, { read: o.read, write: o.write, kind: o.kind || 'text', label: o.label || key, base: o.read() }); return t; },
+    remove(key) { items.delete(key); return t; },
+    clear() { items.clear(); return t; },
+    has: key => items.has(key),
+    /** Klucze pól, których wartość różni się od punktu odniesienia. */
+    changed: () => [...items].filter(([, e]) => isCh(e)).map(([k]) => k),
+    labels: () => [...items.values()].filter(isCh).map(e => e.label),
+    count: () => t.changed().length,
+    isDirty: () => [...items.values()].some(isCh),
+    isChanged: key => { const e = items.get(key); return !!e && isCh(e); },
+    /** Bieżące wartości zmienionych pól: { klucz: wartość }. */
+    values() { const o = {}; for (const [k, e] of items) if (isCh(e)) o[k] = e.read(); return o; },
+    /** Punkt odniesienia pola (wartość „zapisana”). */
+    base: key => (items.has(key) ? items.get(key).base : undefined),
+    /** Po udanym zapisie: bieżące wartości stają się punktem odniesienia (wszystkie albo wskazane klucze). */
+    rebase(keys) { for (const [k, e] of items) if (!keys || keys.includes(k)) e.base = e.read(); t.notify(); return t; },
+    /** Odrzucenie zmian: pola z write() wracają do punktu odniesienia. */
+    reset() { for (const e of items.values()) if (e.write && isCh(e)) e.write(e.base); t.notify(); return t; },
+    notify() { if (onChange) onChange(t); },
+  };
+  return t;
+}
+
+/**
+ * Pasek / przycisk zapisu widoczny tylko wtedy, gdy jest co zapisać. node: element paska; cond: true = pokaż.
+ * Chowany pasek nie zabiera fokusu z ekranu: gdy fokus był w pasku, wraca na `focusBack` (albo na body).
+ */
+export function showWhenDirty(node, cond, focusBack) {
+  if (!node) return;
+  const show = !!cond;
+  if (!show && !node.hidden && node.contains(document.activeElement)) { if (focusBack && focusBack.focus) focusBack.focus(); else document.activeElement.blur(); }
+  node.hidden = !show;
+  node.setAttribute('data-dirty', show ? '1' : '0');
+}

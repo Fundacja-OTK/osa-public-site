@@ -68,6 +68,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'orders:cardForm',
     'clients:list', 'clients:get', 'clients:meta', 'clients:addresses', 'clients:affiliate', 'clients:extra', 'clients:groups', 'clients:prices', 'clients:emailsExist',
     'products:list', 'products:get', 'products:facets', 'products:dicts', 'products:extra', 'products:warehouses',
+    'products:issues', 'products:counterpart',   // „Co nie gra” i odpowiednik z poprzedniego roku: odczyt z kopii panelu, tylko sekcja Produkty
     // „Ustalanie cen” (kalkulator, modules/priceHelper.js): konfiguracja zespołu, dane produktu do kalkulacji, lista ze statusem
     'price:meta', 'price:get', 'price:list', 'price:groupPlan',
     // automat cen wg kalendarza (modules/priceAuto.js): dziennik zmian i podsumowanie stanów

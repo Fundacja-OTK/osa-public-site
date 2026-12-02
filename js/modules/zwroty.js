@@ -2,9 +2,9 @@
 // komentarz do historii (podgląd → potwierdzenie → zapis; e-mail, etykieta i formularz zwrotu nie są wysyłane), usuwanie (administrator).
 // API Selly podaje zwroty tylko do odczytu (bez pozycji i nazw statusów) — dawny widok z API zostaje pod #/zwroty (bez pozycji menu).
 // Zdarzenia wszystkich zwrotów (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=8934f23';
-import { createSettings } from './sellyNativeSettings.js?v=8934f23';
-import { createCases } from './sprawy.js?v=8934f23';
+import { createNative } from './sellyNative.js?v=aa6912c';
+import { createSettings } from './sellyNativeSettings.js?v=aa6912c';
+import { createCases } from './sprawy.js?v=aa6912c';
 
 const LINKS = [
   { href: '#/zwroty-obsluga', label: 'Zwroty', tip: 'Lista zwrotów' },

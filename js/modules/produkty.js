@@ -1,18 +1,19 @@
-// Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..) i szczegóły (#/produkty/<id>).
+// Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions } from '../core/ui.js?v=8934f23';
-import { listView } from '../core/listView.js?v=8934f23';
-import { api, ctx } from '../core/client.js?v=8934f23';
-import { cachedRead } from '../core/cache.js?v=8934f23';
-import { go, addLeaveGuard } from '../core/router.js?v=8934f23';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=8934f23';
-import { warehousesScreen } from './produktMagazyny.js?v=8934f23';
-import { registerListKeys } from '../core/listKeys.js?v=8934f23';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox } from '../core/ui.js?v=aa6912c';
+import { dirtyTracker } from '../core/dirty.js?v=aa6912c';
+import { listView } from '../core/listView.js?v=aa6912c';
+import { api, ctx } from '../core/client.js?v=aa6912c';
+import { cachedRead } from '../core/cache.js?v=aa6912c';
+import { go, addLeaveGuard } from '../core/router.js?v=aa6912c';
+import { renderProductCard, closeProductCard } from './produktKarta.js?v=aa6912c';
+import { warehousesScreen } from './produktMagazyny.js?v=aa6912c';
+import { registerListKeys } from '../core/listKeys.js?v=aa6912c';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
 const INCOMPLETE_TIP = 'Brakuje którejś z podstawowych rzeczy: zdjęcia głównego, opisu, kategorii, ceny (większej od 0) lub kodu EAN. Dokładniejszy wybór braków: filtr „Czego brakuje” w panelu filtrów.';
-const MISSING_OPTS = [['photo', 'zdjęcia'], ['desc', 'opisu'], ['short', 'opisu skróconego'], ['addname', 'dopisku do nazwy'], ['promo', 'tekstu promocyjnego'],
+const MISSING_OPTS = [['weight', 'wagi'], ['dims', 'wymiarów'], ['loc', 'lokalizacji'], ['vat', 'stawki VAT'], ['purchase', 'ceny zakupu'], ['photo', 'zdjęcia'], ['desc', 'opisu'], ['short', 'opisu skróconego'], ['addname', 'dopisku do nazwy'], ['promo', 'tekstu promocyjnego'],
   ['delivery', 'terminu wysyłki'], ['seotitle', 'tytułu SEO'], ['seodesc', 'opisu SEO'], ['seokeys', 'słów kluczowych'], ['ean', 'kodu EAN'], ['code', 'kodu producenta'],
   ['symbol', 'symbolu'], ['price', 'ceny'], ['category', 'kategorii'], ['producer', 'producenta']].map(([v, t]) => [v, 'brak ' + t]);
 const SIZES = [25, 50, 100, 200];
@@ -21,7 +22,7 @@ const EXPORT_MAX = 50000;
 const LOW_DEFAULT = 5;
 const MSG_UNAVAILABLE = 'Moduł Produkty wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 
-const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits: new Map(), ctx: new Map(), facets: null, facetsP: null, listHash: '#/produkty', routeSeq: 0, route: null };
+const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits: new Map(), ctx: new Map(), facets: null, facetsP: null, listHash: '#/produkty', routeSeq: 0, route: null, nav: null, sub: null, subId: '' };
 
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
 const sellyProductUrl = id => adminUrl() + '?a=produkty.zmienProdukt&id=' + encodeURIComponent(id);
@@ -36,7 +37,7 @@ function unavailableBox(extra) {
     el('p', null, el('button', { type: 'button', class: 'secondary', onclick: () => mountRoute() }, 'Spróbuj ponownie'))));
 }
 
-// ─── Stan filtrów ↔ adres (core/listView.js; adres jak dawniej: ?q=&seg=&cat=&prd=&wh=&vis=&zdj=&lok=&low=&page=&sort=&dir=) ──────
+// ─── Stan filtrów ↔ adres (core/listView.js; adres: ?q=&seg=&cat=&prd=&wh=&vis=&zdj=&lok=&wod=&wdo=&sod=&sdo=&brak=&uw=&low=&page=&sort=&dir=) ──────
 
 // Segmenty i próg niskiego stanu to własne parametry adresu (extra); reszta filtrów to zwykłe filtry listy
 const EXTRA = {
@@ -45,6 +46,7 @@ const EXTRA = {
   clear: { seg: '' },
   active: st => (st.seg ? 1 : 0),
 };
+const numOf = v => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s !== '' && isFinite(Number(s)) ? Number(s) : null; };
 function listParams(st, extra) {
   const f = st.filters || {};
   const p = { sort: st.sort, dir: st.dir, pageSize: st.size, page: st.page };
@@ -58,39 +60,102 @@ function listParams(st, extra) {
   if (f.prd) p.producerId = f.prd;
   if (f.wh) p.whId = f.wh;
   if (f.lok) p.location = f.lok;
+  for (const [k, name] of [['wod', 'weightFrom'], ['wdo', 'weightTo'], ['sod', 'qtyFrom'], ['sdo', 'qtyTo']]) { const n = numOf(f[k]); if (n !== null) p[name] = n; }
+  if (f.uw) p.issue = f.uw;
   if (st.seg === 'incomplete') p.missing = 'any';
   else if (f.brak) p.missing = f.brak;
   return Object.assign(p, extra);
 }
 
-// ─── Edycja w tabeli (zmiany zbierane i zapisywane naraz) ────────────────────
+// ─── Zapisane widoki (gotowe + własne w tej przeglądarce) ───────────────────
 
-const dirtyRows = () => [...S.edits.values()].filter(e => e.fields().length);
+const VIEWS_KEY = 'osa-prod-views', VIEWS_MAX = 20;
+const PRESETS = [
+  ['Regał po regale', 'sort=loc', 'Wszystkie produkty w kolejności lokalizacji magazynowej (puste na końcu) — wygodne przy przechodzeniu przez magazyn'],
+  ['Na stanie bez lokalizacji', 'sod=1&brak=loc', 'Produkty, które są na stanie, a nie mają wpisanego regału / półki'],
+  ['Bez wagi', 'brak=weight', 'Produkty z pustą wagą (waga 0)'],
+  ['Bez wymiarów', 'brak=dims', 'Produkty bez długości, szerokości albo wysokości'],
+  ['Najcięższe', 'sort=weight&dir=desc', 'Od najcięższego; produkty bez wagi na końcu'],
+  ['Waga inna niż u odpowiednika', 'uw=diffWeight', 'Produkty, których waga różni się od wagi tego samego produktu z poprzedniego roku'],
+  ['Odpowiednik ma dane, a produkt nie', 'uw=ref', 'Braki, które ten sam produkt z poprzedniego roku ma uzupełnione (np. waga, EAN, lokalizacja)'],
+];
+function readViews() {
+  try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.name === 'string' && typeof x.qs === 'string').slice(0, VIEWS_MAX) : []; } catch (e) { return []; }
+}
+function writeViews(list) { try { localStorage.setItem(VIEWS_KEY, JSON.stringify(list.slice(0, VIEWS_MAX))); } catch (e) { flash('', 'Nie udało się zapamiętać widoku — przeglądarka blokuje pamięć strony'); } }
+// bieżący widok jako parametry adresu (bez numeru strony i rozmiaru strony), w stałej kolejności — do porównania z zapisanymi
+const normQs = qs => String(qs || '').split('&').filter(x => x && !/^(page|size)=/.test(x)).sort().join('&');
+const currentQs = () => { const h = S.lv.hrefOf(), i = h.indexOf('?'); return i < 0 ? '' : h.slice(i + 1).split('&').filter(x => x && !/^(page|size)=/.test(x)).join('&'); };
+function viewsMenu() {
+  const open = qs => go('/produkty' + (qs ? '?' + qs : ''));
+  const host = el('span', { id: 'prodViewDlg' });
+  function saveDialog() {
+    const qs = currentQs();
+    if (!qs) { flash('', 'Najpierw ustaw filtry, wyszukiwanie albo sortowanie — wtedy będzie co zapamiętać'); return; }
+    const nm = el('input', { type: 'text', id: 'prodViewName', maxlength: '40', 'aria-label': 'Nazwa widoku', placeholder: 'np. Regał H' });
+    const close = () => host.replaceChildren();
+    const ok = () => {
+      const name = nm.value.trim();
+      if (!name) { nm.focus(); return; }
+      writeViews([{ name, qs }].concat(readViews().filter(v => v.name !== name)));
+      close(); flash('', 'Zapamiętano widok „' + name + '” — znajdziesz go w „Widoki ▾”');
+    };
+    host.replaceChildren(el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Zapisz widok' }, el('h3', null, 'Zapisać bieżący widok?'),
+      el('p', { class: 'muted small' }, 'Zapamiętamy wyszukiwanie, filtry i sortowanie. Widok zostaje w tej przeglądarce (na tym urządzeniu).'),
+      field('Nazwa widoku', nm), el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', onclick: close }, 'Anuluj'),
+        el('button', { type: 'button', class: 'primary', id: 'prodViewSave', onclick: ok }, 'Zapisz widok'))));
+    nm.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } });
+    nm.focus();
+  }
+  const btn = menuButton({ id: 'prodViews', label: 'Widoki', cls: 'secondary', title: 'Gotowe i własne widoki listy: zapamiętane filtry, wyszukiwanie i sortowanie (np. „Regał H”, „Bez wagi”)', items: () => {
+    const mine = readViews(), cur = normQs(currentQs());
+    return [
+      ...(mine.length ? [{ heading: 'Moje widoki' }, ...mine.map(v => ({ label: v.name, active: normQs(v.qs) === cur, title: 'Otwiera zapamiętany widok', run: () => open(v.qs) }))] : []),
+      { heading: 'Gotowe widoki' },
+      ...PRESETS.map(([label, qs, tip]) => ({ label, title: tip, active: normQs(qs) === cur, run: () => open(qs) })),
+      { heading: 'Zarządzanie' },
+      { label: 'Zapisz bieżący widok…', id: 'prodViewAdd', title: 'Zapamiętuje bieżące filtry, wyszukiwanie i sortowanie pod własną nazwą', run: saveDialog },
+      ...mine.map(v => ({ label: 'Usuń widok „' + v.name + '”', title: 'Usuwa zapamiętany widok z tej przeglądarki', run: () => { writeViews(readViews().filter(x => x.name !== v.name)); flash('', 'Usunięto widok „' + v.name + '”'); } })),
+    ];
+  } });
+  return [btn, host];
+}
+
+// ─── Edycja w tabeli (zmiany zbierane i zapisywane naraz) ────────────────────
+// Stan „zmienione” liczy core/dirty.js (dirtyTracker): pasek zapisu pojawia się tylko przy rzeczywistej różnicy względem zapisanej wartości.
+
+const dirtyRows = () => [...S.edits.values()].filter(e => e.t.isDirty());
 const dirtyCount = () => dirtyRows().length;
 function refreshDirty() {
   const rows = dirtyRows();
-  for (const e of S.edits.values()) { const tr = e.el.closest('tr'); if (tr) tr.classList.toggle('dirty-row', e.fields().length > 0); }
+  for (const e of S.edits.values()) { const tr = e.el.closest('tr'); if (tr) tr.classList.toggle('dirty-row', e.t.isDirty()); e.paint(); }
   if (S.ui.bar) S.ui.bar.set(rows.length);
 }
 // Niezapisane zmiany w tabeli: przejście gdziekolwiek indziej (zmiana filtra, strony, karta produktu) wymaga potwierdzenia
 addLeaveGuard(() => (dirtyCount() ? 'Masz niezapisane zmiany w tabeli produktów. Odrzucić je i przejść dalej?' : null));
 function undoAll() {
-  for (const e of S.edits.values()) e.reset();
+  for (const e of S.edits.values()) e.t.reset();
   S.ui.bar.say(''); refreshDirty();
 }
+const NUM_FIELDS = { price: 'cena', weight: 'waga' };
 async function saveAll() {
   const rows = dirtyRows();
   const bad = [];
   for (const e of rows) {
-    const f = e.values();
-    if ('price' in f && !(Number(f.price) >= 0 && String(f.price).trim() !== '')) bad.push(e.label + ': cena musi być liczbą nie mniejszą niż 0');
+    const f = e.t.values();
+    for (const [k, what] of Object.entries(NUM_FIELDS)) if (k in f && !(numOf(f[k]) !== null && numOf(f[k]) >= 0) && !(k === 'weight' && String(f[k]).trim() === '')) bad.push(e.label + ': ' + what + ' musi być liczbą nie mniejszą niż 0');
     if ('name' in f && !String(f.name).trim()) bad.push(e.label + ': nazwa nie może być pusta');
   }
   if (bad.length) { S.ui.bar.say(bad[0]); return; }
   S.ui.bar.busy(true); S.ui.bar.say('Zapisuję…');
   let ok = 0; const fail = [];
   for (const e of rows) {
-    try { const v = e.values(); if ('price' in v) v.price = Number(v.price); if ('warehouse_localisation' in v) v.warehouse_localisation = String(v.warehouse_localisation).trim(); await api('products:update', { id: e.id, fields: v }); ok++; } catch (err) { fail.push(e.label + ': ' + (err.message || 'błąd')); }
+    try {
+      const v = e.t.values();
+      for (const k of Object.keys(NUM_FIELDS)) if (k in v) v[k] = numOf(v[k]) || 0;
+      if ('warehouse_localisation' in v) v.warehouse_localisation = String(v.warehouse_localisation).trim();
+      await api('products:update', { id: e.id, fields: v }); ok++;
+    } catch (err) { fail.push(e.label + ': ' + (err.message || 'błąd')); }
   }
   S.ui.bar.busy(false);
   flash('', 'Zapisano w Selly: ' + cnt(ok, 'produkt', 'produkty', 'produktów') + (fail.length ? ' · błędy: ' + fail.length : ''));
@@ -125,6 +190,9 @@ function segChips() {
     seg('prodSegIncomplete', 'incomplete', 'Niekompletne', INCOMPLETE_TIP));
 }
 
+const ISSUE_OPTS = [['any', 'cokolwiek nie gra'], ['ref', 'odpowiednik ma dane, a produkt nie'], ['diff', 'dane inne niż u odpowiednika'], ['diffWeight', 'waga inna niż u odpowiednika'],
+  ['diffDims', 'wymiary inne niż u odpowiednika'], ['diffVat', 'VAT inny niż u odpowiednika'], ['negStock', 'stan ujemny'], ['hiddenStock', 'ukryty, a jest na stanie']];
+
 function buildList() {
   const u = S.ui;
   u.segs = el('div', { class: 'ord-segs', role: 'group', 'aria-label': 'Które produkty pokazać' });
@@ -139,37 +207,46 @@ function buildList() {
   } });
   const ID = { cat: 'prodCat', prd: 'prodPrd', wh: 'prodWh', lok: 'prodLok', vis: 'prodVis', zdj: 'prodZdj' };   // identyfikatory jak przed migracją
   const sel = (key, label, tip, all) => ({ key, id: ID[key], label, tip, all, section: 'Widok', type: 'select', options: () => facetsOf(key) });
+  const numF = (key, id, label, tip, ph) => ({ key, id, label, tip, section: 'Magazyn', type: 'text', placeholder: ph });
   const lv = S.lv = listView({
-    id: 'prod', route: '/produkty', title: 'Produkty', noun: ['produkt', 'produkty', 'produktów'], tableClass: 'rich',
-    intro: [el('p', { class: 'muted small' }, 'Lista produktów ze sklepu (kopia odświeżana w tle). Ceny i widoczność poprawisz bezpośrednio w tabeli i zapiszesz wszystko naraz.')],
+    id: 'prod', route: '/produkty', title: 'Produkty', noun: ['produkt', 'produkty', 'produktów'], tableClass: 'rich pl-table',
+    intro: [el('p', { class: 'muted small' }, 'Lista produktów ze sklepu (kopia odświeżana w tle). Cenę, lokalizację, wagę i widoczność poprawisz bezpośrednio w tabeli i zapiszesz wszystko naraz.')],
     headActions: [el('a', { class: 'btn-secondary', id: 'prodWhSettings', href: '#/produkty/magazyny', title: 'Magazyny Selly z ustawieniami: domyślny, sprzedaż mimo braku, ukrywanie przy braku, czas dostawy' }, 'Ustawienia magazynów'),
       el('a', { class: 'btn-primary', id: 'prodAdd', href: '#/produkty/nowy',
         title: 'Otwiera formularz nowego produktu (powstaje jako ukryty, dopóki go nie włączysz). Pełny formularz Selly jest dostępny z jego poziomu.' }, '+ Dodaj produkt')],
     search: { placeholder: 'Szukaj: nazwa, kod, symbol, EAN, ID', label: 'Szukaj produktów', tip: 'Szuka w nazwie, kodzie producenta, symbolu, kodzie EAN i numerze ID produktu' },
-    filtersTip: 'Pokaż lub ukryj panel filtrów po lewej (kategoria, producent, magazyn, widoczność, próg niskiego stanu). Wybór jest zapamiętywany.',
-    actions: [exportBtn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols',
+    filtersTip: 'Pokaż lub ukryj panel filtrów (kategoria, producent, magazyn, lokalizacja, waga, stan, braki, porównanie z odpowiednikiem). Wybór jest zapamiętywany.',
+    actions: [...viewsMenu(), exportBtn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
     sizes: SIZES, defaultSize: 50, sizeStore: 'osa-prod-size', extra: EXTRA,
     defaultSort: { key: 'name', dir: 'asc' },
     columns: [
-      { key: 'prod', label: 'Produkt', locked: true, tip: 'ID, zdjęcie, nazwa (do poprawienia w tabeli), kod, symbol i EAN produktu', tipHeader: true, sorts: [
+      { key: 'prod', label: 'Produkt', locked: true, tip: 'Zdjęcie, nazwa (do poprawienia w tabeli), numer ID, kod, symbol i EAN produktu', tipHeader: true, sorts: [
         { label: 'Nazwa', sort: 'name', tip: 'Sortuj po nazwie produktu' }, { label: 'ID', sort: 'id', num: true, tip: 'Sortuj po numerze ID produktu' }, { label: 'Kod', sort: 'code', tip: 'Sortuj po kodzie producenta' },
         { label: 'EAN', sort: 'ean', tip: 'Sortuj po kodzie EAN (puste na końcu)' }], cell: r => ctxOf(r).prod },
-      { key: 'price', label: 'Ceny i magazyn', locked: true, tip: PRICE_TIP, tipHeader: true, sorts: [
-        { label: 'Cena', sort: 'price', num: true, tip: 'Sortuj po cenie brutto w złotych' }, { label: 'Stan', sort: 'qty', num: true, tip: 'Sortuj po stanie wg Selly' },
-        { label: 'Lok.', sort: 'loc', tip: 'Sortuj po lokalizacji magazynowej (regał, półka); puste lokalizacje są zawsze na końcu' }], cell: r => ctxOf(r).price },
-      { key: 'opts', label: 'Opcje', tip: 'Widoczność produktu w sklepie (do zmiany w tabeli). Hit dnia, promocje i eksport do porównywarek zmienisz w karcie produktu (Podstawowe → Wyróżnienia) (nowość i eksport do porównywarek także dla wielu produktów naraz w „Masowa zmiana danych”).', tipHeader: true, cell: r => ctxOf(r).opts },
+      { key: 'price', label: 'Cena', sort: 'price', num: true, tip: 'Cena brutto w złotych (do poprawienia w tabeli); pod spodem cena poprzednia, jeśli jest ustawiona', cell: r => ctxOf(r).price },
+      { key: 'qty', label: 'Stan', sort: 'qty', num: true, tip: 'Stan wg Selly (suma ze wszystkich magazynów). Czerwony: brak; żółty: niski (do progu z panelu filtrów). Najedź, żeby zobaczyć stany w magazynach.', cell: r => ctxOf(r).qty },
+      { key: 'loc', label: 'Lokalizacja', sort: 'loc', tip: 'Lokalizacja magazynowa (regał, półka) — do poprawienia w tabeli. Sortowanie: puste lokalizacje są zawsze na końcu.', cell: r => ctxOf(r).loc },
+      { key: 'ship', label: 'Waga i wymiary', tip: 'Waga w kilogramach (do poprawienia w tabeli) i wymiary paczki w centymetrach: długość × szerokość × wysokość. Wymiary zmienisz w karcie produktu albo w trybie magazynowym.', tipHeader: true, sorts: [
+        { label: 'Waga', sort: 'weight', num: true, tip: 'Sortuj po wadze (produkty bez wagi na końcu)' }, { label: 'Objętość', sort: 'volume', num: true, tip: 'Sortuj po objętości paczki: długość × szerokość × wysokość (bez wymiarów na końcu)' }], cell: r => ctxOf(r).ship },
+      { key: 'vis', label: 'W sklepie', tip: 'Czy klienci widzą produkt w sklepie — przełącznik do zmiany w tabeli. Hit dnia, promocje i eksport do porównywarek zmienisz w karcie produktu (Podstawowe → Wyróżnienia).', cell: r => ctxOf(r).vis },
       { key: 'act', label: 'Działanie', tip: 'Skróty: szczegóły produktu, podgląd w sklepie, zamówienia z tym produktem, otwarcie w Selly', tipHeader: true, cell: r => ctxOf(r).act },
     ],
     filters: [
       sel('cat', 'Kategoria', 'Tylko produkty z wybranej kategorii głównej. Nazwy kategorii nie są dostępne w API sklepu — widzisz numer (i liczbę produktów).', 'Wszystkie kategorie'),
       sel('prd', 'Producent', 'Tylko produkty wybranego producenta. API sklepu nie podaje nazw producentów — widzisz numer (i liczbę produktów).', 'Wszyscy producenci'),
       sel('wh', 'Magazyn', 'Tylko produkty, których magazynem domyślnym jest wybrany magazyn', 'Wszystkie magazyny'),
-      { key: 'lok', id: ID.lok, label: 'Lokalizacja zaczyna się od', section: 'Widok', type: 'text', placeholder: 'np. A1',
-        tip: 'Tylko produkty, których lokalizacja magazynowa (regał, półka) zaczyna się od wpisanego tekstu, np. „A1” pokaże A1, A1-3, A12' },
-      { key: 'brak', id: 'prodBrak', label: 'Czego brakuje', section: 'Status produktu', fold: true, all: 'Dowolnie', options: MISSING_OPTS,
-        tip: 'Produkty bez wybranej rzeczy (zdjęcie, opis, kod EAN, kod producenta, symbol, pola SEO…) — widok „wg braków” z Selly, liczony na kopii produktów. Gdy włączone jest „Niekompletne”, ten wybór jest pomijany.' },
-      { key: 'vis', id: ID.vis, label: 'Widoczność', section: 'Status produktu', tip: 'Czy produkt jest widoczny dla klientów w sklepie', all: 'Wszystkie', options: [['on', 'Wyświetlane w sklepie'], ['off', 'Ukryte']] },
-      { key: 'zdj', id: ID.zdj, label: 'Zdjęcie', section: 'Status produktu', tip: 'Produkty, które mają (lub nie mają) zdjęcia głównego w sklepie — przydatne do uzupełniania braków', all: 'Wszystkie', options: [['on', 'ze zdjęciem'], ['off', 'bez zdjęcia']] },
+      { key: 'lok', id: ID.lok, label: 'Lokalizacja zaczyna się od', section: 'Magazyn', type: 'text', placeholder: 'np. H albo H-2',
+        tip: 'Tylko produkty, których lokalizacja magazynowa (regał, półka) zaczyna się od wpisanego tekstu, np. „H” pokaże cały regał H, a „H-2” jego drugą półkę' },
+      numF('wod', 'prodWod', 'Waga od (kg)', 'Tylko produkty o wadze co najmniej takiej (produkty bez wagi są pomijane)', 'np. 0,5'),
+      numF('wdo', 'prodWdo', 'Waga do (kg)', 'Tylko produkty o wadze najwyżej takiej (produkty bez wagi są pomijane)', 'np. 2'),
+      numF('sod', 'prodSod', 'Stan od (szt.)', 'Tylko produkty ze stanem co najmniej takim (suma magazynów wg Selly)', 'np. 1'),
+      numF('sdo', 'prodSdo', 'Stan do (szt.)', 'Tylko produkty ze stanem najwyżej takim', 'np. 10'),
+      { key: 'brak', id: 'prodBrak', label: 'Czego brakuje', section: 'Status produktu', all: 'Dowolnie', options: MISSING_OPTS,
+        tip: 'Produkty bez wybranej rzeczy (waga, wymiary, lokalizacja, zdjęcie, opis, kod EAN, VAT, pola SEO…) — liczone na kopii produktów. Gdy włączone jest „Niekompletne”, ten wybór jest pomijany.' },
+      { key: 'uw', id: 'prodUw', label: 'Co nie gra', section: 'Status produktu', all: 'Dowolnie', options: ISSUE_OPTS,
+        tip: 'Produkty z wybraną uwagą z widoku „Co nie gra” — także porównanie z odpowiednikiem, czyli tym samym produktem z poprzedniego roku (np. „Korona OTK 2025” dla „Korona OTK 2026”). Wynik odświeża się co 10 minut.' },
+      { key: 'vis', id: ID.vis, label: 'Widoczność', section: 'Status produktu', fold: true, tip: 'Czy produkt jest widoczny dla klientów w sklepie', all: 'Wszystkie', options: [['on', 'Wyświetlane w sklepie'], ['off', 'Ukryte']] },
+      { key: 'zdj', id: ID.zdj, label: 'Zdjęcie', section: 'Status produktu', fold: true, tip: 'Produkty, które mają (lub nie mają) zdjęcia głównego w sklepie — przydatne do uzupełniania braków', all: 'Wszystkie', options: [['on', 'ze zdjęciem'], ['off', 'bez zdjęcia']] },
     ],
     panelNodes: [filterSection('Niski stan', field('Niski stan: do (szt.)', u.low, 'Segment „Niski stan” pokazuje produkty, których stan w Selly jest większy od 0 i nie większy niż ta wartość'), { fold: true, tip: 'Ustawienia zaawansowane' })],
     load: st => api('products:list', listParams(st)),
@@ -177,6 +254,7 @@ function buildList() {
     onSync: () => { u.low.value = String(lv.state.low); segChips(); },
     onData: d => {
       u.info.replaceChildren(el('span', { class: 'tip', title: 'Lista pochodzi z kopii produktów synchronizowanej z Selly w tle — najświeższe zmiany mogą pojawić się z opóźnieniem.' }, 'dane z: ' + syncedLabel(d.syncedMs)));
+      rememberOrder(d);
     },
     above: d => (d.loading ? el('div', { class: 'notice warn', id: 'prodLoading', role: 'status' }, 'Trwa pierwsze pobieranie produktów ze sklepu — lista może być niepełna. Odśwież stronę za chwilę.') : null),
     empty: 'Brak produktów w kopii panelu — pojawią się po najbliższej synchronizacji z Selly.', emptyFiltered: 'Brak produktów pasujących do wybranych filtrów.',
@@ -190,7 +268,13 @@ function buildList() {
 }
 const reloadList = () => S.lv.reload();
 
-const PRICE_TIP = 'Cena brutto (do poprawienia w tabeli), cena poprzednia, stan wg Selly (suma ze wszystkich magazynów) oraz lokalizacja magazynowa (regał, półka — do poprawienia w tabeli). Czerwony stan: brak; żółty: niski (do progu z panelu filtrów).';
+// Kolejność produktów z ostatnio wczytanej strony listy (same ID, bez danych): karta produktu może iść „do następnego z listy”
+const ORDER_KEY = 'osa-prod-order';
+function rememberOrder(d) {
+  try { sessionStorage.setItem(ORDER_KEY, JSON.stringify({ ids: (d.rows || []).map(r => String(r.id)), hash: location.hash || '#/produkty' })); } catch (e) { /* bez pamięci strony: brak „następnego” */ }
+}
+/** { ids, hash } z ostatniej strony listy (albo null). */
+export function listOrder() { try { const o = JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); return o && Array.isArray(o.ids) ? o : null; } catch (e) { return null; } }
 
 const STOCK_NOTE = 'Stany w poszczególnych magazynach odświeżają się w tle (co kilka dni, szybciej po zmianach), więc mogą być nieco nieaktualne; dokładne wartości są w szczegółach produktu.';
 function stockTip(r) {
@@ -198,53 +282,68 @@ function stockTip(r) {
   if (r.stockWh && Object.keys(r.stockWh).length) t += '\n' + Object.entries(r.stockWh).map(([id, q]) => whName(id) + ': ' + num(q)).join('\n');
   return t + '\n' + STOCK_NOTE;
 }
+const dec = v => String(Math.round(Number(v) * 1000) / 1000).replace('.', ',');
 
 function ctxOf(r) {
   let c = S.ctx.get(r.id); if (!c) S.ctx.set(r.id, c = buildCtx(r)); return c;
 }
 function buildCtx(r) {
-  const cell = (key, td) => td;
   const low = S.lv.state.low, qty = Number(r.qty), stCls = qty <= 0 ? 'stk-zero' : qty <= low ? 'stk-low' : '';
   const label = (r.name || ('Produkt ' + r.id)).slice(0, 40);
-  const inName = inlineInput({ value: r.name || '', cls: 'name', label: 'Nazwa produktu ' + r.id, tip: 'Nazwa produktu w sklepie — popraw i zapisz paskiem na dole', onChange: refreshDirty, attrs: { maxlength: '500', 'data-f': 'name' } });
-  const inPrice = inlineInput({ value: r.price == null ? '' : String(r.price), type: 'number', cls: 'num', label: 'Cena brutto produktu ' + r.id, tip: 'Cena brutto w złotych — popraw i zapisz paskiem na dole', onChange: refreshDirty, attrs: { min: '0', step: '0.01', 'data-f': 'price' } });
-  const inLoc = inlineInput({ value: r.location || '', cls: 'loc', label: 'Lokalizacja magazynowa produktu ' + r.id, tip: 'Lokalizacja magazynowa (np. regał, półka) — popraw i zapisz paskiem na dole', onChange: refreshDirty, attrs: { maxlength: '500', 'data-f': 'warehouse_localisation' } });
+  const t = dirtyTracker();
+  const inl = (key, kind, o) => {
+    const i = inlineInput(Object.assign({}, o, { attrs: Object.assign({ 'data-f': key }, o.attrs) }));
+    t.add(key, { read: () => i.value, write: v => { i.value = v; }, kind, label: o.label });
+    i.isDirty = () => t.isChanged(key);
+    i.addEventListener('input', refreshDirty);
+    return i;
+  };
+  const inName = inl('name', 'text', { value: r.name || '', cls: 'name', label: 'Nazwa produktu ' + r.id, tip: 'Nazwa produktu w sklepie — popraw i zapisz paskiem na dole', attrs: { maxlength: '500' } });
+  const inPrice = inl('price', 'num', { value: r.price == null ? '' : String(r.price), type: 'number', cls: 'num', label: 'Cena brutto produktu ' + r.id, tip: 'Cena brutto w złotych — popraw i zapisz paskiem na dole', attrs: { min: '0', step: '0.01', inputmode: 'decimal' } });
+  const inLoc = inl('warehouse_localisation', 'text', { value: r.location || '', cls: 'loc', label: 'Lokalizacja magazynowa produktu ' + r.id, tip: 'Lokalizacja magazynowa (np. regał, półka) — popraw i zapisz paskiem na dole', attrs: { maxlength: '500', placeholder: 'brak' } });
+  const w0 = Number(r.weight) > 0 ? String(Number(r.weight)) : '';
+  const inWeight = inl('weight', 'num', { value: w0, type: 'number', cls: 'num pl-w', label: 'Waga produktu ' + r.id + ' w kilogramach', tip: 'Waga w kilogramach — popraw i zapisz paskiem na dole', attrs: { min: '0', step: '0.001', inputmode: 'decimal', placeholder: 'brak' } });
   const visOrig = !!Number(r.visible);
-  const inVis = el('input', { type: 'checkbox', 'aria-label': 'Wyświetlany w sklepie: produkt ' + r.id, checked: visOrig, 'data-f': 'visible', onchange: refreshDirty });
+  // Widoczność: jeden wskaźnik — przełącznik z opisem stanu („widoczny” / „ukryty”); przy niezapisanej zmianie opis pokazuje stan docelowy
+  const visText = el('span', { class: 'sw-text' });
+  const inVis = el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Widoczny w sklepie: produkt ' + r.id, checked: visOrig, 'data-f': 'visible', onchange: refreshDirty });
+  const visNode = el('label', { class: 'switch pl-vis' }, inVis, el('span', { class: 'sw-track', 'aria-hidden': 'true' }), visText);
+  t.add('visible', { read: () => inVis.checked, write: v => { inVis.checked = !!v; }, kind: 'check', label: 'Widoczność' });
+  const paint = () => {
+    for (const i of [inName, inPrice, inLoc, inWeight]) i.classList.toggle('dirty', i.isDirty());
+    visText.textContent = inVis.checked ? 'widoczny' : 'ukryty';
+    visNode.classList.toggle('off', !inVis.checked); visNode.classList.toggle('dirty', t.isChanged('visible'));
+    visNode.title = (inVis.checked ? 'Klienci widzą produkt w sklepie.' : 'Produkt jest ukryty — klienci go nie widzą.') + (t.isChanged('visible') ? ' Zmiana niezapisana — zapisz paskiem na dole.' : ' Przełącz, aby zmienić (zapis paskiem na dole).');
+  };
   const detailHref = '#/produkty/' + encodeURIComponent(r.id);
   const keepList = () => { S.listHash = location.hash; };
+  const dims = [r.length, r.width, r.height].map(Number), hasDims = dims.every(x => x > 0);
+  const codes = [['kod', r.code, 'Kod producenta'], ['symbol', r.symbol, 'Symbol produktu'], ['EAN', r.ean, 'Kod kreskowy EAN']].filter(x => x[1] != null && x[1] !== '');
   const tr = el('tr', { 'data-id': r.id },
     el('td', null, el('div', { class: 'prow' },
-      el('div', { class: 'prow-id' }, el('div', { class: 'id-line' },
-        el('a', { href: detailHref, class: 'big-id', title: 'Otwórz szczegóły produktu (stany w magazynach, warianty, ruchy)', onclick: keepList }, r.id),
-        el('a', { href: detailHref, class: 'mini-ico', title: 'Edytuj produkt: szczegóły, stany w magazynach, warianty', 'aria-label': 'Edytuj produkt ' + r.id, onclick: keepList }, '✎')),
-        thumb(r.photo, r.name)),
+      el('a', { href: detailHref, class: 'pl-thumb', title: 'Otwórz szczegóły produktu', tabindex: '-1', 'aria-hidden': 'true', onclick: keepList }, thumb(r.photo, r.name, 48)),
       el('div', { class: 'grow' }, inName,
-        el('div', { class: 'cell-sub' }, [r.code && 'kod: ' + r.code, r.symbol && 'symbol: ' + r.symbol, r.ean && 'EAN: ' + r.ean].filter(Boolean).join(' · ')),
-        r.hasVariants || r.isKit ? el('div', { class: 'cell-sub' },
+        el('div', { class: 'cell-sub pl-codes' },
+          el('a', { href: detailHref, class: 'big-id', title: 'Otwórz szczegóły produktu (stany w magazynach, warianty, ruchy)', onclick: keepList }, r.id),
+          codes.map(([k, v, tip]) => el('span', { title: tip }, k + ': ' + v)),
           r.hasVariants ? el('span', { class: 'tag', title: 'Produkt ma warianty (np. rozmiary) — stany są w szczegółach' }, 'warianty') : null,
-          r.isKit ? el('span', { class: 'tag', title: 'Zestaw złożony z kilku produktów' }, 'zestaw') : null) : null))),
-    el('td', null, el('div', { class: 'price-box' },
-      el('label', { class: 'pb-row', title: 'Cena brutto w sklepie, w złotych' }, 'Cena brutto (zł)', inPrice),
-      Number(r.prevPrice) ? el('div', { class: 'pb-row', title: 'Cena przed obniżką (tylko do odczytu — zmienisz ją w panelu Selly)' }, el('span', { class: 'tip' }, 'Poprzednia'), el('span', { class: 'v' }, money(r.prevPrice))) : null,
-      el('div', { class: 'pb-row', title: stockTip(r) }, el('span', { class: 'tip' }, 'Stan'),
-        el('span', { class: 'v ' + stCls }, num(r.qty) + ' szt.')),
-      el('label', { class: 'pb-row', title: 'Lokalizacja magazynowa (np. regał, półka) — popraw i zapisz paskiem na dole' }, el('span', { class: 'tip' }, 'Lokalizacja'), inLoc))),
-    cell('opts', el('td', null, el('div', { class: 'opt-list' },
-      el('label', { title: 'Czy produkt jest widoczny dla klientów w sklepie' }, inVis, 'wyświetlany'),
-      Number(r.visible) ? null : el('span', { class: 'tag bad', title: 'Produkt jest ukryty w sklepie' }, 'ukryty')))),
-    cell('act', el('td', null, rowActions([
+          r.isKit ? el('span', { class: 'tag', title: 'Zestaw złożony z kilku produktów' }, 'zestaw') : null)))),
+    el('td', { class: 'n' }, inPrice,
+      Number(r.prevPrice) ? el('div', { class: 'cell-sub pl-prev', title: 'Cena przed obniżką (zmienisz ją w karcie produktu → Ceny)' }, 'było ' + money(r.prevPrice)) : null),
+    el('td', { class: 'n' }, el('span', { class: 'pl-qtyw' }, el('span', { class: 'pl-qty tip ' + stCls, title: stockTip(r) }, num(r.qty)), el('span', { class: 'cell-sub' }, ' szt.'))),
+    el('td', null, inLoc),
+    el('td', null, el('div', { class: 'pl-ship' }, el('label', { class: 'pl-wl', title: 'Waga w kilogramach' }, inWeight, el('span', { class: 'cell-sub' }, 'kg')),
+      hasDims ? el('span', { class: 'cell-sub pl-dims', title: 'Wymiary paczki: długość × szerokość × wysokość (cm)' }, dims.map(dec).join(' × ') + ' cm')
+        : el('a', { href: detailHref + '?tab=wysylka', class: 'tag pl-miss', title: 'Produkt nie ma kompletu wymiarów paczki — kliknij, żeby uzupełnić w karcie (Wymiary i wysyłka)', onclick: keepList }, 'brak wymiarów'))),
+    el('td', null, visNode),
+    el('td', null, rowActions([
       { label: 'edytuj produkt', href: detailHref, icon: '✎', tip: 'Szczegóły produktu: stany w magazynach, warianty, ruchy magazynowe', onclick: () => openProduct(r.id) },
       /^https?:\/\//i.test(r.uri || '') ? { label: 'podgląd', href: r.uri, icon: '👁', ext: true, tip: 'Strona produktu w sklepie (nowa karta)' } : null,
       { label: ['zamówienia produktu ', el('span', { class: 'muted' }, '(' + (r.ordersCount || 0) + ')')], href: '#/zamowienia?product=' + encodeURIComponent(r.id) + '&pname=' + encodeURIComponent(r.name || ''), icon: '🧾', tip: 'Zamówienia zawierające ten produkt: ' + (r.ordersCount || 0) },
-      { label: 'w panelu Selly', href: sellyProductUrl(r.id), icon: '↗', ext: true, tip: 'Otwiera produkt w panelu Selly (np. Allegro, wysyłanie plików)' }]))));
-  S.edits.set(r.id, {
-    id: r.id, el: inName, label,
-    fields: () => [inName.isDirty() && 'name', inPrice.isDirty() && 'price', inLoc.isDirty() && 'warehouse_localisation', inVis.checked !== visOrig && 'visible'].filter(Boolean),
-    values() { const o = {}; if (inName.isDirty()) o.name = inName.value; if (inPrice.isDirty()) o.price = inPrice.value; if (inLoc.isDirty()) o.warehouse_localisation = inLoc.value; if (inVis.checked !== visOrig) o.visible = inVis.checked; return o; },
-    reset() { inName.reset(); inPrice.reset(); inLoc.reset(); inVis.checked = visOrig; },
-  });
-  const k = tr.cells; return { prod: k[0], price: k[1], opts: k[2], act: k[3] };
+      { label: 'w panelu Selly', href: sellyProductUrl(r.id), icon: '↗', ext: true, tip: 'Otwiera produkt w panelu Selly (np. Allegro, wysyłanie plików)' }])));
+  paint();
+  S.edits.set(r.id, { id: r.id, el: inName, label, t, paint });
+  const k = tr.cells; return { prod: k[0], price: k[1], qty: k[2], loc: k[3], ship: k[4], vis: k[5], act: k[6] };
 }
 function openProduct(id) { S.listHash = location.hash; go('/produkty/' + encodeURIComponent(id)); }
 
@@ -261,10 +360,10 @@ async function exportAll(kind) {
       file: 'produkty', sheet: 'Produkty',
       columns: [{ header: 'ID', type: 'text' }, { header: 'Nazwa', type: 'text' }, { header: 'Kod', type: 'text' }, { header: 'Symbol', type: 'text' }, { header: 'EAN', type: 'text' },
         { header: 'Kategoria', type: 'text' }, { header: 'Producent', type: 'text' }, { header: 'Cena (zł)', type: 'number' }, { header: 'Stan (suma)', type: 'number' },
-        { header: 'Magazyn domyślny', type: 'text' }, { header: 'Lokalizacja magazynowa', type: 'text' }, { header: 'Dostępność', type: 'text' }, { header: 'Widoczny', type: 'center' },
+        { header: 'Magazyn domyślny', type: 'text' }, { header: 'Lokalizacja magazynowa', type: 'text' }, { header: 'Waga (kg)', type: 'number' }, { header: 'Długość (cm)', type: 'number' }, { header: 'Szerokość (cm)', type: 'number' }, { header: 'Wysokość (cm)', type: 'number' }, { header: 'Dostępność', type: 'text' }, { header: 'Widoczny', type: 'center' },
         ...whs.map(w => ({ header: 'Stan: ' + (w.name || 'Magazyn #' + w.id), type: 'number' })), { header: 'Stany magazynów z (odświeżane w tle)', type: 'text' }],
       rows: rows.map(r => [r.id, r.name || '', r.code || '', r.symbol || '', r.ean || '', r.categoryName || r.categoryId || '', r.producerName || r.producerId || '', r.price == null ? '' : Number(r.price), r.qty == null ? '' : Number(r.qty),
-        whName(r.whId), r.location || '', r.availability || '', Number(r.visible) ? 'tak' : 'nie',
+        whName(r.whId), r.location || '', ...[r.weight, r.length, r.width, r.height].map(v => (Number(v) > 0 ? Number(v) : '')), r.availability || '', Number(r.visible) ? 'tak' : 'nie',
         ...whs.map(w => (r.stockWh && r.stockWh[w.id] != null ? Number(r.stockWh[w.id]) : '')), dateOf(r.stockMs)]),
     };
     if (kind === 'xlsx') downloadXlsx(t, ''); else downloadCsv(tableMatrix(t), t.file, '');
@@ -272,14 +371,42 @@ async function exportAll(kind) {
   } catch (e) { flash('', 'Nie udało się pobrać produktów: ' + (e.message || 'błąd')); }
 }
 
-// ─── Szczegóły ──────────────────────────────────────────────────────────────
-
+// ─── Szczegóły i widoki pomocnicze ──────────────────────────────────────────
 
 // Karta produktu i dodawanie (#/produkty/<id>, #/produkty/nowy): panel/app/js/modules/produktKarta.js
 // Ustawienia magazynów Selly (#/produkty/magazyny): panel/app/js/modules/produktMagazyny.js
+// „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
+// Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
+const SUB = {
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=aa6912c'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=aa6912c'),
+};
+const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
+  ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],
+  ['tryb-magazynowy', 'Tryb magazynowy', 'prodNavWm', 'Praca z telefonem lub tabletem w magazynie: szybkie wyszukiwanie i skanowanie EAN, duże pola, poprawianie lokalizacji, wagi, wymiarów i stanu produkt po produkcie']];
+function paintNav(id) {
+  const show = !id || !!SUB[id];
+  S.nav.hidden = !show;
+  if (!show) return;
+  S.nav.replaceChildren(...NAV.map(([key, label, nid, tip]) => el('a', { href: key ? '#/produkty/' + key : (S.listHash || '#/produkty'), id: nid, title: tip, 'aria-current': key === (id || '') ? 'page' : null }, label)));
+}
+function stopSub() { if (S.sub && S.sub.stop) { try { S.sub.stop(); } catch (e) { /* ekran już zdjęty */ } } S.sub = null; S.subId = ''; }
+function renderSub(id) {
+  const seq = ++S.routeSeq, o = { query: (S.route.query && S.route.query.get ? S.route.query : new URLSearchParams()), listHash: S.listHash, unavailable: unavailableBox };
+  closeProductCard();
+  if (S.subId === id && S.sub && S.sub.update) { S.sub.update(o); return; }   // ten sam ekran, inne parametry adresu: bez przebudowy
+  stopSub();
+  S.detailBox.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję…')));
+  SUB[id]().then(m => { if (seq !== S.routeSeq) return; S.subId = id; S.sub = m.mount(S.detailBox, o) || null; },
+    () => { if (seq === S.routeSeq) S.detailBox.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', role: 'alert' }, 'Nie udało się wczytać tego widoku — sprawdź połączenie. ',
+      el('button', { type: 'button', class: 'secondary', onclick: () => renderSub(id) }, 'Spróbuj ponownie')))); });
+}
 function renderDetail(id) {
+  if (SUB[id]) return renderSub(id);
+  stopSub();
   if (id === 'magazyny') { closeProductCard(); return warehousesScreen(S.detailBox, { listHash: S.listHash, unavailable: unavailableBox }); }
-  return renderProductCard(S.detailBox, id, { listHash: S.listHash, unavailable: unavailableBox, tab: (S.route.query && S.route.query.get && S.route.query.get('tab')) || '' });
+  return renderProductCard(S.detailBox, id, { listHash: S.listHash, unavailable: unavailableBox, tab: (S.route.query && S.route.query.get && S.route.query.get('tab')) || '',
+    step: (S.route.query && S.route.query.get && S.route.query.get('krok')) || '', order: listOrder() });
 }
 
 // ─── Trasa ──────────────────────────────────────────────────────────────────
@@ -290,8 +417,10 @@ function mountRoute() {
   registerListKeys({ screen: 'produkty', table: 'prodTable', filters: 'prodFiltersBtn', export: 'prodExport', cols: 'prodCols', search: 'prodSearch', back: 'prodBack',
     extra: [{ keys: ['d'], label: 'D', desc: 'Karta: duplikuj produkt', id: 'prodDup' }] });
   S.listBox.hidden = !!route.id; S.detailBox.hidden = !route.id;
+  paintNav(route.id);
   if (route.id) { S.lv.stop(); renderDetail(route.id); return; }
   S.routeSeq++;
+  stopSub();
   closeProductCard();
   S.listHash = location.hash || '#/produkty';
   S.lv.mount(route.query);
@@ -302,9 +431,9 @@ export default {
   title: 'Produkty',
   routes: ['', '<id>'],
   mount(el0, params) {
-    if (!S.root) { S.root = el0; S.detailBox = el('div'); S.detailBox.hidden = true; el0.append(S.detailBox); }
+    if (!S.root) { S.root = el0; S.nav = el('nav', { class: 'viewnav pl-nav', id: 'prodNav', 'aria-label': 'Widok produktów' }); S.detailBox = el('div'); S.detailBox.hidden = true; el0.append(S.nav, S.detailBox); }
     S.route = { id: (params && params.parts && params.parts[0]) || '', query: params && params.query };
     mountRoute();
   },
-  unmount() { if (S.lv) S.lv.stop(); S.routeSeq++; closeProductCard(); },
+  unmount() { if (S.lv) S.lv.stop(); S.routeSeq++; stopSub(); closeProductCard(); },
 };

@@ -1460,6 +1460,31 @@
     return out;
   }
 
+  /**
+   * Nadpisania, które NAPRAWDĘ zmieniają cennik (postać rdzenia, BigInt; list = wynik P.calculate dla tych nadpisań).
+   * Nadpisanie równe wartości wyliczonej nie jest zmianą: cena kombinacji równa wyliczonej, baza równa bazie wyliczonej (albo ≤ 0),
+   * dolna granica elastycznego cennika, która niczego nie podnosi (albo przy wyłączonym elastycznym cenniku), wiersz spoza cennika.
+   * Usunięcie takich wpisów nie zmienia żadnej ceny — znika tylko fałszywe „ręczne zmiany: 1”.
+   */
+  function effectiveOverrides(overrides, list) {
+    const o = overrides || {}, rows = {};
+    const calc = new Map((list.rows || []).map(r => [r.key, r.calculatedNet]));
+    for (const k of Object.keys(o.rows || {})) if (calc.has(k) && o.rows[k] !== calc.get(k)) rows[k] = o.rows[k];
+    const out = { rows };
+    if (o.base !== undefined && list.baseOverridden) out.base = o.base;
+    if (o.saleBase !== undefined && list.sale && list.sale.baseOverridden) out.saleBase = o.saleBase;
+    if (o.flexLow !== undefined && list.flex && list.flex.requested && list.flex.lowRaised) out.flexLow = o.flexLow;
+    if (o.flexSaleLow !== undefined && list.flex && list.flex.requested && list.flex.saleLowRaised) out.flexSaleLow = o.flexSaleLow;
+    return out;
+  }
+  /** Liczba ręcznych zmian (wpisów nadpisań). */
+  const countOverrides = o => Object.keys((o && o.rows) || {}).length + ['base', 'saleBase', 'flexLow', 'flexSaleLow'].filter(k => o && o[k] !== undefined).length;
+  /** Kalkulacja do zapisu (postać JSON z checkInputs) bez nadpisań, które niczego nie zmieniają. */
+  function pruneInputs(inputs, list) {
+    const c = toCore(inputs);
+    return fromCore(c.input, effectiveOverrides(c.overrides, list), c.options);
+  }
+
   /** Stawka VAT produktu z Selly (procent, liczba całkowita 0–100) → punkty bazowe; null, gdy brak albo nietypowa (np. ułamek). */
   function vatBpOf(product) {
     const v = product && product.vat_rate;
@@ -1658,7 +1683,7 @@
     diff: ['rozjazd', 'Ceny w Selly różnią się od kalkulacji dla bieżącego typu miesiąca'],
   };
 
-  const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, vatBpOf, effectiveConfig, sellyGr, grToSelly,
+  const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
     currentMonth, monthOf, nextChange, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
