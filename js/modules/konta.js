@@ -4,13 +4,13 @@
 // Dane i zapis: Worker accounts:* (panel/worker/src/modules/sellyAccounts.js) — formularze Selly na sesji Selly administratora; serwer rozstrzyga
 // o wszystkim (własne konto, ostatni administrator, budowa formularza, potwierdzenia). Każdy zapis: podgląd z serwera → potwierdzenie → zapis z opId.
 // Hasła: panel nie wyświetla ani nie zapamiętuje haseł; pole hasła jest tylko w formularzu nowego konta (wymaga go Selly) i czyści się po wysłaniu.
-import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=bde2d4a';
-import { api, ctx } from '../core/client.js?v=bde2d4a';
-import { addLeaveGuard, go } from '../core/router.js?v=bde2d4a';
-import { listView } from '../core/listView.js?v=bde2d4a';
-import { confirmDialog } from '../core/confirm.js?v=bde2d4a';
-import { sellyUrl } from './_placeholder.js?v=bde2d4a';
-import * as L from './kontaLogika.js?v=bde2d4a';
+import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=4ca903a';
+import { api, ctx } from '../core/client.js?v=4ca903a';
+import { addLeaveGuard, go } from '../core/router.js?v=4ca903a';
+import { listView } from '../core/listView.js?v=4ca903a';
+import { confirmDialog } from '../core/confirm.js?v=4ca903a';
+import { sellyUrl } from './_placeholder.js?v=4ca903a';
+import * as L from './kontaLogika.js?v=4ca903a';
 
 const S = { data: null, dataP: null, seq: 0, dirty: false, cached: {} };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);

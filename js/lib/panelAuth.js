@@ -92,6 +92,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'feedback:list', 'client:errors:list', 'client:exits:list', 'health:get', 'logins:list', 'map:latest', 'map:history',
     // Strażnik Selly: stan pilnowanych stron i znalezione trasy (same nazwy) — tylko administrator
     'guard:status',
+    // ekrany Selly budowane skryptem (Automatyzacje zadań, Integrator — API JSON na sesji użytkownika, panel/worker/src/modules/sellyAppScreens.js)
+    'app:list', 'app:get',
   ];
   const WRITE_ACTIONS = [
     'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'grants:set', 'map:report', 'map:retry',
@@ -136,6 +138,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'orders:cardSave', 'orders:itemDelete',
     // Strażnik Selly: ponowne automatyczne sprawdzenie strony (kasuje wzorzec; obejście diagnostyczne, tylko administrator)
     'guard:reset', 'guard:checkShip',
+    // ekrany Selly budowane skryptem: włącz / wyłącz, zmiana prostych pól, uruchomienie importu (Integrator, potwierdzenie numerem) — tylko administrator, opId
+    'app:toggle', 'app:save', 'app:run',
   ];
   const READ_SET = new Set(READ_ACTIONS);
 
@@ -171,10 +175,11 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   const NATIVE_READ_ONLY = Object.freeze(NATIVE_SCREENS.filter(id => NATIVE_ACCESS[id].access === 'read'));
   const nativePerm = id => NATIVE_SCREENS.includes(id) && Array.isArray(NATIVE_ACCESS[id].perm) ? NATIVE_ACCESS[id].perm : null;
   const NATIVE = 'native';
+  const SELLY_APPS = ['automatyzacje', 'integrator'];   // = klucze APPS w panel/worker/src/lib/sellyApps.js (test: tests/unit/sellyApps.test.js)
   // Wejście awaryjne (docs/auth.md → „Wejście awaryjne”): sesja bez ciasteczek Selly — akcje, które otwierają strony Selly sesją użytkownika
   // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu).
   // Odczyty i zapisy przez REST API (token sklepu) działają wg uprawnień z ostatniego zwykłego logowania.
-  const EMERGENCY_BLOCKED = /^(native:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:set|perms:\w+|accounts:\w+)$/;
+  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:set|perms:\w+|accounts:\w+)$/;
   const EMERGENCY_MSG = 'Niedostępne w trybie awaryjnym — ten ekran działa na Twojej sesji w Selly, a w trybie awaryjnym jej nie ma. Skorzystaj z panelu Selly albo poczekaj, aż zwykłe logowanie znowu zadziała.';
 
   const ORD = ['zamowienia', 'dropshipping', 'przesylki', 'wplaty', 'klienci', 'raporty', 'magazyny', 'licencje'];
@@ -242,6 +247,11 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^native:send$/, p => { const id = String((p && p.screen) || ''); return NATIVE_SCREENS.includes(id) && !NATIVE_READ_ONLY.includes(id) && NATIVE_ACCESS[id].send === true ? NATIVE : []; }],
     [/^native:(read|save|create)$/, p => NATIVE_SCREENS.includes(String((p && p.screen) || '')) ? NATIVE : []],
     [/^native:\w+$/, () => []],
+    // ekrany Selly budowane skryptem (aplikacje Vue, API JSON — panel/worker/src/lib/sellyApps.js APPS): odczyt jak ekran natywny (kompletna sesja,
+    // dostęp rozstrzyga Selly sesją użytkownika); zmiany (włącz / wyłącz, proste pola, uruchomienie importu) — tylko administrator panelu; nieznany ekran = odmowa
+    [/^app:(list|get)$/, p => SELLY_APPS.includes(String((p && p.app) || '')) && NATIVE_SCREENS.includes(String(p.app)) ? NATIVE : []],
+    [/^app:(toggle|save|run)$/, p => SELLY_APPS.includes(String((p && p.app) || '')) ? ADMIN : []],
+    [/^app:\w+$/, () => []],
   ];
 
   const TITLES = {
@@ -346,7 +356,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     return { login: p.l, perms: p.p.map(String), write: Array.isArray(p.w) ? p.w.map(String) : [], admin: p.a === true, sid: p.s, iat: p.iat || 0 };
   }
 
-  const api = { EMERGENCY_BLOCKED, EMERGENCY_MSG, bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, VIEW_REDIRECTS, READONLY_SECTIONS, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, RULES, TITLES, ANY, ADMIN, NATIVE, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS,
+  const api = { EMERGENCY_BLOCKED, EMERGENCY_MSG, bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, VIEW_REDIRECTS, READONLY_SECTIONS, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, RULES, TITLES, ANY, ADMIN, NATIVE, SELLY_APPS, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS,
     sectionsFromProbe, computeWrite, isWriteAction, isAdminLogin, ruleFor, denyReason, canSee, probeRoutes, gasPayload, checkPayload };
   globalThis.OSA_PANEL_AUTH = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

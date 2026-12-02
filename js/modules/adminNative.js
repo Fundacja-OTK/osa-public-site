@@ -1,8 +1,8 @@
 // Administracja i system (podgląd) — ekrany Selly tylko do odczytu (bez zapisu): konta administratorów, grupy, dane osobowe (zdarzenia),
-// zgłoszenia, płatności, zlecenia, usługi, rozszerzenia, wizyty, pliki, automatyzacje, integrator, Rest API / Front API (bez wartości kluczy), przesyłki
-// Furgonetka i Suus. Uprawnienia grup — osobny edytor (modules/uprawnienia.js). Dane: serwer główny czyta Selly sesją użytkownika; sekrety są maskowane po stronie serwera (extension/lib/sellyNative.js).
+// zgłoszenia, płatności, zlecenia, usługi, rozszerzenia, wizyty, pliki, Rest API / Front API (bez wartości kluczy), przesyłki
+// Furgonetka i Suus. Automatyzacje zadań i Integrator (aplikacje Selly z API JSON) — modules/aplikacjeSelly.js. Uprawnienia grup — osobny edytor (modules/uprawnienia.js). Dane: serwer główny czyta Selly sesją użytkownika; sekrety są maskowane po stronie serwera (extension/lib/sellyNative.js).
 // Konfiguracja: screen = id ekranu (SCREENS), headerTips = wyjaśnienia kolumn. Nowy ekran: wpis tu + SCREENS + nav.js + shell.js (LAZY).
-import { createNative } from './sellyNative.js?v=bde2d4a';
+import { createNative } from './sellyNative.js?v=4ca903a';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...extra });
 
@@ -27,9 +27,7 @@ export const views = {
   rozszerzenia: ro('rozszerzenia', 'Rozszerzenia sklepu', 'billing.extensions', 'rozszerzenia'),
   wizyty: ro('wizyty', 'Śledzenie ostatnich wizyt', 'statistics.hits', 'wizyty', { 'Adres IP': 'Adres IP odwiedzającego', 'Użytkownik': 'Zalogowany klient (jeśli był zalogowany)', 'Strona': 'Adres wyświetlonej strony sklepu' }),
   pliki: ro('pliki', 'Menadżer plików', 'filemanager', 'pliki'),
-  automatyzacje: ro('automatyzacje', 'Automatyzacje zadań', 'automation', 'automatyzacje'),
   'ceny-auto': ro('ceny-auto', 'Automatyzacje zmian cen', 'promotionalPrices', 'automatyzacje'),
-  integrator: ro('integrator', 'Integrator XML/CSV', 'integrator', 'integracje'),
   api: ro('api', 'Rest API', 'api', 'klucze', { 'Scope': 'Zakres uprawnień klucza: odczyt (READ), zapis (WRITE) albo oba (READWRITE)', 'Aktywny': 'Czy klucz jest włączony' }),
   frontapi: ro('frontapi', 'Front API — Agentic Commerce', 'frontapi', 'ustawienia'),
   furgonetka: ro('furgonetka', 'Przesyłki Furgonetka.pl', 'furgonetka.przesylki', 'przesyłki'),
