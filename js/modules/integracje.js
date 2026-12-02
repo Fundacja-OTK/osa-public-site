@@ -2,10 +2,10 @@
 // (natywne ekrany `int-<slug>`, tylko do odczytu; sekrety maskuje serwer — tu trafia wyłącznie „••• (ustawione)” / „(puste)”).
 // Stan to wyłącznie wartość logiczna wyliczona z już zamaskowanej odpowiedzi; sprawdzany na żądanie (przycisk), po jednej stronie naraz.
 // Także: Sprzedaż hurtowa (grupy rabatowe) i Edytor tłumaczeń.
-import { el, loadingBox } from '../core/ui.js?v=4ca903a';
-import { sellyCall, createNative } from './sellyNative.js?v=4ca903a';
-import { createSettings } from './sellyNativeSettings.js?v=4ca903a';
-import { sellyUrl } from './_placeholder.js?v=4ca903a';
+import { el, loadingBox } from '../core/ui.js?v=11c95cc';
+import { sellyCall, createNative } from './sellyNative.js?v=11c95cc';
+import { createSettings } from './sellyNativeSettings.js?v=11c95cc';
+import { sellyUrl } from './_placeholder.js?v=11c95cc';
 
 /** Katalog: [slug, nazwa, grupa, strona w Selly]. Musi się zgadzać z shared/native/integracje.js (test integracje.test.js). */
 export const CATALOG = [
@@ -131,6 +131,7 @@ export const previews = Object.fromEntries(CATALOG.filter(c => !EXISTING.include
 export const hurt = createNative({
   id: 'hurt', title: 'Sprzedaż hurtowa — grupy rabatowe', screen: 'hurt', a: 'rabaty.grupyRabatowe', recordRoute: 'rabaty.grupyRabatoweEdycja', noun: 'grupy rabatowej',
   recordTitle: id => 'Grupa rabatowa nr ' + id,
+  create: { title: 'Nowa grupa rabatowa', label: 'Dodaj grupę rabatową', tip: 'Dodaje grupę rabatową w Selly (przed wysłaniem pokażemy podsumowanie). Progi ilościowe ustawiasz w kalkulatorze cen albo na karcie produktu.' },
   remove: { title: 'Usunąć grupę rabatową?', tip: 'Usuwa grupę z Selly (tylko administrator, po potwierdzeniu). Klienci z tej grupy stracą jej rabaty.', body: id => 'Grupa rabatowa nr ' + id + ' zostanie usunięta z Selly.' },
   labels: { rabat_grupa: 'Nazwa grupy', rabat_grupa_typ: 'Typ rabatu', uwagi: 'Uwagi', rabat_typ1: 'Klient hurtowy 1 — rodzaj rabatu', rabat_wartosc1: 'Klient hurtowy 1 — rabat',
     rabat_typ2: 'Klient hurtowy 2 — rodzaj rabatu', rabat_wartosc2: 'Klient hurtowy 2 — rabat', rabat_typ3: 'Klient hurtowy 3 — rodzaj rabatu', rabat_wartosc3: 'Klient hurtowy 3 — rabat',
@@ -139,4 +140,4 @@ export const hurt = createNative({
 });
 
 export const tlumaczenia = createSettings({ id: 'tlumaczenia', title: 'Edytor tłumaczeń', screen: 'tlumaczenia', a: 'translations',
-  intro: 'Angielskie tłumaczenia tekstów sklepu (pierwsza strona). Zmiany pokażemy do potwierdzenia przed zapisem.' });
+  intro: 'Angielskie tłumaczenia tekstów sklepu. Szukaj po tekście lub kluczu, przełączaj strony; zmiany pokażemy do potwierdzenia przed zapisem.', search: true });

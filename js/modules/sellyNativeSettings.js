@@ -2,21 +2,21 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=4ca903a';
-import { confirmDialog } from '../core/confirm.js?v=4ca903a';
-import { sellyCall } from './sellyNative.js?v=4ca903a';
-import { ctx } from '../core/client.js?v=4ca903a';
-import { sellyUrl } from './_placeholder.js?v=4ca903a';
-import { invalidate } from '../core/cache.js?v=4ca903a';
+import { el, loadingBox } from '../core/ui.js?v=11c95cc';
+import { confirmDialog } from '../core/confirm.js?v=11c95cc';
+import { sellyCall } from './sellyNative.js?v=11c95cc';
+import { ctx } from '../core/client.js?v=11c95cc';
+import { sellyUrl } from './_placeholder.js?v=11c95cc';
+import { invalidate } from '../core/cache.js?v=11c95cc';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),
  *        dicts?: true — po zapisie odświeża słowniki panelu (statusy, formy dostawy / płatności: res:*, orders:meta) } */
 export function createSettings(cfg) {
-  let root = null, seq = 0, open = {}, pick = '', pickQ = '';   // pick: wybrana kategoria sklepu (cfg.picker)
+  let root = null, seq = 0, open = {}, pick = '', pickQ = '', sq = {};   // sq: parametry wyszukiwania / strony (cfg.search)   // pick: wybrana kategoria sklepu (cfg.picker)
   const sellyLink = (label, tip) => el('a', { href: sellyUrl('', '?a=' + cfg.a), target: '_blank', rel: 'noopener', class: 'btn-link', id: 'cfgSelly', title: tip || 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, label);
 
-  function mount(host) { root = host; open = {}; pick = ''; pickQ = ''; load(); }
+  function mount(host) { root = host; open = {}; pick = ''; pickQ = ''; sq = {}; load(); }
   function unmount() { seq++; root = null; }
 
   const toolbar = (sub, extra, canSave) => el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, cfg.title), sub ? el('div', { class: 'sub' }, sub) : null),
@@ -30,7 +30,7 @@ export function createSettings(cfg) {
   }
 
   let r0 = null;   // ostatnio odczytane dane (nazwa parametru wyboru, lista kategorii)
-  const query = d => (cfg.picker && pick && d && d.qk ? { query: { [d.qk]: pick } } : cfg.picker && pick ? { query: { id: pick } } : {});
+  const query = d => (cfg.search ? (Object.keys(sq).length ? { query: { ...sq } } : {}) : cfg.picker && pick && d && d.qk ? { query: { [d.qk]: pick } } : cfg.picker && pick ? { query: { id: pick } } : {});
   async function load(message) {
     const my = ++seq;
     root.replaceChildren(toolbar(''), loadingBox('Pobieram ustawienia z Selly…'));
@@ -95,10 +95,33 @@ export function createSettings(cfg) {
     root.replaceChildren(
       toolbar(d.canSave ? 'Ustawienia na żywo z Selly — zmieniasz tylko oznaczone pola' : 'Podgląd ustawień z Selly',
         el('button', { type: 'button', class: 'secondary', id: 'cfgRefresh', title: 'Pobiera ustawienia z Selly ponownie', onclick: () => load() }, '↻ Odśwież'), d.canSave),
-      message || null, picker(d), cfg.intro ? el('p', { class: 'muted cfg-intro' }, cfg.intro) : null, info,
+      message || null, picker(d), searchBar(d), cfg.intro ? el('p', { class: 'muted cfg-intro' }, cfg.intro) : null, info,
       d.missing ? el('div', { class: 'card nat-err', id: 'cfgNoForm' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ekran niedostępny. Użyj panelu Selly.')) : null,
       el('div', { id: 'cfgForm', oninput: sync, onchange: sync }, secs),
       d.canSave ? el('div', { class: 'nat-actions cfg-actions' }, save) : null);
+  }
+
+  /** Wyszukiwanie i strony (cfg.search): pola formularza GET Selly (d.filters: szukany tekst, zakres, kolejność) + liczba stron (d.pages). Zmiana wczytuje stronę od nowa. */
+  function searchBar(d) {
+    if (!cfg.search || !d || !Array.isArray(d.filters)) return null;
+    const page = Number(sq.p) || 1, pages = Number(d.pages) || 1;
+    const go = (patch) => { sq = { ...sq, ...patch }; for (const k of Object.keys(sq)) if (sq[k] === '' || sq[k] == null) delete sq[k]; load(); };
+    const ctl = f => {
+      if (f.type === 'select') {
+        const s = el('select', { id: 'cfgS_' + f.name, 'data-q': f.name, title: f.name === 's' ? 'Które teksty pokazać' : 'Kolejność tekstów' }, (f.options || []).map(o => el('option', { value: o.value, selected: o.value === (sq[f.name] != null ? sq[f.name] : f.value) || null }, o.text)));
+        s.addEventListener('change', () => go({ [f.name]: s.value, p: '' }));
+        return s;
+      }
+      return el('input', { type: 'search', id: 'cfgS_' + f.name, 'data-q': f.name, value: sq[f.name] != null ? sq[f.name] : (f.value || ''), maxlength: 100, placeholder: 'Szukaj po tekście lub kluczu…', title: 'Szuka w tekstach sklepu (po polsku i po angielsku); Enter albo „Szukaj” uruchamia wyszukiwanie' });
+    };
+    const fields = d.filters.map(ctl), text = fields.find(x => x.type === 'search');
+    const find = el('button', { type: 'button', class: 'secondary', id: 'cfgFind', title: 'Pobiera z Selly teksty pasujące do wpisanej frazy', onclick: () => go({ t: text ? text.value.trim() : '', p: '' }) }, 'Szukaj');
+    if (text) text.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); find.click(); } });
+    const pager = pages > 1 ? el('span', { class: 'nat-pager', id: 'cfgPager' },
+      el('button', { type: 'button', class: 'secondary', disabled: page <= 1 || null, title: 'Poprzednia strona', onclick: () => go({ p: String(page - 1) }) }, '‹ Poprzednia'),
+      el('span', { class: 'muted' }, ' Strona ' + page + ' z ' + pages + ' '),
+      el('button', { type: 'button', class: 'secondary', disabled: page >= pages || null, title: 'Następna strona', onclick: () => go({ p: String(page + 1) }) }, 'Następna ›')) : null;
+    return el('div', { class: 'card cfg-pick', id: 'cfgSearch' }, fields, ' ', find, ' ', pager, el('p', { class: 'muted' }, 'Niezapisane zmiany na tej stronie znikną po przejściu do innej strony — najpierw zapisz.'));
   }
 
   /** Wybór kategorii sklepu (cfg.picker): wyszukiwarka po nazwie + lista; zmiana wczytuje formularz mapowania tej kategorii. */

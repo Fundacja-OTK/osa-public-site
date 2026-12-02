@@ -35,3 +35,130 @@
 .cli-osa-wrap { margin-top: var(--s3); }
 .cli-osa-wrap .osa-bar { margin-top: var(--s1); }
 .cli-osa-toggle { text-align: left; max-width: 100%; }
+
+/* ── Klienci: telefon i tablet (2026-12) — lista (karty ze skrótem, szybkie filtry, wyszukiwarka pod kciukiem, filtry jako arkusz),
+   karta (nagłówek z kontaktem, fakty, sekcje zwijane, przyklejone akcje), edycja w pełnoekranowym arkuszu, tablet poziomo: lista + podgląd ── */
+.cli-sum { display: none; }
+.cli-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s3); }
+.cli-blk { color: var(--no); background: var(--no-soft); }
+.cli-find, .cli-fp-done, .cli-dock { display: none; }
+#cliBlockHost:has(#cliBlockBtn) > a { display: none; }   /* przełącznik działa — zapasowy link „Blokada w Selly” zbędny (jest „Otwórz w panelu Selly”) */
+.cli-hero .cli-id h2 { margin: var(--s2) 0 2px; font-size: var(--fs-xl); line-height: 1.2; overflow-wrap: anywhere; }
+.cli-hero .cli-id .sub { color: var(--muted); }
+.cli-marks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cli-marks:empty { display: none; }
+.cli-contact { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin-top: var(--s3); }
+.cli-ct { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
+.cli-ct-link { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cli-ct-ico { color: var(--muted); }
+.cli-copy { min-width: 36px; padding: 0 8px; }
+.cli-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s2) var(--s4); margin-top: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r2); background: var(--surface-2); }
+.cli-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cli-fact-l { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.cli-fact-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cli-acts { margin-top: var(--s3); align-items: center; flex-wrap: wrap; }
+.cli-acts .spacer { flex: 1 1 auto; }
+.cli-block { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.cli-root details.fold > summary { flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
+.cli-root details.fold > summary h2 { flex: 0 1 auto; }
+.cli-root details.fold > summary h2 + .muted { flex: 1 1 240px; min-width: 0; }
+.cli-root details.card.fold:not([open]) { padding-top: var(--s3); padding-bottom: var(--s3); }
+.cli-form-bar .spacer { flex: 1 1 auto; }
+.cli-form-bar > [role=alert] { flex: 1 1 100%; }
+.cli-form-bar > [role=alert]:empty { display: none; }
+.cli-form-bar > [role=alert] .notice { margin: 0; }
+
+/* Dotyk (tablet i telefon): cele 44 px, pola wyboru 22 px */
+@media (pointer: coarse) {
+  .cli-root :is(button, .btn, .btn-link, .btn-secondary, .btn-primary, select, input[type=text], input[type=search], input[type=email], input[type=tel], input:not([type]), summary, .chip, .cli-ct-link) { min-height: 44px; }
+  .cli-root :is(button.ghost, .cli-copy) { min-width: 44px; }
+  .cli-root input[type=checkbox], .cli-root input[type=radio] { width: 22px; height: 22px; }
+  .cli-root #cliRelated a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* Telefon i tablet w pionie: filtry jako arkusz od dołu z „Gotowe” */
+@media (max-width: 979px) {
+  .cli-list .filter-panel:not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; max-height: 82vh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: var(--r3) var(--r3) 0 0; padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom, 0px)); box-shadow: 0 0 0 100vmax var(--scrim), var(--shadow-pop); }
+  .cli-list .cli-fp-done { display: flex; justify-content: center; position: sticky; bottom: 0; width: 100%; }
+}
+
+/* Telefon */
+@media (max-width: 640px) {
+  .cli-list .lv-toolbar > #cliSearch { flex: 1 1 100%; order: -1; }
+  .cli-list .lv-toolbar .menu:has(> #cliCols) { display: none; }   /* karty pokazują stały skrót — wybór kolumn nic tu nie zmienia */
+  .cli-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .cli-quick::-webkit-scrollbar { display: none; }
+  .cli-quick .chip { flex: none; min-height: 44px; }
+  .cli-sum { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); }
+  .cli-sum .cli-ord { color: var(--text); font-weight: 600; }
+  .cli-sum .cli-ord.none { color: var(--muted); font-weight: 400; }
+  #cliTable.lv-cards > tbody > tr > td:not(.c):not(.c + td):not(.empty) { display: none; }
+  #cliTable.lv-cards .cli-note { display: none; }
+  .cli-find:not([hidden]) { display: inline-flex; align-items: center; position: fixed; right: var(--s4); bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); z-index: 25;
+    min-height: 48px; padding: 0 18px; border-radius: var(--r-pill); box-shadow: var(--shadow-pop); }
+  .cli-root:has(#cliBulk:not([hidden])) .cli-find { display: none; }
+
+  /* karta klienta */
+  .cli-top { flex-wrap: wrap; row-gap: var(--s1); }
+  .cli-top > a { white-space: nowrap; }
+  .cli-form input[type=tel] { font-size: 16px; min-height: 44px; }
+  .cli-acts #cliEdit { display: none; }
+  .cli-acts { gap: var(--s2); }
+  .cli-acts .spacer { display: none; }
+  .cli-block { flex: 1 1 100%; }
+  .cli-contact { flex-direction: column; gap: 0; }
+  .cli-ct { justify-content: space-between; width: 100%; border-bottom: 1px solid var(--border); }
+  .cli-ct-link { min-height: 44px; }
+  .cli-copy { min-height: 44px; min-width: 44px; }
+  .cli-facts { grid-template-columns: 1fr 1fr; }
+  .cli-fact.wide { grid-column: 1 / -1; }
+  .cli-root details.fold > summary h2 + .muted { flex-basis: 100%; padding-left: 1.5em; }
+  .cli-dock { display: flex; gap: var(--s2); position: sticky; bottom: 0; z-index: 20; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom, 0px));
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2) var(--r2) 0 0; box-shadow: var(--shadow-pop); }
+  .cli-dock > * { flex: 1 1 0; justify-content: center; text-align: center; min-height: 44px; display: inline-flex; align-items: center; }
+  .cli-detail .table-wrap:has(> table#cliOrders), .cli-detail .kf-fold-body .table-wrap { border: 0; overflow: visible; max-height: none; background: transparent; box-shadow: none; }
+  #cliOrders, #cliOrders > tbody { display: block; width: 100%; }
+  #cliOrders > thead { display: none; }
+  #cliOrders > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+  #cliOrders > tbody > tr[hidden] { display: none; }
+  #cliOrders > tbody > tr > td { padding: 0; border: 0; background: transparent; }
+  #cliOrders > tbody > tr > td:nth-child(2) { grid-row: 2; grid-column: 1; color: var(--muted); font-size: var(--fs-sm); }
+  #cliOrders > tbody > tr > td:nth-child(3) { grid-row: 2; grid-column: 2; text-align: right; font-size: var(--fs-sm); }
+  #cliOrders > tbody > tr > td:nth-child(4) { grid-row: 1; grid-column: 2; font-weight: 600; }
+  #cliOrdersAll { width: 100%; margin-top: var(--s2); }
+  /* tabele sekcji (adresy, ceny, rabaty, prowizje): wiersz = karta „etykieta – wartość” (etykiety: labelCells w klienciExtra.js) */
+  .cli-detail .kf-fold-body table, .cli-detail .kf-fold-body tbody { display: block; width: 100%; min-width: 0; }
+  .cli-detail .kf-fold-body thead { display: none; }
+  .cli-detail .kf-fold-body tbody > tr { display: block; padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+  .cli-detail .kf-fold-body tbody > tr > td { display: grid; grid-template-columns: minmax(88px, 36%) minmax(0, 1fr); gap: 2px var(--s3); padding: 3px 0; border: 0; text-align: left; background: transparent; }
+  .cli-detail .kf-fold-body tbody > tr > td::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  .cli-detail .kf-fold-body tbody > tr > td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
+  .cli-detail .kf-fold-body tbody > tr > td:not([data-label])::before { content: none; }
+  .cli-detail .kf-fold-body tbody > tr > td:empty { display: none; }
+  .cli-detail .kf-fold-body td .inl { width: 100%; }
+
+  /* edycja / dodawanie: pełnoekranowy arkusz z przyklejonym nagłówkiem i paskiem zapisu */
+  .cli-form { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--s3); background: var(--bg); }
+  .cli-form-head { position: sticky; top: 0; z-index: 21; flex: none; margin: 0 calc(-1 * var(--s3)); padding: var(--s2) var(--s3); border-radius: 0; border-width: 0 0 1px; box-shadow: var(--shadow); }
+  .cli-form-head .card-head { margin: var(--s1) 0 0; }
+  .cli-form-head .card-head h2 { font-size: var(--fs-lg); margin: 0; }
+  .cli-form-head .card-head .sub { font-size: var(--fs-xs); }
+  .cli-form > .kf { flex: none; padding-bottom: var(--s3); }
+  .cli-form-bar { flex: none; margin: auto calc(-1 * var(--s3)) 0; border-radius: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .cli-form-bar .cli-form-hint, .cli-form-bar .spacer { display: none; }
+  .cli-form-bar > a, .cli-form-bar > button { flex: 1 1 0; justify-content: center; }
+}
+
+/* Tablet poziomo (dotyk, ≥ 1000 px): lista + podgląd karty obok (klienci.js → S.split) */
+@media (pointer: coarse) and (min-width: 1000px) and (orientation: landscape) {
+  .cli-root.cli-split { display: grid; grid-template-columns: minmax(320px, .9fr) minmax(0, 1.1fr); gap: var(--s3); align-items: start; }
+  .cli-split > .cli-list { order: 1; min-width: 0; }
+  .cli-split > .cli-detail { order: 2; min-width: 0; position: sticky; top: calc(var(--top-h, 56px) + var(--s2)); max-height: calc(100vh - var(--top-h, 56px) - var(--s4)); overflow-y: auto; overscroll-behavior: contain; }
+  .cli-split #cliTable :is(th, td):nth-child(n+3), .cli-split .cli-list .lv-toolbar .menu:has(> #cliCols) { display: none; }
+  .cli-split .cli-sum { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: var(--fs-sm); color: var(--muted); }
+  .cli-split #cliTable tbody tr.cli-cur > td { background: var(--accent-soft); }
+  .cli-split #cliTable tbody tr.cli-cur > td.c + td { box-shadow: inset 3px 0 0 var(--accent); }
+  .cli-split .cli-list .filter-panel:not([hidden]) { position: fixed; left: auto; right: 0; top: var(--top-h, 56px); bottom: 0; width: 340px; z-index: 46; overflow-y: auto; box-shadow: 0 0 0 100vmax var(--scrim), var(--shadow-pop); }
+  .cli-split .cli-list .cli-fp-done { display: flex; justify-content: center; position: sticky; bottom: 0; width: 100%; }
+}

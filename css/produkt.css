@@ -1,7 +1,8 @@
 /* Karta produktu i dodawanie produktu (modules/produktKarta.js). Klasy pk-* — bez słów, które blokery reklam wycinają. */
 .pk-card { padding-top: var(--s3); }
 .pk-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: var(--s3); scrollbar-width: thin; }
-.pk-tab { flex: none; background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; font-size: var(--fs-md); padding: 8px 12px; cursor: pointer; border-radius: var(--r1) var(--r1) 0 0; }
+.pk-tab { flex: none; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; font-size: var(--fs-sm); padding: 5px 10px; cursor: pointer; border-radius: var(--r1) var(--r1) 0 0; }
+.pk-tab[hidden] { display: none; }
 .pk-tab:hover { background: var(--hover); color: var(--text); }
 .pk-tab.on { color: var(--accent); border-bottom-color: var(--accent); }
 .pk-tab .pk-dot { color: var(--warn); margin-left: 5px; font-size: 10px; }
@@ -69,9 +70,6 @@
 .pz-sec > summary { cursor: pointer; font-weight: 600; }
 .pz-body { margin-top: var(--s2); }
 .pz-ref { margin: var(--s2) 0; }
-/* Pasek zakładek szerszy niż karta: prawa krawędź wygasa (widać, że jest ciąg dalszy), ostatnia zakładka daje się przewinąć spod wygaszenia */
-.pk-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
-.pk-tabs::after { content: ""; flex: none; width: 32px; }
 .pz-jslist { margin: 0 0 var(--s3); }
 .pz-items { list-style: none; margin: 0 0 var(--s2); padding: 0; display: grid; gap: var(--s1); }
 .pz-items li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); border-bottom: 1px solid var(--border); padding: 2px 0; }
@@ -367,6 +365,7 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 /* Ceny → Ustawienia kalkulatora (modules/cenyUstawienia.js). Tylko tokeny z base.css; przyciski mają klasy systemowe. */
 .cu-root { display: block; }
 .cu-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); position: sticky; top: 0; z-index: 2; background: var(--bg); padding: var(--s2) 0; }
+.cu-bar[hidden] { display: none; }
 .cu-bar-note { flex: 1 1 220px; color: var(--muted); font-size: var(--fs-sm); }
 .cu-summary .notice ul { margin: var(--s1) 0 0; padding-left: var(--s5); }
 .cu-sec h3 { margin: 0 0 var(--s2); }
@@ -465,6 +464,18 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pl-table .pl-miss { min-height: 32px; display: inline-flex; align-items: center; }
   .pl-table .row-actions { display: flex; flex-wrap: wrap; gap: 4px var(--s3); }
   .pl-table .row-actions a { min-height: 40px; }
+  /* karta zwarta: produkt na całą szerokość, pola w dwóch kolumnach (etykieta nad wartością), działania jednym rzędem na dole */
+  table.lv-cards.pl-table > tbody > tr:not(.lv-empty) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s3); align-items: start; }
+  table.lv-cards.pl-table.lv-table > tbody > tr:not(.lv-empty) > td { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 4px 0; }
+  table.lv-cards.pl-table > tbody > tr > td:first-child, table.lv-cards.pl-table > tbody > tr > td:last-child, table.lv-cards.pl-table > tbody > tr > td.empty { grid-column: 1 / -1; }
+  table.lv-cards.pl-table > tbody > tr > td:last-child { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+  table.lv-cards.pl-table > tbody > tr > td:last-child::before { content: none; }
+  .pl-table .row-actions { justify-content: space-between; gap: 4px; }
+  .pl-table .row-actions a { font-size: var(--fs-sm); }
+  .pl-table .pl-dims { white-space: normal; font-size: var(--fs-xs); }
+  .pl-table .pl-vis { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); }
+  /* „W sklepie” w jednym rzędzie: etykieta po lewej, przełącznik obok (zamiast osobnej linii z pustą prawą kolumną) */
+  table.lv-cards.pl-table.lv-table > tbody > tr > td:has(.pl-vis) { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s3); padding: 0; }
 }
 
 /* ── „Co nie gra” (modules/produktyCoNieGra.js): klasy pcg-* — edytuj tylko między znacznikami ── */
@@ -637,11 +648,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .pk-refhas ul { margin-top: var(--s2); }
 .pk-nav-off { opacity: .45; cursor: default; }
 .pk-tab:disabled { opacity: .5; cursor: not-allowed; }
-@media (max-width: 1024px) {
-  /* tablet i telefon: pasek zakładek przewija się palcem, aktywna zakładka zawsze czytelna; pola na pełną szerokość */
-  .pk-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
-  .pk-tab { scroll-snap-align: start; min-height: 44px; }
-}
 @media (max-width: 640px) {
   .pk-ref-head { align-items: stretch; flex-direction: column; }
   .pk-ref-head .spacer { display: none; }
@@ -652,4 +658,131 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pk-actions { width: 100%; }
   .pk-photos { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .pk-feat, .pk-vpair { grid-template-columns: 1fr; }
+}
+
+/* Karta produktu — redesign: nagłówek, sekcje, grupy pól */
+.pk-root { min-width: 0; }
+.pk-tabs[hidden], .pk-head > :empty { display: none; }
+.pk-root .pk-hero-main h2, .pk-ids, .pk-fact-a, .pk-sectitle, .pk-navi { overflow-wrap: anywhere; }
+.pk-head { display: grid; gap: var(--s3); }
+.pk-head > .ord-detail-top { margin-bottom: 0; }
+.pk-synced { color: var(--muted); font-size: var(--fs-xs); }
+.pk-hero { display: flex; align-items: center; gap: var(--s3); }
+.pk-thumb { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: var(--r2); border: 1px solid var(--border); background: var(--surface-2); overflow: hidden; color: var(--muted); }
+.pk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-hero-main { flex: 1 1 auto; display: grid; gap: var(--s1); }
+.pk-hero-main h2 { margin: 0; }
+.pk-ids { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.pk-facts { margin: 0; }
+.pk-fact-a { text-decoration: none; color: var(--text); }
+.pk-fact-a:hover { text-decoration: underline; }
+.pk-fl { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.pk-bad { color: var(--no); }
+.pk-zero { color: var(--muted); }
+.pk-vis { min-height: var(--ctl-h-sm); }
+.pk-vis.on .pk-vis-state { font-weight: 700; }
+.pk-vis.pk-changed .pk-vis-state { color: var(--warn); }
+.pk-cat { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.pk-auto { display: inline-flex; align-items: center; padding: 2px var(--s3); border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); }
+.pk-auto.ok { background: var(--accent-soft); color: var(--accent-strong); border-color: transparent; }
+.pk-auto.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+.pk-auto.bad { background: var(--no-soft); color: var(--no); border-color: transparent; }
+.pk-auto:hover { text-decoration: underline; }
+:is(.pk-navi, .pk-thumb, .pk-fact-a, .pk-auto):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* pasek „co nie gra”: zwarty, stała wysokość */
+.pk-status { grid-template-columns: minmax(0, 1fr); margin: 0; gap: var(--s2); border-left: 3px solid var(--border-strong); min-height: 44px; align-content: center; }
+.pk-status.has-wazne { border-left-color: var(--no); }
+.pk-status.ok { border-left-color: var(--ok); }
+.pk-status .pk-ref-head { flex-wrap: wrap; gap: var(--s2) var(--s3); min-height: var(--ctl-h); }
+.pk-cnts { display: inline-flex; flex-wrap: wrap; gap: var(--s1); align-items: center; }
+.pk-allok { color: var(--ok); font-weight: 700; }
+.pk-first { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pk-lv.info { background: var(--surface); color: var(--muted); }
+.pk-ref-more { border-top: 1px solid var(--border); padding-top: var(--s2); margin-top: var(--s1); display: grid; gap: var(--s2); }
+.pk-ref-more[hidden] { display: none; }
+.pk-ref-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+/* układ: nawigacja sekcji + treść */
+.pk-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.pk-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: var(--s3); }
+.pk-navi { display: block; padding: 8px 10px; border-radius: var(--r1); border-left: 3px solid transparent; color: var(--text); text-decoration: none; cursor: pointer; }
+.pk-navi:hover { background: var(--hover); }
+.pk-navi[aria-current=true] { background: var(--accent-soft); border-left-color: var(--accent); }
+.pk-navi[aria-current=true] .pk-navi-t { font-weight: 700; }
+.pk-navi.off { opacity: .5; cursor: not-allowed; }
+.pk-navi.off:hover { background: transparent; }
+.pk-navi-t { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); font-weight: 600; }
+.pk-gdot { color: var(--warn); font-size: 10px; }
+.pk-navi-n { font-size: var(--fs-xs); font-weight: 700; padding: 0 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.pk-navi-n.wazne { background: var(--no-soft); color: var(--no); border-color: transparent; }
+.pk-navi-n.uwaga { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+.pk-navi-s { display: block; font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
+.pk-main, .pk-panels { min-width: 0; }
+.pk-backbar { display: none; }
+.pk-sectitle { font-size: var(--fs-md); }
+/* formularze: grupy i wiersze pól */
+.pk-form { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.pk-grp { display: grid; gap: var(--s3); min-width: 0; }
+.pk-grp > h3 { margin: 0; font-size: var(--fs-md); font-weight: 700; padding-bottom: var(--s1); border-bottom: 1px solid var(--border); }
+.pk-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3) var(--s4); min-width: 0; }
+.pk-row > .pk-f { max-width: 100%; min-width: 0; }
+.pk-w-xs { flex: 0 1 110px; }
+.pk-w-s { flex: 0 1 160px; }
+.pk-w-m { flex: 0 1 280px; }
+.pk-w-l { flex: 0 1 440px; }
+.pk-row > .pk-wide, .pk-form > .pk-wide { flex: 1 1 100%; }
+.pk-row > .pk-chk { align-self: flex-end; min-height: var(--ctl-h); }
+.pk-row > details, .pk-row > .pk-note, .pk-form > details, .pk-form > .pk-note { flex: 1 1 100%; width: 100%; margin-top: 0; }
+.pk-row > datalist { display: none; }
+@keyframes pk-flash { 0%, 70% { outline-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); } 100% { outline-color: transparent; box-shadow: 0 0 0 0 transparent; } }
+.pk-flash { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r1); animation: pk-flash 2.4s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .pk-flash { animation: none; box-shadow: none; } }
+/* tablet i wąskie: nawigacja poziomo */
+@media (max-width: 979px) {
+  .pk-layout { display: block; }
+  .pk-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--s2); padding-bottom: var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--border); }
+  .pk-navi { display: inline-flex; align-items: center; min-height: 44px; border: 1px solid var(--border); border-radius: var(--r-pill); padding: 4px var(--s3); }
+  .pk-navi[aria-current=true] { border-color: var(--accent); }
+  .pk-navi-s { display: none; }
+}
+@media (max-width: 640px) {
+  .pk-hero { gap: var(--s2); }
+  .pk-thumb { width: 56px; height: 56px; }
+  .pk-facts { grid-template-columns: 1fr 1fr; }
+  .pk-head .ord-detail-top { position: sticky; top: 0; z-index: 15; background: var(--surface); }
+  .pk-ref-head .pk-first { flex: none; white-space: normal; overflow-wrap: anywhere; }
+  .pk-status .pk-ref-head, .pk-status .pk-ref-head > * { min-width: 0; max-width: 100%; }
+  .pk-ref-head #prodNextAct { width: 100%; min-height: 44px; }
+  .pk-issues .linkbtn, .pk-cat { min-height: 44px; }
+  .switch.pk-vis { min-height: 44px; }
+  .pk-navi { min-height: 44px; }
+  .pk-tab { min-height: 44px; }
+  .pk-row > .pk-w-m, .pk-row > .pk-w-l { flex: 1 1 100%; }
+  .pk-row > .pk-w-xs, .pk-row > .pk-w-s { flex: 1 1 calc(50% - var(--s3)); }
+  .pk-root:not(.pk-creating) .pk-nav { flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 0; margin: 0; border-bottom: 0; }
+  .pk-root:not(.pk-creating) .pk-navi { display: block; position: relative; min-height: 56px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 10px 28px 10px 10px; }
+  .pk-root:not(.pk-creating) .pk-navi::after { content: "›"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-xl); }
+  .pk-root:not(.pk-creating) .pk-navi-s { display: block; }
+  .pk-root:not(.pk-creating):not(.pk-open) .pk-main { display: none; }
+  .pk-root:not(.pk-creating).pk-open .pk-head, .pk-root:not(.pk-creating).pk-open .pk-nav { display: none; }
+  .pk-root:not(.pk-creating).pk-open .pk-backbar { display: flex; align-items: center; gap: var(--s2); position: sticky; top: 0; z-index: 15; background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--s2) 0; margin-bottom: var(--s3); }
+  .pk-root:not(.pk-creating).pk-open .pk-backbar button { min-height: 44px; }
+  .pk-root:not(.pk-creating) .pk-tabs { overflow-x: auto; }
+  .pk-root.pk-creating .pk-nav { flex-wrap: nowrap; overflow-x: auto; }
+  .pk-root.pk-creating .pk-navi { flex: none; }
+}
+/* edytor pakietów własnych produktu (cenyWidok.js packageEditor) */
+.cw-pkged-t .cw-pkged-in { width: 6.5em; text-align: right; }
+.cw-pkged-t td, .cw-pkged-t th { padding: 2px 6px; }
+
+/* Karta produktu, telefon: nawigacja w jednym rzędzie (← Lista · ‹ · › · Więcej) zamiast trzech; „dane z:” ukryte (data synchronizacji jest też na liście) */
+@media (max-width: 640px) {
+  .pk-top { flex-wrap: nowrap; gap: var(--s2); }
+  .pk-top .pk-synced { display: none; }
+  .pk-top :is(#prodBack, #prodPrev, #prodNext, .pk-nav-off) { font-size: 0; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; white-space: nowrap; }
+  .pk-top #prodBack::before { content: '← Lista'; font-size: var(--fs-sm); }
+  .pk-top #prodPrev::before { content: '‹'; font-size: 20px; }
+  .pk-top .pk-nav-off::before { content: attr(data-arrow); font-size: 20px; }
+  .pk-top #prodNext::before { content: '›'; font-size: 20px; }
+  .pk-top .pk-actions { margin-left: auto; }
+  .pk-top #prodBack { margin-left: 0; padding: 0 12px; }
 }

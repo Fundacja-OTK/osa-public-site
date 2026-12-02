@@ -1,26 +1,26 @@
 // Moduł „Zamówienia”: lista z filtrami i akcjami masowymi (#/zamowienia?status=..&q=..&page=..), szczegóły (#/zamowienia/<id>) i lista faktur (#/zamowienia/faktury).
 // Lista = wspólny komponent core/listView.js (tabela, sortowanie, strony, zaznaczenie z dolnym paskiem, stan w adresie, świeżość).
 // Dane i zapisy: backend Cloudflare (akcje orders:meta, orders:list, orders:get, orders:setStatus).
-import { payState } from '../lib/payState.js?v=4ca903a';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=4ca903a';
-import { applyPrefs } from '../lib/orderCells.js?v=4ca903a';
-import { photoSrc } from '../core/photo.js?v=4ca903a';
-import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=4ca903a';
-import { askConfirm } from '../core/confirm.js?v=4ca903a';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=4ca903a';
-import { api, ctx } from '../core/client.js?v=4ca903a';
-import { go, setLeaveGuard } from '../core/router.js?v=4ca903a';
-import { noteVisit } from '../core/recents.js?v=4ca903a';
-import { registerListKeys, noteRow } from '../core/listKeys.js?v=4ca903a';
-import { changedIds } from '../core/liveRefresh.js?v=4ca903a';
-import { cachedRead } from '../core/cache.js?v=4ca903a';
-import { listView } from '../core/listView.js?v=4ca903a';
-import { parseOrderQuery, yearNote } from '../core/recents.js?v=4ca903a';
-import * as LL from '../core/listLogic.js?v=4ca903a';
-import { buildOrderCard, productPicker, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=4ca903a';
-import { createFilterUi } from './zamowieniaFiltry.js?v=4ca903a';
-import { FKEYS, EMPTY_F, readFilters, writeFilters, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=4ca903a';
-import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=4ca903a';
+import { payState } from '../lib/payState.js?v=11c95cc';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=11c95cc';
+import { applyPrefs } from '../lib/orderCells.js?v=11c95cc';
+import { photoSrc } from '../core/photo.js?v=11c95cc';
+import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=11c95cc';
+import { askConfirm } from '../core/confirm.js?v=11c95cc';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=11c95cc';
+import { api, ctx } from '../core/client.js?v=11c95cc';
+import { go, setLeaveGuard } from '../core/router.js?v=11c95cc';
+import { noteVisit } from '../core/recents.js?v=11c95cc';
+import { registerListKeys, noteRow } from '../core/listKeys.js?v=11c95cc';
+import { changedIds } from '../core/liveRefresh.js?v=11c95cc';
+import { cachedRead } from '../core/cache.js?v=11c95cc';
+import { listView } from '../core/listView.js?v=11c95cc';
+import { parseOrderQuery, yearNote } from '../core/recents.js?v=11c95cc';
+import * as LL from '../core/listLogic.js?v=11c95cc';
+import { buildOrderCard, productPicker, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=11c95cc';
+import { createFilterUi } from './zamowieniaFiltry.js?v=11c95cc';
+import { FKEYS, EMPTY_F, readFilters, writeFilters, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=11c95cc';
+import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=11c95cc';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SIZES = [25, 50, 100, 200];
@@ -132,6 +132,18 @@ function paidBadge(r) {
   const ps = payState(r.paid, r.total);
   return el('span', { class: 'ord-ico ' + ps.cls, title: ps.tip }, ps.label);
 }
+/** Telefon (wiersz = karta): klient i oznaczenia zawsze na karcie, także gdy kolumny „Klient” / „Informacje dodatkowe” są wyłączone.
+ *  Na szerokim ekranie ukryte (CSS .ord-cx); gdy kolumna jest włączona, jej treść zastępuje ten skrót. */
+function cardExtras(r) {
+  const nm = fullName(r.firstName, r.lastName) || r.company || r.email || '';
+  const mark = (cls, text, tip) => el('span', { class: 'ord-mark ' + cls, title: tip }, text);
+  const marks = [r.attention ? mark('ord-cm ord-cm-internal', 'Uwaga', 'Uwaga wewnętrzna (klient jej nie widzi): ' + r.attention) : null,
+    r.comment ? mark('ord-cm ord-cm-client', 'Komentarz', 'Komentarz klienta: ' + r.comment) : null,
+    r.tracking ? mark('pre', '📦 ' + r.tracking, 'Numer przesyłki') : null].filter(Boolean);
+  if (!nm && !marks.length) return null;
+  return el('div', { class: 'ord-cx' }, nm ? el('div', { class: 'ord-cx-client' }, el('span', { class: 'cell-name' }, nm), r.city ? el('span', { class: 'cell-sub' }, ' · ' + r.city) : null) : null,
+    marks.length ? el('div', { class: 'ord-cx-marks' }, marks) : null);
+}
 const COLS = [
   { key: 'nr', label: 'Zamówienie', locked: true, tipHeader: true,
     tip: 'Numer zamówienia, data złożenia, status w Selly oraz stan płatności (opłacone / nieopłacone / nadpłata / niedopłata). Sortowanie: kliknij Nr, Data lub Status (ponowny klik odwraca kolejność).',
@@ -139,8 +151,8 @@ const COLS = [
     cell: r => el('div', { class: 'ord-cell-no' },
       el('a', { href: '#/zamowienia/' + encodeURIComponent(r.id), class: 'big-id ord-no', title: 'Otwórz zamówienie', onclick: () => { S.listHash = location.hash; } }, r.number || r.id),
       el('div', { class: 'ord-meta nw', title: 'Data i godzina złożenia zamówienia' }, dateStr(r.date)),
-      statusPill(r.statusId), paidBadge(r)) },
-  { key: 'client', label: 'Klient', def: false, tipHeader: true, tip: 'Nazwisko klienta (z faktury), firma i miasto. Najedź na nazwisko, aby zobaczyć e-mail i telefon. Plakietki: dane z notatki orszaku klienta.',
+      statusPill(r.statusId), paidBadge(r), cardExtras(r)) },
+  { key: 'client', label: 'Klient', def: false, cls: 'ord-c-client', tipHeader: true, tip: 'Nazwisko klienta (z faktury), firma i miasto. Najedź na nazwisko, aby zobaczyć e-mail i telefon. Plakietki: dane z notatki orszaku klienta.',
     cell: r => {
       const nm = fullName(r.firstName, r.lastName), contact = [r.email, r.phone].filter(Boolean).join('\n');
       return [el('div', { title: contact || null }, el('div', { class: 'cell-name' }, nm || r.company || r.email || '—'), r.company && nm ? el('div', { class: 'cell-sub' }, r.company) : null,
@@ -154,10 +166,10 @@ const COLS = [
     tip: 'Opiekun zamówienia z karty w Selly (nie ma go w API — panel pobiera go w tle, od najnowszych zamówień). Puste = jeszcze nie pobrany albo brak opiekuna.',
     cell: r => (r.handlerName ? el('span', { class: 'ord-handler-name', title: 'Opiekun w Selly: ' + r.handlerName }, r.handlerName) : '') },
   { key: 'items', label: 'Zamówione produkty', cls: 'ord-prods', tipHeader: true, tip: 'Produkty z zamówienia z ilościami (jak w Selly). Po trzech pozycjach reszta jest zwinięta. Zdjęcia, symbol, cenę, wartość i rabat włączysz w „Kolumny ▾ → Widok produktów”.', cell: r => itemsCell(r, itemsOpts) },
-  { key: 'total', label: 'Wartość', sort: true, num: true, locked: true, tipHeader: true, tip: 'Wartość zamówienia z dostawą, w złotych; pod spodem forma dostawy (🚚, z kosztem) i forma płatności (💳)',
+  { key: 'total', label: 'Wartość', sort: true, num: true, locked: true, cls: 'ord-c-total', tipHeader: true, tip: 'Wartość zamówienia z dostawą, w złotych; pod spodem forma dostawy (🚚, z kosztem) i forma płatności (💳)',
     cell: r => [el('div', { class: 'ord-sum nw' }, money(r.total) + ' zł'),
       el('div', { class: 'ord-tags' }, deliveryTag(r.delivery, r.deliveryPrice), paymentTag(r.payment))] },
-  { key: 'info', label: 'Informacje dodatkowe', def: false, tipHeader: true,
+  { key: 'info', label: 'Informacje dodatkowe', def: false, cls: 'ord-c-info', tipHeader: true,
     tip: 'Komentarz klienta, notatka wewnętrzna (uwagi do zamówienia) i numer przesyłki — jeden pod drugim, każdy rodzaj w swoim kolorze. Osobne kolumny dla każdego rodzaju włączysz w „Kolumny ▾”.',
     cell: r => commentsCell(r, null, [r.tracking ? el('div', { class: 'cell-sub', title: 'Numer przesyłki' }, '📦 ' + r.tracking) : null]) },
   ...commentColumns(),
@@ -195,7 +207,7 @@ function buildList() {
   u.foot = el('div', { class: 'ord-foot muted', id: 'ordFoot' });
   u.dlg = el('div', { id: 'ordDlg' });
   S.lv = listView({
-    id: 'ord', route: '/zamowienia', storeKey: 'zamowienia', title: 'Zamówienia', noun: NOUN, tableClass: 'rich',
+    id: 'ord', route: '/zamowienia', storeKey: 'zamowienia', title: 'Zamówienia', noun: NOUN, tableClass: 'rich', filterSheet: true,
     intro: [el('div', { class: 'sub' }, 'Lista zamówień ze sklepu — zmiany z Selly pojawiają się same (zwykle w ciągu minuty, od razu po „Odśwież”). Kliknij numer zamówienia, aby zobaczyć szczegóły.'), u.segs],
     headActions: [el('a', { class: 'btn-secondary', id: 'ordInvoicesLink', href: '#/zamowienia/faktury',
       title: 'Faktury ze wszystkich zamówień: filtry (okres, numer, rozliczone / do zapłaty), rozliczenia, wydruk i eksport' }, 'Faktury'),
@@ -206,7 +218,7 @@ function buildList() {
     columns: COLS, columnsStore: 'osa-ord-cols2', columnsId: 'ordColsBtn', columnsExtra: [
       viewControls({ id: 'ordCols', view: () => S.view, set: patch => { S.view = { ...S.view, ...patch }; store(VIEW_KEY, S.view); if (S.lv.data) S.lv.render(); } }),
       el('div', { class: 'menu-sec' }, el('button', { type: 'button', class: 'link', id: 'ordPrefsBtn', title: 'Kolory komentarzy (dla siebie albo — administrator — dla całego sklepu) i nazwy poziomów cen',
-        onclick: () => import('./zamowieniaUst.js?v=4ca903a').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, onSaved: pr => { if (pr && S.meta) S.meta.prefs = pr; if (S.lv.data) S.lv.render(); } })) }, 'Ustawienia listy…'))],   // okno wczytywane dopiero po kliknięciu   // v2: Klient i Informacje dodatkowe domyślnie wyłączone
+        onclick: () => import('./zamowieniaUst.js?v=11c95cc').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, onSaved: pr => { if (pr && S.meta) S.meta.prefs = pr; if (S.lv.data) S.lv.render(); } })) }, 'Ustawienia listy…'))],   // okno wczytywane dopiero po kliknięciu   // v2: Klient i Informacje dodatkowe domyślnie wyłączone
     defaultSort: SPEC.defaultSort, sizes: SIZES, defaultSize: 50, sizeStore: SIZE_STORE, extra: EXTRA,
     search: { placeholder: 'Szukaj: numer, e-mail, telefon, nazwisko, firma, miasto, nr przesyłki', label: 'Szukaj zamówień',
       tip: 'Szuka w numerze zamówienia, e-mailu, telefonie, imieniu i nazwisku (faktura i wysyłka), firmie, mieście i numerze przesyłki' },
@@ -264,7 +276,7 @@ function syncList(Q) {
   u.handlerCov.textContent = hd.total ? 'opiekun znany dla ' + hd.known + ' z ' + hd.total + ' zamówień' : '';
   u.prodLabel.hidden = u.prodClear.hidden = !Q.product; u.prodLabel.textContent = Q.product ? '„' + (Q.pname || 'produkt #' + Q.product) + '”' : '';
   // filtr ustawiany w panelu (nie plakietką statusu) — panel otwieramy, żeby było go widać
-  if ((Q.from || Q.to || Q.rfrom || Q.rto || Q.payment || Q.delivery || Q.handler || Q.product) && !S.lv.u.layout.isOpen()) S.lv.openFilters(true);
+  if ((Q.from || Q.to || Q.rfrom || Q.rto || Q.payment || Q.delivery || Q.handler || Q.product) && !S.lv.u.layout.isOpen() && !S.lv.sheetMode()) S.lv.openFilters(true);
   renderSegs();
   u.osa.sync();
   u.fx.sync();
@@ -600,9 +612,9 @@ async function mountRoute() {
 
 // #/zamowienia/kompletacja?ids=… → zamowieniaKompletacja.js, #/zamowienia/faktury → zamowieniaFaktury.js, #/zamowienia/nowe → zamowienieNowe.js
 const SUBS = {
-  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=4ca903a'), show: (m, host, on, q) => m.showPick(host, on, q) },
-  faktury: { load: () => import('./zamowieniaFaktury.js?v=4ca903a'), show: (m, host, on) => m.showInvoices(host, on) },
-  nowe: { load: () => import('./zamowienieNowe.js?v=4ca903a'), show: (m, host, on) => m.showNewOrder(host, on) },
+  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=11c95cc'), show: (m, host, on, q) => m.showPick(host, on, q) },
+  faktury: { load: () => import('./zamowieniaFaktury.js?v=11c95cc'), show: (m, host, on) => m.showInvoices(host, on) },
+  nowe: { load: () => import('./zamowienieNowe.js?v=11c95cc'), show: (m, host, on) => m.showNewOrder(host, on) },
 };
 const SUB_MODS = {};
 S.subSeq = 0;

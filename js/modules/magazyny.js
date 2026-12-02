@@ -5,11 +5,11 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=4ca903a';
-import { api } from '../core/client.js?v=4ca903a';
-import { listView } from '../core/listView.js?v=4ca903a';
-import { go } from '../core/router.js?v=4ca903a';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=4ca903a';
+import { $, el, emptyState, loadingBox, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=11c95cc';
+import { api } from '../core/client.js?v=11c95cc';
+import { listView } from '../core/listView.js?v=11c95cc';
+import { go } from '../core/router.js?v=11c95cc';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=11c95cc';
 
 const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -115,7 +115,7 @@ function magRender() {
   nav.replaceChildren(...MAG_VIEWS.map(([k, label, tip]) => el('a', { href: '#/magazyny/' + k,
     'aria-current': mag.view === k || (k === 'ewidencja' && inLedger) ? 'page' : null, title: tip }, label)),
   el('a', { class: 'wh-aside', href: SM_LINK[0], title: SM_LINK[2] }, SM_LINK[1]));
-  if (mag.loading && !mag.data) { root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'loading' }, el('div', { class: 'line' }, el('span', { class: 'spinner' }), 'Pobieram stany magazynów…')))); return; }
+  if (mag.loading && !mag.data) { root.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram stany magazynów…', { variant: 'table' }))); return; }
   if (!mag.data) {
     root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się otworzyć magazynów: ' + mag.err, el('div', null, el('button', { type: 'button', class: 'secondary', onclick: () => magLoad() }, 'Spróbuj ponownie')))));
     return;
@@ -179,7 +179,7 @@ function magTable(cols, rows, sort, redraw, empty) {
         col.label, sortMark(active, sort.dir > 0)));
   }));
   const body = el('tbody');
-  if (!rows.length) body.append(el('tr', null, el('td', { colspan: String(cols.length), class: 'empty' }, empty || 'Brak danych.')));
+  if (!rows.length) body.append(el('tr', null, emptyState({ text: empty || 'Brak danych.', tag: 'td', colspan: cols.length })));
   for (const r of rows) body.append(el('tr', null, cols.map(col => el('td', { class: col.num ? 'n' : null }, col.cell(r)))));
   return el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, head), body));
 }

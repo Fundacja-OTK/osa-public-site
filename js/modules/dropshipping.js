@@ -1,14 +1,14 @@
 // Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
 // Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
 // zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=4ca903a';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=4ca903a';
-import { listView } from '../core/listView.js?v=4ca903a';
-import { sortRows } from '../core/listLogic.js?v=4ca903a';
-import { api } from '../core/client.js?v=4ca903a';
-import { go } from '../core/router.js?v=4ca903a';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=4ca903a';
-import { registerListKeys } from '../core/listKeys.js?v=4ca903a';
+import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=11c95cc';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=11c95cc';
+import { listView } from '../core/listView.js?v=11c95cc';
+import { sortRows } from '../core/listLogic.js?v=11c95cc';
+import { api } from '../core/client.js?v=11c95cc';
+import { go } from '../core/router.js?v=11c95cc';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=11c95cc';
+import { registerListKeys } from '../core/listKeys.js?v=11c95cc';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },
@@ -134,7 +134,7 @@ function paintCard() {
       prodRows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'dsProdTable' }, el('thead', null, el('tr', null,
         el('th', null, el('span', { title: 'Nazwa produktu z kopii panelu (dane z Selly)' }, 'Produkt')), el('th', null, el('span', { title: 'Kod producenta' }, 'Kod')),
         el('th', null, el('span', { class: 'tip', title: 'Ile sztuk zamówiono u dostawcy w tej paczce' }, 'Ilość')), el('th', null, el('span', { class: 'tip', title: 'Magazyn, do którego trafi towar' }, 'Magazyn')), el('th', null, ''))),
-        el('tbody', null, ...prodRows))) : el('div', { class: 'empty', id: 'dsNoProducts' }, 'Ta paczka nie ma jeszcze produktów.'),
+        el('tbody', null, ...prodRows))) : emptyState({ id: 'dsNoProducts', text: 'Ta paczka nie ma jeszcze produktów.', hint: 'Dodaj je wyszukiwarką powyżej.' }),
       editable ? addProducts(pk, C) : el('p', { class: 'muted' }, 'Paczka jest skasowana — zmień jej status, aby dodawać produkty.')));
 }
 

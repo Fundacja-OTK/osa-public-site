@@ -3,14 +3,14 @@
 // 2) panel dopasowuje wpłaty do nieopłaconych zamówień (numer w tytule, kwota, nazwisko/e-mail; punktacja i powody),
 // 3) przeglądasz tabelę (pewne / prawdopodobne / brak) i zaznaczasz, co oznaczyć jako opłacone,
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
-import { el, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=4ca903a';
-import { confirmDialog } from '../core/confirm.js?v=4ca903a';
-import { listView } from '../core/listView.js?v=4ca903a';
-import { sortRows } from '../core/listLogic.js?v=4ca903a';
-import { api } from '../core/client.js?v=4ca903a';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=4ca903a';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=4ca903a';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=4ca903a';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=11c95cc';
+import { confirmDialog } from '../core/confirm.js?v=11c95cc';
+import { listView } from '../core/listView.js?v=11c95cc';
+import { sortRows } from '../core/listLogic.js?v=11c95cc';
+import { api } from '../core/client.js?v=11c95cc';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=11c95cc';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=11c95cc';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=11c95cc';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';
@@ -204,7 +204,7 @@ function paintReview() {
   if (!S.parsed) { box.replaceChildren(); return; }
   if (S.parsed.needsMapping) { box.replaceChildren(); return; }
   if (!S.orders) { box.replaceChildren(loadingBox('Wczytuję nieopłacone zamówienia…')); return; }
-  if (!S.rows.length) { box.replaceChildren(el('section', { class: 'card bm-card', id: 'wpStep3' }, el('div', { class: 'empty', id: 'wpEmpty' }, 'W pliku nie znaleziono żadnych wpływów (samych obciążeń albo wiersze nie do odczytania). Sprawdź format pliku wyżej.'))); return; }
+  if (!S.rows.length) { box.replaceChildren(el('section', { class: 'card bm-card', id: 'wpStep3' }, emptyState({ id: 'wpEmpty', text: 'W pliku nie znaleziono żadnych wpływów.', hint: 'Są w nim same obciążenia albo wiersze nie do odczytania — sprawdź format pliku wyżej.' }))); return; }
   syncLevelOptions();
   if (lv.node.parentNode !== box) { box.replaceChildren(lv.node); lv.mount(S.query); } else lv.reload();
   paintResult();

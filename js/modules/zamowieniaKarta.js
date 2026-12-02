@@ -1,17 +1,17 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=4ca903a';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=11c95cc';
 // poniższe moduły są już wczytane przez listę zamówień / powłokę (bez dodatkowych plików na starcie karty)
-import { photoSrc } from '../core/photo.js?v=4ca903a';
-import { neighborRecord } from '../core/shortcuts.js?v=4ca903a';
-import { payState, orderSteps } from '../lib/payState.js?v=4ca903a';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=4ca903a';
-import { sameValue } from '../core/dirty.js?v=4ca903a';
-import { askConfirm } from '../core/confirm.js?v=4ca903a';
-import { api, ctx, canWriteSection } from '../core/client.js?v=4ca903a';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=4ca903a';
+import { photoSrc } from '../core/photo.js?v=11c95cc';
+import { neighborRecord } from '../core/shortcuts.js?v=11c95cc';
+import { payState, orderSteps } from '../lib/payState.js?v=11c95cc';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=11c95cc';
+import { sameValue } from '../core/dirty.js?v=11c95cc';
+import { askConfirm } from '../core/confirm.js?v=11c95cc';
+import { api, ctx, canWriteSection } from '../core/client.js?v=11c95cc';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=11c95cc';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=4ca903a');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=11c95cc');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -196,6 +196,7 @@ function section(C, cfg) {
   function render() {
     const o = C.o;
     const head = (actions) => el('div', { class: 'card-head ord-sec-head' }, el('div', null, el('h2', null, cfg.title), cfg.sub ? el('div', { class: 'sub' }, cfg.sub) : null), actions);
+    host.classList.toggle('ord-sheet', editing && !C.editDefault);   // telefon: edycja sekcji w pełnoekranowym arkuszu (CSS ≤ 640 px)
     if (!editing) {
       ctls = [];
       host.classList.toggle('ord-sec-empty', !!(cfg.isEmpty && cfg.isEmpty(o)));
@@ -270,7 +271,7 @@ function itemsCard(C) {
     row.vat.value = '';
     if (p.vat_rate_id != null && p.vat_rate_id !== '') { row.vat.firstChild.value = String(p.vat_rate_id); row.vat.value = String(p.vat_rate_id); }
     row.comment = el('input', { type: 'text', class: 'ord-in cmt', id: tag('Cmt'), value: str(p.personel_comment), 'aria-label': 'Komentarz: ' + (p.name || ''), title: 'Wewnętrzny komentarz do pozycji (niewidoczny dla klienta)' });
-    row.nv = el('td', { class: 'n nw ord-nv' });
+    row.nv = el('td', { class: 'n nw ord-nv', 'data-label': 'Nowa wartość (zł)' });
     row.err = el('div', { class: 'ord-warn err', hidden: true });
     const calc = () => { const q = parseInt(row.qty.value, 10), pr = num(row.price.value); row.nv.textContent = q > 0 && isMoney(row.price.value) ? money(q * pr) : '—'; };
     row.disc.addEventListener('input', () => { const d = num(row.disc.value); if (row.disc.value.trim() !== '' && isFinite(d) && d >= 0 && d <= 100) { row.price.value = fmtIn(row.base * (1 - d / 100)); } after(); });
@@ -304,13 +305,13 @@ function itemsCard(C) {
       editing ? null : itemDeleteButton(C, p)));   // usunięcie pozycji formularzem Selly — tylko administrator panelu (zamowieniaKartaSelly.js)
     row.tr = el('tr', { 'data-pid': pid },
       el('td', { class: 'n ord-it-nr' }, String(idx + 1)), el('td', { class: 'ord-it-prod' }, nm), el('td', { class: 'n', 'data-label': 'Ilość' }, str(p.quantity)),
-      editing ? el('td', null, row.qty) : null,
-      editing ? el('td', null, row.disc) : show.disc ? el('td', { class: 'n', 'data-label': 'Rabat' }, disc0 ? fmtIn(disc0) + '%' : '') : null,
-      editing ? el('td', null, row.price) : el('td', { class: 'n nw', 'data-label': 'Cena brutto (zł)' }, money(p.price_with_tax)),
-      editing ? el('td', null, row.vat) : el('td', { 'data-label': 'VAT' }, vatName(p.vat_rate_id)),
+      editing ? el('td', { 'data-label': 'Nowa ilość' }, row.qty) : null,
+      editing ? el('td', { 'data-label': 'Rabat %' }, row.disc) : show.disc ? el('td', { class: 'n', 'data-label': 'Rabat' }, disc0 ? fmtIn(disc0) + '%' : '') : null,
+      editing ? el('td', { 'data-label': 'Cena brutto (zł)' }, row.price) : el('td', { class: 'n nw', 'data-label': 'Cena brutto (zł)' }, money(p.price_with_tax)),
+      editing ? el('td', { 'data-label': 'VAT' }, row.vat) : el('td', { 'data-label': 'VAT' }, vatName(p.vat_rate_id)),
       el('td', { class: 'n nw ord-it-val', 'data-label': 'Wartość (zł)' }, money(p.price_total)),
       editing ? row.nv : null,
-      editing ? el('td', null, row.comment) : show.cmt ? el('td', { 'data-label': 'Komentarz' }, str(p.personel_comment)) : null,
+      editing ? el('td', { 'data-label': 'Komentarz' }, row.comment) : show.cmt ? el('td', { 'data-label': 'Komentarz' }, str(p.personel_comment)) : null,
       show.wh ? el('td', { 'data-label': 'Magazyn wg Selly' }, (p.warehouses || []).map(w => (w.name || w.warehouse_id) + ' × ' + w.quantity).join(', ')) : null);
     calc();
     return row;
@@ -434,6 +435,7 @@ function itemsCard(C) {
   function render() {
     const prods = C.o.products || [];
     // podgląd: kolumny „Rabat”, „Komentarz”, „Magazyn” tylko, gdy którakolwiek pozycja ma w nich dane; edycja — zawsze wszystkie
+    host.classList.toggle('ord-sheet', editing && !C.editDefault);
     show = editing ? { disc: true, cmt: true, wh: true } : { disc: prods.some(p => discOf(p) > 0), cmt: prods.some(p => str(p.personel_comment)), wh: prods.some(p => (p.warehouses || []).length) };
     rows = prods.map(mkRow);
     const addBtn = gw(el('button', { type: 'button', class: 'secondary', id: 'ordAddToggle', disabled: sec.dirty(), title: 'Wyszukaj produkt i dodaj go jako nową pozycję zamówienia', onclick: () => { addOpen = !addOpen; render(); } }, addOpen ? 'Zwiń dodawanie' : 'Dodaj produkt'));
@@ -465,7 +467,7 @@ function itemsCard(C) {
             : sellyLink('Usunięcie pozycji — w panelu Selly ↗', C.sellyUrl, 'API Selly nie pozwala usuwać pozycji zamówienia, a z panelu usuwa je tylko administrator — otwiera to zamówienie w panelu Selly w nowej karcie')) : null),
       el('div', { class: 'ord-head-actions' }, dirtyFlag, addBtn, editing ? null : gw(el('button', { type: 'button', class: 'secondary', id: 'ordEdit-items', title: 'Edytuj pozycje: ilość, cenę, rabat, VAT, komentarz', disabled: !prods.length, onclick: () => sec.setEditing(true) }, 'Edytuj pozycje')))),
       addOpen ? addPanel() : null, editing && prods.length > 1 ? bulkTools() : null, msg,
-      prods.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'ordItems', class: editing ? null : 'ord-it-view' + ([...C.photos.values()].some(Boolean) ? '' : ' no-ph') }, el('thead', null, head), body, el('tfoot', null, foot))) : el('div', { class: 'empty' }, 'Zamówienie nie ma pozycji.'),
+      prods.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'ordItems', class: editing ? 'ord-it-edit' : 'ord-it-view' + ([...C.photos.values()].some(Boolean) ? '' : ' no-ph') }, el('thead', null, head), body, el('tfoot', null, foot))) : el('div', { class: 'empty' }, 'Zamówienie nie ma pozycji.'),
       editing && prods.length ? (actions = el('div', { class: 'ord-actions' }, saveBtn, el('button', { type: 'button', class: 'secondary', id: 'ordCancel-items', title: 'Odrzuć niezapisane zmiany w pozycjach', onclick: () => sec.setEditing(false) }, 'Anuluj'))) : null, pv);
     sec.onChange();
   }
@@ -514,7 +516,7 @@ function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=4ca903a');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=11c95cc');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -683,7 +685,7 @@ async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=4ca903a'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=11c95cc'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });
@@ -1069,7 +1071,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=4ca903a').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=11c95cc').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

@@ -1,9 +1,9 @@
 // Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
 // Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, debounce, flash, money } from '../core/ui.js?v=4ca903a';
-import { askConfirm } from '../core/confirm.js?v=4ca903a';
-import { api } from '../core/client.js?v=4ca903a';
-import { imageUploadCard } from '../core/imageUpload.js?v=4ca903a';
+import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=11c95cc';
+import { askConfirm } from '../core/confirm.js?v=11c95cc';
+import { api } from '../core/client.js?v=11c95cc';
+import { imageUploadCard } from '../core/imageUpload.js?v=11c95cc';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
 const fmtQty = v => (v == null ? '—' : String(Math.round(Number(v) * 1000) / 1000));
@@ -100,7 +100,7 @@ export function setComponentsCard(id, data, reload) {
         th('Zwiększanie', 'Czy klient może zwiększyć ilość tego składnika przy zamawianiu', true), th('Stan produktu', 'Dostępna ilość produktu (kopia katalogu w panelu OSA; stany wariantów nie są wliczone)', true),
         th('Wystarczy na', 'Ile zestawów da się złożyć z samego tego składnika (stan ÷ ilość w zestawie). Najmniejsza wartość ogranicza cały zestaw.', true),
         th('Cena szt.', 'Cena jednostkowa brutto składnika', true), th('Wartość', 'Ilość w zestawie × cena jednostkowa', true), th('Akcje', 'Zapisz zmianę ilości albo usuń składnik'))),
-      el('tbody', null, items.length ? items.map(rowFor) : el('tr', null, el('td', { colspan: '8', class: 'empty' }, 'Brak składników.'))))),
+      el('tbody', null, items.length ? items.map(rowFor) : el('tr', null, emptyState({ text: 'Brak składników.', tag: 'td', colspan: 8 }))))),
     el('div', { class: 'zs-comp-add' }, el('h3', null, 'Dodaj składnik'),
       el('div', { class: 'zs-comp-row' }, search, pick, el('label', { class: 'field-inline', title: 'Ile sztuk w jednym zestawie' }, 'Ilość ', qty),
         el('details', { class: 'zs-comp-more' }, el('summary', { title: 'Wariant produktu i zwiększanie ilości przez klienta' }, 'Więcej'),

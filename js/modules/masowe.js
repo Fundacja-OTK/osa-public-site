@@ -2,10 +2,10 @@
 // Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
 // 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
 // Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=4ca903a';
-import { confirmDialog } from '../core/confirm.js?v=4ca903a';
-import { api, ctx } from '../core/client.js?v=4ca903a';
-import { shortcuts } from '../core/shortcuts.js?v=4ca903a';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=11c95cc';
+import { confirmDialog } from '../core/confirm.js?v=11c95cc';
+import { api, ctx } from '../core/client.js?v=11c95cc';
+import { shortcuts } from '../core/shortcuts.js?v=11c95cc';
 
 const BULK_W = ['zmiana-cen', 'zmiana-danych', 'zmiana-kategorii'];   // jak reguła serwera (bulk:*): dowolna z trzech sekcji
 const zl = v => money(v) + ' zł';
@@ -100,7 +100,7 @@ export function createMode(modeKey) {
   function paintList() {
     const box = $('bmList');
     if (!box) return;
-    if (!S.sheet.length) { box.replaceChildren(el('div', { class: 'empty', id: 'bmEmpty' }, 'Żaden produkt nie pasuje do filtrów.')); return; }
+    if (!S.sheet.length) { box.replaceChildren(emptyState({ id: 'bmEmpty', text: 'Żaden produkt nie pasuje do filtrów.', hint: 'Poluzuj lub wyczyść filtry powyżej.' })); return; }
     const all = S.sheet.length, n = S.selected.size;
     const master = el('input', { type: 'checkbox', id: 'bmAll', checked: n === all, 'aria-label': 'Zaznacz lub odznacz wszystkie', title: 'Zaznacz / odznacz wszystkie znalezione produkty',
       onchange: ev => { S.selected = ev.target.checked ? new Set(S.sheet.map(x => x.id)) : new Set(); paintList(); invalidate(); } });
@@ -201,7 +201,7 @@ export function createMode(modeKey) {
       el('div', { class: 'bm-row bm-chips' }, chip('changed', 'Zmienione', c.changed, 'Produkty, które zostaną zmienione'), chip('warn', 'Ostrzeżenia', c.warned, 'Duże zmiany lub produkty z wariantami'), chip('skipped', 'Bez zmiany / pominięte', c.unchanged + c.skipped, 'Produkty, których ta operacja nie dotyka'), chip('all', 'Wszystkie', c.total, 'Wszystkie wybrane produkty')),
       list.length ? el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'bmPvTable' }, el('thead', null, el('tr', null, el('th', null, 'Produkt'), el('th', null, el('span', { class: 'tip', title: 'Wartość przed → po zmianie' }, 'Przed → po')),
         el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Zmiana ceny w procentach' }, 'Zmiana')), el('th', null, 'Uwagi'))), el('tbody', null, rows)))
-        : el('div', { class: 'empty' }, 'Brak pozycji w tym widoku.'),
+        : emptyState({ text: 'Brak pozycji w tym widoku.', hint: 'Zmień zakres lub filtry, aby zobaczyć inne pozycje.' }),
       S.pvShown < list.length ? el('button', { type: 'button', class: 'secondary', onclick: () => { S.pvShown += PAGE; paintPreview(); } }, 'Pokaż więcej (' + Math.min(PAGE, list.length - S.pvShown) + ')') : null,
       tooMany ? el('p', { class: 'bm-warn', id: 'bmTooMany' }, 'Za dużo zmian naraz (maks. ' + p.maxItems + ' w jednej partii) — zawęź wybór.') : null,
       el('div', { class: 'bm-row bm-apply' }, el('button', { type: 'button', class: 'primary', write: BULK_W, id: 'bmApply', disabled: !c.changed || tooMany, onclick: confirmApply, title: c.changed ? 'Zapisz zmiany w Selly (poprosimy jeszcze o potwierdzenie)' : 'Nie ma żadnych zmian do zapisania' },

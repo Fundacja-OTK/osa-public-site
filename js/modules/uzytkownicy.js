@@ -1,8 +1,8 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, loadingBox, isUnavailable, dateStr, sortMark } from '../core/ui.js?v=4ca903a';
-import { api, ctx } from '../core/client.js?v=4ca903a';
-import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=4ca903a';
+import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark } from '../core/ui.js?v=11c95cc';
+import { api, ctx } from '../core/client.js?v=11c95cc';
+import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=11c95cc';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
@@ -72,13 +72,13 @@ function render() {
       el('td', { class: 'small', title: names.join(', ') || 'Brak dostępu do sekcji panelu OSA' }, names.length > 4 ? names.slice(0, 4).join(', ') + ' i ' + (names.length - 4) + ' więcej' : (names.join(', ') || '—')),
       el('td', { class: 'small' }, grantsCell(r))));
   }
-  if (!S.rows.length) body.append(el('tr', null, el('td', { colspan: String(COLS.length), class: 'empty' }, 'Nikt jeszcze nie zalogował się kontem Selly.')));
+  if (!S.rows.length) body.append(el('tr', null, emptyState({ text: 'Nikt jeszcze nie zalogował się kontem Selly.', hint: 'Wpis pojawi się po pierwszym logowaniu do panelu.', tag: 'td', colspan: COLS.length })));
   S.body.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { id: 'usrTable' }, el('thead', null, head), body)));
 }
 
 async function load() {
   const my = ++S.seq;
-  if (!S.rows) S.body.replaceChildren(loadingBox('Pobieram listę logowań…'));
+  if (!S.rows) S.body.replaceChildren(loadingBox('Pobieram listę logowań…', { variant: 'table' }));
   try {
     const r = await api('logins:list');
     if (my !== S.seq) return;

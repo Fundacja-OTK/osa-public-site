@@ -1,14 +1,14 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=4ca903a';
-import { registerListKeys } from '../core/shortcuts.js?v=4ca903a';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=4ca903a';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=4ca903a';
-import { askConfirm } from '../core/confirm.js?v=4ca903a';
-import { go } from '../core/router.js?v=4ca903a';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=4ca903a';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=4ca903a';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=11c95cc';
+import { registerListKeys } from '../core/shortcuts.js?v=11c95cc';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=11c95cc';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=11c95cc';
+import { askConfirm } from '../core/confirm.js?v=11c95cc';
+import { go } from '../core/router.js?v=11c95cc';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=11c95cc';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=11c95cc';
 
 const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason'];
@@ -100,7 +100,7 @@ function build() {
   u.range = dateRange({ idFrom: 'smFFrom', idTo: 'smFTo', labelFrom: 'Od dnia', labelTo: 'Do dnia', titleFrom: 'Zamówienia złożone od tego dnia (włącznie)', titleTo: 'Zamówienia złożone do tego dnia (włącznie)',
     onChange: ({ from, to }) => setQ({ from, to }) });
   u.filtersBtn = el('button', { type: 'button', class: 'secondary fbtn', id: 'smFiltersBtn', 'aria-controls': 'smFilters', title: 'Pokaż albo ukryj filtry: decyzja, powód, status, dostawa, data, produkt, towar w SpeedMail, przedsprzedaż',
-    onclick: () => { u.layout.setOpen(!u.layout.isOpen()); S.rerender(); } });
+    onclick: () => { u.layout.setOpen(!u.layout.isOpen()); syncFiltersBtn(activeFilters(readQ(S.query))); } });   // sam panel i etykieta — bez przeliczania planu i przerysowania tabeli (3000 zamówień = setki ms)
   u.clear = el('button', { type: 'button', class: 'ghost small', id: 'smFClear', title: 'Usuń wszystkie filtry i wyszukiwanie', onclick: () => setQ(Object.fromEntries(KEYS.map(k => [k, ''])) ) }, 'Wyczyść filtry');
   u.segs = el('div', { class: 'toolbar sm-segs', id: 'smSegs', role: 'group', 'aria-label': 'Decyzja' });
   u.results = el('div', { id: 'smResults' });
@@ -115,6 +115,13 @@ function build() {
       filterSection('Status w Selly', u.status.node), filterSection('Forma dostawy', u.delivery.node), filterSection('Płatność', u.pay.node, { tip: 'Opłacone, nieopłacone, niedopłata, nadpłata — wg kwoty wpłaconej w Selly' }), filterSection('Data zamówienia', u.range.node),
       filterSection('Produkt', u.product.node), filterSection('Przedsprzedaż', u.pre)] });
   u.root = el('div', { id: 'smOrders' });
+}
+
+/** Przycisk „Filtry”: etykieta, stan rozwinięcia i wyróżnienie przy aktywnych filtrach (bez przerysowania listy). */
+function syncFiltersBtn(n) {
+  u.filtersBtn.textContent = (u.layout.isOpen() ? 'Ukryj filtry' : 'Filtry') + (n ? ' (' + n + ')' : '');
+  u.filtersBtn.setAttribute('aria-expanded', String(u.layout.isOpen()));
+  u.filtersBtn.classList.toggle('on', n > 0);
 }
 
 const countBy = (rows, f) => { const m = new Map(); for (const x of rows) { const k = f(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
@@ -149,9 +156,7 @@ export function viewOrders() {
   for (const x of all) for (const k in x.r.need) prodN.set(k, (prodN.get(k) || 0) + 1);
   u.product.set(opts(prodN, k => (prodOf(k) || { name: k }).name), Q.product);
   const nf2 = activeFilters(Q);
-  u.filtersBtn.textContent = (u.layout.isOpen() ? 'Ukryj filtry' : 'Filtry') + (nf2 ? ' (' + nf2 + ')' : '');
-  u.filtersBtn.setAttribute('aria-expanded', String(u.layout.isOpen()));
-  u.filtersBtn.classList.toggle('on', nf2 > 0);
+  syncFiltersBtn(nf2);
   if (!u.prefsOn && v.prefs) { u.prefsOn = true; applyPrefs(v.prefs); }
   u.clear.hidden = !nf2;
 

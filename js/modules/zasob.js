@@ -1,14 +1,14 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=4ca903a';
-import { askConfirm } from '../core/confirm.js?v=4ca903a';
-import { listView } from '../core/listView.js?v=4ca903a';
-import { api, ctx } from '../core/client.js?v=4ca903a';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=4ca903a';
-import { go, setLeaveGuard } from '../core/router.js?v=4ca903a';
-import { RESOURCES } from '../core/resources.js?v=4ca903a';
-import { registerListKeys } from '../core/listKeys.js?v=4ca903a';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=4ca903a';
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=11c95cc';
+import { askConfirm } from '../core/confirm.js?v=11c95cc';
+import { listView } from '../core/listView.js?v=11c95cc';
+import { api, ctx } from '../core/client.js?v=11c95cc';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=11c95cc';
+import { go, setLeaveGuard } from '../core/router.js?v=11c95cc';
+import { RESOURCES } from '../core/resources.js?v=11c95cc';
+import { registerListKeys } from '../core/listKeys.js?v=11c95cc';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=11c95cc';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -193,7 +193,7 @@ export function createResource(id) {
       const rows = Array.isArray(value) ? value : [];
       const t = el('table', { id: idAttr, class: 'zs-rows' }, el('thead', null, el('tr', null, f.columns.map(c => el('th', { class: c.num ? 'n' : null }, el('span', { title: c.tip || c.label }, c.label))))),
         el('tbody', null, rows.length ? rows.map(r => el('tr', null, f.columns.map(c => el('td', { class: c.num ? 'n nw' : null }, c.type === 'money' ? money(r[c.key]) : (r[c.key] == null ? '' : String(r[c.key])))))) :
-          el('tr', null, el('td', { colspan: String(f.columns.length), class: 'empty' }, 'Brak pozycji.'))));
+          el('tr', null, emptyState({ text: 'Brak pozycji.', tag: 'td', colspan: f.columns.length }))));
       return { node: el('div', { class: 'table-wrap' }, t), get: () => null, norm: () => null };
     }
     const multi = f.type === 'textarea' || f.type === 'html';

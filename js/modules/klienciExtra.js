@@ -1,9 +1,9 @@
 // Klienci — sekcje karty ładowane na żądanie (adresy dodatkowe, ceny indywidualne, program partnerski, subkonta, rozwiązania „tylko w Selly”)
 // (ekran „Grupy klientów”, zmiana grupy i limit zamówień: klienciGrupy.js). Sekcje pobierają dane dopiero po rozwinięciu (oszczędność limitu Selly).
-import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=4ca903a';
-import { askConfirm } from '../core/confirm.js?v=4ca903a';
-import { api } from '../core/client.js?v=4ca903a';
-import { nipError, postcodeError } from './klienciForm.js?v=4ca903a';
+import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=11c95cc';
+import { askConfirm } from '../core/confirm.js?v=11c95cc';
+import { api } from '../core/client.js?v=11c95cc';
+import { nipError, postcodeError } from './klienciForm.js?v=11c95cc';
 
 const errBox = (host, e) => host.replaceChildren(el('div', { class: 'notice error' }, (e && e.message) || 'Nie udało się pobrać danych.'));
 
@@ -12,9 +12,17 @@ export function lazyFold(id, title, sub, load) {
   const body = el('div', { class: 'kf-fold-body' });
   const d = el('details', { class: 'card fold', id }, el('summary', { title: sub }, el('h2', null, title), el('span', { class: 'muted small' }, sub)), body);
   let done = false;
-  const reload = async () => { body.replaceChildren(loadingBox('Pobieram…')); try { await load(body, reload); } catch (e) { errBox(body, e); } };
+  const reload = async () => { body.replaceChildren(loadingBox('Pobieram…')); try { await load(body, reload); labelCells(body); } catch (e) { errBox(body, e); } };
   d.addEventListener('toggle', () => { if (d.open && !done) { done = true; reload(); } });
   return d;
+}
+
+/** Telefon: komórki tabel sekcji dostają etykietę z nagłówka (data-label) — CSS układa wiersz jako kartę „etykieta – wartość”. */
+export function labelCells(root) {
+  for (const t of root.querySelectorAll('table')) {
+    const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    for (const tr of t.querySelectorAll('tbody tr')) [...tr.children].forEach((td, i) => { if (heads[i] && !td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i]); });
+  }
 }
 
 const TYPES = { DELIVERY: 'dostawy', INVOICE: 'faktury', RECIPIENT: 'odbiorcy' };

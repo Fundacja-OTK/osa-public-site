@@ -1,8 +1,8 @@
 // Treści (CMS) — natywne ekrany Selly z jednego pliku: strony, aktualności, menu, bloki HTML, formularze online, przekierowania SEO, gwarancje, opisy zaawansowane.
 // Lista + karta rekordu na sesji zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md); zapis tylko z allowlisty pól (extension/lib/sellyNative.js, blok „treści (CMS)”).
 // Treść HTML stron, bloków i nowych aktualności: edytor kodu + podgląd oczyszczony (tresciEdytor.js); do Selly idzie dokładnie wpisany tekst.
-// Formularze online i komentarze bloga — tylko podgląd listy (karty rekordu docs nie opisują). Usuwania nie ma — zawsze w Selly.
-import { createNative } from './sellyNative.js?v=4ca903a';
+// Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i komentarze bloga — tylko podgląd listy.
+import { createNative } from './sellyNative.js?v=11c95cc';
 
 export const screens = {
   cms: createNative({
@@ -17,7 +17,17 @@ export const screens = {
     headerTips: { 'Id': 'Numer strony w Selly', 'Nazwa strony': 'Nazwa strony informacyjnej', 'Podgląd': 'Link do strony w sklepie', 'Wyświetlanie': 'Czy strona jest widoczna w sklepie', 'Zmodyfikowano': 'Data ostatniej zmiany', 'Działanie': 'Dostępne czynności w Selly' },
   }),
   aktualnosci: createNative({
-    id: 'aktualnosci', title: 'Aktualności', screen: 'aktualnosci', a: 'news', recordRoute: null, noun: 'aktualności',
+    id: 'aktualnosci', title: 'Aktualności', screen: 'aktualnosci', a: 'news', recordRoute: 'news.update', idParam: 'news', noun: 'aktualności',
+    // „Wycofaj” = data wycofania na dziś (ten sam zapis co edycja, z podsumowaniem do potwierdzenia); nic nie jest usuwane
+    quick: d => {
+      const f = n => d.fields.find(x => x.name === n && x.editable);
+      const dd = f('wycofanieDzien'), mm = f('wycofanieMiesiac'), yy = f('wycofanieRok');
+      if (!dd || !mm || !yy) return [];
+      const t = new Date(), pick = (fld, n) => { const o = (fld.options || []).find(x => Number(x.value) === n); return o ? o.value : String(n); };
+      const ch = { wycofanieDzien: pick(dd, t.getDate()), wycofanieMiesiac: pick(mm, t.getMonth() + 1), wycofanieRok: String(t.getFullYear()) };
+      const bk = f('wycofanieBrak'); if (bk) ch.wycofanieBrak = '';
+      return [{ key: 'withdraw', label: 'Wycofaj dziś', tip: 'Ustawia datę wycofania na dziś — aktualność przestaje być widoczna w sklepie (nic nie jest usuwane; datę możesz zmienić w edycji)', changes: ch }];
+    },
     remove: { title: 'Usunąć aktualność?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Wpis nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Aktualność ' + id,
     create: { title: 'Nowa aktualność', label: 'Dodaj aktualność', tip: 'Dodaje aktualność w Selly (przed wysłaniem pokażemy podsumowanie). Zdjęcie dodasz potem w Selly.' },

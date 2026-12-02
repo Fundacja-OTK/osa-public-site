@@ -3,9 +3,9 @@
 // Kroki: Podgląd (dry, nic nie wysyła) → Uruchom sprawdzenie (run) → wynik zgodny / niezgodny → Posprzątaj (cleanup) i przy zgodności odblokowanie zapisu.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash } from '../core/ui.js?v=4ca903a';
-import { confirmDialog } from '../core/confirm.js?v=4ca903a';
-import { api, ctx } from '../core/client.js?v=4ca903a';
+import { el, flash } from '../core/ui.js?v=11c95cc';
+import { confirmDialog } from '../core/confirm.js?v=11c95cc';
+import { api, ctx } from '../core/client.js?v=11c95cc';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
@@ -43,9 +43,9 @@ export function writeCheckSection(o = {}) {
         runBtn.disabled = !r.plan; runBtn.title = r.plan ? 'Tworzy w Selly grupę „' + testName + '” i przypina do niej tylko produkt ' + testId : 'Formularz Selly nie pasuje — zapis wyłączony';
       } else {
         show(r.ready ? 'info' : 'warn', [r.ready ? 'Podgląd: zapis próbny jest możliwy (nic nie wysłano).' : 'Podgląd: zapis próbny jeszcze niedostępny.', r.why,
-          'Formularz dodawania: ' + (r.addRoute || 'nie znaleziono') + (r.form ? ' — pól ' + r.form.fields.length + ', słowa: ' + (r.form.keywords || []).join(', ') : ''),
+          'Budowa danych automatyzacji w Selly: ' + ((r.initShape || []).length ? (r.initShape || []).length + ' pól' : 'nie odczytano') + ' (automatyzacja Selly ma jedną wartość — obejmuje cenę sklepową)',
           'Automatyzacji na liście: ' + r.listRows + (r.testRows ? ' (w tym testowych: ' + r.testRows + ' — najpierw „Posprzątaj”)' : ''),
-          r.would ? 'Zostanie wysłane: produkt ' + r.would.product + ', „' + r.would.name + '”, od ' + r.would.from + ', z bieżącymi cenami produktu (bez zmiany cen w sklepie)' : '']);
+          r.would ? 'Zostanie wysłane: produkt ' + r.would.product + ', „' + r.would.name + '”, od ' + r.would.from + ' na jeden dzień, ' + (r.would.kind === 'price' ? 'cena stała = bieżąca cena' : 'obniżka 0') + ' (bez zmiany cen w sklepie)' : '']);
         runBtn.disabled = !r.ready || !!r.testRows; runBtn.title = !r.ready ? (r.why || 'Zapis próbny niedostępny') : r.testRows ? 'Najpierw „Posprzątaj”' : 'Tworzy w Selly automatyzację „' + testName + '” dla produktu ' + testId;
       }
     };
@@ -62,7 +62,7 @@ export function writeCheckSection(o = {}) {
             r.ok ? 'Sprawdź jeszcze cenę w koszyku sklepu dla 10 i 50 szt. produktu ' + r.product + ' — potem odblokuj zapis.' : (r.tiersOk ? '' : 'Inny układ pól progów — zgłoś wynik (styl ' + r.style + ').')]);
         } else {
           show(r.ok ? 'ok' : 'error', [r.ok ? 'Zgodne: Selly zapisał automatyzację z produktem, datą i ceną z planu.' : 'Niezgodne — sprawdź szczegóły i posprzątaj.',
-            'Automatyzacja znaleziona po zapisie: ' + yes(r.found), r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + yes(v)).join(', ') : '']);
+            'Automatyzacja znaleziona po zapisie: ' + yes(r.found), r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '']);
         }
         unlockBtn.hidden = !r.ok || (isGroup ? gate.groupsVerified : gate.schedVerified);
         runBtn.disabled = true;
@@ -78,7 +78,7 @@ export function writeCheckSection(o = {}) {
       } });
     unlockBtn.onclick = () => confirmDialog({ id: 'cuChk' + kind + 'OkDlg', title: isGroup ? 'Odblokować zapis grup rabatowych?' : 'Odblokować harmonogram w Selly?', write: 'produkty',
       confirmLabel: 'Potwierdzam — odblokuj', body: isGroup ? 'Potwierdzasz, że sprawdzenie było zgodne i cena w koszyku dla progów zgadza się z kalkulacją. Od teraz przy „Zapisz ceny w Selly” panel sam dobierze grupę rabatową.'
-        : 'Potwierdzasz, że sprawdzenie było zgodne. Od teraz przy „Zapisz ceny w Selly” panel zaplanuje zmiany cen w „Automatyzacjach zmian cen” Selly (nocny automat zostaje jako kontrola).',
+        : 'Potwierdzasz, że sprawdzenie było zgodne. Od teraz przy „Zapisz ceny w Selly” panel zaplanuje zmiany cen w „Automatyzacjach zmian cen” Selly (panel tylko sprawdza, czy Selly zmienił ceny — sam ich nie zmienia; zostaje jako kontrola).',
       onConfirm: async () => {
         await api('price:verifySet', { ...(isGroup ? { groupsVerified: true } : { schedVerified: true }), confirm: true, opId: opId() });
         if (isGroup) gate.groupsVerified = true; else gate.schedVerified = true;

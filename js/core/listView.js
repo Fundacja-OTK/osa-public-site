@@ -2,12 +2,12 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=4ca903a';
-import { go } from './router.js?v=4ca903a';
-import { cachedRead } from './cache.js?v=4ca903a';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=4ca903a';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=4ca903a';
-import * as LL from './listLogic.js?v=4ca903a';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=11c95cc';
+import { go } from './router.js?v=11c95cc';
+import { cachedRead } from './cache.js?v=11c95cc';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=11c95cc';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=11c95cc';
+import * as LL from './listLogic.js?v=11c95cc';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -87,16 +87,28 @@ export function listView(o) {
     u.live = o.live ? liveRefresh({ id: p, ...o.live, reload: kind => load(kind),
       busy: () => (o.live.pauseOnSelect !== false && S.sel.size > 0) || !!(o.live.busy && o.live.busy()) }) : null;
     u.filtersBtn = hasPanel ? el('button', { type: 'button', class: 'secondary fbtn', id: p + 'FiltersBtn', 'aria-controls': p + 'Filters', 'aria-expanded': 'false',
-      title: o.filtersTip || 'Pokaż lub ukryj panel filtrów', onclick: () => { u.layout.setOpen(!u.layout.isOpen()); syncFiltersBtn(); } }, 'Filtry') : null;
+      title: o.filtersTip || 'Pokaż lub ukryj panel filtrów', onclick: () => setPanel(!u.layout.isOpen()) }, 'Filtry') : null;
     u.results = el('div', { id: p + 'Results' });
     u.bar = o.select ? el('div', { class: 'save-bar lv-bar', id: p + 'Bulk', role: 'region', 'aria-label': 'Akcje dla zaznaczonych', hidden: true }) : null;
     const toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.search, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
-    const panelNodes = [...groups.map(g => filterSection(g.t, el('div', { class: 'fp-list' }, g.nodes), { fold: g.fold })), ...(o.panelNodes || []), u.clearBtn];
+    // `filterSheet`: na wąskim ekranie panel filtrów jest arkuszem nad listą (nagłówek z „×”, tło, „Pokaż wyniki”) — CSS .lv-sheet; na szerokim te węzły są ukryte
+    u.sheetDone = o.filterSheet ? el('button', { type: 'button', class: 'primary', id: p + 'FiltersDone', title: 'Zamknij filtry i wróć do listy', onclick: () => { setPanel(false); if (u.filtersBtn) u.filtersBtn.focus({ preventScroll: true }); } }, 'Pokaż wyniki') : null;
+    const sheetHead = o.filterSheet ? el('div', { class: 'fp-sheet-head' }, el('strong', null, 'Filtry'), el('button', { type: 'button', class: 'ghost', id: p + 'FiltersClose', 'aria-label': 'Zamknij filtry', title: 'Zamknij filtry', onclick: () => setPanel(false) }, '×')) : null;
+    const panelNodes = [sheetHead, ...groups.map(g => filterSection(g.t, el('div', { class: 'fp-list' }, g.nodes), { fold: g.fold })), ...(o.panelNodes || []), u.clearBtn, u.sheetDone ? el('div', { class: 'fp-sheet-foot' }, u.sheetDone) : null].filter(Boolean);
     u.layout = filterLayout({ key: o.storeKey || p, panelId: p + 'Filters', panelNodes: hasPanel ? panelNodes : [], mainNodes: [...(o.top || []), u.results, u.bar] });
     if (!hasPanel) u.layout.setOpen(false, false);
+    if (o.filterSheet && hasPanel) {
+      u.layout.node.classList.add('lv-sheet');
+      u.layout.node.append(el('div', { class: 'fp-backdrop', 'aria-hidden': 'true', onclick: () => setPanel(false) }));
+      if (sheetNow()) u.layout.setOpen(false, false);   // arkusz nigdy nie otwiera się sam (zapamiętane „otwarte” dotyczy panelu bocznego)
+    }
     const head = o.title ? el('div', { class: 'toolbar head lv-head' }, el('h2', { id: o.titleId || null }, o.title), ...(o.headActions || [])) : null;
     api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []).map(introNode), toolbar, u.layout.node);
   }
+  /** Wąski ekran z `filterSheet`: panel filtrów jest arkuszem nad listą — otwiera go tylko użytkownik, stan nie jest zapamiętywany. */
+  function sheetNow() { return !!o.filterSheet && typeof matchMedia === 'function' && matchMedia('(max-width: 979px)').matches; }
+  /** Pokaż / ukryj panel filtrów: sama widoczność i etykieta przycisku — bez przerysowania listy i bez pobierania danych. */
+  function setPanel(open, persist = true) { u.layout.setOpen(open, persist && !sheetNow()); if (open && sheetNow()) u.layout.panel.scrollTop = 0; syncFiltersBtn(); }
   function syncFiltersBtn() {
     if (!u.filtersBtn) return;
     const n = nFilters(), open = u.layout.isOpen();
@@ -107,7 +119,7 @@ export function listView(o) {
   function sync() {
     if (u.search && u.search.value.trim() !== S.st.q) u.search.value = S.st.q;
     for (const c of u.filters) if (document.activeElement !== c.input) c.input.value = S.st.filters[c.f.key] || '';
-    if (nFilters() > 0 && !u.layout.isOpen()) u.layout.setOpen(true, false);   // aktywny filtr zawsze widać
+    if (nFilters() > 0 && !u.layout.isOpen() && !sheetNow()) u.layout.setOpen(true, false);   // aktywny filtr zawsze widać (arkusz na wąskim ekranie — tylko licznik na przycisku)
     u.clearBtn.hidden = !LL.isFiltered(S.st, spec);
     syncFiltersBtn();
     if (o.onSync) o.onSync(S.st);
@@ -204,6 +216,7 @@ export function listView(o) {
         el('button', { type: 'button', class: 'link', onclick: () => { S.only = false; render(); } }, 'Wróć do listy')) : null,
       el('div', { class: 'table-wrap' }, el('table', { id: p + 'Table', class: 'lv-table' + (o.cards === false ? '' : ' lv-cards') + (o.tableClass ? ' ' + o.tableClass : '') }, el('thead', null, head), body)),
       S.only ? null : pagerNode());
+    if (u.sheetDone) { const t = o.local ? S.total : S.data.total; u.sheetDone.textContent = 'Pokaż wyniki' + (t != null ? ' (' + t + ')' : ''); }
     // Shift + klik w pole wyboru = zakres od poprzednio klikniętego wiersza (stan jak klikniętego pola)
     if (o.select) body.addEventListener('click', ev => {
       const cb = ev.target.closest && ev.target.closest('td.c input[type=checkbox]'); if (!cb) return;
@@ -309,7 +322,9 @@ export function listView(o) {
     stop() { S.seq++; if (u.live) u.live.stop(); if (u.fresh) u.fresh.stop(); },
     reload: kind => load(kind),
     /** Otwarcie / zwinięcie panelu filtrów z kodu modułu (persist = zapamiętaj wybór). */
-    openFilters(open, persist) { u.layout.setOpen(open, !!persist); syncFiltersBtn(); },
+    openFilters(open, persist) { setPanel(open, !!persist); },
+    /** Czy panel filtrów jest teraz arkuszem (wąski ekran + `filterSheet`) — moduł nie powinien go wtedy otwierać sam. */
+    sheetMode: () => sheetNow(),
     /** Odświeżenie widoku bez pobierania (np. zwinięcie gałęzi drzewa, nowe nazwy w kolumnie). */
     render: () => { prepare(); render(); },
     set, setFilter, clear,

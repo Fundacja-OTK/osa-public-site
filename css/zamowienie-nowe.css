@@ -31,3 +31,11 @@
   .on-item-end { margin-left: auto; }
   .on-sec .ord-pick input { min-width: 0; }
 }
+/* E-mail i telefon jak pozostałe pola (type=email / tel nie obejmowała wspólna reguła pól — były niskie i szare, na telefonie 21 px) */
+.on-wrap :is(input[type=email], input[type=tel]) { width: 100%; min-width: 0; min-height: calc(var(--ctl-h) + 3px); font: inherit; font-size: var(--fs-sm); color: var(--text); background-color: var(--field-bg, var(--surface)); border: 1px solid var(--border-strong); border-radius: var(--r1); padding: 6px 10px; }
+@media (max-width: 640px) {
+  .on-wrap :is(input[type=email], input[type=tel]) { min-height: 44px; font-size: 16px; }
+  #onActions > * { flex: 1 1 auto; justify-content: center; text-align: center; }
+  #onActions > .primary { order: 2; }
+}
+@media (min-width: 641px) and (pointer: coarse) { .on-wrap .seg button { min-height: 44px; } }

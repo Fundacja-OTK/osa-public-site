@@ -1365,7 +1365,8 @@
   const FIELD_LABEL = { price: 'Cena sklepowa (detaliczna)', discount_price_level_1: 'Cena – poziom 1', discount_price_level_2: 'Cena – poziom 2', discount_price_level_3: 'Cena – poziom 3' };
   const DEFAULT_MAPPING = Object.freeze({ customers: Object.freeze({ retail: 'price', w1: 'discount_price_level_1', w2: 'discount_price_level_2', w3: 'discount_price_level_3', w4: '' }), levelBasis: 'gross' });
   const MAX_GR = 1e9;           // 10 000 000 zł — jak MAX_COST_GR rdzenia
-  const MAX_ROWS = 2000;        // nadpisania wierszy (pakiety × klienci × miesiące: najwyżej 51 × 50 × 25, w praktyce 125)
+  const MAX_ROWS = 2000;
+  const MAX_PACKS = 20;          // progi pakietów własnych produktu        // nadpisania wierszy (pakiety × klienci × miesiące: najwyżej 51 × 50 × 25, w praktyce 125)
   const KEY_RE = /^\d{1,8}\|[^|\u0000-\u001f]{1,64}(\|[^|\u0000-\u001f]{1,64})?$/;
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -1425,7 +1426,7 @@
    */
   function checkInputs(raw) {
     if (!isObj(raw)) throw fail(400, 'Brak danych kalkulacji.');
-    onlyKeys(raw, ['costGr', 'qty', 'maxPriceGr', 'overrides', 'options'], 'Kalkulacja');
+    onlyKeys(raw, ['costGr', 'qty', 'maxPriceGr', 'overrides', 'options', 'packages'], 'Kalkulacja');
     const out = { costGr: intIn(raw.costGr, 1, MAX_GR, 'Koszt zakupu'), qty: intIn(raw.qty, 1, 1e7, 'Liczba') };
     if (raw.maxPriceGr !== undefined && raw.maxPriceGr !== null) out.maxPriceGr = intIn(raw.maxPriceGr, 1, MAX_GR, 'Cena maksymalna');
     const ov = raw.overrides === undefined ? {} : raw.overrides;
@@ -1438,7 +1439,20 @@
     onlyKeys(op, ['flexible', 'amounts'], 'Opcje');
     if (op.flexible !== undefined && typeof op.flexible !== 'boolean') throw fail(400, 'Opcje: nieprawidłowa wartość.');
     out.options = { flexible: op.flexible === true, amounts: keyMap(op.amounts, 'Rabaty kwotowe', 0) };
+    // pakiety własne produktu (zamiast pakietów profilu): ≤ MAX_PACKS progów { qty, discountBp }; reguły kolejności sprawdza packageIssues (validateConfig rdzenia)
+    if (raw.packages !== undefined && raw.packages !== null) {
+      if (!Array.isArray(raw.packages) || raw.packages.length > MAX_PACKS) throw fail(400, 'Pakiety produktu: najwyżej ' + MAX_PACKS + ' progów.');
+      out.packages = raw.packages.map(p => {
+        if (!isObj(p)) throw fail(400, 'Pakiety produktu: nieprawidłowy format.');
+        onlyKeys(p, ['qty', 'discountBp'], 'Pakiet');
+        return { qty: intIn(p.qty, 2, Number(P.MAX_QTY), 'Próg pakietu (szt.)'), discountBp: intIn(p.discountBp, 0, 10000, 'Rabat pakietu') };
+      });
+    }
     return out;
+  }
+  /** Błędy pakietów (reguły rdzenia jak w profilu: progi ≥ 2, bez powtórzeń, rabat nie maleje z ilością) — teksty. */
+  function packageIssues(config) {
+    return P.validateConfig(config).filter(i => i.level === 'error' && /^packages/.test(String(i.path || ''))).map(i => P.issueText(i));
   }
   /** Postać z D1 / JSON → argumenty rdzenia (BigInt). */
   function toCore(s) {
@@ -1449,14 +1463,15 @@
     for (const k of ['base', 'saleBase', 'flexLow', 'flexSaleLow']) if (o[k] !== undefined) overrides[k] = BigInt(o[k]);
     const options = { flexible: !!(s.options && s.options.flexible) };
     if (s.options && s.options.amounts && Object.keys(s.options.amounts).length) options.amounts = big(s.options.amounts);
-    return { input, overrides, options };
+    return { input, overrides, options, packages: Array.isArray(s.packages) ? s.packages.map(p => ({ ...p })) : null };
   }
   /** Rdzeń (BigInt) → postać JSON (do wysłania / D1). Wartości poza zakresem liczby całkowitej nie wystąpią (limit 1e9 gr). */
-  function fromCore(input, overrides, options) {
+  function fromCore(input, overrides, options, packages) {
     const num = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Number(v)]));
     const out = { costGr: Number(input.costGr), qty: Number(input.qty), overrides: { rows: num(overrides && overrides.rows) }, options: { flexible: !!(options && options.flexible), amounts: num(options && options.amounts) } };
     if (input.maxPriceGr !== undefined) out.maxPriceGr = Number(input.maxPriceGr);
     for (const k of ['base', 'saleBase', 'flexLow', 'flexSaleLow']) if (overrides && overrides[k] !== undefined) out.overrides[k] = Number(overrides[k]);
+    if (Array.isArray(packages)) out.packages = packages.map(p => ({ qty: Number(p.qty), discountBp: Number(p.discountBp) }));
     return out;
   }
 
@@ -1482,7 +1497,7 @@
   /** Kalkulacja do zapisu (postać JSON z checkInputs) bez nadpisań, które niczego nie zmieniają. */
   function pruneInputs(inputs, list) {
     const c = toCore(inputs);
-    return fromCore(c.input, effectiveOverrides(c.overrides, list), c.options);
+    return fromCore(c.input, effectiveOverrides(c.overrides, list), c.options, c.packages);
   }
 
   /** Stawka VAT produktu z Selly (procent, liczba całkowita 0–100) → punkty bazowe; null, gdy brak albo nietypowa (np. ułamek). */
@@ -1493,9 +1508,10 @@
     return Number.isInteger(n) && n >= 0 && n <= 100 ? n * 100 : null;
   }
   /** Konfiguracja zespołu ze stawką VAT produktu (brutto w Selly musi być policzone stawką, którą Selly ma przy produkcie). */
-  function effectiveConfig(config, vatBp) {
+  function effectiveConfig(config, vatBp, packages) {
     const c = P.cloneConfig(config);
     if (vatBp !== null && vatBp !== undefined) c.vatBp = vatBp;
+    if (Array.isArray(packages)) c.packages = packages.map(p => ({ qty: p.qty, discountBp: p.discountBp }));   // pakiety własne produktu zamiast szablonu profilu
     return c;
   }
 
@@ -1683,7 +1699,7 @@
     diff: ['rozjazd', 'Ceny w Selly różnią się od kalkulacji dla bieżącego typu miesiąca'],
   };
 
-  const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
+  const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
     currentMonth, monthOf, nextChange, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,8 +1,8 @@
 // Marketing (natywne ekrany Selly, definicje: shared/native/marketing.js): newsletter (zapisani), powiadomienia o dostępności, program partnerski
 // (partnerzy, prowizje, konfiguracja), ankieta do zamówień, statystyki wyszukiwarki, powiadomienia o koszykach, automatyczna wysyłka kuponów.
 // Listy z adresami e-mail / telefonami / IP maskuje serwer (maskPii) — pełne dane tylko w Selly. Wysyłka masowa (newsletter, kupony) zostaje w Selly.
-import { createNative } from './sellyNative.js?v=4ca903a';
-import { createSettings } from './sellyNativeSettings.js?v=4ca903a';
+import { createNative } from './sellyNative.js?v=11c95cc';
+import { createSettings } from './sellyNativeSettings.js?v=11c95cc';
 
 const ro = (id, title, a, noun, headerTips) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {} });
 const MASK_TIP = ' — adres i dane kontaktowe są częściowo ukryte; pełne zobaczysz w Selly';
@@ -25,11 +25,13 @@ export const screens = {
     'Poziom': 'Poziom polecenia w programie', 'Prowizja': 'Kwota prowizji', 'Status': 'Naliczona, do wypłaty, zrealizowana albo anulowana',
   }),
   'partnerzy-konf': createSettings({ id: 'partnerzy-konf', title: 'Program partnerski — konfiguracja', screen: 'partnerzy-konf', a: 'partners.configuration',
-    intro: 'Zasady prowizji, program lojalnościowy i opcje w koszyku (tylko podgląd).' }),
+    intro: 'Zasady prowizji, program lojalnościowy i opcje w koszyku. Wypłaty prowizji zostają w Selly.' }),
   ankieta: ro('ankieta', 'Ankieta do zamówień — wyniki', 'sondy', 'odpowiedzi', {
     'Id': 'Numer odpowiedzi w ankiecie', 'Odpowiedź': 'Treść odpowiedzi do wyboru', 'Liczba odpowiedzi': 'Ile razy klienci wybrali tę odpowiedź',
     'Odpowiedzi tekstowe': 'Odpowiedzi wpisane przez klientów własnymi słowami',
   }),
+  'ankieta-edycja': createSettings({ id: 'ankieta-edycja', title: 'Ankieta do zamówień — pytanie i odpowiedzi', screen: 'ankieta-edycja', a: 'sondy.edycja', picker: true,
+    intro: 'Pytanie zadawane przy zamówieniu i odpowiedzi do wyboru. Wybierz ankietę z listy. Czyszczenie odpowiedzi i eksport zostają w Selly.' }),
   wyszukiwarka: ro('wyszukiwarka', 'Statystyki wyszukiwarki', 'statistics.search', 'frazy', {
     'Data wyszukiwania': 'Kiedy ostatnio szukano tej frazy', 'Szukano': 'Fraza wpisana w wyszukiwarkę sklepu', 'Data wpisania': 'Kiedy fraza pojawiła się pierwszy raz',
     'Liczba wyszukiwań': 'Ile razy szukano tej frazy', 'Liczba wyników': 'Ile produktów sklep znalazł dla frazy (0 = klienci nie znajdują, warto dodać produkt lub synonim)',

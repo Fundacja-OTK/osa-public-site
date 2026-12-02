@@ -2,10 +2,10 @@
 // zlecone w ostatnich 7 dniach, dni zapasu, przewidywane wyczerpanie, alert (zielony / żółty / czerwony / stop), alert przedsprzedaży.
 // Dosyłki i korekty (zwrot od klienta, uszkodzenie, inwentaryzacja) — formularz w zwijanym panelu; import dosyłki z pliku dostawcy
 // (speedmailImport.js); historia z sm:list.
-import { el, sortTh, statusPill, store } from '../core/ui.js?v=4ca903a';
-import { go } from '../core/router.js?v=4ca903a';
-import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=4ca903a';
-import { deliveryCard } from './speedmailImport.js?v=4ca903a';
+import { el, emptyState, sortTh, statusPill, store } from '../core/ui.js?v=11c95cc';
+import { go } from '../core/router.js?v=11c95cc';
+import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=11c95cc';
+import { deliveryCard } from './speedmailImport.js?v=11c95cc';
 
 const LEVEL_ORDER = { stop: 0, red: 1, yellow: 2, green: 3, none: 4 };
 const SORTS = { name: r => r.name, level: r => LEVEL_ORDER[r.level], stock: r => r.stock, packs: r => r.packs, sent: r => r.sent, topups: r => r.topups, ordered: r => r.ordered, corr: r => r.corr,
@@ -132,5 +132,5 @@ function historyCard() {
       el('thead', null, el('tr', null, ['Data', 'Produkt', 'Rodzaj', 'Ilość', 'Opis', 'Kto'].map((h, i) => el('th', { class: i === 3 ? 'n' : null }, el('span', { title: i === 3 ? 'Wpływ na stan: + zwiększa, − zmniejsza' : h, class: i === 3 ? 'tip' : null }, h))))),
       el('tbody', null, moves.length ? moves.map(m => el('tr', null, el('td', { class: 'nw' }, dmy(m.day)), el('td', null, (prodOf(m.key) || { name: m.key }).name),
         el('td', null, (SM.MOVE_KINDS[m.kind] || { label: m.kind }).label), el('td', { class: 'n' }, (m.qty > 0 ? '+' : '') + nf(m.qty)), el('td', null, m.note || ''), el('td', null, m.author || '')))
-        : el('tr', null, el('td', { colspan: '6', class: 'empty' }, e ? 'Nie zapisano jeszcze żadnej dosyłki ani korekty.' : 'Wczytuję…')))))));
+        : el('tr', null, emptyState({ text: e ? 'Nie zapisano jeszcze żadnej dosyłki ani korekty.' : 'Wczytuję…', tag: 'td', colspan: 6 })))))));
 }
