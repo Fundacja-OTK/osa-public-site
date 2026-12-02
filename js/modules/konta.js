@@ -4,13 +4,13 @@
 // Dane i zapis: Worker accounts:* (panel/worker/src/modules/sellyAccounts.js) — formularze Selly na sesji Selly administratora; serwer rozstrzyga
 // o wszystkim (własne konto, ostatni administrator, budowa formularza, potwierdzenia). Każdy zapis: podgląd z serwera → potwierdzenie → zapis z opId.
 // Hasła: panel nie wyświetla ani nie zapamiętuje haseł; pole hasła jest tylko w formularzu nowego konta (wymaga go Selly) i czyści się po wysłaniu.
-import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=fd7a35d';
-import { api, ctx } from '../core/client.js?v=fd7a35d';
-import { addLeaveGuard, go } from '../core/router.js?v=fd7a35d';
-import { listView } from '../core/listView.js?v=fd7a35d';
-import { confirmDialog } from '../core/confirm.js?v=fd7a35d';
-import { sellyUrl } from './_placeholder.js?v=fd7a35d';
-import * as L from './kontaLogika.js?v=fd7a35d';
+import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=22fc88a';
+import { api, ctx } from '../core/client.js?v=22fc88a';
+import { addLeaveGuard, go } from '../core/router.js?v=22fc88a';
+import { listView } from '../core/listView.js?v=22fc88a';
+import { confirmDialog } from '../core/confirm.js?v=22fc88a';
+import { sellyUrl } from './_placeholder.js?v=22fc88a';
+import * as L from './kontaLogika.js?v=22fc88a';
 
 const S = { data: null, dataP: null, seq: 0, dirty: false, cached: {} };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
@@ -246,7 +246,7 @@ async function showNewAccount(root) {
   const pass = el('input', { type: 'password', id: 'ktn-pass', autocomplete: 'new-password', maxlength: '128', 'aria-describedby': 'ktn-e-pass ktn-strength' });
   const pass2 = el('input', { type: 'password', id: 'ktn-pass2', autocomplete: 'new-password', maxlength: '128' });
   const strength = el('span', { class: 'small muted', id: 'ktn-strength', 'aria-live': 'polite' });
-  pass.addEventListener('input', () => { const s = L.passStrength(pass.value); strength.textContent = pass.value ? ['za krótkie', 'słabe', 'dobre', 'mocne'][s] : ''; });
+  pass.addEventListener('input', () => { const s = L.passStrength(pass.value); strength.textContent = pass.value ? ['bardzo słabe', 'słabe', 'dobre', 'mocne'][s] : ''; });
   const boxes = data.groups.map(g => el('label', { class: 'kt-check' + (isProt(g.id) ? ' tip' : ''), title: isProt(g.id) ? PROT_TIP : null },
     el('input', { type: 'checkbox', value: g.id }), ' ', g.name, isProt(g.id) ? el('span', { class: 'tag warn' }, 'administracyjna') : null));
   const groupsBox = el('fieldset', { class: 'kt-groups', id: 'ktnGroups' }, el('legend', null, 'Grupy uprawnień * (co najmniej jedna)'), ...boxes, el('span', { class: 'kt-err', id: 'ktn-e-groups', role: 'alert' }));
@@ -279,7 +279,7 @@ async function showNewAccount(root) {
       finally { submit.disabled = false; clearPass(); }
     } },
     el('h3', null, 'Dane logowania'), el('div', { class: 'kt-grid' }, fieldNode({ name: 'login', label: 'Login', max: 60, required: true, tip: 'Login do panelu Selly: 3–60 znaków (litery, cyfry, kropka, myślnik, @, _). Nie da się go potem zmienić z panelu.' }),
-      el('label', { class: 'nat-field tip', title: 'Hasło startowe (co najmniej ' + L.PASS_MIN + ' znaków). Panel nie zapisuje go i nie pokazuje — trafia tylko do Selly.' }, 'Hasło *', pass, strength, el('span', { class: 'kt-err', id: 'ktn-e-pass', role: 'alert' })),
+      el('label', { class: 'nat-field tip', title: 'Hasło startowe — wymagania (długość, znaki) sprawdza Selly; jeśli hasło ich nie spełnia, panel pokaże komunikat Selly. Panel nie zapisuje go i nie pokazuje — trafia tylko do Selly.' }, 'Hasło *', pass, strength, el('span', { class: 'kt-err', id: 'ktn-e-pass', role: 'alert' })),
       el('label', { class: 'nat-field' }, 'Powtórz hasło *', pass2)),
     el('h3', null, 'Dane kontaktowe'), el('div', { class: 'kt-grid' }, L.FIELDS.filter(f => !f.more).map(fieldNode)),
     el('details', { class: 'kt-more' }, el('summary', { title: 'Rzadziej używane pola z formularza Selly' }, 'Więcej pól'), el('div', { class: 'kt-grid' }, L.FIELDS.filter(f => f.more).map(fieldNode))),

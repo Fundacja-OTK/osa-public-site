@@ -1,8 +1,8 @@
 // Moduł „Zmiany w Selly” (tylko administrator): co zmieniło się w strukturze panelu Selly od ostatnich sprawdzeń
 // (menu, strony, kolumny, pola formularzy, przyciski). Źródła: rozszerzenie Chrome, specyfikacja API i serwerowe sprawdzanie panelu; backend: map:latest, map:history, map:retry.
-import { el, loadingBox, isUnavailable, dateStr } from '../core/ui.js?v=fd7a35d';
-import { api, ctx } from '../core/client.js?v=fd7a35d';
-import { ITEMS } from '../core/nav.js?v=fd7a35d';
+import { el, loadingBox, isUnavailable, dateStr } from '../core/ui.js?v=22fc88a';
+import { api, ctx } from '../core/client.js?v=22fc88a';
+import { ITEMS } from '../core/nav.js?v=22fc88a';
 
 const TYPES = {
   'page+': 'Nowa strona', 'page-': 'Zniknęła strona', 'menu+': 'Nowa pozycja menu', 'menu-': 'Zniknęła pozycja menu', 'menu~': 'Zmieniona nazwa w menu',

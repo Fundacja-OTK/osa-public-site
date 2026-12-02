@@ -17,7 +17,7 @@ const RE = {
   telefon: v => /^[\d +()\-/.]*$/.test(v), telefon2: v => /^[\d +()\-/.]*$/.test(v), GG: v => /^\d*$/.test(v),
   login: v => /^[A-Za-z0-9][A-Za-z0-9._@-]{2,59}$/.test(v),
 };
-export const PASS_MIN = 10;
+export const PASS_MIN = 1;   // jak w Workerze: wymagania hasła rozstrzyga Selly
 
 /** Błędy pól → { pole: komunikat } (puste = poprawne). creating: login + hasło + co najmniej jedna grupa. */
 export function validate(v, creating) {
@@ -36,7 +36,7 @@ export function validate(v, creating) {
 }
 export function passProblem(p, p2) {
   if (!p) return 'Podaj hasło';
-  if (p.length < PASS_MIN) return 'Hasło musi mieć co najmniej ' + PASS_MIN + ' znaków';
+  if (p.length < PASS_MIN) return 'Podaj hasło';
   if (p.length > 128 || CTRL.test(p)) return 'Hasło jest za długie albo zawiera niedozwolone znaki';
   if (p !== p2) return 'Hasła nie są takie same';
   return '';
@@ -45,7 +45,8 @@ export function passProblem(p, p2) {
 export function passStrength(p) {
   const s = String(p || '');
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(re => re.test(s)).length;
-  return s.length < PASS_MIN ? 0 : s.length >= 16 && kinds >= 3 ? 3 : kinds >= 3 || s.length >= 14 ? 2 : 1;
+  return s.length < 10 ? 0 :   // wskaźnik siły to tylko podpowiedź — nie blokuje (wymagania sprawdza Selly)
+  s.length >= 16 && kinds >= 3 ? 3 : kinds >= 3 || s.length >= 14 ? 2 : 1;
 }
 
 // ─── Uprawnienia: obszary ryzykowne ───────────────────────────────────────
