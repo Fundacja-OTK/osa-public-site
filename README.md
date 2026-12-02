@@ -1,19 +1,24 @@
 # osa-public-site
 
-Opublikowana wersja **panelu OSA** (Orszak Selly Assist), czyli nowego frontendu do panelu sklepu Selly:
-raport licencji, orszaki wg województw, ewidencja magazynowa.
+Opublikowany frontend **Panelu OSA** (Orszak Selly Assist) — wewnętrznego narzędzia Fundacji Orszak Trzech Króli
+do obsługi jej sklepu internetowego: zamówienia, magazyn i wysyłka, faktury, produkty i ceny, raporty sprzedaży
+i licencji.
 
-**Strona:** [Fundacja-OTK/Orszak-Selly-Assist](https://fundacja-otk.github.io/osa-public-site/))
+> **To nie jest oficjalny produkt Selly.** Panel OSA tworzy i utrzymuje Fundacja na własne potrzeby. Nie jest
+> powiązany z firmą Selly ani przez nią wspierany; działa obok panelu sklepu Selly, korzystając z jego API
+> i z konta administratora sklepu Fundacji. Nazwa „Selly” oznacza tu wyłącznie platformę, na której działa sklep.
+
+**Strona:** https://fundacja-otk.github.io/osa-public-site/ (dostęp tylko dla osób z kontem administratora sklepu Fundacji)
 
 ## Tego repo nie edytuje się ręcznie
 
-Zawartość jest **generowana automatycznie** z kodu źródłowego w prywatnym repo
-[Fundacja-OTK/Orszak-Selly-Assist](https://fundacja-otk.github.io/osa-public-site/)).
+Zawartość jest **generowana automatycznie** z kodu źródłowego w prywatnym repo Fundacji (`Orszak-Selly-Assist`).
 Każda ręczna zmiana zostanie nadpisana przy następnym wdrożeniu — poprawki rób w repo źródłowym.
+Wyjątek: ten plik oraz `AGENTS.md`, `CLAUDE.md`, `.nojekyll`.
 
 | | |
 |---|---|
-| Kod źródłowy | `Orszak-Selly-Assist` → folder aplikacji panelu |
+| Kod źródłowy | prywatne repo `Orszak-Selly-Assist` → folder aplikacji panelu |
 | Wdrożenie ręczne | `scripts/deploy-panel.ps1 -Only app` w repo źródłowym (testy → build → push tutaj) |
 | Wdrożenie automatyczne | GitHub Action w repo źródłowym, klucz `SITE_DEPLOY_KEY` (deploy key tego repo z prawem zapisu) |
 | Wersja na stronie | stopka panelu: commit SHA repo źródłowego i data wdrożenia |
@@ -21,6 +26,6 @@ Każda ręczna zmiana zostanie nadpisana przy następnym wdrożeniu — poprawki
 
 ## Bezpieczeństwo
 
-Repo i strona są **publiczne**. Trafia tu wyłącznie kod frontendu — bez sekretów, kluczy API,
-ID arkuszy i danych klientów. Dane panel pobiera dopiero po zalogowaniu kontem Google,
-z backendu (Google Apps Script), który sprawdza whitelistę.
+Repo i strona są **publiczne**. Trafia tu wyłącznie kod frontendu — bez sekretów, kluczy API, identyfikatorów
+arkuszy i danych klientów. Dane panel pobiera dopiero po zalogowaniu kontem administratora sklepu, z własnego
+backendu Fundacji, który sam sprawdza uprawnienia przy każdym żądaniu.
