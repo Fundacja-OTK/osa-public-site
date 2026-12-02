@@ -1,17 +1,17 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): zakładki, pasek zapisu ze strażnikiem wyjścia, walidacja pól.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=22fc88a';
-import { askConfirm } from '../core/confirm.js?v=22fc88a';
-import { api, ctx } from '../core/client.js?v=22fc88a';
-import { cachedRead } from '../core/cache.js?v=22fc88a';
-import { go, addLeaveGuard } from '../core/router.js?v=22fc88a';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=22fc88a';
-import { noteVisit } from '../core/recents.js?v=22fc88a';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=22fc88a';
-import { previewModal, shownValue } from './produktPodglad.js?v=22fc88a';
-import { variantsPanel } from './produktWarianty.js?v=22fc88a';
-import { sameValue } from '../core/dirty.js?v=22fc88a';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=22fc88a';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable } from '../core/ui.js?v=d9bec19';
+import { askConfirm } from '../core/confirm.js?v=d9bec19';
+import { api, ctx } from '../core/client.js?v=d9bec19';
+import { cachedRead } from '../core/cache.js?v=d9bec19';
+import { go, addLeaveGuard } from '../core/router.js?v=d9bec19';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=d9bec19';
+import { noteVisit } from '../core/recents.js?v=d9bec19';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=d9bec19';
+import { previewModal, shownValue } from './produktPodglad.js?v=d9bec19';
+import { variantsPanel } from './produktWarianty.js?v=d9bec19';
+import { sameValue } from '../core/dirty.js?v=d9bec19';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=d9bec19';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -576,15 +576,15 @@ export async function renderProductCard(box, id, o) {
     if (LAZY_TABS.has(t)) loadExtra(false);
     if (t === 'ceny' && priceHost && !priceLoaded) {
       priceLoaded = true;
-      import('./cenyWidok.js?v=22fc88a').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
+      import('./cenyWidok.js?v=d9bec19').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
         // ceny w Selly zmienione kalkulatorem: pola poniżej pokazują stare wartości — odświeżamy kartę (gdy nie ma w niej niezapisanych zmian)
         if (res && res.allSaved && !(cur && cur.dirty())) { reload(); return; }
         priceStale.replaceChildren(el('div', { class: 'notice info' }, 'Kalkulator zmienił ceny w Selly — pola poniżej pokazują wartości sprzed zapisu. ',
           el('button', { type: 'button', class: 'secondary small', onclick: () => reload() }, 'Odśwież kartę')));
       } })).catch(() => { priceLoaded = false; priceHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — przejdź na inną zakładkę i wróć, żeby spróbować ponownie.')); });
     }
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=22fc88a').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=22fc88a').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=d9bec19').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=d9bec19').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const [k, label] of tabs) {
     const b = el('button', { type: 'button', role: 'tab', id: 'prodTab_' + k, 'data-tab': k, 'aria-selected': 'false', 'aria-controls': 'prodPanel_' + k, class: 'pk-tab', onclick: () => activate(k),
