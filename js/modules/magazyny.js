@@ -5,11 +5,11 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=aa6912c';
-import { api } from '../core/client.js?v=aa6912c';
-import { listView } from '../core/listView.js?v=aa6912c';
-import { go } from '../core/router.js?v=aa6912c';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=aa6912c';
+import { $, el, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=1f468e3';
+import { api } from '../core/client.js?v=1f468e3';
+import { listView } from '../core/listView.js?v=1f468e3';
+import { go } from '../core/router.js?v=1f468e3';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=1f468e3';
 
 const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 

@@ -31,7 +31,7 @@ export const SECTIONS = [
     { id: 'przesylki-orlenpaczka', title: 'Przesyłki — Orlen Paczka', label: 'Orlen Paczka', parent: 'przesylki', to: '/przesylki/orlenpaczka', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Orlen Paczka (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-ups', title: 'Przesyłki — UPS', label: 'UPS', parent: 'przesylki', to: '/przesylki/ups', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika UPS (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-furgonetka', title: 'Przesyłki — Furgonetka.pl', label: 'Furgonetka.pl', parent: 'przesylki', to: '/przesylki/furgonetka', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Furgonetka.pl (zakładka w ekranie Przesyłki)' },
-    { id: 'przesylki-suus', title: 'Przesyłki — Rohlig Suus', label: 'Rohlig Suus', parent: 'przesylki', to: '/przesylki/suus', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Rohlig Suus (zakładka w ekranie Przesyłki)' },
+    { id: 'przesylki-suus', title: 'Przesyłki — Rohlig Suus', label: 'Rohlig Suus', parent: 'przesylki', to: '/przesylki/suus', kind: 'osa', menu: false /* Suus nieużywany (właściciel) — trasa zostaje */, tip: 'Kolejka i przesyłki przewoźnika Rohlig Suus (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-poczta', title: 'Przesyłki — Poczta Polska', label: 'Poczta Polska', parent: 'przesylki', to: '/przesylki/poczta', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Poczta Polska (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-fedex', title: 'Przesyłki — FedEx', label: 'FedEx', parent: 'przesylki', to: '/przesylki/fedex', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika FedEx (zakładka w ekranie Przesyłki)' },
     '-',
@@ -222,7 +222,7 @@ export const PRIMARY = [
 
 /** Zwijane grupy (kolejność w menu); from = sekcje SECTIONS, których pozycje trafiają do grupy (w tej kolejności). */
 export const GROUPS = [
-  { id: 'sprzedaz', title: 'Sprzedaż', icon: 'bag', from: ['sprzedaz'], tip: 'Oferty, subskrypcje, dropshipping, przesyłki Furgonetki i Suus, reklamacje, zwroty' },
+  { id: 'sprzedaz', title: 'Sprzedaż', icon: 'bag', from: ['sprzedaz'], tip: 'Oferty, subskrypcje, dropshipping, przesyłki Furgonetki, reklamacje, zwroty' },
   { id: 'katalog', title: 'Katalog', icon: 'tag', from: ['asortyment'], tip: 'Kategorie, zestawy, producenci, warianty, tagi, gwarancje i masowe zmiany produktów' },
   { id: 'marketing', title: 'Marketing', icon: 'megaphone', from: ['marketing'], tip: 'Kupony, koszyki, newsletter, SMS, opinie, statystyki sklepu' },
   { id: 'marketplace', title: 'Marketplace', icon: 'store', from: ['marketplace'], tip: 'Allegro, Empik, Erli, Ceneo, Kaufland, TikTok' },

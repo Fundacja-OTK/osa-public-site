@@ -3,12 +3,13 @@
 // sortowanie w adresie, tworzenie listów w porcjach, etykiety, zmiana statusu oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote (Furgonetka: wycena → wybór oferty → utworzenie), orders:meta, orders:setStatus).
-import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=aa6912c';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=aa6912c';
-import { listView } from '../core/listView.js?v=aa6912c';
-import { api, ctx } from '../core/client.js?v=aa6912c';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=aa6912c';
-import { registerListKeys } from '../core/listKeys.js?v=aa6912c';
+import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=1f468e3';
+import { askConfirm } from '../core/confirm.js?v=1f468e3';
+import { listView } from '../core/listView.js?v=1f468e3';
+import { api, ctx, canWriteSection } from '../core/client.js?v=1f468e3';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=1f468e3';
+import { registerListKeys } from '../core/listKeys.js?v=1f468e3';
+import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=1f468e3';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -104,12 +105,15 @@ const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
 const couriers = () => (S.meta && S.meta.couriers && S.meta.couriers.length ? S.meta.couriers : COURIER_FALLBACK);
 const manuals = () => ((S.meta && S.meta.manual && S.meta.manual.length ? S.meta.manual : MANUAL_FALLBACK).map(m => Object.assign({ native: NATIVE[m.key] || '' }, m)));
 const manualOf = k => manuals().find(x => x.key === k) || null;
+// Rohlig Suus nieużywany (decyzja właściciela): schowany z zakładek i z listy przewoźników w ustawieniach — kod i trasa #/przesylki/suus zostają;
+// widoczny, gdy jest otwarty albo ktoś ma do niego przypisany sposób dostawy.
+const HIDDEN_MANUAL = new Set(['suus']);
+const shownManuals = () => manuals().filter(c => !HIDDEN_MANUAL.has(c.key) || S.view === c.key || ((S.meta && S.meta.deliveries) || []).some(d => d.courier === c.key));
 const manKinds = k => MANUAL_KINDS[k] || ['create'];
 /** Akcja formularzem Selly potwierdzona (SHIP_FORMS verified) — inaczej przycisk wyłączony z wyjaśnieniem. */
 const shipReady = (k, kind) => { const m = manualOf(k); return !!(m && m.ship && m.ship[kind] === true); };
 // tryb dwuetapowy (Furgonetka, nowa integracja): wycena → wybór oferty → utworzenie — zawsze pojedynczo
 const shipTwo = k => { const m = manualOf(k); return !!(m && m.ship && m.ship.twoStep === true); };
-const newOpId = () => 'ship-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const courierName = k => { const c = couriers().find(x => x.key === k) || manualOf(k); return c ? c.name : k; };
 const maxBatch = () => Math.max(1, Number(S.meta && S.meta.maxBatch) || 10);
 const statuses = () => (S.ordMeta && S.ordMeta.statuses) || [];
@@ -317,7 +321,7 @@ function renderSegs() {
     n != null ? el('span', { class: 'ord-n', title: cnt(n, 'zamówienie', 'zamówienia', 'zamówień') + ' bez etykiety (numeru przesyłki)' + (withSt ? ' w wybranych statusach / datach' : '') + ' ze sposobem dostawy przypisanym do ' + label }, String(n)) : null);
   S.ui.segs.replaceChildren(
     ...couriers().map(c => seg(c.key, c.name, 'Kolejka do nadania przez ' + c.name + ' — listy przewozowe tworzysz stąd (przez integrację w Selly)', S.counts[c.key])),
-    ...manuals().map(c => seg(c.key, c.name, c.name + ': kolejka zamówień do nadania; przesyłkę tworzymy formularzem panelu Selly (jak przycisk w Selly — ten przewoźnik nie ma tego w API Selly)', S.counts[c.key])),
+    ...shownManuals().map(c => seg(c.key, c.name, c.name + ': kolejka zamówień do nadania; przesyłkę tworzymy formularzem panelu Selly (jak przycisk w Selly — ten przewoźnik nie ma tego w API Selly)', S.counts[c.key])),
     seg('fedex', 'FedEx', 'FedEx idzie przez magazyn SpeedMail — poza Selly'),
     seg('ustawienia', 'Ustawienia przewoźników ⚙', 'Przypisz sposoby dostawy ze sklepu do przewoźników — od tego zależy, co trafia do kolejki'));
 }
@@ -582,13 +586,26 @@ function lvFor(key) {
       return { rows, total };
     },
     onSync: st => { S.Q = st; syncControls(f, st, key); syncScope(); },
-    onData: () => { renderSegs(); syncNote(); syncScope(); },
+    onData: d => { renderSegs(); syncNote(); syncScope(); openPendingCreate(key, d); },
     select: { noun: ['zamówienie', 'zamówienia', 'zamówień'], label: r => 'zamówienie ' + (r.number || r.id), actions: rows => barActions(key, rows) },
   });
   lv.node.id = 'shipCard';
   lv.ship = { dlg };
   S.lvs[key] = lv;
   return lv;
+}
+/**
+ * Okno tworzenia przesyłki dla zamówienia wskazanego w adresie (?create=<id>, z karty zamówienia): tylko gdy jest w wczytanej kolejce tego przewoźnika
+ * i nie ma jeszcze numeru przesyłki; przewoźnik bez API — gdy formularz jest potwierdzony; inaczej zostaje sama kolejka z wyszukanym zamówieniem.
+ */
+function openPendingCreate(key, d) {
+  const p = S.pendingCreate;
+  if (!p || p.view !== key || S.view !== key) return;
+  S.pendingCreate = null;
+  const r = ((d && d.rows) || []).find(x => String(x.id) === p.id);
+  if (!r || r.tracking || !canWriteSection('przesylki')) return;
+  if (manualOf(key)) { if (shipReady(key, 'create')) startManual([r], 'create'); }
+  else startCreate([r]);
 }
 const syncNote = () => { const n = document.getElementById('shipNote'); if (n) n.replaceChildren(S.note ? el('div', { class: 'notice warn', role: 'status' }, S.note) : ''); };
 
@@ -622,18 +639,6 @@ function manualNote(key, name) {
       + 'Do tego czasu „Utwórz w Selly ↗” w menu ▾ wiersza otwiera ekran przewoźnika w Selly wyszukany po numerze zamówienia.';
 }
 
-/** Jedno pole formularza Selly do edycji (tylko pola z allowlisty serwera: parametry paczki). */
-function manField(f) {
-  const id = 'shipF-' + f.name.replace(/[^\w-]/g, '_'), common = { id, 'data-name': f.name, title: f.help || null };
-  let input;
-  if (f.type === 'select' || f.type === 'radio') input = el('select', common, (f.options || []).map(o => el('option', { value: o.value, selected: o.value === f.value ? true : null }, o.text || o.value || '—')));
-  else if (f.type === 'checkbox') input = el('input', { ...common, type: 'checkbox', checked: f.checked ? true : null, 'data-on': f.onValue || '1' });
-  else if (f.type === 'textarea') input = el('textarea', { ...common, rows: '2', maxlength: '200' }, f.value || '');
-  else input = el('input', { ...common, type: f.type === 'date' || f.type === 'time' ? f.type : 'text', value: f.value || '', maxlength: '200' });
-  return el('label', { class: 'field ship-man-field' }, el('span', null, f.label || f.name), input);
-}
-const manValue = i => (i.type === 'checkbox' ? (i.checked ? i.dataset.on : '') : i.value);
-
 /**
  * „Utwórz przesyłkę” / „Prześlij do bufora” formularzem Selly. Jedno zamówienie (tworzenie): formularz wypełniony przez Selly → zmiany parametrów
  * paczki → podgląd „było → będzie” → potwierdzenie (płatne). Kilka zamówień: potwierdzenie i po kolei, z wynikiem dla każdego, „Ponów nieudane”.
@@ -648,8 +653,7 @@ function startManual(given, kind) {
   const numOf = id => S.numOf.get(String(id)) || id;
   const cancelBtn = () => el('button', { type: 'button', class: 'secondary', id: 'shipCancel', onclick: close }, 'Anuluj');
   const sellyBtn = r => (screenOf(key) ? sellyLink('Zrób to w Selly ↗', sellyScreenUrl(key, r), 'Otwiera ekran przesyłek ' + name + ' w Selly wyszukany po numerze zamówienia') : null);
-  const costText = kind === 'create' ? 'Utworzenie przesyłki zamawia usługę u przewoźnika ' + name + ' — jest płatne i nie da się go cofnąć z panelu.'
-    : 'Przesłanie do bufora przygotowuje przesyłkę u przewoźnika ' + name + ' (dalsze nadanie i opłaty — wg zasad przewoźnika). Z panelu nie da się tego cofnąć.';
+  const costText = costTextOf(kind, name);
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
   if (kind === 'create' && shipTwo(key)) { if (rows.length === 1) twoStep(rows[0]); else twoMany(); }   // Furgonetka: wycena i wybór oferty — pojedynczo
   else if (given && rows.length === 1 && kind === 'create') single(rows[0]); else confirmMany();   // z wiersza: formularz; z paska: potwierdzenie i po kolei
@@ -702,88 +706,9 @@ function startManual(given, kind) {
       el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: close }, 'Zamknij')));
   }
 
-  /** Furgonetka (nowa integracja): formularz Selly → „Wyceń” (ceny przewoźników, nic nie zamawia) → wybór oferty → potwierdzenie → utworzenie (płatne). */
-  async function twoStep(r) {
-    const title = () => el('h3', null, 'Utwórz przesyłkę — ' + name + ', zamówienie ' + numOf(r.id));
-    box.replaceChildren(title(), loadingBox('Pobieram formularz przesyłki z Selly…'));
-    let x;
-    try { x = await api('shipping:manualForm', { carrier: key, kind: 'create', orderId: String(r.id) }); } catch (e) { x = { ok: false, error: e.message || 'błąd połączenia' }; }
-    if (!x || !x.ok) {
-      box.replaceChildren(title(), el('div', { class: 'notice error', role: 'alert', id: 'shipManErr' }, (x && x.error) || 'Nie udało się pobrać formularza z Selly.'),
-        el('div', { class: 'ord-actions' }, sellyBtn(r), el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: close }, 'Zamknij')));
-      return;
-    }
-    const d = x.data, ed = d.fields.filter(f => f.editable), ro = d.fields.filter(f => !f.editable && f.type !== 'secret' && String(f.value || '') !== '');
-    const before = Object.fromEntries(ed.map(f => [f.name, f.type === 'checkbox' ? (f.checked ? f.onValue : '') : f.value]));
-    const offersBox = el('div', { id: 'shipOffers', 'aria-live': 'polite' });
-    const quoteBtn = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipQuoteBtn', disabled: !d.canSubmit,
-      title: d.canSubmit ? 'Pobiera z Furgonetki (przez Selly) ceny przewoźników dla tej paczki — nic nie zamawia i nic nie kosztuje' : d.note || 'Formularza nie da się wysłać z panelu', onclick: () => quote() }, 'Wyceń');
-    box.replaceChildren(title(),
-      el('p', { class: 'muted small' }, 'Formularz wypełnił Selly (tak jak po kliknięciu „Utwórz przesyłkę” w Selly). Zmień parametry paczki, jeśli trzeba, kliknij „Wyceń”, wybierz ofertę przewoźnika i potwierdź.'),
-      d.note ? el('div', { class: 'notice warn', role: 'status' }, d.note) : null,
-      (d.notices || []).length ? el('div', { class: 'notice info', role: 'status' }, d.notices.map(n => n.text).join(' · ')) : null,
-      ed.length ? el('div', { class: 'ship-man-fields', id: 'shipManFields' }, ed.map(manField)) : el('p', { class: 'muted small', id: 'shipManNoFields' }, 'Brak pól do zmiany — wycenimy paczkę z ustawieniami wypełnionymi przez Selly.'),
-      ro.length ? el('details', { class: 'ship-man-ro' }, el('summary', { title: 'Dane, które Selly wpisało do formularza (np. odbiorca) — wyślemy je bez zmian; zmienisz je w zamówieniu' }, 'Pozostałe dane formularza Selly (' + ro.length + ', tylko podgląd)'),
-        el('dl', null, ro.map(f => [el('dt', null, f.label || f.name), el('dd', null, f.type === 'select' || f.type === 'radio' ? ((f.options || []).find(o => o.value === f.value) || { text: f.value }).text : f.type === 'checkbox' ? (f.checked ? 'tak' : 'nie') : f.value)]))) : null,
-      offersBox,
-      el('div', { class: 'ord-actions' }, quoteBtn, sellyBtn(r), cancelBtn()));
-
-    async function quote() {
-      const values = {};
-      for (const i of box.querySelectorAll('#shipManFields [data-name]')) { const v = manValue(i); if (v !== before[i.dataset.name]) values[i.dataset.name] = v; }
-      quoteBtn.disabled = true;
-      offersBox.replaceChildren(loadingBox('Pobieram ceny przewoźników…'));
-      let q;
-      try { q = await api('shipping:manualQuote', { carrier: key, kind: 'create', orderId: String(r.id), values, expect: before }); } catch (e) { q = { ok: false, error: e.message || 'błąd połączenia' }; }
-      quoteBtn.disabled = false;
-      if (!q || !q.ok) { offersBox.replaceChildren(el('div', { class: 'notice error', role: 'alert', id: 'shipQuoteErr' }, (q && q.error) || 'Nie udało się pobrać wyceny.')); return; }
-      const w = q.data;
-      if (!w.offers.length) {
-        offersBox.replaceChildren(el('div', { class: 'notice warn', role: 'status', id: 'shipNoOffers' }, [w.message, w.note].filter(Boolean).join(' — ') || 'Brak ofert.', ' ', sellyBtn(r)));
-        return;
-      }
-      Object.assign(quoteBtn, { className: 'secondary', textContent: 'Wyceń ponownie', title: 'Pobierz ceny jeszcze raz (np. po zmianie wagi lub wymiarów)' });
-      const opId = newOpId();   // jeden klucz na tę wycenę: ponowienie po błędzie połączenia nie utworzy drugiej przesyłki
-      const createBtn = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipTwoCreate', disabled: true,
-        title: 'Utworzy przesyłkę wybraną usługą (płatne) — najpierw pokażemy podsumowanie do potwierdzenia', onclick: () => confirmCreate() }, 'Utwórz przesyłkę (płatne)');
-      const list = el('fieldset', { class: 'ship-offers', id: 'shipOfferList' },
-        el('legend', { class: 'tip', title: 'Ceny z Furgonetki dla tej paczki (wycena ważna ' + (w.ttlMin || 15) + ' min). Wybierz jedną ofertę.' }, 'Oferty przewoźników'),
-        w.offers.map((o, i) => el('label', { class: 'ship-offer', title: 'Usługa ' + (o.name || o.id) + (o.carrier ? ' (' + o.carrier + ')' : '') + ' — cena z wyceny' },
-          el('input', { type: 'radio', name: 'shipOffer', value: o.id, 'data-i': String(i), onchange: () => { createBtn.disabled = false; } }),
-          el('span', { class: 'ship-offer-car' }, o.carrier || '—'), el('span', { class: 'ship-offer-name' }, o.name || o.id), el('strong', { class: 'ship-offer-price' }, money(o.price) + ' zł'))));
-      const another = w.already ? el('label', { class: 'field-inline', id: 'shipAnotherL', title: 'To zamówienie ma już przesyłkę. Zaznacz tylko, jeśli świadomie wysyłasz kolejną paczkę (to kolejna opłata).' },
-        el('input', { type: 'checkbox', id: 'shipAnother' }), ' To kolejna paczka do tego zamówienia') : null;
-      const res = el('div', { id: 'shipTwoRes', 'aria-live': 'polite' });
-      offersBox.replaceChildren(list, w.already ? el('div', { class: 'notice warn', role: 'status', id: 'shipAlready' }, 'To zamówienie ma już przesyłkę — drugą utworzysz tylko po zaznaczeniu „To kolejna paczka”.') : null,
-        another, res, el('div', { class: 'ord-actions' }, createBtn));
-
-      async function confirmCreate() {
-        const sel = list.querySelector('input:checked'); if (!sel) return;
-        const o = w.offers[Number(sel.dataset.i)], cod = Number(String(w.cod || '').replace(',', '.'));
-        const ok = await confirmDialog({ title: 'Utworzyć przesyłkę?', id: 'shipTwoConfirm', write: 'przesylki', confirmLabel: 'Utwórz przesyłkę (płatne)', body: costText,
-          items: ['Przewoźnik: ' + (o.carrier || '—'), 'Usługa: ' + (o.name || o.id), 'Cena: ' + money(o.price) + ' zł', 'Pobranie: ' + (cod > 0 ? money(cod) + ' zł' : 'brak'), 'Odbiorca (miejscowość): ' + (w.city || '—')] });
-        if (!ok) return;
-        createBtn.disabled = true; res.replaceChildren(loadingBox('Tworzę przesyłkę w Selly…'));
-        let c;
-        try { c = await api('shipping:manualCreate', { carrier: key, kind: 'create', orderId: String(r.id), quoteId: w.quoteId, offerId: o.id, expectPrice: o.price, confirm: true, opId,
-          another: !!(box.querySelector('#shipAnother') && box.querySelector('#shipAnother').checked) }); } catch (e) { c = { ok: false, error: (e.message || 'błąd połączenia') + ' — zanim ponowisz, sprawdź w Selly, czy przesyłka nie powstała' }; }
-        if (c && c.ok && c.data && (c.data.created || c.data.unknown)) { done(o, c.data); S.lv.reload(); return; }
-        const msg = (c && (c.error || (c.data && c.data.message))) || 'Selly nie utworzyło przesyłki.';
-        res.replaceChildren(el('div', { class: 'notice error', role: 'alert', id: 'shipTwoErr' }, msg));
-        if (c && c.code === 'exists' && !box.querySelector('#shipAnother')) list.after(el('label', { class: 'field-inline', id: 'shipAnotherL', title: 'Zaznacz tylko, jeśli świadomie wysyłasz kolejną paczkę do tego zamówienia (to kolejna opłata).' }, el('input', { type: 'checkbox', id: 'shipAnother' }), ' To kolejna paczka do tego zamówienia'));
-        createBtn.disabled = false;
-      }
-    }
-
-    function done(o, d) {
-      const href = d.label && /^https:\/\//.test(d.label.href || '') ? d.label.href : '';
-      box.replaceChildren(el('h3', null, d.created ? 'Przesyłka utworzona — zamówienie ' + numOf(r.id) : 'Sprawdź w Selly — zamówienie ' + numOf(r.id)),
-        el('p', { id: 'shipSummary' }, (o.carrier ? o.carrier + ' — ' : '') + (o.name || o.id) + ', ' + money(o.price) + ' zł'),
-        d.created ? el('p', { class: 'ship-done' }, d.tracking ? 'Nr przesyłki ' + d.tracking : el('span', { class: 'muted', title: 'Selly zapisuje numer przesyłki w zamówieniu — pojawi się w kolejce po synchronizacji' }, 'Numer przesyłki pojawi się po synchronizacji'))
-          : el('div', { class: 'notice warn', role: 'status', id: 'shipTwoUnknown' }, d.message || 'Selly nie potwierdziło utworzenia — sprawdź w Selly, zanim spróbujesz ponownie.'),
-        el('div', { class: 'ord-actions' }, href ? el('a', { class: 'btn-secondary', id: 'shipLabelLink', href, target: '_blank', rel: 'noopener', title: 'Etykieta przesyłki (nowa karta)' }, 'Etykieta ↗') : null,
-          d.created ? null : sellyBtn(r), el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: close }, 'Zamknij')));
-    }
+  /** Furgonetka (nowa integracja): formularz Selly → „Wyceń” → wybór oferty → potwierdzenie → utworzenie (płatne) — wspólne okno (przesylkiFurgo.js, także karta zamówienia). */
+  function twoStep(r) {
+    furgoFlow(box, { carrier: key, name, orderId: String(r.id), orderNo: numOf(r.id), sellyHref: screenOf(key) ? sellyScreenUrl(key, r) : '', onCreated: () => S.lv.reload(), onClose: close });
   }
 
   function confirmMany() {
@@ -1097,7 +1022,7 @@ function renderSettings(msg) {
     const sel = el('select', { id: 'shipMap-' + d.id, 'aria-label': 'Przewoźnik dla: ' + d.name, title: 'Przewoźnik, którego listy przewozowe dotyczą zamówień z tym sposobem dostawy', onchange: updPending },
       el('option', { value: '' }, '— bez przewoźnika —'),
       el('optgroup', { label: 'Listy przewozowe z panelu' }, couriers().map(c => el('option', { value: c.key }, c.name))),
-      el('optgroup', { label: 'Przesyłki tworzone formularzem Selly' }, manuals().map(c => el('option', { value: c.key }, c.name))));
+      el('optgroup', { label: 'Przesyłki tworzone formularzem Selly' }, shownManuals().map(c => el('option', { value: c.key }, c.name))));
     sel.value = d.courier || ''; selects.set(String(d.id), sel);
     const src = d.courier ? (d.manual ? el('span', { class: 'ship-map-src tip', title: 'Przypisane ręcznie (w tych ustawieniach)' }, 'ręcznie') : el('span', { class: 'ship-map-src tip', title: 'Przewoźnik rozpoznany po nazwie sposobu dostawy — możesz to zmienić' }, 'wg nazwy')) : null;
     return el('div', { class: 'ship-map-row', 'data-id': String(d.id) }, el('label', { class: 'ship-map-name', for: 'shipMap-' + d.id }, d.name, src), sel,
@@ -1164,7 +1089,11 @@ async function mountRoute() {
   if (!lv.node.isConnected) S.ui.body.replaceChildren(lv.node);
   registerListKeys({ screen: 'przesylki', table: 'shipTable', select: true, extra: [{ keys: ['r'], label: 'R', desc: 'Odśwież kolejkę', id: 'shipReload' },
     { keys: ['u'], label: 'U', desc: 'Utwórz listy przewozowe dla zaznaczonych (otwiera potwierdzenie)', id: 'shipCreate' }, { keys: ['l'], label: 'L', desc: 'Pobierz etykiety (po utworzeniu listów)', id: 'shipLabels' }] });
+  // jednorazowo z karty zamówienia („Utwórz list przewozowy”): ?create=<id zamówienia> — po wczytaniu kolejki otwiera okno tworzenia tego zamówienia
+  const cq = S.routeQuery && S.routeQuery.get ? String(S.routeQuery.get('create') || '') : '';
+  S.pendingCreate = /^\d{1,12}$/.test(cq) ? { view, id: cq } : null;
   lv.mount(S.routeQuery);
+  if (S.pendingCreate && lv.rows && lv.rows.length) openPendingCreate(view, { rows: lv.rows });   // dane z pamięci podręcznej — już wczytane
   const insp = lv.state.inspect;
   if (insp && manualOf(view) && manualOf(view).inspect && ctx.boot && ctx.boot.isAdmin) { lv.state.inspect = ''; startInspect({ id: insp }); }
 }

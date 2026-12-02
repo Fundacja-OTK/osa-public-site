@@ -1,17 +1,17 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=aa6912c';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=1f468e3';
 // poniższe moduły są już wczytane przez listę zamówień / powłokę (bez dodatkowych plików na starcie karty)
-import { photoSrc } from '../core/photo.js?v=aa6912c';
-import { neighborRecord } from '../core/shortcuts.js?v=aa6912c';
-import { payState, orderSteps } from '../lib/payState.js?v=aa6912c';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=aa6912c';
-import { sameValue } from '../core/dirty.js?v=aa6912c';
-import { askConfirm } from '../core/confirm.js?v=aa6912c';
-import { api, ctx } from '../core/client.js?v=aa6912c';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=aa6912c';
+import { photoSrc } from '../core/photo.js?v=1f468e3';
+import { neighborRecord } from '../core/shortcuts.js?v=1f468e3';
+import { payState, orderSteps } from '../lib/payState.js?v=1f468e3';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=1f468e3';
+import { sameValue } from '../core/dirty.js?v=1f468e3';
+import { askConfirm } from '../core/confirm.js?v=1f468e3';
+import { api, ctx, canWriteSection } from '../core/client.js?v=1f468e3';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=1f468e3';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=aa6912c');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=1f468e3');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -514,7 +514,7 @@ function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=aa6912c');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=1f468e3');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -658,10 +658,36 @@ export function daysAgo(date, now) {
   return k < 0 ? '' : k === 0 ? 'dzisiaj' : k === 1 ? 'wczoraj' : k + ' ' + plural(k, 'dzień', 'dni', 'dni') + ' temu';
 }
 // Przewoźnik z przypisań sposobów dostawy w Przesyłkach (Worker dołącza go do orders:get jako exact.carrier) — bez zgadywania z nazwy.
-/** Adres kolejki przewoźnika z tym zamówieniem w wyszukiwarce; brak przypisania (albo starszy backend) → ekran Przesyłki. */
+/** Adres kolejki przewoźnika z tym zamówieniem w wyszukiwarce i oknem tworzenia (create=<id>, otwiera je Przesyłki po wczytaniu); brak przypisania → ekran Przesyłki. */
 export function shipQueueHref(o, exact) {
-  const c = exact && exact.carrier, nr = clean(o.order_number || o.number);
-  return '#/przesylki' + (c && c.key ? '/' + encodeURIComponent(c.key) + (nr ? '?scope=all&q=' + encodeURIComponent(nr) : '') : '');
+  const c = exact && exact.carrier, nr = clean(o.order_number || o.number), id = /^\d{1,12}$/.test(String(o.order_id || '')) ? String(o.order_id) : '';
+  return '#/przesylki' + (c && c.key ? '/' + encodeURIComponent(c.key) + (nr ? '?scope=all&q=' + encodeURIComponent(nr) + (id ? '&create=' + id : '') : '') : '');
+}
+// Furgonetka (wycena → oferta → utworzenie): okno boczne w karcie zamówienia, bez wychodzenia z karty; moduł ładowany dopiero po kliknięciu (bez kosztu wczytania karty)
+const TWO_STEP = { furgonetka: 'Furgonetka.pl' };   // klucz przewoźnika → nazwa w oknie
+/** Okno boczne z przepływem Furgonetki (modules/przesylkiFurgo.js) dla zamówienia karty; Esc / „Zamknij” zamyka, po utworzeniu karta odświeża dane. */
+async function openShipDrawer(C, opener) {
+  const old = document.getElementById('ordShipDrawer'); if (old) old.remove();
+  const c = C.exact.carrier, box = el('div', { class: 'card ord-dialog', id: 'shipManDlg' });
+  const shade = el('div', { class: 'ord-drawer-shade', id: 'ordShipDrawer' },
+    el('aside', { class: 'ord-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Utwórz list przewozowy — ' + TWO_STEP[c.key] }, box));
+  let created = false;
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true); shade.remove();
+    if (opener && opener.isConnected) opener.focus();
+    if (created) { try { C.refresh(); } catch (e) { /* dane odświeży ponowne otwarcie karty */ } }
+  };
+  const onKey = ev => { if (ev.key === 'Escape' && !document.querySelector('.cf-overlay')) { ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  shade.addEventListener('mousedown', ev => { if (ev.target === shade) close(); });
+  document.body.append(shade);
+  box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
+  let mod;
+  try { mod = await import('./przesylkiFurgo.js?v=1f468e3'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
+  mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
+    sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });
+  const f = box.querySelector('button, input, select'); if (f) f.focus({ preventScroll: true });
 }
 /** Czy znamy przewoźnika tego zamówienia: true / false (sposób dostawy nieprzypisany) / null (brak danych). */
 export const carrierKnown = exact => (exact && exact.carrier ? !!exact.carrier.key : null);
@@ -687,7 +713,7 @@ function cardMenu(C, card) {
       onclick: () => card.layout && card.layout() }, 'Dostosuj kartę…', 'kolejność i zwijanie sekcji, tryb edycji'),
     // administrator: budowa formularza przesyłki przewoźnika bez API (Przesyłki → „Sprawdź budowę formularza (Selly)”) — dostępna z każdego zamówienia
     admin ? el('div', { class: 'menu-head tip', role: 'presentation', title: 'Tylko administrator: otwiera formularz „Utwórz przesyłkę” przewoźnika z Selly dla tego zamówienia i pokazuje samą budowę (bez zapisu w Selly)' }, 'Sprawdź budowę formularza (Selly)') : null,
-    admin ? el('div', { id: 'ordShipInspect' }, [['furgonetka', 'Furgonetka.pl'], ['suus', 'Rohlig Suus'], ['poczta', 'Poczta Polska']].map(([k, n]) =>
+    admin ? el('div', { id: 'ordShipInspect' }, [['furgonetka', 'Furgonetka.pl'], ['poczta', 'Poczta Polska']].map(([k, n]) =>   // Suus nieużywany — schowany
       item('a', { href: '#/przesylki/' + k + '?scope=all&inspect=' + encodeURIComponent(C.id), title: 'Budowa formularza ' + n + ' dla tego zamówienia' }, n))) : null);
   const sum = el('summary', { class: 'btn-secondary', id: 'ordMoreBtn', 'aria-haspopup': 'menu', title: 'Rzadziej używane: lista kompletacyjna, panel Selly, dostosowanie karty' }, 'Więcej ', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
   const det = el('details', { class: 'menu ord-more', id: 'ordMore' }, sum, pop);
@@ -787,9 +813,16 @@ function heroCard(C) {
         }));
       } }, 'Oznacz jako opłacone (' + money(t.total) + ' zł)')),
       ship: () => {
-        const known = carrierKnown(C.exact), cn = C.exact && C.exact.carrier ? C.exact.carrier.name : '';
+        const known = carrierKnown(C.exact), cn = C.exact && C.exact.carrier ? C.exact.carrier.name : '', ck = known ? C.exact.carrier.key : '';
+        // Furgonetka z prawem zmian w Przesyłkach: okno w karcie (wycena → oferta → jedno potwierdzenie z kosztem); bez prawa — link do kolejki (podgląd)
+        if (known && Object.hasOwn(TWO_STEP, ck) && canWriteSection('przesylki')) {
+          const b = el('button', { type: 'button', class: r.next === 'ship' ? 'primary' : 'secondary', id: 'ordShipGo', 'data-carrier': ck,
+            title: 'Utworzy przesyłkę ' + cn + ' bez wychodzenia z karty: formularz z Selly, wycena (nic nie kosztuje), wybór oferty i jedno potwierdzenie z ceną (utworzenie jest płatne)',
+            onclick: () => openShipDrawer(C, b) }, 'Utwórz list przewozowy…');
+          return b;
+        }
         const go = el('a', { href: shipQueueHref(o, C.exact), class: r.next === 'ship' ? 'btn-primary' : 'btn-secondary', id: 'ordShipGo',
-          title: known ? 'Otwiera Przesyłki: kolejkę przewoźnika przypisanego do sposobu dostawy „' + cn + '”, z tym zamówieniem w wyszukiwarce — tam utworzysz list przewozowy i etykietę' : 'Otwiera Przesyłki — przewoźnik nie jest przypisany do tego sposobu dostawy' }, 'Utwórz list przewozowy →');
+          title: known ? 'Otwiera Przesyłki: kolejkę przewoźnika przypisanego do sposobu dostawy „' + cn + '” z tym zamówieniem i oknem tworzenia listu przewozowego (najpierw podsumowanie do potwierdzenia)' : 'Otwiera Przesyłki — przewoźnik nie jest przypisany do tego sposobu dostawy' }, 'Utwórz list przewozowy →');
         return known === false ? el('span', { class: 'ord-ship' }, go, el('a', { href: '#/przesylki', class: 'muted small', id: 'ordShipUnset', title: 'Sposób dostawy tego zamówienia nie ma przypisanego przewoźnika — przypisania ustawia się w Przesyłkach' }, 'przewoźnik nieprzypisany — ustaw w Przesyłkach')) : go;
       },
       invoice: () => gateWrite(el('button', { type: 'button', class: kind('invoice'), id: 'ordNextInvoice', title: 'Przechodzi do sekcji „Faktury i paragon” i otwiera podgląd faktury VAT przygotowanej przez Selly (wystawienie dopiero po potwierdzeniu)',
@@ -809,7 +842,7 @@ function heroCard(C) {
     const real = main && (main.matches('button, a') ? main : main.querySelector('button, a'));
     dock.replaceChildren(...(!real ? [] : [real.tagName === 'A'
       ? el('a', { href: real.getAttribute('href'), class: 'btn-primary', id: 'ordDockGo', title: real.title }, real.textContent)
-      : gateWrite(el('button', { type: 'button', class: 'primary', id: 'ordDockGo', title: real.title, onclick: () => { try { next.scrollIntoView({ block: 'center' }); } catch (e) { /* bez przewijania */ } real.click(); } }, real.textContent), r.next === 'invoice' ? 'faktury' : 'zamowienia')]));
+      : gateWrite(el('button', { type: 'button', class: 'primary', id: 'ordDockGo', title: real.title, onclick: () => { try { next.scrollIntoView({ block: 'center' }); } catch (e) { /* bez przewijania */ } real.click(); } }, real.textContent), r.next === 'invoice' ? 'faktury' : r.next === 'ship' ? 'przesylki' : 'zamowienia')]));
   }
   const render = () => { renderMarks(); renderFacts(); renderNext(); };
   C.onInv.push(renderNext);
@@ -1036,7 +1069,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=aa6912c').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=1f468e3').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

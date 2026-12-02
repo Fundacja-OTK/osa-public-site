@@ -1,10 +1,11 @@
 // Moduł „Strażnik Selly” (tylko administrator): stan każdej strony Selly, na której opiera się panel (ekrany natywne, formularze przewoźników,
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
+// Zakładka „Gotowość zapisów”: sucha próba zapisu każdego ekranu z zapisem (formularz Selly kontra definicja ekranu; same nazwy pól).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=aa6912c';
-import { api } from '../core/client.js?v=aa6912c';
-import { listView } from '../core/listView.js?v=aa6912c';
-import { confirmDialog } from '../core/confirm.js?v=aa6912c';
+import { el, dateStr } from '../core/ui.js?v=1f468e3';
+import { api } from '../core/client.js?v=1f468e3';
+import { listView } from '../core/listView.js?v=1f468e3';
+import { confirmDialog } from '../core/confirm.js?v=1f468e3';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
@@ -19,7 +20,12 @@ const VIEW = { list: 'lista', record: 'karta', settings: 'ustawienia', new: 'dod
 const KIND = { native: 'ekran', ship: 'przewoźnik', inv: 'faktura' };
 const RKIND = { delete: 'usuwanie', save: 'zapis', edit: 'edycja', moderate: 'moderacja', other: 'inna' };
 const when = ms => (ms ? dateStr(new Date(Number(ms)).toISOString()) : '—');
-const S = { data: null, seq: 0, lvS: null, lvR: null, root: null, head: null, box: null };
+const READY = {
+  ok: ['zgodny', 'Formularz Selly odczytany przez strażnika ma wszystko, czego panel potrzebuje do zapisu: formularz z trasą zapisu, każde pole edytowalne / wymagane z właściwym typem, wartości list używane przez panel, ukryte pola (token, numer). To sprawdzenie budowy formularza — sam zapis na prawdziwym Selly może nadal wymagać próby.'],
+  bad: ['niezgodny', 'Formularz Selly nie pasuje do definicji ekranu w panelu (lista pól i powodów obok). Po dwóch takich odczytach z rzędu zapis w panelu jest wstrzymany („zrób to w Selly”), a zmiana trafia do zgłoszenia „selly-zmiana”. Wraca sam, gdy formularz znów będzie zgodny albo po wdrożeniu poprawki.'],
+  unchecked: ['nie sprawdzono', 'Strażnik nie odczytał jeszcze formularza dla bieżącej definicji ekranu albo ekran jest poza strażnikiem (dane wrażliwe) — powód w podpowiedzi. Zapis działa jak dotąd.'],
+};
+const S = { data: null, seq: 0, lvS: null, lvR: null, lvW: null, root: null, head: null, box: null };
 
 async function load(force) {
   if (!S.data || force) S.data = await api('guard:status', {});
@@ -29,7 +35,8 @@ async function load(force) {
 function tabs(part) {
   return el('div', { class: 'toolbar' },
     el('a', { href: '#/straznik-selly', class: part ? 'btn-secondary' : 'btn-primary', title: 'Stan każdej pilnowanej strony Selly' }, 'Strony'),
-    el('a', { href: '#/straznik-selly/trasy', class: part ? 'btn-primary' : 'btn-secondary', title: 'Trasy Selly (np. usuwanie, zapis) znalezione na stronach — do podłączenia w kolejnych etapach' }, 'Znalezione trasy'));
+    el('a', { href: '#/straznik-selly/zapisy', class: part === 'zapisy' ? 'btn-primary' : 'btn-secondary', title: 'Sucha próba zapisu: czy formularz Selly każdego ekranu z zapisem ma pola, których panel potrzebuje (bez wysyłania czegokolwiek)' }, 'Gotowość zapisów'),
+    el('a', { href: '#/straznik-selly/trasy', class: part === 'trasy' ? 'btn-primary' : 'btn-secondary', title: 'Trasy Selly (np. usuwanie, zapis) znalezione na stronach — do podłączenia w kolejnych etapach' }, 'Znalezione trasy'));
 }
 
 function summary(d) {
@@ -100,6 +107,40 @@ function screensList() {
   });
 }
 
+/** Kod powodu suchej próby → opis (słownik z serwera: whyText; kody „typ:…” → wpis „typ”). */
+const whyOf = (d, w) => { const t = (d && d.whyText) || {}, k = String(w || ''); return t[k] || (k.startsWith('typ:') ? (t.typ || 'inny typ') + ' (' + k.slice(4) + ')' : k); };
+const VIEW_W = { record: 'karta', settings: 'ustawienia', new: 'dodawanie' };
+const oldest = r => Math.min(...r.views.map(v => v.ms || 0));
+function readyList() {
+  return listView({
+    id: 'grw', route: '/straznik-selly/zapisy', title: 'Gotowość zapisów', noun: ['ekran', 'ekrany', 'ekranów'],
+    columns: [
+      { key: 'title', label: 'Ekran', sort: true, tip: 'Ekran panelu z zapisem do Selly (definicja w rejestrze ekranów natywnych)', cell: r => el('span', { title: r.screen }, r.title) },
+      { key: 'views', label: 'Strony', tip: 'Które formularze Selly sprawdza sucha próba: karta rekordu, strona ustawień, formularz dodawania (najedź, żeby zobaczyć trasy)', value: r => r.views.length,
+        cell: r => el('span', { class: 'tip', title: r.views.map(v => (VIEW_W[v.view] || v.view || '—') + ': ' + (v.route || '—')).join('\n') }, r.views.map(v => VIEW_W[v.view] || v.view || '—').join(', ')) },
+      { key: 'state', label: 'Stan', sort: true, tip: 'Wynik suchej próby (najedź na stan, żeby zobaczyć, co znaczy)',
+        cell: r => el('span', { class: 'tag tip' + (r.state === 'bad' ? ' error' : ''), title: READY[r.state][1] + r.views.filter(v => v.why).map(v => '\n' + (VIEW_W[v.view] || v.view || '') + ': ' + v.why).join('') }, READY[r.state][0]) },
+      { key: 'issues', label: 'Niezgodności', tip: 'Nazwy pól i powód (bez wartości): pole zniknęło, inny typ, brak wartości w liście, nowe pole wymagane, zniknęło pole ukryte', value: r => r.views.reduce((a, v) => a + (v.issues || []).length, 0),
+        cell: r => { const all = [].concat(...r.views.map(v => (v.issues || []).map(i => (VIEW_W[v.view] || v.view) + ': ' + i.n + ' — ' + whyOf(S.data, i.why)))); return all.length ? el('span', { class: 'tip', title: all.join('\n') }, all.slice(0, 2).join('; ') + (all.length > 2 ? ' … (+' + (all.length - 2) + ')' : '')) : ''; } },
+      { key: 'blocked', label: 'Zapis w panelu', sort: true, tip: 'Czy zapis z panelu jest wstrzymany przez suchą próbę (po dwóch niezgodnych odczytach z rzędu)', value: r => (r.blocked ? 1 : 0),
+        cell: r => (r.blocked ? el('span', { class: 'tag tip error', title: 'Zapis wstrzymany — panel pokazuje „zrób to w Selly”; zmiana zgłoszona (selly-zmiana). Wraca sam po zgodnym odczycie albo wdrożeniu poprawki.' }, 'wstrzymany')
+          : r.state === 'bad' ? el('span', { class: 'tip', title: 'Pierwszy niezgodny odczyt — strażnik potwierdzi go przy następnym odczycie strony (na innym próbnym rekordzie); do tego czasu zapis działa jak dotąd.' }, 'do potwierdzenia') : 'działa') },
+      { key: 'ms', label: 'Sprawdzono', sort: true, num: true, tip: 'Kiedy strażnik ostatnio odczytał formularz (najstarszy odczyt spośród stron ekranu)', value: oldest, cell: r => when(oldest(r)) },
+    ],
+    defaultSort: null, search: { placeholder: 'Szukaj ekranu' },
+    local: { searchFields: ['title', 'screen'], match: (r, st) => !st.filters.state || r.state === st.filters.state },
+    filters: [{ key: 'state', label: 'Stan', tip: 'Pokaż tylko ekrany w wybranym stanie (np. tylko niezgodne)', options: Object.keys(READY).map(k => [k, READY[k][0]]) }],
+    load: async (st, kind) => {
+      const d = await load(kind && kind.manual), rows = d.ready || [], c = k => rows.filter(r => r.state === k).length;
+      S.head.replaceChildren(el('div', { class: 'card' }, el('p', null, 'Sucha próba zapisu: przy każdym odczycie strony strażnik porównuje formularz Selly z tym, czego panel potrzebuje do zapisu — bez wysyłania czegokolwiek i bez dodatkowych zapytań. ',
+        'Niezgodny formularz (dwa odczyty z rzędu) wstrzymuje zapis tego ekranu i trafia do zgłoszenia „selly-zmiana”.'),
+        el('p', { class: 'sub', id: 'guardReadyCounts' }, ...Object.keys(READY).map(k => el('span', { class: 'tag tip', title: READY[k][1] }, READY[k][0] + ': ' + c(k))))));
+      return { rows, total: rows.length };
+    },
+    empty: 'Brak ekranów z zapisem.',
+  });
+}
+
 function routesList() {
   return listView({
     id: 'grr', route: '/straznik-selly/trasy', title: 'Trasy znalezione przez strażnika', noun: ['trasa', 'trasy', 'tras'],
@@ -129,13 +170,14 @@ async function reset(key) {
 }
 
 export default {
-  id: 'straznik-selly', title: 'Strażnik Selly', routes: ['', 'trasy'],
+  id: 'straznik-selly', title: 'Strażnik Selly', routes: ['', 'trasy', 'zapisy'],
   mount(host, params) {
     const part = (params && params.parts && params.parts[0]) || '';
     if (!S.root || !S.root.isConnected) { S.root = host; S.head = el('div'); S.box = el('div'); S.tabs = el('div'); host.replaceChildren(S.tabs, S.head, S.box); }
     S.tabs.replaceChildren(tabs(part));
     if (part === 'trasy') { S.head.replaceChildren(); if (!S.lvR) S.lvR = routesList(); S.box.replaceChildren(S.lvR.node); S.lvR.mount(params && params.query); }
+    else if (part === 'zapisy') { S.head.replaceChildren(); if (!S.lvW) S.lvW = readyList(); S.box.replaceChildren(S.lvW.node); S.lvW.mount(params && params.query); }
     else { if (!S.lvS) S.lvS = screensList(); S.box.replaceChildren(S.lvS.node); S.lvS.mount(params && params.query); }
   },
-  unmount() { S.seq++; if (S.lvS) S.lvS.stop(); if (S.lvR) S.lvR.stop(); },
+  unmount() { S.seq++; if (S.lvS) S.lvS.stop(); if (S.lvR) S.lvR.stop(); if (S.lvW) S.lvW.stop(); },
 };
