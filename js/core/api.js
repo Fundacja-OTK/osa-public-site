@@ -26,6 +26,9 @@ export const TIMEOUT_MS = { cloudflare: 20000, gas: 60000 };
 export const READ_ACTION = /^(init|whoami|report|orszaki|changes)$|:(list|get|meta|facets|queue|options|latest|history|init|orders|invoices|addresses|prices|affiliate|extra|groups|dicts|emailsExist|stamp|refresh)$/;
 // Zapisy, które wolno powtórzyć na innym backendzie po błędzie sieci: ustawiają wartość (PUT w Selly), więc powtórka daje ten sam stan.
 // Reszta (np. dodanie pozycji, tworzenie przesyłki) nie jest powtarzana na drugim backendzie — każdy backend pamięta opId osobno.
+// Akcje wysyłane WYŁĄCZNIE do serwera głównego (Worker): konta administratorów Selly (hasło nowego konta, dane kont) nigdy nie idą do zapasowego
+// Apps Script — także wtedy, gdy serwer główny jest oznaczony jako niedostępny (wtedy błąd połączenia zamiast próby na zapasowym).
+export const WORKER_ONLY = /^accounts:/;
 export const WRITE_RETRY_SAFE = /^(orders:(setStatus|update|updateItem)|products:(update|setStock)|clients:update)$/;
 // Wyłącznik obwodu: BREAKER_FAILS błędów w BREAKER_WINDOW_MS otwiera obwód backendu na BREAKER_OPEN_MS (potem próba „half-open”)
 export const BREAKER_FAILS = 3, BREAKER_WINDOW_MS = 60 * 1000, BREAKER_OPEN_MS = 2 * 60 * 1000;
@@ -107,6 +110,7 @@ export function createApi(o) {
     if (isWrite && !(params && params.opId)) params = Object.assign({}, params, { opId: newOpId() });
     let lastErr = new Error(MSG_NETWORK), d1Down = false, declined = null;
     for (const b of candidates()) {
+      if (WORKER_ONLY.test(action) && b.kind !== 'cloudflare') continue;
       if (unsupported.has(b.url + '|' + action)) { lastErr = Object.assign(new Error('Akcja niedostępna na żadnym backendzie: ' + action), { code: 501 }); continue; }
       const token = await o.getToken(retried === true || retried === b.kind, b.kind);
       let res, body, timer = 0, timedOut = false;

@@ -2,15 +2,56 @@
 // (brak kalkulacji / zgodne / rozjazd Selly vs kalkulacja / poniżej progu / do przeliczenia) oraz wejście do widoku „Ceny” produktu.
 // Lista: core/listView.js (dane z kopii panelu — price:list, bez zapytań do Selly). #/ustalanie-cen/<id> = ten sam komponent co zakładka „Ceny”
 // karty produktu (modules/cenyWidok.js), ładowany dopiero po wejściu w produkt.
-import { el, statusPill, syncedLabel } from '../core/ui.js?v=27a42aa';
-import { listView } from '../core/listView.js?v=27a42aa';
-import { api } from '../core/client.js?v=27a42aa';
-import { go } from '../core/router.js?v=27a42aa';
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=27a42aa';
+import { el, statusPill, syncedLabel } from '../core/ui.js?v=0df65c4';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
+import { listView } from '../core/listView.js?v=0df65c4';
+import { api } from '../core/client.js?v=0df65c4';
+import { go } from '../core/router.js?v=0df65c4';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0df65c4';
+import { AUTO_STATE, AUTO_CODE, autoKey, plDate } from './cenyAuto.js?v=0df65c4';
 
 const zl = gr => (gr == null ? '—' : P.formatMoney(BigInt(gr), 'pl'));
 const TONE = { none: 'neutral', stale: 'warn', below: 'bad', match: 'ok', diff: 'warn' };
-const S = { root: null, listBox: null, detailBox: null, lv: null, view: null, listHash: '#/ustalanie-cen', month: '' };
+const S = { root: null, listBox: null, detailBox: null, lv: null, view: null, listHash: '#/ustalanie-cen', month: '', alertBox: null, logBox: null, logOpen: false };
+const RESULT = { ok: ['zmieniono', 'ok'], manual: ['zmiana ręczna — wstrzymano', 'warn'], error: ['błąd', 'bad'], hold: ['wstrzymano', 'warn'], on: ['włączono', 'neutral'], off: ['wyłączono', 'neutral'],
+  resume: ['wznowiono', 'neutral'], approve: ['zatwierdzono ceny', 'neutral'] };
+const msText = ms => new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Alert nad listą: produkty, przy których automat cen czeka na decyzję (zmiana ręczna, błąd, wstrzymanie, do zatwierdzenia). */
+function renderAlert(d) {
+  const c = (d && d.counts) || {}, n = (c.manual || 0) + (c.error || 0) + (c.hold || 0), rv = c.review || 0;
+  if (!n && !rv) { S.alertBox.replaceChildren(); return; }
+  const parts = [];
+  if (c.manual) parts.push(c.manual + ' — zmiana ręczna w Selly');
+  if (c.error) parts.push(c.error + ' — błąd zapisu (ponowi jutro)');
+  if (c.hold) parts.push(c.hold + ' — wstrzymane');
+  if (rv) parts.push(rv + ' — do zatwierdzenia (zmieniono ustawienia kalkulatora)');
+  S.alertBox.replaceChildren(el('div', { class: 'notice warn', id: 'ucAutoAlert', role: 'status' }, el('strong', null, 'Automat cen wymaga uwagi: '), parts.join('; ') + '. ',
+    el('a', { href: '#/ustalanie-cen?auto=' + (n ? 'paused' : 'review'), title: 'Pokazuje tylko te produkty' }, 'Pokaż produkty'), ' · ',
+    el('button', { type: 'button', class: 'linkbtn', title: 'Rozwija dziennik automatu pod listą', onclick: () => { S.logBox.open = true; S.logBox.scrollIntoView({ block: 'nearest' }); } }, 'Dziennik')));
+}
+/** Dziennik automatu (zwijana sekcja pod listą): ostatnie zmiany i błędy; kwoty z D1 tylko tu. */
+function renderLog(d) {
+  const body = S.logBox.querySelector('.uc-log-body');
+  if (!d) { body.replaceChildren(el('p', { class: 'muted' }, 'Nie udało się wczytać dziennika — spróbuj ponownie.')); return; }
+  const gate = d.gate && !d.gate.levelsVerified ? el('p', { class: 'notice info cw-small' }, 'Tryb sprawdzania zapisu cen: dopóki administrator nie potwierdzi zapisu na produkcie testowym (ID ' + d.gate.testProductId + '), automat nie zmienia cen innych produktów.') : null;
+  const next = el('p', { class: 'muted small' }, d.nextMs ? 'Najbliższa zaplanowana zmiana: ' + plDate(d.nextMs) + ' (po północy).' : 'Brak zaplanowanych zmian.',
+    ' Włączonych: ' + (d.counts.on || 0) + ', wyłączonych: ' + (d.counts.off || 0) + '.');
+  const fieldsTxt = r => (r.prices ? Object.entries(r.prices).map(([f, v]) => (PS.FIELD_LABEL[f] || f).replace('Cena – ', '').replace('Cena sklepowa (detaliczna)', 'sklepowa') + ' ' + zl(v[0]) + ' → ' + zl(v[1])).join('; ') : r.fields ? r.fields + ' pól' : '');
+  const rows = d.rows || [];
+  body.replaceChildren(gate, next, !rows.length ? el('p', { class: 'muted' }, 'Automat nie zapisał jeszcze żadnych zmian.') :
+    el('div', { class: 'cw-scroll' }, el('table', { class: 'tbl', id: 'ucLogT' },
+      el('thead', null, el('tr', null, [['Kiedy', 'Kiedy (czas polski)'], ['Produkt', 'Produkt — otwiera kalkulator'], ['Okres', 'Okres, którego ceny automat ustawiał'], ['Wynik', 'Co się stało'], ['Zmiany', 'Ceny przed → po (brutto)']].map(([h, t]) => el('th', { title: t }, h)))),
+      el('tbody', null, rows.map(r => { const res = RESULT[r.result] || [r.result, 'neutral'];
+        return el('tr', null, el('td', null, msText(r.ms)), el('td', null, el('a', { href: href(r.id) }, r.name || 'Produkt ' + r.id)), el('td', null, r.month || '—'),
+          el('td', null, statusPill(res[0], res[1], r.code && AUTO_CODE[r.code] ? AUTO_CODE[r.code] : res[0]), r.code && AUTO_CODE[r.code] && r.result !== 'approve' ? el('span', { class: 'muted small' }, ' ' + AUTO_CODE[r.code]) : null),
+          el('td', { class: 'small' }, fieldsTxt(r))); })))));
+}
+async function loadAuto() {
+  let d = null;
+  try { d = await api('price:autoLog', { limit: 50 }); } catch (e) { d = null; }   // stary backend / błąd — bez alertu
+  renderAlert(d);
+  if (S.logOpen) renderLog(d);
+}
 const href = id => '#/ustalanie-cen/' + encodeURIComponent(id);
 
 function buildList() {
@@ -28,6 +69,13 @@ function buildList() {
       { key: 'levels', label: 'Poziomy 1 / 2 / 3', tip: 'Ceny poziomów cenowych 1–3 (klienci hurtowi), które produkt ma teraz w Selly', def: true, cell: r => [r.l1Gr, r.l2Gr, r.l3Gr].map(g => (g ? zl(g) : '—')).join(' / ') },
       { key: 'status', label: 'Status', tip: 'Porównanie cen w Selly z zapisaną kalkulacją dla bieżącego typu miesiąca: brak kalkulacji / zgodne / rozjazd / poniżej progu / do przeliczenia',
         cell: r => { const s = PS.STATUS[r.status] || PS.STATUS.none; return el('td', null, statusPill(s[0], TONE[r.status] || 'neutral', s[1])); } },
+      { key: 'autoNext', label: 'Automat cen', sort: true, tip: 'Czy panel sam zmienia ceny w Selly, gdy zaczyna się kolejny okres kalendarza (np. Przedszczyt → Szczyt), i kiedy najbliższa zmiana. Sortowanie: najbliższa zmiana najpierw',
+        cell: r => { const a = r.auto || { state: 'none' }, k = autoKey(a), s = AUTO_STATE[k] || AUTO_STATE.none;
+          if (k === 'none') return el('td', { class: 'muted', title: s[1] }, '—');
+          const tip = s[1] + (a.code && AUTO_CODE[a.code] && k !== 'manual' ? ' (' + AUTO_CODE[a.code] + ')' : '');
+          const when = a.nextMs && (k === 'on' || k === 'review') ? el('div', { class: 'muted small', title: 'Najbliższa zmiana cen w Selly (po północy, czas polski)' }, plDate(a.nextMs) + (a.nextMonth ? ' → ' + a.nextMonth : ''))
+            : a.nextMs && k === 'error' ? el('div', { class: 'muted small', title: 'Kolejna próba zapisu' }, 'ponowi ' + plDate(a.nextMs)) : null;
+          return el('td', null, statusPill(s[0], s[2], tip), when); } },
       { key: 'profile', label: 'Konfiguracja', def: false, tip: 'Z której konfiguracji ustawień kalkulatora policzono kalkulację produktu (puste = produkt nie ma kalkulacji)',
         cell: r => (r.profileName ? String(r.profileName) : '—') },
       { key: 'calcMs', label: 'Kalkulacja z', sort: true, firstDir: 'desc', tip: 'Kiedy ostatnio zapisano kalkulację tego produktu', cell: r => (r.calcMs ? syncedLabel(r.calcMs) : '—') },
@@ -35,6 +83,8 @@ function buildList() {
     defaultSort: { key: 'name', dir: 'asc' }, search: { placeholder: 'Szukaj: nazwa, kod, EAN, ID' },
     filters: [
       { key: 'calc', label: 'Kalkulacja', tip: 'Produkty z zapisaną kalkulacją cen albo bez niej', options: [['yes', 'jest'], ['no', 'brak']] },
+      { key: 'auto', label: 'Automat cen', tip: 'Stan automatycznej zmiany cen wg kalendarza: włączony, wyłączony, wstrzymany (zmiana ręczna w Selly, błąd, tryb sprawdzania) albo do zatwierdzenia (ustawienia kalkulatora zmieniły się po zapisie cen)',
+        options: [['on', 'włączony'], ['paused', 'wstrzymany / błąd'], ['review', 'do zatwierdzenia'], ['off', 'wyłączony'], ['none', 'bez zatwierdzonych cen']] },
       { key: 'visible', label: 'Widoczność', tip: 'Produkty widoczne albo ukryte w sklepie', options: [['1', 'widoczne'], ['0', 'ukryte']] },
       { key: 'profile', label: 'Konfiguracja', section: 'Zaawansowane', fold: true, tip: 'Produkty z kalkulacją policzoną wg wybranej konfiguracji ustawień kalkulatora', options: [] },
     ],
@@ -52,7 +102,11 @@ function buildList() {
     headActions: [el('a', { href: '#/hurt', class: 'btn-secondary', title: 'Grupy rabatowe: rabaty ilościowe i rabaty poziomów hurtowych (w Selly: Asortyment → Sprzedaż hurtowa)' }, 'Grupy rabatowe'),
       el('a', { href: '#/zmiana-cen', class: 'btn-secondary', title: 'Masowa zmiana cen wielu produktów naraz (o procent / kwotę)' }, 'Masowa zmiana cen')],
   });
-  S.listBox = el('div', null, S.lv.node);
+  S.alertBox = el('div', { id: 'ucAutoAlertBox' });
+  S.logBox = el('details', { class: 'fp-sec fold', id: 'ucAutoLog', ontoggle: ev => { S.logOpen = ev.target.open; if (S.logOpen) loadAuto(); } },
+    el('summary', { title: 'Ostatnie zmiany cen, które panel wprowadził sam wg kalendarza, oraz błędy i wstrzymania' }, 'Dziennik automatu cen'),
+    el('div', { class: 'uc-log-body' }, el('p', { class: 'muted' }, 'Wczytywanie…')));
+  S.listBox = el('div', null, S.alertBox, S.lv.node, el('div', { class: 'card' }, S.logBox));
   S.root.prepend(S.listBox);
 }
 
@@ -65,7 +119,7 @@ function renderDetail(id) {
       el('a', { href: '#/produkty/' + encodeURIComponent(id) + '?tab=ceny', class: 'btn-secondary', id: 'ucCard', title: 'Pełna karta produktu, zakładka „Ceny”: te same ceny oraz pozostałe pola cen (VAT, cena poprzednia, zakupu…)' }, 'Karta produktu')),
       el('div', { class: 'card-head' }, el('h2', { id: 'ucTitle' }, 'Kalkulator cen produktu ' + id))),
     el('div', { class: 'card' }, host));
-  import('./cenyWidok.js?v=27a42aa').then(m => {
+  import('./cenyWidok.js?v=0df65c4').then(m => {
     if (S.view) S.view.stop();
     S.view = m.mountPriceView(host, id, { standalone: true, onName: name => { const t = document.getElementById('ucTitle'); if (t && name) t.textContent = 'Kalkulator cen: ' + name; } });
   }).catch(() => host.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — odśwież stronę.')));
@@ -85,6 +139,7 @@ export default {
     S.detailBox.replaceChildren();
     S.listHash = location.hash || '#/ustalanie-cen';
     S.lv.mount(params && params.query);
+    loadAuto();
   },
   unmount() { if (S.lv) S.lv.stop(); if (S.view) { S.view.stop(); S.view = null; } },
 };

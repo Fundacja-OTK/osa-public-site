@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=27a42aa';
-import { api, ctx } from '../core/client.js?v=27a42aa';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=27a42aa';
-import { loadingBox } from '../core/ui.js?v=27a42aa';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=0df65c4';
+import { api, ctx } from '../core/client.js?v=0df65c4';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=0df65c4';
+import { loadingBox } from '../core/ui.js?v=0df65c4';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -564,11 +564,13 @@ function orderLinksCell(r) {
     orderLink(o.id, o.number || o.id)]));
 }
 
-/** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu („~” — podmiot przybliżony), 'n' — rodzaj rozpoznany z nazwy podmiotu, 'k' — komentarz klienta, 'a' — adres zamówienia (zapas). */
+/** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu („~” — podmiot przybliżony), 'n' — rodzaj rozpoznany z nazwy podmiotu, 'o' — komentarz innej pozycji zamówienia, 'k' — komentarz klienta, 'h<rok>' — licencja z innego roku tego samego klienta, 'a' — adres zamówienia (zapas). */
 const SRC_FIELD = { town: 'miejscowość', woj: 'województwo', org: 'podmiot', kind: 'rodzaj podmiotu' };
 function srcText(r) {
   const s = (r && r.src) || {}, of = v => Object.keys(SRC_FIELD).filter(f => s[f] === v).map(f => SRC_FIELD[f]).join(', ');
-  return [of('p') ? 'z komentarza do licencji w zamówieniu: ' + of('p') : '', of('p~') ? 'z komentarza do licencji, nazwa może zawierać początek adresu (brak separatora przed adresem): ' + of('p~') : '', of('n') ? 'rozpoznany z nazwy podmiotu: ' + of('n') : '', of('k~') ? 'z komentarza klienta, nazwa może zawierać początek adresu: ' + of('k~') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '', of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
+  return [of('p') ? 'z komentarza do licencji w zamówieniu: ' + of('p') : '', of('p~') ? 'z komentarza do licencji, nazwa może zawierać początek adresu (brak separatora przed adresem): ' + of('p~') : '', of('n') ? 'rozpoznany z nazwy podmiotu: ' + of('n') : '', of('k~') ? 'z komentarza klienta, nazwa może zawierać początek adresu: ' + of('k~') : '', of('o') ? 'z komentarza innej pozycji tego zamówienia: ' + of('o') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '',
+    ...[...new Set(Object.values(s).filter(v => /^h\d+$/.test(v)))].map(v => 'z licencji z roku ' + v.slice(1) + ' tego samego klienta (to zamówienie nie ma danych): ' + of(v)),
+    of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
 }
 /** Dyskretny znacznik źródła przy wierszu: „kom.” (wszystko z komentarzy zamówienia — obsługi / klienta, szczegóły w tooltipie) albo „adres” (część z adresu). */
 function srcTag(r) {

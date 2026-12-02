@@ -1,14 +1,14 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=27a42aa';
-import { askConfirm } from '../core/confirm.js?v=27a42aa';
-import { listView } from '../core/listView.js?v=27a42aa';
-import { api, ctx } from '../core/client.js?v=27a42aa';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=27a42aa';
-import { go, setLeaveGuard } from '../core/router.js?v=27a42aa';
-import { RESOURCES } from '../core/resources.js?v=27a42aa';
-import { registerListKeys } from '../core/listKeys.js?v=27a42aa';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=27a42aa';
+import { el, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=0df65c4';
+import { askConfirm } from '../core/confirm.js?v=0df65c4';
+import { listView } from '../core/listView.js?v=0df65c4';
+import { api, ctx } from '../core/client.js?v=0df65c4';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=0df65c4';
+import { go, setLeaveGuard } from '../core/router.js?v=0df65c4';
+import { RESOURCES } from '../core/resources.js?v=0df65c4';
+import { registerListKeys } from '../core/listKeys.js?v=0df65c4';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=0df65c4';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';

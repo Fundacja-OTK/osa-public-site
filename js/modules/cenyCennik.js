@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P } from '../lib/priceCore.js?v=27a42aa';
-import { T } from './cenyTeksty.js?v=27a42aa';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=27a42aa';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=27a42aa';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=27a42aa';
+import { PRICE as P } from '../lib/priceCore.js?v=0df65c4';
+import { T } from './cenyTeksty.js?v=0df65c4';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=0df65c4';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=0df65c4';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=0df65c4';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa (zapis grup: wkrótce).';
@@ -110,12 +110,6 @@ export function priceMatrix(V) {
   const monthSeg = segmented({ id: 'cwMonth', label: 'Typ miesiąca', cls: 'wrap', value: S.month, key: 'month',
     options: P.monthIds(cfg).map(m => [m, [m === P.SALE ? el('span', { class: 'cw-sale-dot', 'aria-hidden': 'true' }) : null, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : '')], m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)']),
     onChange: v => V.act.setMonth(v) });
-  const viewSeg = segmented({ id: 'cwView', label: 'Co pokazują komórki', value: S.view, key: 'view',
-    options: [['price', T.matrix.view.price, 'Ceny za sztukę i za cały pakiet'], ['amount', T.matrix.view.amount, 'Rabat w złotych od ceny detalicznej tego miesiąca'], ['percent', T.matrix.view.percent, 'Rabat w % od ceny detalicznej tego miesiąca']],
-    onChange: v => V.act.setView(v) });
-  const grossSeg = segmented({ id: 'cwGross', label: 'Która cena jest na górze komórki', value: S.gross ? 'g' : 'n', key: 'gross',
-    options: [['n', T.summary.net, 'Na górze cena netto (podstawa wyliczeń), pod spodem brutto'], ['g', T.summary.gross, 'Na górze cena brutto (taka trafia do Selly i sklepu), pod spodem netto; wpisywana cena też jest brutto']],
-    onChange: v => V.act.setGross(v === 'g') });
   const hint = S.view === 'amount' ? T.matrix.cellHintAmount : S.view === 'percent' ? T.matrix.cellHintPercent
     : S.gross ? 'W komórce: brutto za szt. / za cały pakiet, pod spodem netto za szt. / za pakiet.' : T.matrix.cellHint;
 
@@ -154,7 +148,7 @@ export function priceMatrix(V) {
           sy.same ? '✓ w Selly' : sy.cur ? 'w Selly: ' + zl(sy.cur) + ' → ' + delta(sy.target - sy.cur) : 'w Selly: brak') : null);
     })));
   return el('div', { class: 'cw-mx' },
-    el('div', { class: 'cw-mx-bar' }, el('div', { class: 'cw-scroll' }, monthSeg), el('span', { class: 'spacer' }), viewSeg, grossSeg),
+    el('div', { class: 'cw-mx-bar' }, el('div', { class: 'cw-scroll' }, monthSeg)),
     S.view !== 'price' ? el('p', { class: 'cw-retail', id: 'cwRetail' }, t('matrix.retailInfo', { month: monthLabel(cfg, S.month), customer: cfg.customers[0].label.pl, net: zl(retail.net), gross: zl(retail.gross), relation: retailRelation(list, retail) })) : null,
     isSale ? saleInfo(list, cfg) : null,
     el('p', { class: 'cw-hint', id: 'cwCellHint' }, hint),
@@ -321,22 +315,26 @@ function priceEditor(V, list, row, cfg) {
 }
 
 /** Panel boczny (na telefonie arkusz od dołu). Zwraca null, gdy nic nie wybrano. */
+/** Wyliczenie ceny krok po kroku (koszt → minimum → rabaty → cena) — w panelu „Skąd ta cena?” i w strefie „Dla zaawansowanych”. */
+export function stepsTable(V, row, id) {
+  const STRONG = ['netUnit', 'netOverride', 'base', 'floor', 'unitCost'];
+  let steps = [];
+  try { steps = P.explainRow(V.list(), row, V.cfg()); } catch (e) { steps = []; }
+  return el('table', { class: 'cw-steps', id }, el('tbody', null, steps.map(s => el('tr', { class: s.note ? 'cw-step-note' : STRONG.includes(s.key) ? 'cw-step-strong' : null },
+    el('td', null, stepLabel(s)), el('td', { class: 'n' }, s.value ? paramText(s.value) : '')))));
+}
 export function breakdownDrawer(V) {
   const S = V.S, list = V.list(), row = S.sel && list ? V.rowOf(S.sel) : null;
   if (!row) return null;
   const cfg = V.cfg();
-  let steps = [];
-  try { steps = P.explainRow(list, row, cfg); } catch (e) { steps = []; }
   const sy = row.qty === 1n ? V.selly(row) : null;
-  const STRONG = ['netUnit', 'netOverride', 'base', 'floor', 'unitCost'];
   return el('aside', { class: 'cw-drawer', id: 'cwDrawer', role: 'complementary', 'aria-label': T.breakdown ? T.breakdown.title : 'Skąd ta cena?', onkeydown: ev => { if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); ev.stopPropagation(); V.act.select(''); } } },
     el('div', { class: 'cw-drawer-h' }, el('h3', null, 'Skąd ta cena?'), el('span', { class: 'spacer' }),
       el('button', { type: 'button', class: 'ghost small', id: 'cwDrawerClose', 'data-kbd': 'Esc', title: 'Zamknij wyliczenie', 'aria-label': 'Zamknij', onclick: () => V.act.select('') }, '×')),
     el('div', { class: 'cw-drawer-sub' }, el('strong', { id: 'cwDrawerSub' }, qtyLabel(row.qty) + ' · ' + customerLabel(cfg, row.customerId) + ' · ' + monthLabel(cfg, row.month)), badge(T.status[row.status], row.status === 'ok' ? '' : row.status, STATUS_TIP[row.status])),
     sy ? el('p', { class: 'cw-small cw-drawer-selly', id: 'cwDrawerSelly' }, 'W Selly (' + V.fieldLabel(sy.field) + '): teraz ' + (sy.cur ? zl(sy.cur) : 'brak') + (sy.same ? ' — zgodne z kalkulacją ✓' : ' → po zapisie ' + zl(sy.target) + ' ' + sy.basis)) : null,
     priceEditor(V, list, row, cfg),
-    el('table', { class: 'cw-steps', id: 'cwSteps' }, el('tbody', null, steps.map(s => el('tr', { class: s.note ? 'cw-step-note' : STRONG.includes(s.key) ? 'cw-step-strong' : null },
-      el('td', null, stepLabel(s)), el('td', { class: 'n' }, s.value ? paramText(s.value) : ''))))));
+    stepsTable(V, row, 'cwSteps'));
 }
 
 /** Przełączniki kroku „Szczegóły”: edycja indywidualna i licznik ręcznych zmian. */

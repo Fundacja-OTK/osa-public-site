@@ -1,12 +1,13 @@
 // Klienci — dodatki karty przez natywne ekrany Selly (P6; shared/native/klienci.js, sesja Selly zalogowanego użytkownika):
 // status i data notatki (`klient-notatka`), rabaty wg producentów (`klient-rabaty-prod`, zmiana procentu istniejącego rabatu),
-// producenci zablokowani (`klient-producenci`, tylko podgląd), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
+// producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
-// Dodawanie i usuwanie rabatów, zmiana listy zablokowanych producentów — w Selly (↗). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=27a42aa';
-import { confirmDialog } from '../core/confirm.js?v=27a42aa';
-import { sellyCall, createNative } from './sellyNative.js?v=27a42aa';
-import { lazyFold } from './klienciExtra.js?v=27a42aa';
+// Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
+import { el, flash, sellyLink } from '../core/ui.js?v=0df65c4';
+import { confirmDialog } from '../core/confirm.js?v=0df65c4';
+import { sellyCall, createNative } from './sellyNative.js?v=0df65c4';
+import { ctx } from '../core/client.js?v=0df65c4';
+import { lazyFold } from './klienciExtra.js?v=0df65c4';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -83,10 +84,57 @@ export function noteStatusFold(id, sellyUrl) {
 
 export function producerDiscountsFold(id, sellyUrl) {
   return lazyFold('cliProdDiscFold', 'Rabaty wg producentów', 'Rabat procentowy klienta dla produktów wybranych producentów — z Selly', async (body, reload) => {
-    const link = sellyLink('Dodaj / usuń w Selly ↗', sellyUrl + '?a=klienci.discounts&id=' + encodeURIComponent(id), 'Dodawanie nowego rabatu i usuwanie — w panelu Selly');
+    const link = sellyLink('Rabaty w Selly ↗', sellyUrl + '?a=klienci.discounts&id=' + encodeURIComponent(id), 'Ten sam ekran w panelu Selly');
+    const admin = !!(ctx.boot && ctx.boot.isAdmin);
     const r = await sellyCall({ op: 'read', screen: 'klient-rabaty-prod', view: 'list', query: { id: String(id) } });
     if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliProdDiscErr' }, r.error || 'Nie udało się odczytać rabatów z Selly'), link); return; }
     const d = r.data, edit = el('div', { id: 'cliProdDiscEdit' });
+    /** Dodanie rabatu: pusty formularz z Selly (dla tego klienta) → wybór producenta i procentu → podgląd → potwierdzenie → zapis. */
+    const addNew = async () => {
+      edit.replaceChildren(el('p', { class: 'muted small' }, 'Pobieram formularz z Selly…'));
+      const nw = await sellyCall({ op: 'read', screen: 'klient-rabaty-prod', view: 'new', query: { id: String(id) } });
+      const fs = nw.ok && nw.data.canSave ? (nw.data.fields || []).filter(f => f.editable) : [];
+      const prodF = fs.find(f => f.name === 'producent_id'), pctF = fs.find(f => f.name === 'rabat_procent');
+      if (!prodF || !pctF) { edit.replaceChildren(el('div', { class: 'notice warn', id: 'cliProdDiscNewErr' }, (nw.ok ? 'Selly nie podało formularza rabatu w oczekiwanym układzie.' : nw.error) + ' Dodaj rabat w Selly.')); return; }
+      const prod = el('select', { id: 'cliProdDiscNewProd', 'aria-label': 'Producent', title: 'Producent, którego produkty obejmie rabat. „Dowolny producent” = rabat na wszystkie produkty.' },
+        el('option', { value: '' }, '— wybierz producenta —'), (prodF.options || []).filter(o => o.value !== '').map(o => el('option', { value: o.value }, o.text || o.value)));
+      const pct = el('input', { type: 'text', id: 'cliProdDiscNewPct', inputmode: 'decimal', maxlength: '10', placeholder: 'np. 10', 'aria-label': 'Rabat (%)', title: 'Rabat procentowy, np. 10' });
+      const msg = el('div', { role: 'status', id: 'cliProdDiscNewMsg' });
+      const go = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliProdDiscNewSave', title: 'Najpierw wybierz producenta i wpisz rabat — przed zapisem pokażemy dokładnie, co trafi do Selly' }, 'Dodaj w Selly…');
+      go.addEventListener('click', async () => {
+        const values = { producent_id: prod.value, rabat_procent: pct.value.trim() };
+        if (!values.producent_id || !values.rabat_procent) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Wybierz producenta i wpisz rabat.')); return; }
+        go.disabled = true;
+        const pre = await sellyCall({ op: 'create', screen: 'klient-rabaty-prod', values, query: { id: String(id) }, dryRun: true });
+        go.disabled = false;
+        if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
+        const table = el('table', { id: 'cliProdDiscNewDiff' }, el('thead', null, el('tr', null, el('th', null, 'Pole'), el('th', null, 'Wartość'))),
+          el('tbody', null, pre.data.diff.map(x => el('tr', null, el('td', null, x.name === 'producent_id' ? 'Producent' : 'Rabat (%)'), el('td', null, el('strong', null, x.afterText || '—'))))));
+        confirmDialog({ id: 'cliProdDiscNewConfirm', title: 'Dodać rabat w Selly?', body: el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), confirmLabel: 'Dodaj w Selly', focus: 'cancel',
+          onConfirm: async ({ close }) => {
+            const res = await sellyCall({ op: 'create', screen: 'klient-rabaty-prod', values, query: { id: String(id) } });
+            close();
+            if (!res.ok || (res.data && res.data.failed)) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Dodawanie nie powiodło się: ' + ((res && res.error) || 'Selly zgłosiło błąd — sprawdź w Selly'))); return; }
+            flash('', 'Rabat dodany w Selly'); reload();
+          } });
+      });
+      edit.replaceChildren(el('div', { class: 'opts-box kf-inline' }, el('strong', null, 'Nowy rabat wg producenta'),
+        el('div', { class: 'kf-grid' }, el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, 'Producent'), prod), el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, 'Rabat (%)'), pct)), msg,
+        el('div', { class: 'ord-actions' }, go, el('button', { type: 'button', class: 'ghost', onclick: () => edit.replaceChildren() }, 'Anuluj'))));
+    };
+    /** Usunięcie rabatu (tylko administrator): podgląd (czy Selly pokazuje przycisk) → okno „Usuń” → native:delete z numerem klienta. */
+    const removeRow = async row => {
+      const pre = await sellyCall({ op: 'delete', screen: 'klient-rabaty-prod', id: row.delId, parent: String(id), dryRun: true });
+      if (!pre.ok) { flash('', pre.error || 'Nie udało się przygotować usunięcia'); return; }
+      confirmDialog({ id: 'cliProdDiscDelConfirm', title: 'Usunąć rabat?', danger: true, confirmLabel: 'Usuń', focus: 'cancel',
+        body: el('div', null, el('p', null, 'Usunąć rabat klienta dla: ' + ((row.cells[0] || {}).text || 'producenta') + ' (' + ((row.cells[1] || {}).text || '') + ')?'), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
+        onConfirm: async ({ close }) => {
+          const res = await sellyCall({ op: 'delete', screen: 'klient-rabaty-prod', id: row.delId, parent: String(id) });
+          close();
+          if (!res.ok) { flash('', 'Usuwanie nie powiodło się: ' + (res.error || 'błąd')); return; }
+          flash('', 'Rabat usunięty w Selly'); reload();
+        } });
+    };
     const open = async row => {
       edit.replaceChildren(el('p', { class: 'muted small' }, 'Pobieram rabat z Selly…'));
       const rec = await sellyCall({ op: 'read', screen: 'klient-rabaty-prod', view: 'record', id: row.id });
@@ -104,25 +152,61 @@ export function producerDiscountsFold(id, sellyUrl) {
         el('th', { title: 'Działania' }, 'Działania'))),
       el('tbody', null, rows.map(row => el('tr', { 'data-id': row.id || null }, row.cells.slice(0, 2).map(c => el('td', null, c.text)),
         el('td', { class: 'nw' }, row.id ? el('button', { type: 'button', class: 'secondary', write: 'klienci', title: 'Zmień procent rabatu (przed zapisem pokażemy podgląd)', onclick: () => open(row) }, 'Zmień')
-          : el('span', { class: 'muted small tip', title: 'Selly nie podało odnośnika do edycji tego rabatu — zmień go w Selly' }, '—')))))))
+          : el('span', { class: 'muted small tip', title: 'Selly nie podało odnośnika do edycji tego rabatu — zmień go w Selly' }, '—'),
+          admin && row.delId ? [' ', el('button', { type: 'button', class: 'ghost danger', 'data-del': row.delId, title: 'Usuwa ten rabat z Selly (tylko administrator, po potwierdzeniu)', onclick: () => removeRow(row) }, 'Usuń')] : null))))))
       : el('div', { class: 'empty', id: 'cliProdDiscEmpty' }, 'Klient nie ma rabatów wg producentów.');
-    body.replaceChildren(table, edit, el('div', { class: 'ord-actions' }, link), d.warn ? el('p', { class: 'muted small' }, d.warn) : null);
+    body.replaceChildren(table, edit, el('div', { class: 'ord-actions' },
+      el('button', { type: 'button', class: 'secondary', write: 'klienci', id: 'cliProdDiscAdd', title: 'Dodaje rabat dla kolejnego producenta (przed zapisem pokażemy podsumowanie)', onclick: addNew }, 'Dodaj rabat'), link), d.warn ? el('p', { class: 'muted small' }, d.warn) : null);
   });
 }
 
 // ─── Producenci zablokowani ─────────────────────────────────────────────────
 
 export function blockedProducersFold(id, sellyUrl) {
-  return lazyFold('cliProdBlkFold', 'Producenci zablokowani', 'Producenci, których produktów klient nie widzi w sklepie — z Selly (podgląd)', async body => {
-    const link = sellyLink('Zmień w Selly ↗', sellyUrl + '?a=klienci.producenci&id=' + encodeURIComponent(id), 'Listę zablokowanych producentów zmienisz w panelu Selly');
+  return lazyFold('cliProdBlkFold', 'Producenci zablokowani', 'Producenci, których produktów klient nie widzi w sklepie — z Selly', async (body, reload) => {
+    const link = sellyLink('Producenci w Selly ↗', sellyUrl + '?a=klienci.producenci&id=' + encodeURIComponent(id), 'Ten sam ekran w panelu Selly');
     const r = await sellyCall({ op: 'read', screen: 'klient-producenci', view: 'record', id });
     if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliProdBlkErr' }, r.error || 'Nie udało się odczytać producentów z Selly'), link); return; }
-    const f = (r.data.fields || []).find(x => /^producenci_blokowani/.test(x.name));
-    const names = f && f.value ? String(f.value).split(', ').filter(Boolean) : [];
-    body.replaceChildren(names.length
-      ? el('ul', { class: 'kf-list', id: 'cliProdBlkList' }, names.map(n => el('li', null, n)))
-      : el('p', { class: 'muted', id: 'cliProdBlkNone' }, f ? 'Brak zablokowanych producentów — klient widzi produkty wszystkich producentów.' : 'Selly nie podało listy w oczekiwanym układzie — sprawdź w Selly.'),
-    el('p', { class: 'muted small' }, 'Tylko podgląd: listę zmienisz w Selly (formularz Selly przenosi producentów skryptem — panel go nie wysyła). '), link);
+    const pick = r.data.pick;
+    if (!r.data.canSave || !pick) {   // układ formularza inny niż oczekiwany: tylko podgląd tekstowy + link
+      const f = (r.data.fields || []).find(x => /^producenci_blokowani/.test(x.name));
+      const names = f && f.value ? String(f.value).split(', ').filter(Boolean) : [];
+      body.replaceChildren(names.length ? el('ul', { class: 'kf-list', id: 'cliProdBlkList' }, names.map(n => el('li', null, n)))
+        : el('p', { class: 'muted', id: 'cliProdBlkNone' }, 'Selly nie podało listy w oczekiwanym układzie — sprawdź w Selly.'), el('p', { class: 'muted small' }, 'Zmianę zrób w Selly. '), link);
+      return;
+    }
+    const field = pick.field, cur = pick.blocked.map(o => o.value);
+    const all = pick.blocked.concat(pick.available).sort((x, y) => x.text.localeCompare(y.text, 'pl'));
+    const boxes = all.map(o => el('label', { class: 'nat-check', title: 'Zaznaczony = klient nie widzi produktów tego producenta' },
+      el('input', { type: 'checkbox', value: o.value, 'data-pid': o.value, checked: cur.includes(o.value) || null }), ' ' + o.text));
+    const picked = () => boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value);
+    const same = () => picked().sort((x, y) => x - y).join(',') === cur.slice().sort((x, y) => x - y).join(',');
+    const msg = el('div', { role: 'status', id: 'cliProdBlkMsg' });
+    const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliProdBlkSave', disabled: true, title: 'Najpierw zmień zaznaczenie — przed zapisem pokażemy, co się zmieni w Selly' }, 'Zapisz w Selly…');
+    const list = el('div', { class: 'nat-checks', id: 'cliProdBlkChecks' }, boxes);
+    list.addEventListener('change', () => { save.disabled = same(); });
+    save.addEventListener('click', async () => {
+      const changes = { [field]: picked().join(',') }, expect = { [field]: cur.join(',') };
+      save.disabled = true;
+      const pre = await sellyCall({ op: 'save', screen: 'klient-producenci', id, changes, expect, dryRun: true });
+      save.disabled = false;
+      if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
+      if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — lista jest już taka w Selly.')); return; }
+      const d = pre.data.diff[0];
+      const table = el('table', { id: 'cliProdBlkDiff' }, el('thead', null, el('tr', null, el('th', null, 'Zablokowani producenci'), el('th', null, 'Było'), el('th', null, 'Będzie'))),
+        el('tbody', null, el('tr', null, el('td', null, 'Lista'), el('td', { class: 'nat-before' }, d.beforeText || '(brak)'), el('td', null, el('strong', null, d.afterText || '(brak — wszyscy odblokowani)')))));
+      confirmDialog({ id: 'cliProdBlkConfirm', title: 'Zapisać zablokowanych producentów w Selly?', body: el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), confirmLabel: 'Zapisz w Selly', focus: 'cancel',
+        onConfirm: async ({ close }) => {
+          const res = await sellyCall({ op: 'save', screen: 'klient-producenci', id, changes, expect });
+          close();
+          if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, (res.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + (res.error || 'błąd'))); return; }
+          flash('', res.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale lista wygląda inaczej — sprawdź w Selly');
+          reload();
+        } });
+    });
+    body.replaceChildren(
+      el('p', { class: 'muted small', id: 'cliProdBlkNow' }, pick.blocked.length ? 'Teraz zablokowani: ' + pick.blocked.map(o => o.text).join(', ') : 'Brak zablokowanych producentów — klient widzi produkty wszystkich producentów.'),
+      all.length ? list : el('p', { class: 'muted' }, 'Selly nie podało listy producentów.'), msg, el('div', { class: 'ord-actions' }, save, link));
   });
 }
 

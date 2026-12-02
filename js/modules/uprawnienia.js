@@ -3,18 +3,18 @@
 // Dane i zapis: formularze Selly na sesji Selly zalogowanego użytkownika (Worker: perms:groups / perms:cached / perms:read / perms:save → modules/permsEditor.js,
 // silnik shared/sellyNative.js). Selly sam egzekwuje swoje prawa. Nie zmienia członkostwa grup ani kont. Logika: modules/uprawnieniaLogika.js.
 // Trasy: #/uprawnienia (lista grup), #/uprawnienia/<id grupy> (edytor).
-import { el, flash, loadingBox, debounce, plural, menuButton } from '../core/ui.js?v=27a42aa';
-import { api, ctx } from '../core/client.js?v=27a42aa';
-import { addLeaveGuard } from '../core/router.js?v=27a42aa';
-import { sellyUrl } from './_placeholder.js?v=27a42aa';
-import * as L from './uprawnieniaLogika.js?v=27a42aa';
+import { el, flash, loadingBox, debounce, plural, menuButton } from '../core/ui.js?v=0df65c4';
+import { api, ctx } from '../core/client.js?v=0df65c4';
+import { addLeaveGuard } from '../core/router.js?v=0df65c4';
+import { sellyUrl } from './_placeholder.js?v=0df65c4';
+import * as L from './uprawnieniaLogika.js?v=0df65c4';
 
 const CHUNK = 2;            // stron modułów na wywołanie (≤ PERM_MAX_MODULES w silniku; mało = lekkie wywołania Workera, szybkie pierwsze wyniki)
 const PARALLEL = 5;         // wywołań naraz (każde w swoim limicie zapytań i CPU Workera; budżet Selly P1 pilnuje serwer)
 const PAGE_TTL = 6 * 3600e3;          // kopia strony modułu starsza niż 6 h → odświeżenie w tle
 const LIST_TTL = 7 * 24 * 3600e3;     // lista modułów grupy zmienia się rzadko — tydzień
 const PAUSE_MS = 250;       // przerwa między zapisami modułów
-const S = { root: null, seq: 0, groups: null, gid: '', model: null, modulesMs: 0, job: null, filter: 'all', q: '', open: new Set(), saving: false, ui: null, raf: 0 };
+const S = { root: null, seq: 0, groups: null, gid: '', model: null, modulesMs: 0, job: null, filter: 'all', q: '', pendingQ: '', open: new Set(), saving: false, ui: null, raf: 0 };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adminBase = () => (ctx.boot && ctx.boot.adminUrl) || '';
@@ -94,9 +94,15 @@ function groupList(current) {
     el('a', { href: '#/uprawnienia/' + g.id, class: 'chip', 'aria-current': g.id === current ? 'page' : null, title: 'Uprawnienia grupy „' + g.name + '”' }, g.name,
       g.users == null ? null : el('span', { class: 'ord-n tip', title: 'Liczba kont administratorów w tej grupie (wg Selly)' }, ' · ' + n(g.users, 'konto', 'konta', 'kont'))))));
 }
+// Część widoku „Konta i uprawnienia” (modules/konta.js): te same zakładki Konta / Grupy, powrót do karty grupy
 function toolbar(sub) {
-  return el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, 'Uprawnienia grup'), el('div', { class: 'sub' }, sub)),
-    el('div', { class: 'pt-actions' }, el('a', { class: 'btn-secondary', href: sellyUrl(adminBase(), '?a=actions.perm'), target: '_blank', rel: 'noopener', title: 'Ta sama strona w panelu Selly (nowa karta)' }, 'Selly ↗')));
+  return el('div', { class: 'pe-top' }, el('nav', { class: 'viewnav kt-tabs', 'aria-label': 'Konta i uprawnienia', id: 'peTabs' },
+    el('a', { href: '#/admini', title: 'Konta administratorów Selly: dane, grupy, blokada' }, 'Konta'),
+    el('a', { href: '#/grupy', 'aria-current': 'page', title: 'Grupy użytkowników Selly i ich uprawnienia' }, 'Grupy')),
+  el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, 'Uprawnienia grup'), el('div', { class: 'sub' }, sub)),
+    el('div', { class: 'pt-actions' },
+      S.gid ? el('a', { class: 'btn-secondary', href: '#/grupy/' + S.gid, id: 'peBackGroup', title: 'Karta grupy: nazwa, konta w grupie, usuwanie' }, '← Karta grupy') : el('a', { class: 'btn-secondary', href: '#/grupy?widok=macierz', title: 'Wszystkie grupy obok siebie (z kopii panelu)' }, 'Macierz uprawnień'),
+      el('a', { class: 'btn-secondary', href: sellyUrl(adminBase(), '?a=actions.perm'), target: '_blank', rel: 'noopener', title: 'Ta sama strona w panelu Selly (nowa karta)' }, 'Selly ↗'))));
 }
 function errBox(text, retry) {
   return el('div', { class: 'empty error' }, text, retry ? el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie')) : null);
@@ -107,7 +113,7 @@ async function showGroup(gid) {
   const my = ++S.seq;
   if (S.model && S.model.groupId === gid) { renderEditor(); return; }
   if (S.job) S.job.stop();
-  S.model = null; S.job = null; S.gid = gid; S.open.clear(); S.filter = 'all'; S.q = '';
+  S.model = null; S.job = null; S.gid = gid; S.open.clear(); S.filter = 'all'; S.q = S.pendingQ || ''; S.pendingQ = '';
   S.root.replaceChildren(toolbar(''), el('div', { class: 'card' }, loadingBox('Wczytuję uprawnienia grupy…')));
   try {
     const c = await call('perms:cached', { groupId: gid });
@@ -397,6 +403,9 @@ export default {
     S.root = root;
     if (!isAdmin()) { S.root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Edytor uprawnień jest dostępny tylko dla administratora panelu.'))); return; }
     const id = (params && params.parts && params.parts[0]) || '';
+    const q = params && params.query && params.query.get('q');   // z macierzy uprawnień (konta.js): trasa / moduł do wyszukania
+    if (q && /^\d{1,12}$/.test(id)) { S.pendingQ = String(q).slice(0, 120); if (S.model && S.model.groupId === id) { S.q = S.pendingQ; S.pendingQ = ''; } }
+    if (!/^\d{1,12}$/.test(id)) S.gid = '';
     if (/^\d{1,12}$/.test(id)) showGroup(id); else { S.model = null; showGroups(); }   // zmiany porzucone dopiero po potwierdzeniu strażnika wyjścia
   },
   unmount() { S.seq++; if (S.job) S.job.stop(); S.job = null; S.model = null; S.saving = false; },   // wyjście potwierdzone strażnikiem = zmiany porzucone

@@ -1488,12 +1488,50 @@
   /** Grosze → liczba dla Selly (złote z dwoma miejscami; JSON zapisze ją dokładnie, np. 27.76). */
   const grToSelly = gr => Number((Math.trunc(gr / 100)) + '.' + String(gr % 100).padStart(2, '0'));
 
+  /** Data i godzina w czasie polskim: { y, m (0–11), d, h }; bez danych stref — UTC. */
+  function plParts(ms) {
+    const t = new Date(ms);
+    try {
+      const o = {};
+      for (const p of new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Warsaw', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(t)) o[p.type] = Number(p.value);
+      if (Number.isFinite(o.year) && Number.isFinite(o.month)) return { y: o.year, m: o.month - 1, d: o.day, h: o.hour % 24 };
+    } catch (e) { /* brak danych stref */ }
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate(), h: t.getUTCHours() };
+  }
+  /** 00:00 czasu polskiego danego dnia (rok, miesiąc 0–11 — może wyjść poza zakres, dzień) → ms. CET = UTC+1, CEST = UTC+2. */
+  function plMidnight(y, m, d) {
+    const base = Date.UTC(y, m, d), want = new Date(base);
+    for (const h of [1, 2, 0]) {
+      const t = base - h * 3600e3, p = plParts(t);
+      if (p.h === 0 && p.d === want.getUTCDate() && p.m === want.getUTCMonth()) return t;
+    }
+    return base - 3600e3;
+  }
+  /** Następna północ czasu polskiego po chwili ms (ponowienie automatu „jutro”). */
+  const nextPlMidnight = ms => { const p = plParts(ms); return plMidnight(p.y, p.m, p.d + 1); };
+  /** Typ miesiąca wg kalendarza (12 pozycji: indeks miesiąca → id typu) w chwili ms; ids = dozwolone typy (inne → pierwszy zwykły). */
+  function monthOf(calendar, ids, ms) {
+    const id = (calendar || [])[plParts(ms).m];
+    return ids.includes(id) ? id : ids.find(x => x !== P.SALE) || ids[0];
+  }
   /** Typ miesiąca dla daty (kalendarz konfiguracji; miesiąc wg czasu polskiego). */
   function currentMonth(config, ms) {
-    let idx = new Date(ms).getUTCMonth();
-    try { idx = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Warsaw', month: 'numeric' }).format(new Date(ms))) - 1; } catch (e) { /* brak danych stref — UTC */ }
-    const id = (config.calendar || [])[idx];
+    const id = (config.calendar || [])[plParts(ms).m];
     return P.monthIds(config).includes(id) ? id : config.months[0].id;
+  }
+  /**
+   * Najbliższa zmiana typu miesiąca wg kalendarza po chwili ms → { ms (00:00 czasu PL 1. dnia miesiąca), month } albo null (cały rok jeden typ).
+   * Ten sam wynik w przeglądarce (zdanie „Najbliższa zmiana”) i w Workerze (termin automatu — price_products.auto_next_ms).
+   */
+  function nextChange(calendar, ms) {
+    const cal = Array.isArray(calendar) ? calendar : [];
+    if (cal.length !== 12) return null;
+    const p = plParts(ms), cur = cal[p.m];
+    for (let k = 1; k <= 12; k++) {
+      const i = (p.m + k) % 12;
+      if (cal[i] !== cur) return { ms: plMidnight(p.y + Math.floor((p.m + k) / 12), i, 1), month: cal[i] };
+    }
+    return null;
   }
   const monthLabel = (config, id) => (id === P.SALE ? 'WYPRZEDAŻ' : ((config.months || []).find(m => m.id === id) || { label: { pl: id } }).label.pl);
 
@@ -1620,7 +1658,7 @@
   };
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, vatBpOf, effectiveConfig, sellyGr, grToSelly,
-    currentMonth, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
+    currentMonth, monthOf, nextChange, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -184,9 +184,9 @@ export const SECTIONS = [
     { id: 'zgloszenia', title: 'Zgłoszenia', a: 'support', kind: 'osa', tip: 'Zgłoszenia do wsparcia Selly: numer, temat, status (tylko podgląd; nowe zgłoszenie w Selly)' },
     { id: 'platnosci', title: 'Płatności', a: 'billing', kind: 'osa', tip: 'Plan abonamentowy, usługi i opłacone faktury Selly (tylko podgląd)' },
     { id: 'zlecenia', title: 'Zlecenia', a: 'billing.settlements', kind: 'osa', tip: 'Godziny pracy i rozliczenia zleceń u Selly (tylko podgląd; zamawianie godzin w Selly)' },
-    { id: 'admini', title: 'Konta administratorów Selly', a: 'users', kind: 'osa', tip: 'Lista kont administratorów Selly i ich ostatnie logowania (tylko podgląd; sekrety niewidoczne, zmiany w Selly)' },
-    { id: 'grupy', title: 'Grupy użytkowników', a: 'groups', kind: 'osa', tip: 'Grupy kont administratorów i liczba kont (tylko podgląd; zmiany w Selly)' },
-    { id: 'uprawnienia', title: 'Uprawnienia', a: 'actions.perm', kind: 'osa', admin: true, tip: 'Edytor uprawnień grup administratorów Selly: wyszukiwanie, szablony („Tylko podgląd”, „Jak inna grupa”), podgląd zmian przed zapisem (tylko administrator)' },
+    { id: 'admini', title: 'Konta i uprawnienia', a: 'users', kind: 'osa', admin: true, tip: 'Konta administratorów Selly (dane, grupy, blokada, nowe konto) i grupy użytkowników z uprawnieniami — tylko administrator panelu' },
+    { id: 'grupy', title: 'Grupy użytkowników', a: 'groups', kind: 'osa', admin: true, menu: false, tip: 'Grupy użytkowników Selly: nazwa, konta, uprawnienia (zakładka „Grupy” w „Konta i uprawnienia”; tylko administrator)' },
+    { id: 'uprawnienia', title: 'Uprawnienia', a: 'actions.perm', kind: 'osa', admin: true, menu: false, tip: 'Edytor uprawnień grup administratorów Selly: wyszukiwanie, szablony („Tylko podgląd”, „Jak inna grupa”), podgląd zmian przed zapisem (tylko administrator)' },
     { id: 'odo', title: 'Dane osobowe', a: 'odo', kind: 'osa', tip: 'Dziennik zdarzeń dotyczących danych osobowych (tylko podgląd)' },
   ] },
 ];
@@ -265,7 +265,7 @@ export const SYNONYMS = {
   'int-porownywarki': 'Ceneo porównywarki eksport', 'int-przesylki': 'Apaczka kurier', 'int-fk': 'faktury wFirma księgowość', 'int-dodatkowe': 'Google Analytics GA4 GTM remarketing',
   api: 'klucze API tokeny', frontapi: 'agentic commerce',
   uzytkownicy: 'logowania konta panel OSA', 'selly-zmiany': 'aktualizacje Selly', 'straznik-selly': 'strażnik formularze zmiany uprawnienia konto techniczne', 'zgloszenia-osa': 'uwagi błędy feedback', zgloszenia: 'support pomoc wsparcie',
-  platnosci: 'faktury Selly abonament rachunki', zlecenia: 'godziny pracy rozliczenia', admini: 'użytkownicy konta pracownicy', grupy: 'grupy kont', uprawnienia: 'dostęp role',
+  platnosci: 'faktury Selly abonament rachunki', zlecenia: 'godziny pracy rozliczenia', admini: 'użytkownicy konta pracownicy administratorzy grupy uprawnienia dostęp role hasło blokada', grupy: 'grupy kont uprawnienia', uprawnienia: 'dostęp role macierz',
   odo: 'RODO dane osobowe', grafika: 'szablon graficzny', rozszerzenia: 'dodatki moduły', uslugi: 'dodatki', 'uslugi-partnerow': 'partnerzy Selly',
 };
 

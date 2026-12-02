@@ -1,24 +1,24 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=27a42aa';
-import { listView } from '../core/listView.js?v=27a42aa';
-import { api, ctx } from '../core/client.js?v=27a42aa';
-import { go, setLeaveGuard } from '../core/router.js?v=27a42aa';
-import { noteVisit } from '../core/recents.js?v=27a42aa';
-import { registerListKeys } from '../core/listKeys.js?v=27a42aa';
-import { clientForm } from './klienciForm.js?v=27a42aa';
-import { mountBlockToggle } from './klienciBlokada.js?v=27a42aa';
-import { askConfirm } from '../core/confirm.js?v=27a42aa';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=27a42aa';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=27a42aa';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=27a42aa';
-import { renderImport } from './klienciImport.js?v=27a42aa';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=27a42aa';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, syncedLabel, fetchAllRows } from '../core/ui.js?v=0df65c4';
+import { listView } from '../core/listView.js?v=0df65c4';
+import { api, ctx } from '../core/client.js?v=0df65c4';
+import { go, setLeaveGuard } from '../core/router.js?v=0df65c4';
+import { noteVisit } from '../core/recents.js?v=0df65c4';
+import { registerListKeys } from '../core/listKeys.js?v=0df65c4';
+import { clientForm } from './klienciForm.js?v=0df65c4';
+import { mountBlockToggle } from './klienciBlokada.js?v=0df65c4';
+import { askConfirm } from '../core/confirm.js?v=0df65c4';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=0df65c4';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=0df65c4';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=0df65c4';
+import { renderImport } from './klienciImport.js?v=0df65c4';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=0df65c4';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
-const FILTERS = ['registered', 'nip', 'level', 'group', 'country', 'type', 'newsletter'];
+const FILTERS = ['registered', 'nip', 'level', 'group', 'country', 'type', 'newsletter', 'blocked'];
 const SIZES = [25, 50, 100, 200];
 // Eksport czyta z bazy panelu (nie z Selly — nie zużywa limitu API); górna granica tylko jako bezpiecznik
 const EXPORT_MAX = 50000;
@@ -49,6 +49,7 @@ const COLS = [
     el('a', { href: '#/klienci/' + encodeURIComponent(r.id), class: 'cell-name', onclick: () => { S.listHash = location.hash; } }, r.name || r.email || ('Klient ' + r.id)),
     r.company ? el('div', { class: 'cell-sub' }, r.company) : null,
     r.clientType === 'SUBACCOUNT_CLIENT' ? el('span', { class: 'tag', title: 'Subkonto — konto podrzędne innego klienta' }, 'subkonto') : null,
+    isOn(r.blocked) ? el('span', { class: 'tag tip', title: 'Klient ma blokadę składania zamówień w sklepie (zdejmiesz ją na karcie klienta)' }, 'zablokowany') : null,
     osaBadges(r, patch => S.lv.set(patch), false, S.facets),
     r.notes ? el('div', { class: 'cell-sub cli-note' }, String(r.notes).length > 60 ? String(r.notes).slice(0, 60) + '…' : String(r.notes)) : null) },
   { key: 'id', label: 'ID', sort: true, def: false, num: true, cls: 'nw', tip: 'Numer klienta w Selly', tipHeader: false },
@@ -71,6 +72,7 @@ const FILTER_DEFS = [
   fsel('group', 'Grupa', 'Grupa klientów w Selly (liczba w nawiasie = klientów w grupie)', [['', 'wszystkie']]),
   fsel('country', 'Państwo', 'Państwo z adresu klienta', [['', 'wszystkie']]),
   fsel('type', 'Rodzaj konta', 'Konto podstawowe albo subkonto (podrzędne konto firmy)', [['', 'wszystkie'], ['CLIENT', 'konta podstawowe'], ['SUBACCOUNT_CLIENT', 'subkonta']]),
+  fsel('blocked', 'Blokada zamówień', 'Klienci z włączoną blokadą składania zamówień w sklepie (pole „Zablokowane składanie zamówień przez klienta” w Selly; blokadę ustawisz na karcie klienta)', [['', 'bez ograniczeń'], ['yes', 'zablokowani'], ['no', 'bez blokady']]),
   fsel('newsletter', 'Newsletter', 'Czy klient zapisał się na newsletter', [['', 'bez ograniczeń'], ['yes', 'zapisani'], ['no', 'niezapisani']]),
 ];
 const groupOpts = () => mergeGroups((S.meta && S.meta.groups) || [], S.groupOpts || []);
@@ -150,7 +152,7 @@ function buildList() {
     intro: [el('div', { class: 'sub' }, 'Klienci sklepu (kopia odświeżana w tle). Kliknij klienta, aby zobaczyć dane, zamówienia i notatkę.')],
     columns: COLS, columnsStore: 'osa-cli-cols', defaultSort: { key: 'created', dir: 'desc' }, sizes: SIZES, defaultSize: 50, sizeStore: 'osa-cli-size',
     search: { placeholder: 'Szukaj: nazwisko, e-mail, telefon, firma, miasto, NIP, notatka', label: 'Szukaj klientów', tip: 'Szuka w nazwie, e-mailu, telefonie, firmie, mieście wysyłki, NIP, notatce klienta i numerze ID' },
-    filters: FILTER_DEFS, filtersTip: 'Dodatkowe filtry: rejestracja, NIP, poziom cen, grupa, kraj, rodzaj konta, newsletter',
+    filters: FILTER_DEFS, filtersTip: 'Dodatkowe filtry: rejestracja, NIP, poziom cen, grupa, kraj, rodzaj konta, blokada zamówień, newsletter',
     extra: { read: readOsa, write: writeOsa, clear: OSA_CLEAR, active: osaActive },
     headActions: [u.addBtn], actions: [u.exportBtn, u.moreBtn], info: u.info, top: [u.osaWrap, u.dlg],
     noun: ['klient', 'klienci', 'klientów'], loadingText: 'Pobieram klientów…', errorText: 'Nie udało się pobrać klientów',
