@@ -104,6 +104,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:variantAdd', 'products:variantDelete', 'products:stockAdd', 'products:stockRemove', 'products:delete', 'products:warehouseSave',
     // „Ustalanie cen”: konfiguracja wspólna, wejścia kalkulacji produktu (D1) i zapis cen do Selly (z przeliczeniem po stronie serwera)
     'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet', 'price:groupSave',
+    // harmonogram cen w „Automatyzacjach zmian cen” Selly (modules/priceSched.js) + sprawdzenie zapisu przez administratora (dry też jako zapis: tylko administrator)
+    'price:schedSave', 'price:groupProbe', 'price:autoProbe',
     // wyłącznik automatu cen per produkt (prawo zmian w Produktach; wysyła tylko ceny zatwierdzone przy „Zapisz ceny w Selly”)
     'price:autoSet',
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
@@ -209,6 +211,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // kalkulator cen: koszty zakupu i ceny — tylko sekcja Produkty; zapisy wymagają prawa zmian tej sekcji (cena poniżej progu: dodatkowo administrator — w module)
     [/^price:configSave$/, ADMIN],   // wspólna konfiguracja cen (minimalny zysk, wyprzedaż) — tylko administrator: inaczej obejście progu „poniżej minimalnego zysku” (przegląd bezpieczeństwa 2026-12-01)
     [/^price:profile(Create|Rename|Default|Delete)$/, ADMIN],   // profile konfiguracji cen (jak price:configSave) — tylko administrator panelu
+    [/^price:(groupProbe|autoProbe)$/, ADMIN],   // sprawdzenie zapisu grup / harmonogramu na sesji Selly administratora (produkt testowy, nazwy testowe — modules/priceGroupProbe.js, priceSched.js)
     [/^price:verifySet$/, ADMIN],   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
     [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)

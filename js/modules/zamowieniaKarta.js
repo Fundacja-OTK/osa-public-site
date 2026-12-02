@@ -1,17 +1,17 @@
 // Karta zamówienia z edycją (moduł Zamówienia): sekcje edytowalne, pozycje z edycją inline, dodawanie produktu, podsumowanie płatności, faktury.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=d9bec19';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, store, debounce, dateInput, copyToClipboard, toggleSwitch, thumb, plural } from '../core/ui.js?v=b551962';
 // poniższe moduły są już wczytane przez listę zamówień / powłokę (bez dodatkowych plików na starcie karty)
-import { photoSrc } from '../core/photo.js?v=d9bec19';
-import { neighborRecord } from '../core/shortcuts.js?v=d9bec19';
-import { payState, orderSteps } from '../lib/payState.js?v=d9bec19';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=d9bec19';
-import { sameValue } from '../core/dirty.js?v=d9bec19';
-import { askConfirm } from '../core/confirm.js?v=d9bec19';
-import { api, ctx } from '../core/client.js?v=d9bec19';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=d9bec19';
+import { photoSrc } from '../core/photo.js?v=b551962';
+import { neighborRecord } from '../core/shortcuts.js?v=b551962';
+import { payState, orderSteps } from '../lib/payState.js?v=b551962';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=b551962';
+import { sameValue } from '../core/dirty.js?v=b551962';
+import { askConfirm } from '../core/confirm.js?v=b551962';
+import { api, ctx } from '../core/client.js?v=b551962';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=b551962';
 // pola z formularza Selly i usuwanie pozycji: moduł ładowany dopiero przy użyciu (budżet zapytań strony — tests/e2e/perf)
-const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=d9bec19');
+const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=b551962');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -514,7 +514,7 @@ function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=d9bec19');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=b551962');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -1036,7 +1036,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=d9bec19').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=b551962').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

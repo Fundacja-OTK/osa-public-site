@@ -1642,10 +1642,11 @@
         return vx === vy && (vx === 0 || cx.typ === cy.typ); });
     });
   }
-  /** Czytelna nazwa nowej grupy (≤ 60 znaków): z planu; w trybie kwotowym z dopiskiem „zł”. */
+  /** Czytelna nazwa nowej grupy (≤ 60 znaków): „OSA: ” + z planu; w trybie kwotowym z dopiskiem „zł”. */
   function groupName(plan, mode) {
     if (!plan || !plan.rows || !plan.rows.length) return '';
-    let name = mode === 'procent' ? plan.name : 'Pakiety ' + plan.rows.map(r => r.qty).join('/') + ' (rabat zł)';
+    // prefiks „OSA: ” = grupa utworzona przez panel (cykl życia: modules/priceGroups.js target 'auto' — usuwana, gdy nikt jej nie używa)
+    let name = 'OSA: ' + (mode === 'procent' ? plan.name : 'Pakiety ' + plan.rows.map(r => r.qty).join('/') + ' (rabat zł)');
     if (name.length > 60) name = name.slice(0, 59) + '…';
     return name;
   }

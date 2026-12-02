@@ -1,0 +1,101 @@
+// „Ustawienia cennika” → „Sprawdzenie zapisu w Selly” (tylko administrator panelu): próbny zapis grupy rabatowej (price:groupProbe) i harmonogramu
+// w „Automatyzacjach zmian cen” (price:autoProbe) na WŁASNEJ sesji Selly administratora — wyłącznie produkt testowy i nazwy testowe (pilnuje serwer).
+// Kroki: Podgląd (dry, nic nie wysyła) → Uruchom sprawdzenie (run) → wynik zgodny / niezgodny → Posprzątaj (cleanup) i przy zgodności odblokowanie zapisu.
+// Treść z serwera wyłącznie przez el() (textContent).
+
+import { el, flash } from '../core/ui.js?v=b551962';
+import { confirmDialog } from '../core/confirm.js?v=b551962';
+import { api, ctx } from '../core/client.js?v=b551962';
+
+const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+const yes = v => (v ? 'TAK' : 'NIE');
+
+/**
+ * Sekcja sprawdzenia. o: { testProductId = '9002', gate: { groupsVerified, schedVerified } }. Zwraca null dla nie-administratora (serwer i tak odmawia).
+ */
+export function writeCheckSection(o = {}) {
+  if (!(ctx.boot && ctx.boot.isAdmin)) return null;
+  const testId = String(o.testProductId || (o.gate && o.gate.testProductId) || '9002');
+  const gate = { ...(o.gate || {}) };
+  const card = (kind) => {
+    const isGroup = kind === 'group';
+    const action = isGroup ? 'price:groupProbe' : 'price:autoProbe';
+    const testName = isGroup ? 'OSA TEST pakiety' : 'OSA TEST harmonogram';
+    const out = el('div', { class: 'cu-check-out', id: 'cuChk' + kind + 'Out', 'aria-live': 'polite' });
+    const runBtn = el('button', { type: 'button', class: 'secondary', id: 'cuChk' + kind + 'Run', write: 'produkty', disabled: true, title: 'Najpierw „Podgląd” — pokaże, co zostanie wysłane' }, 'Uruchom sprawdzenie');
+    const cleanBtn = el('button', { type: 'button', class: 'ghost', id: 'cuChk' + kind + 'Clean', write: 'produkty',
+      title: isGroup ? 'Przywraca poprzednią grupę produktu testowego i usuwa grupę „' + testName + '” (tylko ją)' : 'Usuwa z Selly automatyzacje o nazwie „' + testName + '” (tylko je)' }, 'Posprzątaj');
+    const unlockBtn = el('button', { type: 'button', class: 'secondary', id: 'cuChk' + kind + 'Ok', write: 'produkty', hidden: true,
+      title: isGroup ? 'Odblokowuje dla wszystkich automatyczne dobieranie grup rabatowych przy zapisie cen' : 'Odblokowuje zapis harmonogramu cen do „Automatyzacji zmian cen” Selly' },
+      isGroup ? 'Grupy sprawdzone — odblokuj zapis' : 'Harmonogram sprawdzony — odblokuj zapis');
+    const show = (cls, lines) => out.replaceChildren(el('div', { class: 'notice ' + cls }, lines.filter(Boolean).map((t, i) => (i ? el('div', { class: 'small' }, t) : el('strong', null, t)))));
+    const call = async (params, label) => {
+      try { return await api(action, params); } catch (e) { show('error', [label + ': ' + ((e && e.message) || 'błąd')]); return null; }
+    };
+    const preview = el('button', { type: 'button', class: 'secondary', id: 'cuChk' + kind + 'Dry', title: 'Odczytuje formularz z Selly i pokazuje, co zostałoby wysłane — niczego nie zapisuje' }, 'Podgląd');
+    preview.onclick = async () => {
+      const r = await call({ mode: 'dry' }, 'Podgląd');
+      if (!r) return;
+      if (isGroup) {
+        show(r.plan ? 'info' : 'warn', [r.plan ? 'Podgląd: zapis jest możliwy (nic nie wysłano).' : 'Podgląd: formularz Selly nie pasuje — ' + (r.why || 'brak opcji'),
+          'Produkt testowy: ' + r.product + ' (teraz w grupie nr ' + (r.productGroup || '0') + ')' + (r.testGroup ? '; grupa testowa już istnieje (nr ' + r.testGroup + ') — zostanie nadpisana' : ''),
+          'Progi testowe: ' + r.probeTiers, r.plan ? 'Pola progów: ' + r.plan.tierFields.length + ' (nowe ' + r.plan.added + ', zmienione ' + r.plan.updated + ', usunięte ' + r.plan.removed + '); trasa zapisu: ' + r.action : '']);
+        runBtn.disabled = !r.plan; runBtn.title = r.plan ? 'Tworzy w Selly grupę „' + testName + '” i przypina do niej tylko produkt ' + testId : 'Formularz Selly nie pasuje — zapis wyłączony';
+      } else {
+        show(r.ready ? 'info' : 'warn', [r.ready ? 'Podgląd: zapis próbny jest możliwy (nic nie wysłano).' : 'Podgląd: zapis próbny jeszcze niedostępny.', r.why,
+          'Formularz dodawania: ' + (r.addRoute || 'nie znaleziono') + (r.form ? ' — pól ' + r.form.fields.length + ', słowa: ' + (r.form.keywords || []).join(', ') : ''),
+          'Automatyzacji na liście: ' + r.listRows + (r.testRows ? ' (w tym testowych: ' + r.testRows + ' — najpierw „Posprzątaj”)' : ''),
+          r.would ? 'Zostanie wysłane: produkt ' + r.would.product + ', „' + r.would.name + '”, od ' + r.would.from + ', z bieżącymi cenami produktu (bez zmiany cen w sklepie)' : '']);
+        runBtn.disabled = !r.ready || !!r.testRows; runBtn.title = !r.ready ? (r.why || 'Zapis próbny niedostępny') : r.testRows ? 'Najpierw „Posprzątaj”' : 'Tworzy w Selly automatyzację „' + testName + '” dla produktu ' + testId;
+      }
+    };
+    runBtn.onclick = () => confirmDialog({ id: 'cuChk' + kind + 'Dlg', title: 'Uruchomić sprawdzenie zapisu w Selly?', write: 'produkty', confirmLabel: 'Uruchom sprawdzenie',
+      body: isGroup ? 'Panel utworzy w Selly grupę rabatową „' + testName + '” i przypnie do niej tylko produkt testowy ' + testId + '. Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'
+        : 'Panel utworzy w Selly automatyzację „' + testName + '” dla produktu testowego ' + testId + ' z jego bieżącymi cenami (od jutra, na jeden dzień — ceny w sklepie się nie zmienią). Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.',
+      onConfirm: async () => {
+        const r = await call({ mode: 'run', confirm: true, opId: opId() }, 'Sprawdzenie');
+        if (!r) return;
+        if (isGroup) {
+          show(r.ok ? 'ok' : 'error', [r.ok ? 'Zgodne: Selly zapisał progi tak jak w planie, a produkt ' + r.product + ' jest w grupie.' : 'Niezgodne — sprawdź szczegóły i posprzątaj.',
+            'Grupa znaleziona po zapisie: ' + yes(r.found) + (r.group ? ' (nr ' + r.group + ')' : '') + '; typ „Rabaty wg ilości”: ' + yes(r.quantityType),
+            'Progi zgodne z planem: ' + yes(r.tiersOk), 'Plan: ' + r.want, r.got ? 'W Selly: ' + r.got : '', 'Produkt przypięty: ' + yes(r.assigned),
+            r.ok ? 'Sprawdź jeszcze cenę w koszyku sklepu dla 10 i 50 szt. produktu ' + r.product + ' — potem odblokuj zapis.' : (r.tiersOk ? '' : 'Inny układ pól progów — zgłoś wynik (styl ' + r.style + ').')]);
+        } else {
+          show(r.ok ? 'ok' : 'error', [r.ok ? 'Zgodne: Selly zapisał automatyzację z produktem, datą i ceną z planu.' : 'Niezgodne — sprawdź szczegóły i posprzątaj.',
+            'Automatyzacja znaleziona po zapisie: ' + yes(r.found), r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + yes(v)).join(', ') : '']);
+        }
+        unlockBtn.hidden = !r.ok || (isGroup ? gate.groupsVerified : gate.schedVerified);
+        runBtn.disabled = true;
+      } });
+    cleanBtn.onclick = () => confirmDialog({ id: 'cuChk' + kind + 'CleanDlg', title: 'Posprzątać po sprawdzeniu?', write: 'produkty', confirmLabel: 'Posprzątaj',
+      body: isGroup ? 'Produkt ' + testId + ' wróci do poprzedniej grupy, a grupa „' + testName + '” zostanie usunięta (tylko gdy nie ma w niej innych produktów).' : 'Z Selly zostaną usunięte automatyzacje o nazwie „' + testName + '” — inne automatyzacje zostają.',
+      onConfirm: async () => {
+        const r = await call({ mode: 'cleanup', confirm: true, opId: opId() }, 'Sprzątanie');
+        if (!r) return;
+        show(isGroup ? (r.deleted || !r.group ? 'ok' : 'warn') : (r.left ? 'warn' : 'ok'), isGroup
+          ? ['Sprzątanie: ' + (r.group ? 'grupa nr ' + r.group + (r.deleted ? ' usunięta' : ' NIE usunięta') : 'grupy testowej nie było'), r.restored === null ? '' : 'Grupa produktu przywrócona: ' + yes(r.restored), r.why]
+          : ['Sprzątanie: usunięto ' + r.deleted + (r.left ? ', zostało ' + r.left + ' — usuń ręcznie w Selly' : '')]);
+      } });
+    unlockBtn.onclick = () => confirmDialog({ id: 'cuChk' + kind + 'OkDlg', title: isGroup ? 'Odblokować zapis grup rabatowych?' : 'Odblokować harmonogram w Selly?', write: 'produkty',
+      confirmLabel: 'Potwierdzam — odblokuj', body: isGroup ? 'Potwierdzasz, że sprawdzenie było zgodne i cena w koszyku dla progów zgadza się z kalkulacją. Od teraz przy „Zapisz ceny w Selly” panel sam dobierze grupę rabatową.'
+        : 'Potwierdzasz, że sprawdzenie było zgodne. Od teraz przy „Zapisz ceny w Selly” panel zaplanuje zmiany cen w „Automatyzacjach zmian cen” Selly (nocny automat zostaje jako kontrola).',
+      onConfirm: async () => {
+        await api('price:verifySet', { ...(isGroup ? { groupsVerified: true } : { schedVerified: true }), confirm: true, opId: opId() });
+        if (isGroup) gate.groupsVerified = true; else gate.schedVerified = true;
+        unlockBtn.hidden = true;
+        flash('', isGroup ? 'Zapis grup rabatowych odblokowany' : 'Harmonogram w Selly odblokowany');
+      } });
+    const done = isGroup ? gate.groupsVerified : gate.schedVerified;
+    return el('div', { class: 'cu-check', id: 'cuChk' + kind },
+      el('h4', null, isGroup ? 'Rabaty za ilość — grupa rabatowa' : 'Harmonogram cen — „Automatyzacje zmian cen”',
+        done ? el('span', { class: 'badge ok', title: 'Administrator potwierdził zgodny zapis' }, ' sprawdzone') : null),
+      el('p', { class: 'muted small' }, isGroup
+        ? 'Panel utworzy w Selly testową grupę rabatową i przypnie do niej tylko produkt testowy ' + testId + '. Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'
+        : 'Panel utworzy w Selly testową automatyzację zmiany cen dla produktu testowego ' + testId + ' (z jego bieżącymi cenami — sklep się nie zmieni). Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'),
+      el('div', { class: 'cu-row cu-files' }, preview, runBtn, cleanBtn, unlockBtn), out);
+  };
+  return el('details', { class: 'cu-sec card cu-fold', id: 'cuSecCheck' },
+    el('summary', { title: 'Tylko administrator: próbny zapis na produkcie testowym, odczyt kontrolny i odblokowanie zapisu dla wszystkich' }, 'Sprawdzenie zapisu w Selly'),
+    el('p', { class: 'muted small' }, 'Zapis robi Twoja sesja Selly. Dotyczy wyłącznie produktu testowego (ID ' + testId + ') i obiektów o nazwach testowych — innych nie zmienia.'),
+    card('group'), card('auto'));
+}

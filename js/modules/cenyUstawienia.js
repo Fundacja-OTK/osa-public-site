@@ -2,11 +2,12 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=d9bec19';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=d9bec19';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=d9bec19';
-import { confirmDialog } from '../core/confirm.js?v=d9bec19';
-import { api, ctx } from '../core/client.js?v=d9bec19';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=b551962';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=b551962';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=b551962';
+import { confirmDialog } from '../core/confirm.js?v=b551962';
+import { api, ctx } from '../core/client.js?v=b551962';
+import { writeCheckSection } from './cenySprawdzenie.js?v=b551962';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -37,7 +38,8 @@ export function settingsPanel(o) {
   const profBox = el('div', { class: 'cu-profiles', id: 'cuProfiles' });
   root.append(
     o.isDefault ? el('div', { class: 'notice info' }, 'To ustawienia domyślne — nikt ich jeszcze nie zapisał.') : null,
-    profBox, bar, summary, body);
+    profBox, bar, summary, body,
+    writeCheckSection({ gate: o.gate || {} }));   // tylko administrator: „Sprawdzenie zapisu w Selly” (cenySprawdzenie.js)
 
   function fresh() {   // odrzucenie: wracamy do wartości z serwera
     cur = editState(o.config, o.mapping);

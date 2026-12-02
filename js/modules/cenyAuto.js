@@ -2,7 +2,7 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, toggleSwitch } from '../core/ui.js?v=d9bec19';
+import { el, toggleSwitch } from '../core/ui.js?v=b551962';
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */
@@ -29,6 +29,7 @@ export const AUTO_CODE = {
   gate: 'tryb sprawdzania zapisu cen (czeka na potwierdzenie administratora)', below: 'cena poniżej minimum bez zatwierdzenia administratora',
   vat: 'stawka VAT w Selly zmieniła się — zapisz ceny ponownie', data: 'uszkodzone zatwierdzone ceny — zapisz ceny ponownie', unverified: 'zapis bez odczytu kontrolnego',
   on: 'włączony', off: 'wyłączony', resume: 'wznowiony',
+  selly: 'harmonogram w Selly nie zmienił cen na czas — panel zapisał je sam',
 };
 /** Klucz widoku: review ma pierwszeństwo przed „włączony”. */
 export const autoKey = a => (!a ? 'none' : a.review && a.state === 'on' ? 'review' : a.state || 'none');
@@ -36,7 +37,8 @@ export const autoKey = a => (!a ? 'none' : a.review && a.state === 'on' ? 'revie
 /**
  * „Automatyczne zmiany cen” — zdanie o najbliższej zmianie + przełącznik (osadzane w kroku 4 i w oknie zapisu).
  * st: { on: boolean (stan przełącznika), state: none|off|on|manual|error|hold, code?: string, review?: boolean,
- *       next: { ms, label } | null (najbliższa zmiana okresu wg kalendarza: data 00:00 PL i nazwa okresu), example?: { ms, label } }
+ *       next: { ms, label } | null (najbliższa zmiana okresu wg kalendarza: data 00:00 PL i nazwa okresu), example?: { ms, label },
+ *       schedule?: { mode: 'selly' | 'panel', why } (serwer: lib/promoPrices.js schedStatus), sched?: wynik price:schedSave po zapisie }
  * opts: { id = 'cwAuto', onToggle(on) — zmiana przełącznika, disabled?: string (powód — przełącznik wyłączony z tooltipem) }
  */
 export function autoSwitchBlock(st, opts = {}) {
@@ -55,5 +57,11 @@ export function autoSwitchBlock(st, opts = {}) {
     ? el('p', { class: 'notice ' + (key === 'error' ? 'error' : 'warn') + ' cw-small', id: id + 'State', title: AUTO_STATE[key][1] },
       el('strong', null, 'Automat: ' + AUTO_STATE[key][0]), st.code && AUTO_CODE[st.code] && key !== 'manual' ? ' (' + AUTO_CODE[st.code] + ')' : '', ' — ' + AUTO_STATE[key][1] + '.')
     : null;
-  return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), warn);
+  // kto przełącza ceny: harmonogram w „Automatyzacjach zmian cen” Selly albo (do czasu sprawdzenia formularza) nocny automat panelu — rzeczowe zdanie dlaczego
+  const sc = st && st.schedule, res = st && st.sched;
+  const how = st && st.on && sc ? el('p', { class: 'cw-hint', id: id + 'Sched', title: 'Selly ma ekran „Automatyzacje zmian cen” — panel może zaplanować w nim zmiany cen na kolejne okresy (nazwy „OSA: …”), a nocny automat panelu tylko je sprawdza' },
+    res && res.error ? 'Harmonogramu w Selly nie udało się zapisać (' + res.error + ') — ceny przełączy nocny automat panelu.'
+      : res && res.planned !== undefined ? (res.ok ? 'Zmiany cen zaplanowane w Selly („Automatyzacje zmian cen”): ' + res.planned + ' — panel po północy sprawdzi, czy Selly je wykonał.' : 'Harmonogram w Selly zapisany niepełnie — ceny przełączy nocny automat panelu.')
+        : sc.mode === 'selly' ? 'Zmiany cen zostaną zaplanowane w Selly („Automatyzacje zmian cen”); nocny automat panelu je sprawdza i w razie potrzeby poprawia.' : sc.why) : null;
+  return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), how, warn);
 }

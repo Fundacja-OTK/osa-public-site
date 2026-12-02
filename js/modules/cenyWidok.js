@@ -5,17 +5,17 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=d9bec19';
-import { T } from './cenyTeksty.js?v=d9bec19';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=d9bec19';
-import { confirmDialog } from '../core/confirm.js?v=d9bec19';
-import { api, ctx } from '../core/client.js?v=d9bec19';
-import { addLeaveGuard } from '../core/router.js?v=d9bec19';
-import { createHistory } from './cenyHistoria.js?v=d9bec19';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=d9bec19';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=d9bec19';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=d9bec19';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS } from './cenyCennik.js?v=d9bec19';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=b551962';
+import { T } from './cenyTeksty.js?v=b551962';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=b551962';
+import { confirmDialog } from '../core/confirm.js?v=b551962';
+import { api, ctx } from '../core/client.js?v=b551962';
+import { addLeaveGuard } from '../core/router.js?v=b551962';
+import { createHistory } from './cenyHistoria.js?v=b551962';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=b551962';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=b551962';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=b551962';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS } from './cenyCennik.js?v=b551962';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -350,8 +350,10 @@ export function mountPriceView(host, id, o = {}) {
   function notItems(tg) {
     const cfg = S.data.config, packs = tg.unsaved.packages, noField = tg.unsaved.customers.map(cid => customerLabel(cfg, cid)), others = tg.unsaved.months.map(m => monthLabel(cfg, m));
     return [
-      packs.length ? { id: 'cwNotPacks', short: 'pakiety', plain: 'rabaty za ilość (pakiety od ' + packs.join(', ') + ' szt.)', head: 'Rabaty za ilość',
-        body: () => [' (pakiety od ' + packs.join(', ') + ' szt.) — w Selly daje je ', tipSpan('grupa rabatowa', 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa „Rabaty wg ilości” (Sprzedaż hurtowa).'), '; zobacz „Rabaty za ilość” niżej.'] } : null,
+      // zapis grup z panelu odblokowany → pakiety nie są „bez zmian” (groupLine: grupa dobierana przy zapisie); przed sprawdzeniem — jedno zdanie, co blokuje
+      packs.length && !gate().groupsVerified ? { id: 'cwNotPacks', short: 'pakiety', plain: 'rabaty za ilość (pakiety od ' + packs.join(', ') + ' szt.) — zapis grupy z panelu czeka na sprawdzenie zapisu w Selly przez administratora', head: 'Rabaty za ilość',
+        body: () => [' (pakiety od ' + packs.join(', ') + ' szt.) — w Selly daje je ', tipSpan('grupa rabatowa', 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa „Rabaty wg ilości” (Sprzedaż hurtowa).'),
+          '. Panel sam dobierze grupę, gdy administrator sprawdzi zapis grup na produkcie testowym (Więcej ▾ → Ustawienia cennika → Sprawdzenie zapisu w Selly); do tego czasu grupa w Selly zostaje bez zmian.'] } : null,
       noField.length ? { id: 'cwNoField', short: compactLabels(noField), plain: (noField.length === 1 ? 'cena dla: ' : 'ceny dla: ') + andList(noField) + ' (brak pola w Selly)', head: andList(noField),
         body: () => [' — ', tipSpan('Selly ma cenę sklepową i 3 poziomy cen', 'Przypisanie pól Selly do rodzajów klientów zmienisz w „Więcej ▾ → Ustawienia cennika” → Rodzaje klientów.'), ', więc ' + (noField.length === 1 ? 'ta cena zostaje' : 'te ceny zostają') + ' w kalkulacji.'] } : null,
       others.length && !S.autoOn ? { id: 'cwNotMonths', short: 'inne okresy', plain: 'ceny innych okresów (' + others.join(', ') + ') — automat wyłączony', head: 'Ceny innych okresów',
@@ -385,7 +387,7 @@ export function mountPriceView(host, id, o = {}) {
   }
   /** Zapis progów do grupy rabatowej Selly: tryb rabatu, przycisk „Zapisz progi w Selly…” (bramka: potwierdzenie administratora + Strażnik Selly). */
   function groupWrite(chosen) {
-    const g = gate(), admin = isAdminNow();
+    const g = gate();
     const off = !g.groupsVerified;
     const why = off ? 'Zapis progów do grup rabatowych jest wyłączony, dopóki administrator nie potwierdzi go po sprawdzeniu na produkcie testowym (ID ' + g.testProductId + ')'
       : !chosen.length ? 'Zaznacz co najmniej jeden próg' : !S.data.live ? 'Brak połączenia z Selly' : '';
@@ -395,14 +397,9 @@ export function mountPriceView(host, id, o = {}) {
         onChange: v => { S.groupMode = v; renderLive(); } }));
     const btn = el('button', { type: 'button', class: 'secondary', id: 'cwGroupSave', write: 'produkty', disabled: why ? true : null,
       title: why || 'Pokazuje, do której grupy rabatowej trafi produkt (istniejąca o identycznych progach albo nowa), i zapisuje po potwierdzeniu', onclick: () => openGroupSave(chosen) }, 'Zapisz progi w Selly…');
-    const confirmBtn = off && admin ? el('button', { type: 'button', class: 'ghost small', id: 'cwGroupGateOk', write: 'produkty',
-      title: 'Odblokowuje zapis progów do grup rabatowych dla wszystkich — tylko po udanej sondzie zapisu na produkcie testowym',
-      onclick: () => confirmDialog({ id: 'cwGroupGateDlg', title: 'Odblokować zapis progów do grup rabatowych?', write: 'produkty', confirmLabel: 'Potwierdzam — odblokuj zapis grup',
-        body: 'Potwierdzasz, że sonda zapisu grupy rabatowej na produkcie testowym (ID ' + g.testProductId + ') przeszła: progi zapisały się w Selly tak jak w planie, produkt trafił do grupy, a cena w koszyku dla progów zgadza się z kalkulacją.',
-        onConfirm: async () => { await api('price:verifySet', { groupsVerified: true, confirm: true, opId: newOp() }); flash('', 'Potwierdzono — zapis progów do grup odblokowany'); await load(true, S.profileId); } }) },
-      'Grupy sprawdzone — odblokuj zapis') : null;
-    return el('div', { id: 'cwGroupWrite' }, mode, el('div', { class: 'cw-opts' }, btn, confirmBtn),
-      off ? el('p', { class: 'cw-hint', id: 'cwGroupWhy' }, 'Zapis grupy z panelu jest jeszcze wyłączony (czeka na sprawdzenie na prawdziwym Selly). Do tego czasu ustaw grupę w ', el('a', { href: '#/hurt' }, 'Sprzedaży hurtowej'), '.') : null);
+    // odblokowanie zapisu grup: „Więcej ▾ → Ustawienia cennika → Sprawdzenie zapisu w Selly” (cenySprawdzenie.js, po zgodnym zapisie próbnym)
+    return el('div', { id: 'cwGroupWrite' }, mode, el('div', { class: 'cw-opts' }, btn),
+      off ? el('p', { class: 'cw-hint', id: 'cwGroupWhy' }, 'Zapis grupy z panelu jest jeszcze wyłączony — czeka na „Sprawdzenie zapisu w Selly” przez administratora (Więcej ▾ → Ustawienia cennika). Do tego czasu ustaw grupę w ', el('a', { href: '#/hurt' }, 'Sprzedaży hurtowej'), '.') : null);
   }
   async function openGroupSave(chosen) {
     const base = { id, inputs: jsonInputs(), month: S.month, qtys: chosen, mode: S.groupMode || 'kwota', cfgVersion: S.data.version, ...profArg() };
@@ -437,11 +434,31 @@ export function mountPriceView(host, id, o = {}) {
         await load(true, S.profileId);
       } });
   }
+  /** Progi zaznaczone w „Rabaty za ilość” (domyślnie wszystkie pakiety). */
+  const chosenQtys = () => list().tiers.filter(x => !x.implicit && !S.groupOff[String(x.qty)]).map(x => Number(x.qty));
+  /** „Rabaty za ilość: grupa »…«” — po zapisie wynik (utworzona / bez zmian / zmieniona), przed — która grupa zostanie dobrana. Tylko przy odblokowanym zapisie grup. */
+  function groupLine(plainOnly) {
+    if (!gate().groupsVerified || !list()) return null;
+    const qtys = chosenQtys();
+    if (!qtys.length) return null;
+    const r = S.groupRes, STATUS = { created: 'utworzona', unchanged: 'bez zmian', changed: 'zmieniona — produkt przepięty do grupy o identycznych progach' };
+    let txt, tip;
+    if (r && r.error) { txt = 'Rabaty za ilość: nie udało się ustawić grupy (' + r.error + ')'; tip = 'Ceny produktu zapisały się; grupę rabatową ustawisz w „Rabaty za ilość” niżej albo w Sprzedaży hurtowej.'; }
+    else if (r && r.name) { txt = 'Rabaty za ilość: grupa »' + r.name + '« (' + (r.ok ? STATUS[r.status] || 'ustawiona' : 'sprawdź w Selly — odczyt kontrolny niezgodny') + ')' + (r.removed && r.removed.length ? '; usunięto nieużywaną grupę panelu' : ''); tip = 'Wynik ostatniego zapisu — panel odczytał grupę i produkt z Selly.'; }
+    else {
+      let name = '';
+      try { name = PS.groupName(PS.groupPlan(list(), S.cfg, S.data.mapping, S.month, qtys), S.groupMode || 'kwota'); } catch (e) { name = ''; }
+      txt = 'Rabaty za ilość: przy zapisie panel przypnie produkt do grupy »' + (name || 'OSA: Pakiety') + '«';
+      tip = 'Istniejąca grupa o identycznych progach (bez jej zmiany) albo nowa grupa „OSA: …”. Grupy utworzone przez panel, których nie używa już żaden produkt, panel usuwa. Wspólnych grup spoza panelu nie zmienia.';
+    }
+    if (plainOnly) return txt;
+    return el('p', { class: 'cw-hint tip', id: 'cwGroupLine', title: tip }, txt);
+  }
   function sellyStep() {
     const tg = targets(), diff = PS.compare(tg.items, sellyProduct()), cfg = S.data.config;
     const changed = diff.filter(d => d.changed).length, not = notItems(tg), ai = autoInfo();
     return el('div', { class: 'cw-selly', id: 'cwPlan' },
-      diff.length ? [sellySummary(tg, diff), sellyAlerts(tg, diff)]
+      diff.length ? [sellySummary(tg, diff), sellyAlerts(tg, diff), groupLine()]
         : alertLine('cwNoFields', 'warn', 'Żaden rodzaj klienta nie ma pola ceny w Selly — do sklepu nic nie trafi', 'Pola Selly (cena sklepowa, poziomy 1–3) przypiszesz rodzajom klientów w „Więcej ▾ → Ustawienia cennika” → Rodzaje klientów.'),
       el('div', { class: 'cw-accs', id: 'cwFolds' },
         diff.length ? fold('diff', 'cwFoldDiff', 'Teraz w Selly → po zapisie', changed ? 'zmieni się ' + changed + ' z ' + diff.length : 'bez zmian', 'Cena odczytana z Selly, cena po zapisie i różnica — dla każdego rodzaju klienta',
@@ -464,7 +481,7 @@ export function mountPriceView(host, id, o = {}) {
   /** „Automatyczne zmiany cen” (cenyAuto.js): w kroku 4 przełącznik przy zatwierdzonych cenach działa od razu (price:autoSet), w oknie zapisu (sfx „D”) — trafia do zapisu. */
   function autoBlock(sfx, after) {
     const ai = autoInfo(), live = !sfx && ai.a.state !== 'none';
-    return autoSwitchBlock({ on: S.autoOn, state: ai.a.state, code: ai.a.code, review: ai.a.review, next: ai.next }, { id: 'cwAuto' + sfx,   // uprawnienia sprawdza serwer (price:autoSet → prawo zmian w Produktach)
+    return autoSwitchBlock({ on: S.autoOn, state: ai.a.state, code: ai.a.code, review: ai.a.review, next: ai.next, schedule: S.data.schedule || null, sched: S.schedRes || null }, { id: 'cwAuto' + sfx,   // uprawnienia sprawdza serwer (price:autoSet → prawo zmian w Produktach)
       onToggle: async on => {
         S.autoOn = on;
         if (!live) { if (after) after(); else renderLive(); return; }
@@ -527,7 +544,8 @@ export function mountPriceView(host, id, o = {}) {
         el('p', { class: 'cw-hint cw-acc-b' }, chkAuto ? el('label', { class: 'cw-chk' }, chkAuto, ' Zatwierdzam dla automatu ceny poniżej minimum w innych okresach')
           : 'W innych okresach są ceny poniżej minimum — automat ich nie wyśle bez zatwierdzenia administratora.')) : null,
       el('details', { class: 'cw-acc', id: 'cwLimitsD' }, el('summary', { title: 'Co zostaje w Selly bez zmian po tym zapisie (szczegóły w kroku 4)' }, el('span', { class: 'cw-acc-t' }, 'Czego ten zapis nie zmienia')),
-        el('p', { class: 'cw-hint cw-acc-b' }, 'Bez zmian zostają: ' + notItems(tg).map(x => x.plain).join('; ') + '. ', el('span', { id: 'cwVatLineD' }, vatSpan()), '. Po zapisie odczytamy ceny z Selly i pokażemy wynik dla każdego pola.')));
+        el('p', { class: 'cw-hint cw-acc-b' }, 'Bez zmian zostają: ' + notItems(tg).map(x => x.plain).join('; ') + '. ', el('span', { id: 'cwVatLineD' }, vatSpan()), '. Po zapisie odczytamy ceny z Selly i pokażemy wynik dla każdego pola.')),
+      groupLine(true) ? el('p', { class: 'cw-hint', id: 'cwGroupLineD' }, groupLine(true) + '.') : null);
     const payload = { id, inputs: jsonInputs(), month: S.month, cfgVersion: S.data.version, ...profArg(), expect: Object.fromEntries(tg.items.map(i => [i.field, i.valueGr])), seen: Object.fromEntries(diff.map(d => [d.field, d.current])) };
     const key = JSON.stringify(payload);
     if (!S.op || S.op.key !== key) S.op = { key, id: newOp() };   // ponowienie tego samego zapisu = ten sam opId (bez duplikatu)
@@ -539,7 +557,18 @@ export function mountPriceView(host, id, o = {}) {
         let res;
         try { res = await api('price:save', { ...payload, auto: S.autoOn !== false, ...(below.length ? { confirmBelow: true } : {}), ...(chkAuto && chkAuto.checked ? { confirmBelowAuto: true } : {}), opId: S.op.id }); }
         catch (e) { if (e && e.code === 409) load(true, S.profileId); throw e; }   // ceny w Selly albo ustawienia zmieniły się — w tle pobieramy świeże dane do nowego podglądu
-        S.lastResult = res; S.saved = snapshotKey(); S.op = null;
+        const opBase = S.op.id;
+        S.lastResult = res; S.saved = snapshotKey(); S.op = null; S.groupRes = null; S.schedRes = null;
+        // rabaty za ilość: grupa dobierana sama (identyczna / nowa „OSA: …”, sprzątanie nieużywanych) — po odblokowaniu zapisu grup
+        const qtys = res.groups && res.groups.enabled ? chosenQtys() : [];
+        if (qtys.length) {
+          try { S.groupRes = await api('price:groupSave', { id, inputs: payload.inputs, month: S.month, qtys, mode: S.groupMode || 'kwota', cfgVersion: S.data.version, ...profArg(), target: 'auto', opId: opBase + ':grp' }); }
+          catch (e) { S.groupRes = { error: (e && e.message) || 'błąd' }; }
+        }
+        // harmonogram w Selly („Automatyzacje zmian cen”) — tylko gdy serwer mówi „selly” (formularz znany i sprawdzony); inaczej nocny automat panelu
+        if (res.schedule && res.schedule.mode === 'selly' && res.auto && res.auto.on) {
+          try { S.schedRes = await api('price:schedSave', { id, opId: opBase + ':sched' }); } catch (e) { S.schedRes = { error: (e && e.message) || 'błąd' }; }
+        }
         flash('', res.allSaved ? 'Zapisano ceny w Selly i sprawdzono odczytem' : 'Nie wszystkie ceny zapisały się w Selly — sprawdź wynik w kroku 4', res.allSaved ? undefined : 'error');
         if (o.onSellySaved) o.onSellySaved();
         await load(true, S.profileId);
@@ -645,7 +674,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=d9bec19').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null,
+    import('./cenyUstawienia.js?v=b551962').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });
