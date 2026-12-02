@@ -2,10 +2,10 @@
 // (natywne ekrany `int-<slug>`, tylko do odczytu; sekrety maskuje serwer — tu trafia wyłącznie „••• (ustawione)” / „(puste)”).
 // Stan to wyłącznie wartość logiczna wyliczona z już zamaskowanej odpowiedzi; sprawdzany na żądanie (przycisk), po jednej stronie naraz.
 // Także: Sprzedaż hurtowa (grupy rabatowe) i Edytor tłumaczeń.
-import { el, loadingBox } from '../core/ui.js?v=56de5b6';
-import { sellyCall, createNative } from './sellyNative.js?v=56de5b6';
-import { createSettings } from './sellyNativeSettings.js?v=56de5b6';
-import { sellyUrl } from './_placeholder.js?v=56de5b6';
+import { el, loadingBox } from '../core/ui.js?v=bde2d4a';
+import { sellyCall, createNative } from './sellyNative.js?v=bde2d4a';
+import { createSettings } from './sellyNativeSettings.js?v=bde2d4a';
+import { sellyUrl } from './_placeholder.js?v=bde2d4a';
 
 /** Katalog: [slug, nazwa, grupa, strona w Selly]. Musi się zgadzać z shared/native/integracje.js (test integracje.test.js). */
 export const CATALOG = [

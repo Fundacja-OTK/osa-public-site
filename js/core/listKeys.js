@@ -1,2 +1,2 @@
 // Skróty list — kod w core/shortcuts.js (jeden moduł rdzenia, wczytany z powłoką); ten plik zostaje dla dotychczasowych importów.
-export { registerListKeys, moveRow, noteRow, restoreRow } from './shortcuts.js?v=56de5b6';
+export { registerListKeys, moveRow, noteRow, restoreRow } from './shortcuts.js?v=bde2d4a';

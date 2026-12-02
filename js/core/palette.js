@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=56de5b6';
-import { api } from './client.js?v=56de5b6';
-import { go } from './router.js?v=56de5b6';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=56de5b6';
-import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=56de5b6';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=56de5b6';
-import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=56de5b6';
+import { el } from './ui.js?v=bde2d4a';
+import { api } from './client.js?v=bde2d4a';
+import { go } from './router.js?v=bde2d4a';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=bde2d4a';
+import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=bde2d4a';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=bde2d4a';
+import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=bde2d4a';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));

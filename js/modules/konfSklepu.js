@@ -1,7 +1,7 @@
 // Konfiguracja sklepu — natywne ekrany „strona ustawień” (extension/lib/sellyNative.js, blok `// === konfiguracja sklepu ===`).
 // Każdy eksport to moduł jednej pozycji menu (shell.js → LAZY). Edytowalne tylko proste, niskiego ryzyka ustawienia; reszta to podgląd + „Zmień w Selly ↗”.
-import { createSettings } from './sellyNativeSettings.js?v=56de5b6';
-export { dostawa } from './konfDostawa.js?v=56de5b6';
+import { createSettings } from './sellyNativeSettings.js?v=bde2d4a';
+export { dostawa } from './konfDostawa.js?v=bde2d4a';
 
 export const konf = createSettings({ id: 'konf', title: 'Konfiguracja podstawowa', screen: 'konf', a: 'configuration' });
 export const panelKonf = createSettings({ id: 'panel-konf', title: 'Konfiguracja panelu', screen: 'panel-konf', a: 'configuration.panelOptions' });
@@ -25,7 +25,8 @@ export const extra = Object.fromEntries([
   S('allegro-operatorzy', 'Allegro — operatorzy przesyłek', 'allegro.packageOperators', 'Którego operatora Allegro odpowiada każda forma dostawy w sklepie.'),
   S('allegro-szablony', 'Allegro — szablony aukcji', 'allegro.templates', 'Szablony aukcji (tylko podgląd).'),
   S('ceneo-opinie', 'Ceneo — ankieta po zakupie', 'scripts.integracjaCeneo', 'Integracja z Ceneo: ankieta po zakupie (GUID ukryty).'),
-  S('ceneo-mapa', 'Ceneo — mapowanie kategorii', 'configuration.ceneoMap', 'Mapowanie kategorii sklepu na kategorie Ceneo (tylko podgląd).'),
+  S('ceneo-konto', 'Ceneo — konto i opcje feedu', 'marketplace', 'Opcje konta i feedu Ceneo. Klucz API jest ukryty.'),
+  S('ceneo-mapa', 'Ceneo — mapowanie kategorii', 'configuration.ceneoMap', 'Do której kategorii Ceneo trafiają produkty z kategorii sklepu.', { picker: true }),
   S('int-porownywarki', 'Integracje — porównywarki cen', 'configuration.integracje', 'Eksporty produktów do porównywarek. Z panelu zmienisz tylko eksport opisów.'),
   S('int-przesylki', 'Integracje — przesyłki (Apaczka)', 'configuration.shipping'),
   S('int-fk', 'Integracje — programy F/K (wFirma)', 'configuration.programsFK'),

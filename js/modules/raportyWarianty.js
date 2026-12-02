@@ -1,9 +1,9 @@
 // Raporty sprzedaży — sprzedaż jednego produktu w rozbiciu na warianty i opcje (S1). Dociągane dopiero po rozwinięciu wiersza produktu
 // (akcja reports:variants, jedno wąskie zapytanie), więc lista produktów nie kosztuje więcej. Domyślnie pełne warianty; gdy tekst wariantu ma
 // nazwane cechy („Rozmiar: L, Kolor: czerwony”), „Rozbij według” pozwala zsumować po jednej z nich (np. tylko rozmiar albo tylko lokalizacja).
-import { el, loadingBox } from '../core/ui.js?v=56de5b6';
-import { zl, int, qty, rangeText, pcsLabel, PCS_TIP } from './raportyKit.js?v=56de5b6';
-import { variantDims, groupVariants, variantsMatch } from './raportyWariantyLogika.js?v=56de5b6';
+import { el, loadingBox } from '../core/ui.js?v=bde2d4a';
+import { zl, int, qty, rangeText, pcsLabel, PCS_TIP } from './raportyKit.js?v=bde2d4a';
+import { variantDims, groupVariants, variantsMatch } from './raportyWariantyLogika.js?v=bde2d4a';
 
 const DIM_KEY = 'osa-rp-var-dim';
 const lastDim = () => { try { return localStorage.getItem(DIM_KEY) || ''; } catch (e) { return ''; } };
