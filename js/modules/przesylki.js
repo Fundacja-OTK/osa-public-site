@@ -3,13 +3,13 @@
 // sortowanie w adresie, tworzenie listów w porcjach, etykiety, zmiana statusu oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote (Furgonetka: wycena → wybór oferty → utworzenie), orders:meta, orders:setStatus).
-import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=11c95cc';
-import { askConfirm } from '../core/confirm.js?v=11c95cc';
-import { listView } from '../core/listView.js?v=11c95cc';
-import { api, ctx, canWriteSection } from '../core/client.js?v=11c95cc';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=11c95cc';
-import { registerListKeys } from '../core/listKeys.js?v=11c95cc';
-import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=11c95cc';
+import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=2e19852';
+import { askConfirm } from '../core/confirm.js?v=2e19852';
+import { listView } from '../core/listView.js?v=2e19852';
+import { api, ctx, canWriteSection } from '../core/client.js?v=2e19852';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=2e19852';
+import { registerListKeys } from '../core/listKeys.js?v=2e19852';
+import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=2e19852';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
