@@ -3,12 +3,14 @@
 // w bazie panelu (orders:invoiceList), a przycisk „Uzupełnij z Selly” sprawdza porcjami zamówienia jeszcze niesprawdzone (orders:invoiceScan; po jednym
 // zapytaniu do Selly na zamówienie, z przerwami i bezpiecznikiem limitu API). „Do wystawienia”: zamówienia z dokumentem „faktura” bez faktury
 // (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=0df65c4';
-import { listView } from '../core/listView.js?v=0df65c4';
-import { api, ctx } from '../core/client.js?v=0df65c4';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=0df65c4';
+// Faktura zbiorcza: przycisk pojawia się, gdy zaznaczone ≥ 2 zamówienia tego samego nabywcy (buyerKey z serwera) i Strażnik włączył formularz zbiorczy.
+// Usuwanie faktury: tylko administrator (przycisk „Usuń…” w wierszu; serwer: invoices:delete z numerem do potwierdzenia).
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=fd7a35d';
+import { listView } from '../core/listView.js?v=fd7a35d';
+import { api, ctx } from '../core/client.js?v=fd7a35d';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=fd7a35d';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=0df65c4');
+const wystaw = () => import('./fakturaWystaw.js?v=fd7a35d');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
@@ -72,7 +74,7 @@ function build() {
       col('deadline', 'Termin', 'Termin płatności z faktury; czerwony = minął, a faktura nie jest rozliczona', { sort: 'deadline', firstDir: 'asc', tipHeader: true,
         cell: r => { const late = isOverdue(r.statusId, r.deadline); return el('td', { class: 'nw' + (late ? ' inv-late' : ''), title: late ? 'Termin płatności minął, a faktura nie jest rozliczona' : null }, plDay(r.deadline)); } }),
       col('status', 'Status', 'Stan rozliczenia faktury w Selly', { sort: 'status', firstDir: 'asc', cell: r => invStatusPill(r.statusId) }),
-      col('acts', 'Działania', 'Wydruk, rozliczenie i korekta tej faktury', { locked: true, cell: rowActions }),
+      col('acts', 'Działania', 'Wydruk, rozliczenie, korekta i (administrator) usunięcie tej faktury', { locked: true, cell: rowActions }),
     ],
     defaultSort: { key: 'date', dir: 'desc' }, sizes: [25, 50, 100, 200], defaultSize: 50, sizeStore: 'osa-inv-size',
     rowId: r => String(r.invoiceId), rowAttrs: r => ({ 'data-inv': r.invoiceId, 'data-order': r.orderId }),
@@ -143,7 +145,18 @@ function rowActions(r) {
   const corrBtn = Number(r.statusId) === 4 || !kindOn('correction') ? null : gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invCorr-' + r.invoiceId,
     title: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji',
     onclick: async () => { const { issuePanel } = await wystaw(); show(issuePanel({ orderId: r.orderId, kind: 'correction', invoiceId: r.invoiceId, onDone: () => { close(); reload(); }, onClose: close })); } }, 'Korekta…'), 'faktury');
-  return el('td', { class: 'nw inv-acts' }, printButton('invPrint-' + r.invoiceId, getInv, { orderNumber: r.orderNumber }), editBtn, corrBtn);
+  // usunięcie: tylko administrator panelu (serwer sprawdza to samo, numer faktury wpisany w oknie, odmowa dla KSeF / wFirma)
+  const delBtn = Number(r.statusId) === 4 || !(ctx.boot && ctx.boot.isAdmin) ? null : el('button', { type: 'button', class: 'small-btn secondary danger', id: 'invDel-' + r.invoiceId,
+    title: 'Tylko administrator: usuwa fakturę w Selly przyciskiem, który Selly pokazuje na karcie zamówienia. Najpierw ostrzeżenie i wpisanie numeru faktury. Faktur przekazanych do KSeF / wFirma panel nie usuwa.',
+    onclick: async ev => {
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const res = await (await wystaw()).deleteInvoice({ orderId: r.orderId, invoiceId: r.invoiceId });
+        if (res) { flash('ordToast', 'Usunięto fakturę ' + (r.number || '#' + r.invoiceId) + (res.confirmed === false ? ' — Selly jeszcze ją pokazuje w API, sprawdź za chwilę.' : '.')); reload(); if (V.todo && V.todo.loaded) loadTodo(); }
+      } catch (e) { flash('ordToast', 'Nie udało się usunąć faktury: ' + (e.message || 'błąd'), 'error'); }
+      finally { b.disabled = false; }
+    } }, 'Usuń…');
+  return el('td', { class: 'nw inv-acts' }, printButton('invPrint-' + r.invoiceId, getInv, { orderNumber: r.orderNumber }), editBtn, corrBtn, delBtn);
 }
 
 // ─── Zamówienia bez faktury (do wystawienia) ─────────────────────────────────
@@ -163,7 +176,7 @@ function todoCard() {
 async function loadTodo() {
   const T = V.todo;
   try {
-    const [r, kinds] = await Promise.all([api('orders:invoiceTodo', { from: Q().from, to: Q().to }), kindsOf()]);
+    const [r, kinds] = await Promise.all([api('orders:invoiceTodo', { from: Q().from, to: Q().to }), kindsOf()]);   // wiersze z buyerKey (skrót nabywcy, bez NIP)
     V.kinds = kinds;
     T.rows = r.rows || []; T.total = r.total || 0; T.loaded = true; T.key = Q().from + '|' + Q().to;
     T.sel = new Set([...T.sel].filter(id => T.rows.some(x => x.orderId === id)));
@@ -185,7 +198,21 @@ function renderTodo() {
   const mailTip = 'Selly wyśle klientom wystawione faktury na adresy z zamówień. Domyślnie wyłączone — faktury tylko powstają w Selly.';
   const mailCb = el('input', { type: 'checkbox', id: 'invTodoEmail', title: mailTip });
   const mailLbl = el('label', { class: 'check', title: mailTip }, mailCb, el('span', { class: 'tip', title: mailTip }, ' Wyślij faktury klientom e-mailem'));
-  const syncBatch = () => { batch.disabled = !T.sel.size; batch.textContent = T.sel.size ? 'Wystaw zaznaczone (' + T.sel.size + ')…' : 'Wystaw zaznaczone…'; };
+  // faktura zbiorcza: tylko gdy formularz włączony (Strażnik) i zaznaczone ≥ 2 zamówienia jednego nabywcy (rozstrzyga i tak serwer)
+  const zbTip = 'Jedna faktura dla zaznaczonych zamówień tego samego nabywcy (formularz Selly „Faktura zbiorcza”): najpierw podgląd z kwotą, potem jedno potwierdzenie';
+  const zb = gateWrite(el('button', { type: 'button', class: 'secondary small-btn', id: 'invTodoZb', title: zbTip, hidden: true }, 'Wystaw fakturę zbiorczą…'), 'faktury');
+  const sameBuyer = () => { const keys = new Set(T.rows.filter(x => T.sel.has(x.orderId)).map(x => x.buyerKey || '')); return T.sel.size >= 2 && keys.size === 1 && !keys.has(''); };
+  zb.addEventListener('click', async () => {
+    const ids = T.rows.filter(x => T.sel.has(x.orderId)).map(x => x.orderId);
+    const { batchPanel } = await wystaw();
+    panelHost.replaceChildren(batchPanel({ orderIds: ids, onDone: res => { const no = res && res.invoice && res.invoice.number; T.note = no ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + ids.length + ' zamówień).' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.'; T.sel.clear(); refreshAll(); }, onClose: () => panelHost.replaceChildren() }));
+    if (panelHost.scrollIntoView) panelHost.scrollIntoView({ block: 'nearest' });
+  });
+  const syncBatch = () => {
+    batch.disabled = !T.sel.size; batch.textContent = T.sel.size ? 'Wystaw zaznaczone (' + T.sel.size + ')…' : 'Wystaw zaznaczone…';
+    zb.hidden = !(kindOn('batch') && sameBuyer());
+    zb.textContent = 'Wystaw fakturę zbiorczą (' + T.sel.size + ')…';
+  };
   const refreshAll = () => { reload(); loadTodo(); };
   batch.addEventListener('click', async () => {
     const rows = T.rows.filter(x => T.sel.has(x.orderId)).slice(0, BATCH_MAX);
@@ -228,7 +255,7 @@ function renderTodo() {
         th('Zamówienie', 'Numer zamówienia — kliknij, aby otworzyć kartę'), th('Data', 'Data zamówienia'), th('Nabywca', 'Firma albo imię i nazwisko z danych do faktury zamówienia'), th('Działania'))),
       tbody)),
     T.total > T.rows.length ? el('p', { class: 'muted small' }, 'Pokazano ' + T.rows.length + ' najnowszych z ' + T.total + '.') : null,
-    el('div', { class: 'ord-actions' }, batch, mailLbl, msg), panelHost);
+    el('div', { class: 'ord-actions' }, batch, zb, mailLbl, msg), panelHost);
   syncBatch();
 }
 

@@ -146,3 +146,12 @@ tr.kt-blocked td { color: var(--muted); }
   .kt-check { min-height: 44px; }
   .kt-mx :is(tbody th, td.kt-key) { min-width: 150px; max-width: 200px; }
 }
+/* Zwroty i reklamacje (modules/sprawy.js, sprawyKarta.js): karta na wzór karty zamówienia */
+.cs-head .ord-dl { grid-template-columns: max-content 1fr max-content 1fr; }
+.cs-next { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.cs-next h3 { margin-top: 0; }
+.cs-loaded { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: 0 0 var(--s2); font-size: var(--fs-sm); }
+.cs-files { margin: 0; padding-left: 1.2em; }
+.cs-pos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+#csDiff tr.cs-danger td { color: var(--no); }
+@media (max-width: 640px) { .cs-head .ord-dl { grid-template-columns: max-content 1fr; } }

@@ -3,10 +3,11 @@
 // i korekta faktury (tylko administrator) — te trzy dopiero wtedy, gdy Strażnik Selly odnajdzie i sprawdzi ich formularze w Selly (invoices:forms → enabled).
 // Backend: invoices:forms / invoices:issueForm (podgląd, nic nie wysyła) / invoices:issue (opId, potwierdzenie, kwota z podglądu; serwer blokuje duplikat
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
-// Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Usunięcie faktury — w Selly. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt } from '../core/ui.js?v=0df65c4';
-import { confirmDialog } from '../core/confirm.js?v=0df65c4';
-import { api } from '../core/client.js?v=0df65c4';
+// Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Faktura zbiorcza (batchPanel) i usuwanie faktury
+// (deleteInvoice, tylko administrator) — na końcu pliku. Treść z Selly wyłącznie przez el() / textContent.
+import { gateWrite, el, flash, money, dl, sellyLink, cnt } from '../core/ui.js?v=fd7a35d';
+import { confirmDialog } from '../core/confirm.js?v=fd7a35d';
+import { api } from '../core/client.js?v=fd7a35d';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -283,4 +284,132 @@ export async function issueBatch(rows, onProgress, opts) {
   }
   if (onProgress) onProgress('');
   return { done, failed, skipped };
+}
+
+// ─── Faktura zbiorcza (kilka zamówień jednego nabywcy) ─────────────────────────────────────────────────────────
+// Podgląd z serwera (invoices:batchForm: ten sam nabywca, bez faktur, formularz Selly odkryty przez Strażnika) → JEDNO potwierdzenie → invoices:batchIssue
+// (opId na otwarty panel, kwota i liczba zamówień z podglądu; serwer blokuje wszystkie zamówienia i sprawdza wynik w API Selly).
+export const ZB_KIND = { head: 'Faktura zbiorcza', btn: 'Wystaw fakturę zbiorczą…', ok: 'Wystaw fakturę zbiorczą',
+  tip: 'Jedna faktura dla kilku zamówień tego samego nabywcy — formularz Selly „Faktura zbiorcza”. Najpierw podgląd, potem jedno potwierdzenie.' };
+
+const zbGross = d => (d.linesFromSelly ? d.totals.gross : d.copyGross);
+function zbOrdersTable(d) {
+  return el('div', { class: 'table-wrap' }, el('table', { id: 'invZbOrders', class: 'inv-issue-items' },
+    el('thead', null, el('tr', null, th('Zamówienie', 'Numer zamówienia objętego fakturą zbiorczą'), th('Data', 'Data zamówienia'),
+      th('Brutto (zł)', 'Wartość zamówienia brutto wg kopii zamówień w panelu (produkty + dostawa)', true))),
+    el('tbody', null, (d.orders || []).map(o => el('tr', { 'data-order': o.orderId }, el('td', { class: 'nw' }, o.number), el('td', { class: 'nw' }, o.date || '—'),
+      el('td', { class: 'n nw' }, money(o.gross))))),
+    el('tfoot', null, el('tr', null, el('th', null, 'Razem'), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invZbGross' }, money(zbGross(d))))))));
+}
+function zbItems(d) {
+  const fromSelly = !!d.linesFromSelly, rows = d.items || [];
+  const tip = fromSelly ? 'Pozycje z formularza faktury zbiorczej w Selly' : 'Pozycje z kopii zamówień w panelu — ostateczne pozycje i VAT wylicza Selly przy wystawieniu';
+  return el('details', { class: 'inv-issue-more', id: 'invZbItems' },
+    el('summary', { title: tip }, el('span', { class: 'tip', title: tip }, 'Pozycje (' + rows.length + ')' + (fromSelly ? '' : ' — wg kopii zamówień'))),
+    el('div', { class: 'table-wrap' }, el('table', { class: 'inv-issue-items' },
+      el('thead', null, el('tr', null, fromSelly ? null : th('Zamówienie', 'Zamówienie, z którego pochodzi pozycja'), th('Pozycja', 'Nazwa towaru albo usługi'),
+        th('Ilość', 'Ilość', true), th('Brutto (zł)', 'Wartość brutto pozycji', true))),
+      el('tbody', null, rows.map(x => el('tr', null, fromSelly ? null : el('td', { class: 'nw' }, x.orderNumber || '—'), el('td', null, x.name || '—'),
+        el('td', { class: 'n' }, String(x.qty == null ? '' : x.qty)), el('td', { class: 'n nw' }, x.gross == null ? '—' : money(x.gross))))))));
+}
+
+/** Panel faktury zbiorczej. o: { orderIds: [≥ 2], onDone(result), onClose() } → węzeł. */
+export function batchPanel(o) {
+  const host = el('div', { class: 'card inv-issue', id: 'invZb', 'data-kind': 'batch' });
+  const opId = newOpId();
+  const close = el('button', { type: 'button', class: 'ghost small-btn', id: 'invZbClose', onclick: () => { host.remove(); if (o.onClose) o.onClose(); } }, 'Zamknij');
+  const head = el('div', { class: 'card-head' }, el('h3', null, ZB_KIND.head),
+    el('div', { class: 'sub' }, 'Jedna faktura dla ' + cnt(o.orderIds.length, 'zamówienia', 'zamówień', 'zamówień') + ' tego samego nabywcy. Numer i pozycje nadaje Selly — sprawdź kwotę przed wystawieniem.'), close);
+  host.append(head, el('p', { class: 'muted small' }, 'Wczytuję formularz faktury zbiorczej z Selly…'));
+  (async () => {
+    let r;
+    try { r = await api('invoices:batchForm', { orderIds: o.orderIds.map(String) }); } catch (e) { r = { ok: false, error: e.message || 'błąd' }; }
+    if (!r || r.ok === false) { host.replaceChildren(head, el('div', { class: 'notice warn', role: 'status', id: 'invZbErr' }, 'Nie można wystawić faktury zbiorczej: ' + errText(r))); return; }
+    render(r.data);
+  })();
+
+  function render(d) {
+    const b = d.buyer || {};
+    const parts = [head, dl([
+      ['Nabywca', el('span', { id: 'invZbBuyer' }, b.name || '—')],
+      ['NIP', el('span', { id: 'invZbNip' }, b.nip || '—')],
+      [el('span', { class: 'tip', title: 'Numer, który Selly zaproponowało w formularzu (jeśli go pokazuje). Ostateczny numer nadaje Selly przy zapisie.' }, 'Numer (wg Selly)'), el('span', { id: 'invZbNumber' }, d.number || '—')],
+    ]), zbOrdersTable(d), zbItems(d)];
+    const edits = d.blocked ? [] : (d.fields || []).filter(f => f.editable).map(editField);
+    if (edits.length) parts.push(el('div', { class: 'inv-issue-fields' }, edits.map(e => e.node)));
+    const selly = httpsOnly(d.url) ? sellyLink('Otwórz w Selly ↗', d.url, 'Otwiera formularz faktury zbiorczej w panelu Selly (nowa karta)') : null;
+    if (d.blocked) {
+      parts.push(el('div', { class: 'notice warn', role: 'status', id: 'invZbBlocked' }, d.blocked), el('div', { class: 'ord-actions' }, selly));
+      host.replaceChildren(...parts);
+      return;
+    }
+    const mail = emailBox(d.canEmail, 'invZbEmail', 'fakturę');
+    if (mail) parts.push(mail.node);
+    parts.push(el('div', { class: 'notice muted small', id: 'invZbWarn' }, d.warn || ''));
+    const btn = gateWrite(el('button', { type: 'button', class: 'primary', id: 'invZbBtn', title: 'Wystawia w Selly jedną fakturę dla wszystkich zamówień z tabeli (Selly nada numer). Najpierw pokaże podsumowanie do potwierdzenia.' }, ZB_KIND.btn), 'faktury');
+    btn.addEventListener('click', () => confirmZb(d, edits, mail));
+    parts.push(el('div', { class: 'ord-actions' }, selly, btn));
+    host.replaceChildren(...parts);
+  }
+
+  async function confirmZb(d, edits, mail) {
+    const sendEmail = !!(mail && mail.input.checked);
+    const values = {}, expect = {};
+    for (const e of edits) { expect[e.name] = e.before; if (e.input.value !== e.before) values[e.name] = e.input.value; }
+    const b = d.buyer || {}, gross = zbGross(d);
+    let result = null;
+    const ok = await confirmDialog({ id: 'invZbConfirm', title: 'Wystawić fakturę zbiorczą?', danger: true, write: true, confirmLabel: ZB_KIND.ok,
+      body: 'Jedna faktura (dokument księgowy) dla ' + cnt(d.orders.length, 'zamówienia', 'zamówień', 'zamówień') + ': Selly nada jej kolejny numer i z panelu nie da się jej cofnąć. ' +
+        (sendEmail ? 'Selly wyśle ją też klientowi e-mailem.' : 'Faktura nie zostanie wysłana klientowi e-mailem.'),
+      items: [
+        'Nabywca: ' + (b.name || '—') + (b.nip ? ', NIP ' + b.nip : ''),
+        'Zamówienia: ' + d.orders.map(x => x.number).join(', '),
+        'Wartość brutto: ' + money(gross) + ' zł' + (d.linesFromSelly ? ' (wg formularza Selly)' : ' (wg kopii zamówień; VAT wyliczy Selly)'),
+        ...(sendEmail ? ['+ e-mail do klienta'] : []),
+        ...Object.keys(values).map(k => ((LABELS[k] || [k])[0]) + ': ' + (expect[k] || '(puste)') + ' → ' + (values[k] || '(puste)')),
+      ],
+      onConfirm: async ({ fail }) => {
+        try {
+          const r = await api('invoices:batchIssue', { orderIds: d.orders.map(x => String(x.orderId)), opId, confirm: true, expectGross: gross, expectCount: d.orders.length,
+            values, expect, ...(sendEmail ? { sendEmail: true } : {}) });
+          if (!r || r.ok === false) throw new Error(errText(r));
+          if (!r.data || !r.data.created) throw new Error(noticeText(r.data) || 'Selly nie przyjęło faktury zbiorczej — sprawdź w Selly.');
+          result = r.data;
+        } catch (e) { fail(e.message || 'Błąd wystawiania.'); }
+      } });
+    if (!ok || !result) return;
+    const no = result.invoice && result.invoice.number;
+    flash('ordToast', no ? 'Wystawiono fakturę zbiorczą nr ' + no + '.' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.');
+    host.replaceChildren(head, el('div', { class: 'notice ' + (result.unconfirmed ? 'warn' : 'ok'), role: 'status', id: 'invZbDone' },
+      no && !result.unconfirmed ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + money(gross) + ' zł brutto, ' + cnt(d.orders.length, 'zamówienie', 'zamówienia', 'zamówień') + ').'
+        : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach w API (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'));
+    if (o.onDone) o.onDone(result);
+  }
+  return host;
+}
+
+// ─── Usuwanie faktury (tylko administrator) ─────────────────────────────────────────────────────────────────────
+/**
+ * Usunięcie faktury przyciskiem Selly: najpierw sprawdzenie na serwerze (dryRun: czy Selly pokazuje przycisk, czy faktura nie trafiła do KSeF / wFirma),
+ * potem okno z ostrzeżeniem i wpisaniem numeru faktury (serwer porównuje wpisany numer z numerem w Selly). o: { orderId, invoiceId } → wynik albo null.
+ */
+export async function deleteInvoice(o) {
+  const pre = await api('invoices:delete', { orderId: String(o.orderId), invoiceId: String(o.invoiceId), dryRun: true });
+  if (!pre || pre.ok === false) throw new Error(errText(pre));
+  const d = pre.data || {}, opId = newOpId(), no = String(d.number || '');
+  if (!no) throw new Error('Selly nie podało numeru tej faktury — usuń ją w Selly.');
+  let result = null;
+  const ok = await confirmDialog({ id: 'invDelConfirm', title: 'Usunąć fakturę ' + no + '?', danger: true, write: true, confirmLabel: 'Usuń fakturę',
+    body: d.warn || 'Usunięcie faktury jest nieodwracalne.',
+    items: ['Faktura: ' + no + (d.date ? ' z ' + String(d.date).slice(0, 10) : ''), 'Zamówienie: ' + (d.orderNumber || o.orderId), ...(d.value != null ? ['Wartość brutto: ' + money(d.value) + ' zł'] : [])],
+    typed: { text: no, label: 'Wpisz numer faktury (' + no + '), aby potwierdzić' },
+    onConfirm: async ({ fail }) => {
+      const typed = document.getElementById('invDelConfirmTyped');
+      try {
+        const r = await api('invoices:delete', { orderId: String(o.orderId), invoiceId: String(o.invoiceId), confirm: true, confirmNumber: typed ? typed.value : '', opId });
+        if (!r || r.ok === false) throw new Error(errText(r));
+        result = r.data;
+      } catch (e) { fail(e.message || 'Nie udało się usunąć faktury.'); }
+    } });
+  return ok ? result : null;
 }

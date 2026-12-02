@@ -63,7 +63,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'init', 'whoami', 'report', 'orszaki', 'changes', 'refresh', 'auth:refresh', 'auth:perms',
     'orders:list', 'orders:resolve', 'orders:split', 'orders:get', 'orders:meta', 'orders:invoices', 'orders:stamp', 'orders:refresh', 'orders:invoiceList', 'orders:invoiceScan', 'orders:invoiceTodo',
     // wystawianie faktur: podgląd faktury wypełnionej przez Selly (GET formularza sesją użytkownika, nic nie wysyła)
-    'invoices:issueForm', 'invoices:forms',
+    'invoices:issueForm', 'invoices:forms', 'invoices:batchForm',   // batchForm: podgląd faktury zbiorczej (nic nie wysyła)
     // karta zamówienia: pola bez zapisu w API (formularz Selly zamowienia.view na sesji użytkownika, tylko odczyt; ekran natywny zamowienie-karta)
     'orders:cardForm',
     'clients:list', 'clients:get', 'clients:meta', 'clients:addresses', 'clients:affiliate', 'clients:extra', 'clients:groups', 'clients:prices', 'clients:emailsExist',
@@ -127,7 +127,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // własne konto i ostatni administrator chronione po stronie serwera (panel/worker/src/modules/sellyAccounts.js)
     'accounts:save', 'accounts:create', 'accounts:block', 'accounts:delete', 'accounts:groupCreate', 'accounts:groupRename', 'accounts:groupDelete',
     // wystawienie faktury formularzem Selly (dokument księgowy: prawo zmian „Wystawianie faktur” — administrator albo zgoda; opId, blokada duplikatu)
-    'invoices:issue',
+    'invoices:issue', 'invoices:batchIssue',   // batchIssue: faktura zbiorcza (kilka zamówień jednego nabywcy)
+    'invoices:delete',   // usunięcie faktury przyciskiem Selly: tylko administrator (ADMIN_AND_RULE) + potwierdzenie numerem; dryRun też jako zapis (tylko administrator)
     // karta zamówienia formularzem Selly (opiekun, data sprzedaży, paczka…): zapis tylko zmienionych pól, opId; usuwanie pozycji: administrator + Zamówienia
     'orders:cardSave', 'orders:itemDelete',
     // Strażnik Selly: ponowne automatyczne sprawdzenie strony (kasuje wzorzec; obejście diagnostyczne, tylko administrator)
@@ -170,7 +171,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // Wejście awaryjne (docs/auth.md → „Wejście awaryjne”): sesja bez ciasteczek Selly — akcje, które otwierają strony Selly sesją użytkownika
   // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu).
   // Odczyty i zapisy przez REST API (token sklepu) działają wg uprawnień z ostatniego zwykłego logowania.
-  const EMERGENCY_BLOCKED = /^(native:\w+|shipping:manual\w+|invoices:issue\w*|orders:(cardForm|cardSave|itemDelete)|grants:set|perms:\w+|accounts:\w+)$/;
+  const EMERGENCY_BLOCKED = /^(native:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:set|perms:\w+|accounts:\w+)$/;
   const EMERGENCY_MSG = 'Niedostępne w trybie awaryjnym — ten ekran działa na Twojej sesji w Selly, a w trybie awaryjnym jej nie ma. Skorzystaj z panelu Selly albo poczekaj, aż zwykłe logowanie znowu zadziała.';
 
   const ORD = ['zamowienia', 'dropshipping', 'przesylki', 'wplaty', 'klienci', 'raporty', 'magazyny', 'licencje'];
@@ -196,7 +197,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^orders:prefsSave$/, ADMIN],   // ustawienia listy wspólne dla sklepu (panel/worker/src/modules/orders.js)
     [/^orders:setStatus$/, ['zamowienia', 'przesylki']],
     // wystawianie faktur: tylko sekcja „faktury” (pochodna zamówień); zapis wymaga prawa zmian tej sekcji (administrator albo zgoda)
-    [/^invoices:(forms|issueForm|issue)$/, ['faktury']],
+    [/^invoices:(forms|issueForm|issue|batchForm|batchIssue|delete)$/, ['faktury']],   // delete: dodatkowo administrator (ADMIN_AND_RULE)
     [/^orders:\w+$/, ['zamowienia']],
     [/^clients:(list|get|meta|addresses|affiliate|extra|groups|prices)$/, CLI],
     [/^clients:noteDelete$/, ['klienci']],   // usuwanie notatki klienta: administrator panelu (decyzja właściciela, P6) I dostęp do sekcji Klienci (ADMIN_AND_RULE w denyReason)
@@ -280,7 +281,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
    * Czy wolno: who = { perms: [sekcje], admin: bool }. → '' (wolno) albo komunikat odmowy po polsku (kod 403).
    * Administrator panelu NIE dostaje automatycznie sekcji, których nie widzi w Selly — uprawnienia danych idą za Selly.
    */
-  const ADMIN_AND_RULE = /^(native:delete|clients:noteDelete|orders:itemDelete)$/;   // orders:itemDelete: usunięcie pozycji zamówienia (formularz Selly)
+  const ADMIN_AND_RULE = /^(native:delete|clients:noteDelete|orders:itemDelete|invoices:delete)$/;   // invoices:delete: usunięcie faktury (przycisk Selly, potwierdzenie numerem)   // orders:itemDelete: usunięcie pozycji zamówienia (formularz Selly)
   function denyReason(who, action, params) {
     const rule = ruleFor(action, params);
     if (rule === null) return 'Ta operacja nie jest dostępna w panelu OSA (' + String(action).slice(0, 60) + ').';

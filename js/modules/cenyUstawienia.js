@@ -2,11 +2,11 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=0df65c4';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=0df65c4';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=0df65c4';
-import { confirmDialog } from '../core/confirm.js?v=0df65c4';
-import { api, ctx } from '../core/client.js?v=0df65c4';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=fd7a35d';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=fd7a35d';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=fd7a35d';
+import { confirmDialog } from '../core/confirm.js?v=fd7a35d';
+import { api, ctx } from '../core/client.js?v=fd7a35d';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
