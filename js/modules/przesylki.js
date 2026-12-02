@@ -3,12 +3,12 @@
 // sortowanie w adresie, tworzenie listów w porcjach, etykiety, zmiana statusu oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote (Furgonetka: wycena → wybór oferty → utworzenie), orders:meta, orders:setStatus).
-import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=b551962';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=b551962';
-import { listView } from '../core/listView.js?v=b551962';
-import { api, ctx } from '../core/client.js?v=b551962';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=b551962';
-import { registerListKeys } from '../core/listKeys.js?v=b551962';
+import { el, store, flash, norm, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, saveBlob, zipStored, today, dateInput, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, segmented, toggleSwitch } from '../core/ui.js?v=8934f23';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=8934f23';
+import { listView } from '../core/listView.js?v=8934f23';
+import { api, ctx } from '../core/client.js?v=8934f23';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=8934f23';
+import { registerListKeys } from '../core/listKeys.js?v=8934f23';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
