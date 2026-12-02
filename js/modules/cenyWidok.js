@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=1f468e3';
-import { showWhenDirty } from '../core/dirty.js?v=1f468e3';
-import { T } from './cenyTeksty.js?v=1f468e3';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=1f468e3';
-import { confirmDialog } from '../core/confirm.js?v=1f468e3';
-import { api, ctx } from '../core/client.js?v=1f468e3';
-import { addLeaveGuard } from '../core/router.js?v=1f468e3';
-import { createHistory } from './cenyHistoria.js?v=1f468e3';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=1f468e3';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=1f468e3';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=1f468e3';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS } from './cenyCennik.js?v=1f468e3';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=56de5b6';
+import { showWhenDirty } from '../core/dirty.js?v=56de5b6';
+import { T } from './cenyTeksty.js?v=56de5b6';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=56de5b6';
+import { confirmDialog } from '../core/confirm.js?v=56de5b6';
+import { api, ctx } from '../core/client.js?v=56de5b6';
+import { addLeaveGuard } from '../core/router.js?v=56de5b6';
+import { createHistory } from './cenyHistoria.js?v=56de5b6';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=56de5b6';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=56de5b6';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=56de5b6';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS } from './cenyCennik.js?v=56de5b6';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -689,7 +689,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=1f468e3').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=56de5b6').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });
