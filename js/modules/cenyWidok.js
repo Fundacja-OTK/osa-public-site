@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=dbafe1c';
-import { showWhenDirty } from '../core/dirty.js?v=dbafe1c';
-import { T } from './cenyTeksty.js?v=dbafe1c';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=dbafe1c';
-import { confirmDialog } from '../core/confirm.js?v=dbafe1c';
-import { api, ctx } from '../core/client.js?v=dbafe1c';
-import { addLeaveGuard } from '../core/router.js?v=dbafe1c';
-import { createHistory } from './cenyHistoria.js?v=dbafe1c';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=dbafe1c';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=dbafe1c';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=dbafe1c';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=dbafe1c';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=4ad3f2a';
+import { showWhenDirty } from '../core/dirty.js?v=4ad3f2a';
+import { T } from './cenyTeksty.js?v=4ad3f2a';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=4ad3f2a';
+import { confirmDialog } from '../core/confirm.js?v=4ad3f2a';
+import { api, ctx } from '../core/client.js?v=4ad3f2a';
+import { addLeaveGuard } from '../core/router.js?v=4ad3f2a';
+import { createHistory } from './cenyHistoria.js?v=4ad3f2a';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=4ad3f2a';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=4ad3f2a';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=4ad3f2a';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=4ad3f2a';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -563,12 +563,14 @@ export function mountPriceView(host, id, o = {}) {
     let d;
     try { d = await api('price:groupGet', { id, groupId: gid }); }
     catch (e) {
-      if (alive && S.grp && S.grp.gid === gid) { S.grp = { gid, state: e && (e.status === 429 || e.code === 429 || /limit zapyta/i.test(String(e.message || ''))) ? 'limit' : 'error', err: (e && e.message) || 'błąd odczytu' }; renderLive(); }
+      // tooltip komórki: komunikat serwera + kod (np. „Nieznane pole: opId (kod 400)”) — bez tego „błąd odczytu” nie dało się zdiagnozować
+      const code = e && (e.code || e.status);
+      if (alive && S.grp && S.grp.gid === gid) { S.grp = { gid, state: e && (e.status === 429 || e.code === 429 || /limit zapyta/i.test(String(e.message || ''))) ? 'limit' : 'error', err: ((e && e.message) || 'błąd odczytu') + (code ? ' (kod ' + String(code).slice(0, 20) + ')' : '') }; renderLive(); }
       return;
     }
     if (!alive || !S.grp || S.grp.gid !== gid) return;
     // serwer: odczyt nieudany (brak dostępu do grup w Selly, brak sesji, błąd) — stan i powód bez treści Selly
-    if (d && d.found === null) { S.grp = { gid, state: d.state || 'error', err: d.why || 'błąd odczytu grupy rabatowej z Selly' }; renderLive(); return; }
+    if (d && d.found === null) { S.grp = { gid, state: d.state || 'error', err: (d.why || 'błąd odczytu grupy rabatowej z Selly') + (d.code ? ' (kod ' + Number(d.code) + ')' : '') }; renderLive(); return; }
     S.grp = { gid, data: d };
     // rodzaj rabatu jak w grupie w Selly (dopóki użytkownik go nie wybrał) — inaczej sam rodzaj dawałby stałe „do zapisu”
     const cells = d.found ? d.tiers.flatMap(t => Object.values(t.cells || {})).filter(c => centsOf(c.val) > 0n) : [];
@@ -631,7 +633,7 @@ export function mountPriceView(host, id, o = {}) {
     return null;
   }
   // Stan komórki pakietu, gdy progów z Selly nie znamy: krótki powód w komórce, pełny w tooltipie (nigdy pustka).
-  const GRP_SHORT = { offline: 'Selly offline', denied: 'brak dostępu', nosession: 'brak sesji Selly', noform: 'błąd odczytu', limit: 'limit zapytań', error: 'błąd odczytu' };
+  const GRP_SHORT = { offline: 'Selly offline', denied: 'brak dostępu', nosession: 'brak sesji Selly', noform: 'błąd odczytu', limit: 'limit zapytań', error: 'błąd odczytu', stale: 'kopia nieaktualna' };
   /** Komórka pakietu: „✓ w Selly” / „w Selly: X → różnica” / „brak w Selly” (produkt bez grupy, brak progu) / „nie sprawdzono — powód” / „sprawdzam…”.
    *  Cena w Selly = cena 1 szt. minus rabat progu grupy produktu obowiązujący przy tej liczbie sztuk; porównanie z ceną po zapisie (albo z kalkulacją,
    *  gdy zapis grup z panelu jest wyłączony). null tylko dla kolumn bez pola w Selly i podglądu innego okresu (jak wiersz 1 szt.). */
@@ -669,10 +671,11 @@ export function mountPriceView(host, id, o = {}) {
   function groupLine(plainOnly) {
     if (!gate().groupsVerified || !list()) return null;
     const qtys = chosenQtys(), r = S.groupRes;
-    if (!qtys.length && !(r && (r.status === 'cleared' || r.error)) && groupDiff() !== true) return null;
+    if (!qtys.length && !(r && (r.status === 'cleared' || r.status === 'kept' || r.error)) && groupDiff() !== true) return null;
     const STATUS = { created: 'utworzona', unchanged: 'bez zmian', changed: 'zmieniona — produkt przepięty do grupy o identycznych progach' };
     let txt, tip;
-    if (r && r.status === 'cleared') { txt = 'Rabaty za ilość: produkt odpięty od grupy rabatowej (brak pakietów)' + (r.removed && r.removed.length ? '; usunięto nieużywaną grupę panelu' : ''); tip = 'Wynik ostatniego zapisu — panel odczytał produkt z Selly.'; }
+    if (r && r.status === 'kept') { txt = 'Rabaty za ilość: ' + String(r.warning || 'produkt zostaje we wspólnej grupie rabatowej'); tip = 'Brak pakietów do Selly, ale grupa produktu jest wspólna (spoza panelu) — panel jej nie odpina bez administratora. Odepnij produkt w Selly albo poproś administratora.'; }
+    else if (r && r.status === 'cleared') { txt = 'Rabaty za ilość: produkt odpięty od grupy rabatowej (brak pakietów)' + (r.removed && r.removed.length ? '; usunięto nieużywaną grupę panelu' : ''); tip = 'Wynik ostatniego zapisu — panel odczytał produkt z Selly.'; }
     else if (!qtys.length && !(r && r.error)) { txt = 'Rabaty za ilość: przy zapisie panel odepnie produkt od grupy rabatowej (brak pakietów do Selly)'; tip = 'Grupy spoza panelu zostają w Selly bez zmian; grupę utworzoną przez panel, której nikt już nie używa, panel usuwa.'; }
     else if (r && r.error) { txt = 'Rabaty za ilość: nie udało się ustawić grupy (' + r.error + ')'; tip = 'Ceny produktu zapisały się; grupę rabatową ustawisz w „Rabaty za ilość” niżej albo w Sprzedaży hurtowej.'; }
     else if (r && r.name) { txt = 'Rabaty za ilość: grupa »' + r.name + '« (' + (r.ok ? STATUS[r.status] || 'ustawiona' : 'sprawdź w Selly — odczyt kontrolny niezgodny') + ')' + (r.removed && r.removed.length ? '; usunięto nieużywaną grupę panelu' : ''); tip = 'Wynik ostatniego zapisu — panel odczytał grupę i produkt z Selly.'; }
@@ -935,7 +938,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=dbafe1c').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=4ad3f2a').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

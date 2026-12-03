@@ -3,13 +3,13 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=dbafe1c';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=dbafe1c';
-import { api, ctx } from '../core/client.js?v=dbafe1c';
-import { sellyUrl } from './_placeholder.js?v=dbafe1c';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=dbafe1c';
-import { addLeaveGuard } from '../core/router.js?v=dbafe1c';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=dbafe1c';
+import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=4ad3f2a';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=4ad3f2a';
+import { api, ctx } from '../core/client.js?v=4ad3f2a';
+import { sellyUrl } from './_placeholder.js?v=4ad3f2a';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=4ad3f2a';
+import { addLeaveGuard } from '../core/router.js?v=4ad3f2a';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=4ad3f2a';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 export function sellyCall(req) {

@@ -23,7 +23,8 @@ export const MSG_TIMEOUT_WRITE = 'Serwer nie odpowiedział na czas. Zmiana mogł
 export const TIMEOUT_MS = { cloudflare: 20000, gas: 60000 };
 // Odczyty (bezpieczne do powtórzenia na innym backendzie po przekroczeniu czasu); reszta to zapisy — bez powtórzenia.
 // Podzbiór READ_ACTIONS z shared/panelAuth.js (test: actionClassification.test.js); mag:moves to ZAPIS (dodaje ruchy) — bez powtórzeń.
-export const READ_ACTION = /^(init|whoami|report|orszaki|changes|licfix)$|:(list|get|meta|facets|queue|options|latest|history|init|orders|invoices|addresses|prices|affiliate|extra|groups|dicts|emailsExist|stamp|refresh)$/;
+// Akcja spoza tej listy dostaje opId — odczyt ze ścisłą allowlistą pól musi być tu (price:groupGet, invoices:batchForm: 400 „Nieznane pole: opId”, produkcja 2026-12-03).
+export const READ_ACTION = /^(init|whoami|report|orszaki|changes|licfix)$|:(list|get|meta|facets|queue|options|latest|history|init|orders|invoices|addresses|prices|affiliate|extra|groups|dicts|emailsExist|stamp|refresh|groupGet|batchForm)$/;
 // Zapisy, które wolno powtórzyć na innym backendzie po błędzie sieci: ustawiają wartość (PUT w Selly), więc powtórka daje ten sam stan.
 // Reszta (np. dodanie pozycji, tworzenie przesyłki) nie jest powtarzana na drugim backendzie — każdy backend pamięta opId osobno.
 // Akcje wysyłane WYŁĄCZNIE do serwera głównego (Worker): konta administratorów Selly (hasło nowego konta, dane kont) nigdy nie idą do zapasowego
