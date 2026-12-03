@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=f358eff';
-import { showWhenDirty } from '../core/dirty.js?v=f358eff';
-import { T } from './cenyTeksty.js?v=f358eff';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=f358eff';
-import { confirmDialog } from '../core/confirm.js?v=f358eff';
-import { api, ctx } from '../core/client.js?v=f358eff';
-import { addLeaveGuard } from '../core/router.js?v=f358eff';
-import { createHistory } from './cenyHistoria.js?v=f358eff';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=f358eff';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=f358eff';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=f358eff';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=f358eff';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=484cded';
+import { showWhenDirty } from '../core/dirty.js?v=484cded';
+import { T } from './cenyTeksty.js?v=484cded';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=484cded';
+import { confirmDialog } from '../core/confirm.js?v=484cded';
+import { api, ctx } from '../core/client.js?v=484cded';
+import { addLeaveGuard } from '../core/router.js?v=484cded';
+import { createHistory } from './cenyHistoria.js?v=484cded';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=484cded';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=484cded';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=484cded';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=484cded';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -726,7 +726,7 @@ export function mountPriceView(host, id, o = {}) {
     live.keep.disabled = !l || !dirty; live.keep.title = !l ? 'Najpierw podaj koszt zakupu i liczbę sztuk' : dirty ? KEEP_TIP : 'Kalkulacja jest zapamiętana w panelu — kolejne zmiany pól albo cen włączą przycisk ponownie';
     let status = '', todo = false;
     if (l) { const diff = PS.compare(targets().items, sellyProduct()), ch = diff.filter(d => d.changed).length; todo = dirty || ch > 0; status = (dirty ? 'Kalkulacja niezapisana · ' : '') + (ch ? 'do zmiany w Selly: ' + ch + ' z ' + diff.length + ' (' + monthLabel(S.data.config, S.month) + ')' : 'ceny w Selly zgodne z kalkulacją ✓'); }
-    live.status.textContent = status;
+    live.status.textContent = status; live.status.title = status;
     // Pasek zapisu tylko wtedy, gdy jest co zapisać: kalkulacja różni się od zapamiętanej albo ceny w Selly różnią się od kalkulacji.
     // Gdy wszystko jest aktualne — sama cicha linia „zgodne ✓” (bez przycisków, które i tak nic by nie zmieniły).
     S.todo = todo;
@@ -743,7 +743,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=f358eff').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=484cded').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });
@@ -837,7 +837,10 @@ export function mountPriceView(host, id, o = {}) {
         el('li', null, el('strong', null, 'Ceny w Selly: '), 'bez zmian — do tego jest „Zapisz ceny w Selly”.'),
         el('li', null, el('strong', null, 'Po zmianie ustawień: '), 'gdy ktoś zmieni konfigurację, kalkulacja jest oznaczona „do przeliczenia”, a ręczne zmiany cen przepadają przy otwarciu (ceny liczą się od nowa).'))));
     live.status = el('span', { class: 'cw-status', id: 'cwDirty', role: 'status' });
-    live.bar = el('div', { class: 'cw-actions save-bar', id: 'cwActions' }, live.status, el('span', { class: 'spacer' }), keepInfo, live.keep, live.save);
+    // telefon: pasek jednej linii (stan + „Zapisz ceny w Selly…”); „Zapamiętaj kalkulację” i objaśnienie rozwija „⋯” (css/produkt.css → .cw-actions)
+    const barMore = el('button', { type: 'button', class: 'secondary cw-bar-more', id: 'cwBarMore', 'aria-expanded': 'false', 'aria-controls': 'cwBarExtra', 'aria-label': 'Więcej: zapamiętaj kalkulację', title: 'Pokazuje „Zapamiętaj kalkulację” (zapis w panelu, bez zmiany cen w Selly)',
+      onclick: () => { const on = !live.bar.classList.contains('open'); live.bar.classList.toggle('open', on); barMore.setAttribute('aria-expanded', String(on)); } }, '⋯');
+    live.bar = el('div', { class: 'cw-actions save-bar', id: 'cwActions' }, live.status, el('span', { class: 'spacer' }), el('span', { class: 'cw-bar-extra', id: 'cwBarExtra' }, keepInfo, live.keep), barMore, live.save);
     live.ok = el('div', { class: 'cw-okline', id: 'cwAllOk', role: 'status', hidden: true, title: 'Pasek „Zapisz ceny w Selly” pojawi się, gdy zmienisz kalkulację albo gdy ceny w Selly przestaną się z nią zgadzać' });
     drawer = null; S.tab = 'calc';
     root.replaceChildren(

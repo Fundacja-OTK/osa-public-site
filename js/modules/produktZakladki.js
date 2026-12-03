@@ -1,14 +1,14 @@
 // Karta produktu — zakładki z ekranów Selly (ekrany osadzone `produkt-*`, shared/native/asortyment.js), ładowane leniwie po otwarciu zakładki:
 //   „Płatności i dostawa” (edycja), „Konfigurator wymiarów” (edycja), „Dodatkowe” (edycja zapisem budowanym skryptem Selly — jsSave: polecane w koszyku,
-//   kategorie dodatkowe, ceny indywidualne; zwykły zapis: subskrypcje, aukcje, pliki (znakowanie PDF); podgląd: tagi), „Historia” (podgląd: historia ceny, zdarzenia),
+//   kategorie dodatkowe, ceny indywidualne; zwykły zapis: subskrypcje, aukcje, pliki (znakowanie PDF); tagi: zaznaczanie istniejących, zapis całej listy), „Historia” (podgląd: historia ceny, zdarzenia),
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=f358eff';
-import { confirmDialog } from '../core/confirm.js?v=f358eff';
-import { ctx } from '../core/client.js?v=f358eff';
-import { sellyCall } from './sellyNative.js?v=f358eff';
-import { showWhenDirty } from '../core/dirty.js?v=f358eff';
+import { el, sellyLink, flash } from '../core/ui.js?v=484cded';
+import { confirmDialog } from '../core/confirm.js?v=484cded';
+import { ctx } from '../core/client.js?v=484cded';
+import { sellyCall } from './sellyNative.js?v=484cded';
+import { showWhenDirty } from '../core/dirty.js?v=484cded';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
@@ -92,6 +92,37 @@ const valueOf = c => (c.type === 'checkbox' ? (c.checked ? c.dataset.on : '') : 
 const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', null, el('span', { title: h }, h))))),
   el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
 
+/** Pliki do pobrania produktu: linki pobrania (tylko https) i tabele z Selly; „Usuń” przy wierszu tylko dla administratora i tylko gdy Selly pokazuje przycisk usuwania (rowDel). */
+function filesBlock(d, screen, id, reload) {
+  const admin = !!(ctx.boot && ctx.boot.isAdmin), rowDel = (t, r) => admin ? (d.rowDel || []).find(x => x.t === t && x.r === r) : null;
+  const msg = el('div', { role: 'status', id: 'pzFilesMsg' });
+  const remove = (itemId, label) => sellyCall({ op: 'delete', screen, id, itemId, dryRun: true }).then(pre => {
+    if (!pre || !pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, (pre && pre.error) || 'Nie udało się przygotować usunięcia.')); return; }
+    confirmDialog({ id: 'pzFileDelConfirm', title: 'Usunąć plik produktu?', danger: true, confirmLabel: 'Usuń z Selly', focus: 'cancel',
+      body: el('div', null, el('p', null, 'Usuniesz plik: ', el('strong', null, str(label).slice(0, 200)), '.'), pre.data && pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
+      onConfirm: async ({ close, fail }) => {
+        const w = await sellyCall({ op: 'delete', screen, id, itemId });
+        if (!w || !w.ok) { fail((w && w.error) || 'Usuwanie nie powiodło się.'); return; }
+        close(); flash('', 'Usunięto w Selly i sprawdzono'); reload();
+      } });
+  });
+  const files = (d.files || []).filter(f => /^https:\/\//.test(f.href));
+  const tabs = (d.tables || []).map((t, ti) => ({ t, ti })).filter(x => x.t.rows.length);
+  const tbl = ({ t, ti }) => {
+    const del = t.rows.some((_, ri) => rowDel(ti, ri));
+    return el('div', { class: 'table-wrap' }, el('table', { class: 'lv-cards', id: 'pzFilesTbl' + ti }, el('thead', null, el('tr', null, t.headers.filter((_, i) => !(del && /^usuń$/i.test(t.headers[i]))).map(h => el('th', null, el('span', { title: h }, h))), del ? el('th', null, el('span', { title: 'Usuwanie pliku z Selly — tylko administrator' }, 'Usuń')) : null)),
+      el('tbody', null, t.rows.map((r, ri) => { const x = rowDel(ti, ri);
+        return el('tr', null, r.filter((_, i) => !(del && /^usuń$/i.test(t.headers[i]))).map(c => el('td', null, c)),
+          del ? el('td', null, x ? el('button', { type: 'button', class: 'secondary small danger', 'data-rowdel': x.id, title: 'Usuwa plik z Selly (tylko administrator; najpierw okno z ostrzeżeniem)', onclick: () => remove(x.id, r[1] || r[0]) }, 'Usuń') : null) : null); }))));
+  };
+  return el('div', { class: 'pz-files', id: 'pzFiles' },
+    files.length ? el('ul', { class: 'pz-items', id: 'pzFileLinks' }, files.map(f => el('li', null, el('a', { href: f.href, target: '_blank', rel: 'noopener noreferrer', title: 'Pobiera plik z Selly w nowej karcie (wymaga zalogowania)' }, f.text)))) : null,
+    ...tabs.map(tbl),
+    tabs.length || files.length ? null : el('p', { class: 'muted', id: 'pzFilesNone' }, 'Produkt nie ma plików do pobrania.'),
+    msg,
+    el('p', { class: 'muted small tip', title: 'Wgrywanie plików wymaga pola pliku — robisz to w Selly' }, 'Nowe pliki dodasz w Selly ↗ (panel pokazuje listę' + (admin ? ' i usuwa pliki' : '') + ').'));
+}
+
 /** Edytowalna zakładka z jednego ekranu osadzonego. */
 async function editable(host, id, screen, o) {
   host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
@@ -133,13 +164,16 @@ async function editable(host, id, screen, o) {
       editable(host, id, screen, o);
     } });
   };
-  const ref = (d.tables || []).filter(t => t.rows.length);
+  const fileTables = !!o.files;
+  const ref = fileTables ? [] : (d.tables || []).filter(t => t.rows.length);
+  const filesBox = fileTables ? filesBlock(d, screen, id, () => editable(host, id, screen, o)) : null;
   // „Zapisz…” pojawia się dopiero przy rzeczywistej zmianie pola (jak pasek zapisu karty)
   const saveBtn = can ? el('button', { type: 'button', class: 'primary', id: 'pzSave_' + screen, write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, o.saveLabel) : null;
   const upd = () => showWhenDirty(saveBtn, [...ctl].some(([n, c]) => !c.disabled && valueOf(c) !== orig[n]));
   host.oninput = upd; host.onchange = upd; upd();
   host.replaceChildren(
     el('p', { class: 'muted small tip', title: o.tip }, o.intro),
+    filesBox,
     ...[...groups].map(([g, rows]) => el('fieldset', { class: 'pz-group' }, el('legend', null, g), rows)),
     ref.length ? el('details', { class: 'pz-ref' }, el('summary', { title: 'Co Selly pokazuje o ustawieniach odziedziczonych i bieżących' }, 'Ustawienia odziedziczone (podgląd)'), ...ref.map(tableEl)) : null,
     el('div', { class: 'ord-actions' },
@@ -262,6 +296,51 @@ async function readOnly(host, id, s, pre) {
     link);
 }
 
+/** Tagi produktu (ekran z `pick`): zaznaczanie istniejących tagów jak pola wyboru; zapis całej listy przez silnik (podgląd → potwierdzenie → zapis → weryfikacja). Nowe tagi — w Selly. */
+async function pickEditor(host, id, s) {
+  host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
+  const r = await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
+  const d = r && r.ok && r.data, pick = d && d.canSave && d.pick;
+  if (!pick) return readOnly(host, id, s, r);   // układ inny niż oczekiwany albo brak uprawnień: tylko podgląd + link do Selly
+  const field = pick.field, cur = pick.blocked.map(o => o.value).sort((a, b) => a - b).join(',');
+  const all = pick.blocked.concat(pick.available).sort((x, y) => x.text.localeCompare(y.text, 'pl'));
+  const boxes = all.map(o => el('label', { class: 'pk-chk', title: 'Zaznaczony = produkt ma ten tag w sklepie' },
+    el('input', { type: 'checkbox', value: o.value, id: 'pzTag_' + o.value, checked: pick.blocked.some(b => b.value === o.value) || null }), ' ' + o.text));
+  const picked = () => boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value).sort((a, b) => a - b).join(',');
+  const saveBtn = el('button', { type: 'button', class: 'primary', write: 'produkty', id: 'pzSave_' + s.screen, title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze tagi w Selly' }, 'Zapisz tagi');
+  const msg = el('div', { role: 'status', id: 'pzMsg_' + s.screen });
+  const upd = () => showWhenDirty(saveBtn, picked() !== cur);
+  saveBtn.addEventListener('click', async () => {
+    const changes = { [field]: picked() }, expect = { [field]: cur };
+    saveBtn.disabled = true;
+    const pre = await sellyCall({ op: 'save', screen: s.screen, id, changes, expect, dryRun: true });
+    saveBtn.disabled = false;
+    if (!pre || !pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, (pre && pre.error) || 'Nie udało się przygotować zapisu')); return; }
+    if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — tagi są już takie w Selly.')); return; }
+    const x = pre.data.diff[0];
+    const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
+      el('ul', null, el('li', null, el('strong', null, 'Tagi: '), (x.beforeText || '(brak)') + ' → ' + (x.afterText || '(brak tagów)'))),
+      pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
+    confirmDialog({ id: 'pzConfirm', title: 'Zapisać tagi produktu?', body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
+      const w = await sellyCall({ op: 'save', screen: s.screen, id, changes, expect });
+      close();
+      if (!w || !w.ok) {
+        flash('', (w && w.code === 'conflict' ? 'Tagi w Selly zmieniły się w międzyczasie — wczytano je ponownie. ' : 'Zapis nie powiódł się: ') + ((w && w.error) || 'błąd'));
+        if (w && w.code === 'conflict') pickEditor(host, id, s);
+        return;
+      }
+      flash('', w.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale lista wygląda inaczej — sprawdź w Selly');
+      pickEditor(host, id, s);
+    } });
+  });
+  const list = el('div', { class: 'pk-chks', id: 'pzTags_' + s.screen }, boxes);
+  list.addEventListener('change', upd);
+  host.replaceChildren(el('p', { class: 'muted small tip', title: s.tipEdit || s.tip }, s.intro),
+    all.length ? list : el('p', { class: 'muted', id: 'pzList_' + s.screen }, 'Selly nie podało listy tagów.'), msg,
+    el('div', { class: 'ord-actions' }, saveBtn, sellyLink('Nowe tagi w Selly ↗', sUrl(s.route, id), 'Nowe tagi dodajesz w Selly — panel przypisuje tylko istniejące')));
+  upd();
+}
+
 /** Pozycje listy z formularza Selly (opcje pola s.list, np. przypisane tagi) jako chipy — tylko tekst. */
 function listChips(d, s) {
   const f = (d.fields || []).find(x => x.name === s.list), items = f && f.options ? f.options.map(o => str(o.text).trim()).filter(Boolean) : [];
@@ -277,10 +356,10 @@ const SECTIONS = {
       intro: 'Ustawienia sprzedaży tego produktu w subskrypcji (okresy, wzór ceny, prezenty).', tip: 'Zmiana dotyczy nowych subskrypcji tego produktu.' },
     { screen: 'produkt-aukcje', route: 'produkty.produktAukcje', title: 'Aukcje', ed: true, group: 'Aukcja', confirmTitle: 'Zapisać ustawienia aukcji produktu?', saveLabel: 'Zapisz aukcje',
       intro: 'Ustawienia aukcji tego produktu (tytuł, cena, limity). Zdjęcie i opis aukcji zmieniasz w Selly.', tip: 'Zdjęcie i opis aukcji — w Selly (pole pliku i edytor treści).' },
-    { screen: 'produkt-pliki', route: 'menadzer.produktPliki', title: 'Pliki do pobrania', ed: true, group: 'Znakowanie plików PDF', confirmTitle: 'Zapisać znakowanie plików produktu?', saveLabel: 'Zapisz znakowanie',
-      intro: 'Pliki wydawane klientom po zakupie i ich znakowanie. Lista plików poniżej to podgląd — wysyłanie i usuwanie plików w Selly.', tip: 'Wysyłanie plików wymaga pola pliku — robisz to w Selly.' },
-    { screen: 'produkt-tagi', route: 'produkty.produktTagi', title: 'Tagi', list: 'tags_assigned', emptyList: 'Produkt nie ma tagów.', intro: 'Tagi przypisane do produktu (filtrowanie i grupowanie w sklepie).',
-      tip: 'Tylko podgląd: w Selly przypisane tagi przenosi skrypt strony, a zapis z panelu mógłby je wyczyścić — zmieniasz je w Selly.', edit: 'Zmień tagi w Selly ↗' },
+    { screen: 'produkt-pliki', route: 'menadzer.produktPliki', title: 'Pliki do pobrania', ed: true, files: true, group: 'Znakowanie plików PDF', confirmTitle: 'Zapisać znakowanie plików produktu?', saveLabel: 'Zapisz znakowanie',
+      intro: 'Pliki wydawane klientom po zakupie i ich znakowanie. Lista plików to podgląd z linkami do pobrania; usuwa je administrator, nowe pliki wgrasz w Selly.', tip: 'Wysyłanie plików wymaga pola pliku — robisz to w Selly; usunięcie pliku z listy: tylko administrator.' },
+    { screen: 'produkt-tagi', route: 'produkty.produktTagi', title: 'Tagi', pick: true, list: 'tags_assigned', emptyList: 'Produkt nie ma tagów.', intro: 'Tagi przypisane do produktu (filtrowanie i grupowanie w sklepie). Zaznacz lub odznacz istniejące tagi.',
+      tip: 'Przypisane tagi; nowe tagi dodajesz w Selly.', tipEdit: 'Zaznacz tagi, które ma mieć produkt. Zapis podmienia całą listę tagów produktu (po potwierdzeniu); nowe tagi dodasz w Selly.', edit: 'Zmień tagi w Selly ↗' },
   ],
   historia: [
     { screen: 'produkt-historia-ceny', route: 'produkty.historiaCeny', title: 'Historia ceny', intro: 'Zmiany ceny tego produktu zapisane w Selly.', tip: 'Selly udostępnia tylko historię — nie da się jej edytować.' },
@@ -294,7 +373,7 @@ function sections(host, id, kind) {
     const body = el('div', { class: 'pz-body' });
     let loaded = false;
     const det = el('details', { class: 'pz-sec', id: 'pzSec_' + s.screen }, el('summary', { title: s.tip }, s.title), body);
-    det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; if (s.ed) editable(body, id, s.screen, s); else (s.js ? jsEditor : readOnly)(body, id, s); } });
+    det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; if (s.ed) editable(body, id, s.screen, s); else (s.pick ? pickEditor : s.js ? jsEditor : readOnly)(body, id, s); } });
     return det;
   }));
 }

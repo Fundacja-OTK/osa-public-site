@@ -356,10 +356,15 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-matrix th[scope=row], .cw-matrix .cw-corner { position: sticky; left: 0; z-index: 1; }
   .cw-btn { min-height: 44px; }
   .cw-edit, .cw-amt, .cw-in input, .cw-in select { min-height: 44px; }
-  .cw-actions { flex-direction: column; align-items: stretch; }
-  .cw-actions .cw-status { order: -1; }
+  /* pasek zapisu kalkulatora: jedna linia (stan + główny przycisk); „Zapamiętaj kalkulację” pod „⋯” */
+  .cw-actions { flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 8px var(--s3); }
+  .cw-actions .cw-status { flex: 1 1 0; min-width: 0; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .cw-actions > .spacer { display: none; }
-  .cw-actions > button, .cw-actions > .menu { width: 100%; min-height: 44px; }
+  .cw-actions > .cw-bar-more { display: inline-flex; flex: none; min-width: 44px; min-height: 44px; justify-content: center; padding: 0; }
+  .cw-actions > #cwSave { flex: none; min-height: 44px; }
+  .cw-actions > .cw-bar-extra { display: none; order: 5; flex: 1 1 100%; flex-direction: column; gap: var(--s2); }
+  .cw-actions.open > .cw-bar-extra { display: flex; }
+  .cw-bar-extra > button { width: 100%; min-height: 44px; }
 }
 
 /* Ceny → Ustawienia kalkulatora (modules/cenyUstawienia.js). Tylko tokeny z base.css; przyciski mają klasy systemowe. */
@@ -861,3 +866,20 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   table.pk-cards > tbody > tr > td[data-label="Pozycja"]::before { flex: 1 1 100%; }
   table.pk-cards > tbody > tr > td[data-label="Pozycja"] > input { flex: 1 1 80px; width: auto; }
 }
+
+/* Karta produktu — szlif (feat/pk-polish): nazwa edytowana w nagłówku, ikona braku zdjęcia, jeden pasek zapisu naraz */
+.cw-bar-extra { display: contents; }
+@media (min-width: 641px) { .cw-actions > .cw-bar-more { display: none; } }
+.pk-root:has(> #prodCardBar:not([hidden])) #cwActions { position: static; }
+.pk-title-row { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.pk-title-row [hidden] { display: none; }
+.pk-title-row > h2 { cursor: text; border-radius: var(--r1); min-width: 0; }
+.pk-title-row > h2:hover { background: var(--hover); }
+.pk-title-row > h2.pk-changed { background: var(--warn-soft); box-shadow: 0 0 0 3px var(--warn-soft); }
+.pk-title-edit { flex: none; opacity: 0; font-size: var(--fs-lg); color: var(--muted); }
+.pk-title-row:hover > .pk-title-edit, .pk-title-edit:focus-visible { opacity: 1; }
+@media (hover: none) { .pk-title-edit { opacity: 1; } }
+.pk-title-in { flex: 1 1 auto; min-width: 0; width: 100%; font-size: var(--fs-lg); font-weight: 700; }
+.pk-thumb-none { color: var(--muted); display: block; }
+.pk-thumb:hover .pk-thumb-none { color: var(--text); }
+@media (max-width: 640px) { .pk-title-edit { opacity: 1; min-width: 44px; min-height: 44px; } .pk-title-in { min-height: 44px; } }
