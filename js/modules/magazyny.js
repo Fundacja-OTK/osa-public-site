@@ -5,11 +5,10 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, emptyState, loadingBox, plural, store, flash, norm, dateInput, sortMark, filterSection } from '../core/ui.js?v=c03b640';
-import { api } from '../core/client.js?v=c03b640';
-import { listView } from '../core/listView.js?v=c03b640';
-import { go } from '../core/router.js?v=c03b640';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=c03b640';
+import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=dbafe1c';
+import { api } from '../core/client.js?v=dbafe1c';
+import { listView } from '../core/listView.js?v=dbafe1c';
+import { go } from '../core/router.js?v=dbafe1c';
 
 const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -18,7 +17,7 @@ const mag = {
   hideEmpty: false, query: null, lvs: {},   // lvs: listy widoków Stany / Porównanie / Historia (core/listView.js); query: parametry adresu bieżącej trasy
   sel: new Map(),                      // „Do rozliczenia”: klucz pozycji → { on, wh }
   form: { type: 'przyjecie', product: '', qty: '', from: '', to: '', note: '' },
-  inv: { wh: '', counts: {}, q: '', paste: '', unmatched: [], startDate: '', sort: { key: 'name', dir: 1 } },
+  inv: { wh: '', counts: {}, paste: '', unmatched: [], startDate: '' },
   ss: null, ssErr: '',                 // stany wg Selly per magazyn (mag:sellyStock; null = niedostępne)
   showSellyWh: false,                  // porównanie: pokaż pod stanem z ewidencji stan wg Selly
   pv: null, pvErr: '', pvLoading: false, pvConfirm: false, pvOp: '',   // ewidencja: wszystkie magazyny wg Selly (#/magazyny/start)
@@ -163,30 +162,9 @@ function magEwidencja() {
 }
 
 
-/** Tabela z sortowaniem po kliknięciu w nagłówek. cols: { key, label, tip, num, val(row), cell(row) }. */
-function magTable(cols, rows, sort, redraw, empty) {
-  const c = cols.find(x => x.key === sort.key);
-  if (c) rows = rows.slice().sort((a, b) => {
-    const x = c.val(a), y = c.val(b), ex = x == null || x === '', ey = y == null || y === '';
-    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;
-    return (c.num ? x - y : String(x).localeCompare(String(y), 'pl')) * sort.dir;
-  });
-  const head = el('tr', null, cols.map(col => {
-    const active = sort.key === col.key, tip = col.tip || col.label;
-    return el('th', { class: col.num ? 'n' : null, 'aria-sort': active ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none' },
-      el('button', { type: 'button', class: col.tip ? 'tip' : null, title: tip + '\n\n' + (active ? 'Kliknij, aby odwrócić kolejność' : 'Kliknij, aby posortować'),
-        onclick: () => { sort.dir = active ? -sort.dir : (col.num ? -1 : 1); sort.key = col.key; redraw(); } },
-        col.label, sortMark(active, sort.dir > 0)));
-  }));
-  const body = el('tbody');
-  if (!rows.length) body.append(el('tr', null, emptyState({ text: empty || 'Brak danych.', tag: 'td', colspan: cols.length })));
-  for (const r of rows) body.append(el('tr', null, cols.map(col => el('td', { class: col.num ? 'n' : null }, col.cell(r)))));
-  return el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, head), body));
-}
-
 const prodCell = p => [el('div', { class: 'cell-name' }, p.name), p.code ? el('div', { class: 'muted small' }, p.code) : null];
 
-// ── Stany (wg Selly) ─────────────────────────────────────────────────────
+// ── Stany (wg Selly) ─────────────────────────────────────────
 const unknownCell = () => el('span', { class: 'muted tip', title: UNKNOWN_TIP }, '?');
 /** Komórka stanu wg Selly w magazynie: ? = nieznany, ≈ = starsze dane, ujemny wyróżniony. */
 function sellyCell(s, wid) {
@@ -450,68 +428,53 @@ function selFor(it) {
 }
 
 function magRozliczenie() {
-  const d = mag.data, box = el('div'), msg = el('div');
-  const groups = new Map();
-  for (const it of d.pending) { if (!groups.has(it.orderId)) groups.set(it.orderId, []); groups.get(it.orderId).push(it); }
-  const checks = [];
-  const ok = el('button', { type: 'button', write: 'magazyny',  title: 'Zapisuje wydanie towaru z wybranych magazynów dla zaznaczonych pozycji' }, 'Zatwierdź zaznaczone');
-  const all = el('button', { type: 'button', class: 'secondary', title: 'Zaznacza (albo odznacza, gdy wszystkie są już zaznaczone) wszystkie pozycje na liście' }, 'Zaznacz wszystkie');
-  const updBtn = () => { const n = d.pending.filter(it => selFor(it).on).length; ok.textContent = 'Zatwierdź zaznaczone' + (n ? ' (' + n + ')' : ''); ok.disabled = !n; };
-  all.addEventListener('click', () => {
-    const on = !d.pending.every(it => selFor(it).on);
-    for (const it of d.pending) selFor(it).on = on;
-    for (const c of checks) c.checked = on;
-    updBtn();
-  });
-  ok.addEventListener('click', async () => {
-    const moves = [];
-    for (const it of d.pending) {
-      const s = selFor(it); if (!s.on) continue;
-      const base = { type: 'wydanie', productId: it.productId, productName: it.name, to: '', orderId: it.orderId, orderNumber: it.orderNumber, productOrderId: it.productOrderId, note: '' };
-      if (s.wh === 'split') for (const p of sellyParts(it)) moves.push(Object.assign({}, base, { qty: p.qty, from: p.wh }));
-      else if (!s.wh) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Wybierz magazyn („Wydano z”) przy pozycji: ' + it.name + ' (zamówienie ' + it.orderNumber + ').')); return; }
-      else moves.push(Object.assign({}, base, { qty: it.qty, from: s.wh }));
-    }
-    await magSave(moves, msg, ok);
-  });
-
-  const list = el('div');
-  const th = (t, tip, n) => el('th', { class: n ? 'n' : null }, el('span', { class: 'tip', title: tip }, t));
-  for (const items of groups.values()) {
-    const rows = items.map(it => {
-      const s = selFor(it), parts = sellyParts(it);
-      const cb = el('input', { type: 'checkbox', 'aria-label': 'Zaznacz: ' + it.name }); cb.checked = s.on;
-      cb.addEventListener('change', () => { s.on = cb.checked; updBtn(); });
-      checks.push(cb);
-      const sel = el('select', { 'aria-label': 'Wydano z — ' + it.name });
-      if (parts.length > 1) sel.append(el('option', { value: 'split' }, 'wg Selly: ' + parts.map(p => p.qty + '×' + p.name).join(' + ')));
-      if (!s.wh) sel.append(el('option', { value: '' }, '— wybierz magazyn —'));
-      for (const w of d.warehouses) sel.append(el('option', { value: w.id }, w.name));
-      sel.value = s.wh;
-      sel.addEventListener('change', () => { s.wh = sel.value; });
-      return el('tr', null, el('td', null, cb), el('td', null, prodCell(it), it.variant ? el('div', { class: 'muted small' }, it.variant) : null), el('td', { class: 'n' }, nf(it.qty)), el('td', null, sel));
-    });
-    list.append(el('section', { class: 'card' },
-      el('h3', null, 'Zamówienie ' + items[0].orderNumber, el('span', { class: 'muted small', style: 'font-weight:400' }, ' · ' + items[0].date)),
-      el('div', { class: 'table-wrap' }, el('table', null,
-        el('thead', null, el('tr', null, th('✓', 'Zaznacz, aby zatwierdzić tę pozycję'), th('Produkt', 'Produkt z zamówienia'), th('Ilość', 'Ile sztuk w zamówieniu', true), th('Wydano z', 'Z którego magazynu wyszedł towar. Domyślnie tak, jak w Selly; wybór jednego magazynu zapisuje całą ilość z niego'))),
-        el('tbody', null, rows)))));
-  }
+  const d = mag.data, msg = el('div');
   const ids = store('osa-mag-shipped'), set = new Set(Array.isArray(ids) ? ids : d.statuses.filter(s => s.shipped).map(s => s.id));
   const stBox = el('div', { class: 'statuses' }, d.statuses.map(s => {
     const c = el('input', { type: 'checkbox', value: s.id }); c.checked = set.has(s.id);
     c.addEventListener('change', () => { store('osa-mag-shipped', [...stBox.querySelectorAll('input:checked')].map(i => i.value)); magLoad(); });
     return el('label', null, c, s.name);
   }));
-  box.append(el('div', { class: 'card' },
-    el('div', { class: 'toolbar', style: 'margin-top:0' }, el('strong', { class: 'count' }, d.pending.length + ' ' + plural(d.pending.length, 'pozycja', 'pozycje', 'pozycji') + ' do rozliczenia'), el('span', { class: 'sp' }), all, ok),
-    el('div', { class: 'muted small' }, 'Wysłane zamówienia od ' + magDate(d.startMs) + ', z których nie zapisano jeszcze wydania towaru.'),
-    msg,
-    el('details', { class: 'fold' }, el('summary', null, el('span', null, 'Ustawienia zaawansowane')),
-      el('p', { class: 'muted small' }, 'Które statusy zamówień uznajemy za „wysłane”. Zmiana odświeża listę.'), stBox)),
-    d.pending.length ? list : el('div', { class: 'card' }, el('div', { class: 'empty' }, 'Wszystko rozliczone.')));
-  updBtn();
-  return box;
+  const submit = async rows => {
+    const moves = [];
+    for (const it of rows) {
+      const s = selFor(it);
+      const base = { type: 'wydanie', productId: it.productId, productName: it.name, to: '', orderId: it.orderId, orderNumber: it.orderNumber, productOrderId: it.productOrderId, note: '' };
+      if (s.wh === 'split') for (const p of sellyParts(it)) moves.push(Object.assign({}, base, { qty: p.qty, from: p.wh }));
+      else if (!s.wh) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Wybierz magazyn („Wydano z”) przy pozycji: ' + it.name + ' (zamówienie ' + it.orderNumber + ').')); return; }
+      else moves.push(Object.assign({}, base, { qty: it.qty, from: s.wh }));
+    }
+    await magSave(moves, msg, null);
+  };
+  const lv = magLv('rozliczenie', () => listView({
+    id: 'magRoz', route: '/magazyny/rozliczenie', noun: ['pozycja', 'pozycje', 'pozycji'], search: { placeholder: 'Szukaj zamówienia lub produktu…', label: 'Szukaj pozycji', tip: 'Szuka w numerze zamówienia, nazwie i kodzie produktu' },
+    sizes: SIZES, defaultSize: 100, sizeStore: 'osa-mag-size', fresh: false,
+    title: 'Do rozliczenia', intro: [el('div', { class: 'muted small' }, 'Wysłane zamówienia od ' + magDate(d.startMs) + ', z których nie zapisano jeszcze wydania towaru.')],
+    columns: [
+      { key: 'order', label: 'Zamówienie', sort: true, cls: 'nw', tip: 'Numer zamówienia i data jego złożenia', value: it => it.orderNumber, cell: it => [el('div', { class: 'cell-name' }, it.orderNumber), el('div', { class: 'muted small' }, it.date || '')] },
+      { key: 'prod', label: 'Produkt', sort: true, tip: 'Produkt z zamówienia', value: it => it.name, cell: it => [prodCell(it), it.variant ? el('div', { class: 'muted small' }, it.variant) : null] },
+      { key: 'qty', label: 'Ilość', sort: true, num: true, tip: 'Ile sztuk w zamówieniu', value: it => it.qty, cell: it => nf(it.qty) },
+      { key: 'wh', label: 'Wydano z', tip: 'Z którego magazynu wyszedł towar. Domyślnie tak, jak w Selly; wybór jednego magazynu zapisuje całą ilość z niego',
+        cell: it => {
+          const s = selFor(it), parts = sellyParts(it);
+          const sel = el('select', { 'aria-label': 'Wydano z — ' + it.name });
+          if (parts.length > 1) sel.append(el('option', { value: 'split' }, 'wg Selly: ' + parts.map(p => p.qty + '×' + p.name).join(' + ')));
+          if (!s.wh) sel.append(el('option', { value: '' }, '— wybierz magazyn —'));
+          for (const w of d.warehouses) sel.append(el('option', { value: w.id }, w.name));
+          sel.value = s.wh;
+          sel.addEventListener('change', () => { s.wh = sel.value; });
+          return sel;
+        } },
+    ],
+    defaultSort: { key: 'order', dir: 'asc' }, local: { searchFields: it => [it.orderNumber, it.name, it.code] }, load: () => ({ rows: d.pending }), rowId: magKey,
+    select: { noun: ['pozycja', 'pozycje', 'pozycji'], label: it => it.orderNumber + ' · ' + it.name,
+      actions: rows => [el('button', { type: 'button', class: 'primary', id: 'magRozOk', write: 'magazyny', title: 'Zapisuje wydanie towaru z wybranych magazynów dla zaznaczonych pozycji', onclick: () => submit(rows) }, 'Zatwierdź zaznaczone (' + rows.length + ')')] },
+    empty: 'Wszystko rozliczone.',
+    top: [msg],
+    panelNodes: [filterSection('Ustawienia zaawansowane', el('div', null, el('p', { class: 'muted small' }, 'Które statusy zamówień uznajemy za „wysłane”. Zmiana odświeża listę.'), stBox), { fold: true })],
+  }));
+  lv.mount(mag.query);
+  return lv.node;
 }
 
 // ── Nowy ruch ──────────────────────────────────────────────────────────────
@@ -567,7 +530,7 @@ function magRuch() {
 
 // ── Inwentaryzacja ────────────────────────────────────────────────────────
 function magInwent() {
-  const d = mag.data, iv = mag.inv, box = el('div'), msg = el('div'), out = el('div'), info = el('div');
+  const d = mag.data, iv = mag.inv, box = el('div'), msg = el('div'), info = el('div');
   if (!iv.startDate) { const t = new Date(); iv.startDate = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
   const counts = () => (iv.counts[iv.wh] = iv.counts[iv.wh] || {});
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null; };
@@ -578,25 +541,23 @@ function magInwent() {
   const diffs = () => d.products.map(p => ({ p, d: cor(p) })).filter(x => x.d != null && x.d !== 0);
   const save = el('button', { type: 'button', write: 'magazyny' }, 'Zapisz inwentaryzację');
   const upd = () => { const n = diffs().length; save.disabled = (!n && !first) || !iv.wh; info.textContent = n ? 'Do zapisania: ' + n + ' ' + plural(n, 'korekta', 'korekty', 'korekt') + '.' : 'Wpisz ilości w kolumnie „Policzono” — zapisane zostaną tylko produkty, w których różnią się od „Teraz”.'; };
-  const draw = () => {
-    const qn = String(iv.q || '').trim();
-    const rows = d.products.filter(p => !qn || matchSearch([p.name, p.code], qn));
-    const cols = [
-      { key: 'name', label: 'Produkt', tip: 'Nazwa produktu i jego kod', val: p => p.name, cell: prodCell },
-      { key: 'now', label: 'Teraz (wg panelu)', num: true, tip: 'Stan tego magazynu wg panelu: ruchy wpisane od startu ewidencji', val: now, cell: p => nf(now(p)) },
-      { key: 'cnt', label: 'Policzono', num: true, tip: 'Ile faktycznie naliczyłeś. Puste pole = nie liczyłeś tego produktu (bez zmian)', val: cnt,
+  const lv = listView({
+    id: 'magInv', route: '/magazyny/inwentaryzacja', noun: PRODUCTS_NOUN, search: PRODUCT_SEARCH, sizes: [100, 200, 500], defaultSize: 200, sizeStore: 'osa-mag-size', keys: false, fresh: false,
+    columns: [
+      { key: 'name', label: 'Produkt', sort: true, tip: 'Nazwa produktu i jego kod', value: p => p.name, cell: prodCell },
+      { key: 'now', label: 'Teraz (wg panelu)', sort: true, num: true, tip: 'Stan tego magazynu wg panelu: ruchy wpisane od startu ewidencji', value: now, cell: p => nf(now(p)) },
+      { key: 'cnt', label: 'Policzono', sort: true, num: true, tip: 'Ile faktycznie naliczyłeś. Puste pole = nie liczyłeś tego produktu (bez zmian)', value: cnt,
         cell: p => { const i = el('input', { type: 'number', step: 'any', inputmode: 'decimal', style: 'width:90px', 'aria-label': 'Policzono: ' + p.name, value: counts()[p.id] == null ? '' : counts()[p.id] });
           i.addEventListener('input', () => { counts()[p.id] = i.value; i.closest('tr').querySelector('.cor').replaceChildren(corNode(p)); upd(); }); return i; } },
-      { key: 'cor', label: 'Korekta', num: true, tip: 'Policzono − Teraz. Tyle panel doda (+) albo odejmie (−) po zapisie', val: cor, cell: p => el('span', { class: 'cor' }, corNode(p)) },
-    ];
-    out.replaceChildren(magTable(cols, rows, iv.sort, draw, 'Brak produktów.'));
-    upd();
-  };
+      { key: 'cor', label: 'Korekta', sort: true, num: true, tip: 'Policzono − Teraz. Tyle panel doda (+) albo odejmie (−) po zapisie', value: cor, cell: p => el('span', { class: 'cor' }, corNode(p)) },
+    ],
+    defaultSort: { key: 'name', dir: 'asc' }, local: { searchFields: p => [p.name, p.code] }, load: () => ({ rows: d.products }), rowId: p => p.id,
+    empty: 'Brak produktów.', emptyFiltered: 'Żaden produkt nie pasuje do wyszukiwania — zmień lub wyczyść wyszukiwanie.',
+  });
+  const draw = () => { lv.render(); upd(); };
 
   const whSel = el('select', { 'aria-label': 'Magazyn do inwentaryzacji' }, d.warehouses.map(w => el('option', { value: w.id }, w.name)));
   whSel.value = iv.wh; whSel.addEventListener('change', () => { iv.wh = whSel.value; draw(); });
-  const q = el('input', { type: 'search', placeholder: 'Szukaj po nazwie lub kodzie…', 'aria-label': 'Szukaj produktu', title: SEARCH_TIP, value: iv.q });
-  q.addEventListener('input', () => { iv.q = q.value; draw(); });
 
   const pasteBox = el('textarea', { rows: '5', style: 'width:100%', placeholder: 'kod lub nazwa [Tab] ilość — po jednym produkcie w wierszu', 'aria-label': 'Wklej z Excela' }, iv.paste);
   const unm = el('div');
@@ -656,13 +617,13 @@ function magInwent() {
     el('h2', null, 'Inwentaryzacja (ewidencja fizyczna)'),
     el('p', { class: 'muted small', id: 'magInvInfo' }, 'Liczenie trafia do ewidencji fizycznej panelu, żeby porównać je z Selly — stanów w Selly nie zmienia (do tego jest „Zmień stan”). ' +
       'Możesz wypełnić formularz stanami z Selly i poprawić tylko różnice' + (first ? ', albo ' : '.'), first ? el('a', { href: '#/magazyny/start' }, 'wypełnić wszystkie magazyny naraz') : null, first ? '.' : null),
-    el('div', { class: 'toolbar' }, el('label', null, 'Magazyn: ', whSel), q, fill,
+    el('div', { class: 'toolbar' }, el('label', null, 'Magazyn: ', whSel), fill,
       first ? el('label', { class: 'tip', title: 'Data liczenia (godz. 00:00): od niej ewidencja pokazuje w „Do rozliczenia” wysłane zamówienia. Ustawiana tylko przy pierwszym zapisie ewidencji — zwykle dzień, w którym liczysz towar.' }, 'Data liczenia: ', dateIn) : null),
     fillMsg,
     el('details', { class: 'fold' }, el('summary', null, el('span', null, 'Wklej z Excela')),
       el('p', { class: 'muted small' }, 'Dwie kolumny: kod (albo nazwa produktu) i ilość. Dopasowanie najpierw po kodzie, potem po nazwie.'), pasteBox, el('div', { class: 'row' }, load), unm),
-    out, el('div', { class: 'muted small', style: 'margin-top:8px' }, info), msg, el('div', { class: 'row' }, save)));
-  showUnm(); draw();
+    lv.node, el('div', { class: 'muted small', style: 'margin-top:8px' }, info), msg, el('div', { class: 'row' }, save)));
+  showUnm(); lv.mount(mag.query); upd();
   return box;
 }
 

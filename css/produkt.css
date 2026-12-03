@@ -216,6 +216,9 @@ tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--a
 .cw-now { display: block; padding: 0 var(--s2) var(--s1); font-size: var(--fs-xs); color: var(--muted); text-align: right; white-space: nowrap; }
 .cw-now.cw-same { color: var(--ok); }
 .cw-now.cw-diff { color: var(--warn); font-weight: 700; }
+.cw-now.cw-unk { font-style: italic; }
+/* wiersz, którego cen Selly nie naliczy (minimalna ilość w zamówieniu) — zostaje w kalkulacji, przygaszony */
+.cw-matrix tr.cw-nosale td { opacity: .55; }
 .cw-editing { padding: var(--s1) var(--s2); text-align: right; }
 .cw-edit, .cw-amt { width: 6.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .cw-amt { width: 5.5em; }

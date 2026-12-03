@@ -1,13 +1,14 @@
 // Moduł „Centrum weryfikacji” (#/weryfikacja, tylko administrator): które zapisy panelu sprawdzono na prawdziwym Selly, a które nie.
+// Na górze „Sezon — sprawdź najpierw” (wpisy season + pasek postępu wysokiego ryzyka) i numery rekordów testowych (klient, zamówienie, kupon).
 // Lista z rejestru shared/verifyRegistry.js (verify:list) pogrupowana wg modułu, stan z D1: niesprawdzone / sprawdzone (kto, kiedy) / niezgodne.
 // Karta wpisu (#/weryfikacja/<id>): sprawdzenie automatyczne na rekordzie testowym (verify:preview → potwierdzenie → verify:run: zapis próbny,
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=c03b640';
-import { api, ctx } from '../core/client.js?v=c03b640';
-import { go } from '../core/router.js?v=c03b640';
-import { listView } from '../core/listView.js?v=c03b640';
-import { confirmDialog } from '../core/confirm.js?v=c03b640';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=dbafe1c';
+import { api, ctx } from '../core/client.js?v=dbafe1c';
+import { go } from '../core/router.js?v=dbafe1c';
+import { listView } from '../core/listView.js?v=dbafe1c';
+import { confirmDialog } from '../core/confirm.js?v=dbafe1c';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
@@ -44,11 +45,12 @@ function list() {
     ],
     defaultSort: { key: 'module', dir: 'asc' }, search: { placeholder: 'Szukaj zapisu' },
     local: { searchFields: ['title', 'module', 'how'], match: (r, st) => (!st.filters.stan || r.status === st.filters.stan) && (!st.filters.modul || r.module === st.filters.modul)
-      && (!st.filters.sposob || (st.filters.sposob === 'a' ? !!r.auto : !r.auto)) },
+      && (!st.filters.sposob || (st.filters.sposob === 'a' ? !!r.auto : !r.auto)) && (!st.filters.sezon || !!r.season) },
     filters: [
       { key: 'stan', label: 'Stan', tip: 'Tylko zapisy w wybranym stanie', options: Object.keys(STATUS).map(k => [k, STATUS[k][0]]) },
       { key: 'modul', label: 'Moduł', tip: 'Tylko zapisy jednej części panelu', options: async () => [...new Set(((await load()).items || []).map(x => x.module))].map(m => [m, m]) },
       { key: 'sposob', label: 'Sposób', tip: 'Automatycznie (na rekordzie testowym) albo ręcznie (instrukcja)', options: [['a', 'automatycznie'], ['r', 'ręcznie']] },
+      { key: 'sezon', label: 'Sezon', tip: 'Tylko zapisy z grupy „Sezon — sprawdź najpierw” (używane w szczycie sezonu)', options: [['1', 'tylko sezonowe']] },
     ],
     headActions: [el('a', { class: 'btn-secondary', href: '#/straznik-selly/zapisy', title: 'Sucha próba Strażnika: czy formularze Selly mają pola, których panel potrzebuje (bez zapisu)' }, 'Gotowość zapisów')],
     load: async (st, kind) => { const d = await load(!!(kind && (kind.manual || kind.background))); return { rows: d.items, total: d.items.length }; },
@@ -57,31 +59,62 @@ function list() {
   });
 }
 
+// ─── Sezon — sprawdź najpierw (góra ekranu) ────────────────────────────────
+function seasonCard(d) {
+  const items = d.items || [], season = items.filter(x => x.season);
+  const high = items.filter(x => x.risk === 'wysokie'), highOk = high.filter(x => x.status === 'ok').length;
+  const bar = el('progress', { id: 'verHighBar', max: String(high.length || 1), value: String(highOk), 'aria-label': 'Sprawdzone zapisy wysokiego ryzyka',
+    title: highOk + ' z ' + high.length + ' zapisów wysokiego ryzyka potwierdzono na prawdziwym Selly' });
+  bar.style.width = '100%';
+  const order = it => (it.status === 'ok' ? 2 : it.status === 'bad' ? 0 : 1) * 10 - (RISK_RANK[it.risk] || 0);
+  return el('div', { class: 'card', id: 'verSeason' },
+    el('h3', null, el('span', { class: 'tip', title: 'Zapisy używane w szczycie sezonu (zamówienia, stany, kupony, faktury, przesyłki, wpłaty) — sprawdź je przed resztą' }, 'Sezon — sprawdź najpierw')),
+    el('p', { class: 'small' }, el('span', { class: 'tip', title: 'Wszystkie zapisy o ryzyku „wysokie” w całym rejestrze, nie tylko sezonowe' }, 'Wysokie ryzyko: '),
+      el('strong', { id: 'verHighCount' }, highOk + ' z ' + high.length), ' sprawdzone'),
+    bar,
+    el('ul', { class: 'small', id: 'verSeasonList' }, season.slice().sort((a, b) => order(a) - order(b)).map(it => el('li', null,
+      el('a', { href: '#/weryfikacja/' + encodeURIComponent(it.id), title: it.auto ? 'Sprawdzisz jednym kliknięciem na rekordzie testowym' : 'Sprawdzasz ręcznie według instrukcji (nieodwracalne albo z e-mailem do klienta)' }, it.title),
+      ' ', pill(it), ' ', el('span', { class: 'muted' }, it.auto ? 'automatycznie' : 'ręcznie')))));
+}
+
 // ─── Rekordy testowe (nagłówek listy) ──────────────────────────────────────
-function testCard(d) {
-  const t = d.test || {}, c = d.counts || {};
-  const input = el('input', { type: 'text', inputmode: 'numeric', id: 'verClient', value: t.clientId || '', maxlength: '10', size: '8', 'aria-label': 'Numer klienta testowego',
-    title: 'Numer klienta „Test Test” w Selly — serwer sprawdza nazwę klienta przed każdym zapisem' });
-  const save = el('button', { type: 'button', class: 'secondary', id: 'verClientSave', title: 'Zapisuje numer klienta testowego (serwer odrzuci klienta o innej nazwie)' }, 'Zapisz');
+const REC = {
+  clientId: { id: 'verClient', label: 'Klient „Test Test” (nr)', tip: 'Numer klienta „Test Test” w Selly — serwer sprawdza nazwę klienta przed każdym zapisem', done: ['Zapisano klienta testowego', 'Usunięto klienta testowego'] },
+  orderId: { id: 'verOrder', label: 'Zamówienie (nr w Selly)', tip: 'Numer wewnętrzny (ID) zamówienia testowego w Selly — serwer sprawdza, że to zamówienie o numerze testowym. Puste = panel szuka go sam w kopii zamówień', done: ['Zapisano zamówienie testowe', 'Panel znów szuka zamówienia testowego sam'] },
+  couponId: { id: 'verCoupon', label: 'Kupon (nr w Selly)', tip: 'Numer (ID) kuponu testowego z listy kuponów Selly — serwer sprawdza kod kuponu przed każdym zapisem', done: ['Zapisano kupon testowy', 'Usunięto kupon testowy'] },
+};
+function recField(key, value, extra) {
+  const r = REC[key];
+  const input = el('input', { type: 'text', inputmode: 'numeric', id: r.id, value: value || '', maxlength: '10', size: '8', 'aria-label': r.label, title: r.tip });
+  const save = el('button', { type: 'button', class: 'secondary', id: r.id + 'Save', title: 'Zapisuje numer (serwer odrzuci rekord, który nie jest testowy)' }, 'Zapisz');
   save.onclick = async () => {
     save.disabled = true;
-    try { await api('verify:config', { clientId: input.value.trim(), opId: opId() }); flash('', input.value.trim() ? 'Zapisano klienta testowego' : 'Usunięto klienta testowego'); await load(true); renderHead(); }
+    try { await api('verify:config', { [key]: input.value.trim(), opId: opId() }); flash('', r.done[input.value.trim() ? 0 : 1]); await load(true); renderHead(); }
     catch (e) { flash('', 'Nie zapisano: ' + ((e && e.message) || 'błąd')); }
     finally { save.disabled = false; }
   };
-  const cand = (t.candidates || []).length && !t.clientId
+  return el('div', { class: 'ord-filter-row' }, el('label', { class: 'field-inline tip', for: r.id, title: r.tip }, r.label + ': '), input, save, typeof extra === 'function' ? extra(input) : extra || null);
+}
+function testCard(d) {
+  const t = d.test || {}, c = d.counts || {};
+  const cand = input => ((t.candidates || []).length && !t.clientId
     ? el('span', { class: 'small muted', id: 'verCand' }, ' W kopii panelu ta nazwa ma nr: ', ...(t.candidates.map(id => el('button', { type: 'button', class: 'ghost', title: 'Wpisz ten numer', onclick: () => { input.value = id; } }, id))))
-    : null;
+    : null);
+  const missing = [!t.clientId && 'klient', !t.orderId && 'zamówienie', !t.couponId && 'kupon'].filter(Boolean);
+  const orderHint = t.orderId && !t.orderSet ? el('span', { class: 'small muted', title: 'Numer znaleziony w kopii zamówień panelu (numer zamówienia ' + (t.order || '') + ')' }, ' znaleziony sam: ' + t.orderId) : null;
+  const recs = el('details', { id: 'verRecs', open: missing.length ? true : null },
+    el('summary', { title: 'Numery rekordów, na których panel zapisuje próbnie — serwer odmawia każdego innego' }, 'Numery rekordów testowych' + (missing.length ? ' — brak: ' + missing.join(', ') : '')),
+    recField('clientId', t.clientId, cand), recField('orderId', t.orderSet ? t.orderId : '', orderHint), recField('couponId', t.couponId));
   return el('div', { class: 'card', id: 'verHead' },
     el('p', { class: 'sub' },
       statusPill('sprawdzone: ' + (c.ok || 0), 'ok', STATUS.ok[2]), ' ', statusPill('niezgodne: ' + (c.bad || 0), 'bad', STATUS.bad[2]), ' ',
       statusPill('niesprawdzone: ' + (c.todo || 0), 'neutral', STATUS.todo[2])),
     el('p', { class: 'small' }, el('span', { class: 'tip', title: 'Sprawdzenia automatyczne działają wyłącznie na tych rekordach — serwer odmawia innych' }, 'Rekordy testowe:'),
-      ' produkt ' + (t.product || '9002') + ' (musi być ukryty), zamówienie ' + (t.order || '') + ', kupon ' + (t.coupon || '') + '.'),
-    el('div', { class: 'ord-filter-row' }, el('label', { class: 'field-inline', for: 'verClient' }, 'Klient testowy (nr): '), input, save, cand));
+      ' produkt ' + (t.product || '9002') + ' (musi być ukryty), zamówienie ' + (t.order || '') + ', kupon ' + (t.coupon || '') + ', klient „Test Test”.'),
+    recs);
 }
 
-function renderHead() { if (S.head && S.data) S.head.replaceChildren(testCard(S.data)); }
+function renderHead() { if (S.head && S.data) S.head.replaceChildren(seasonCard(S.data), testCard(S.data)); }
 
 // ─── Karta wpisu ────────────────────────────────────────────────────────────
 function resultTable(fields, run) {

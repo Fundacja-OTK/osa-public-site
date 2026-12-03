@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=c03b640';
-import { T } from './cenyTeksty.js?v=c03b640';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=c03b640';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=c03b640';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=c03b640';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=dbafe1c';
+import { T } from './cenyTeksty.js?v=dbafe1c';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=dbafe1c';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=dbafe1c';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=dbafe1c';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';
@@ -149,12 +149,14 @@ export function priceMatrix(V) {
       const tip = f ? 'Cena 1 szt. dla tego rodzaju klienta trafia w Selly do pola „' + V.fieldLabel(f) + '”.' : 'Selly ma cenę sklepową i 3 poziomy cenowe — ten rodzaj klienta nie ma swojego pola, więc zostaje w kalkulacji (i w eksporcie). Zmienisz to w Ustawieniach → Rodzaje klientów.';
       return el('th', { scope: 'col', title: tip }, el('span', { class: 'cw-cust' }, c.label.pl), el('span', { class: 'cw-where tip' + (f ? '' : ' cw-off') }, f ? '→ Selly: ' + (f === 'price' ? 'cena sklepowa' : 'poziom ' + f.slice(-1)) : 'tylko kalkulacja'));
     }));
-  const body = list.tiers.map((tier, r) => el('tr', null,
+  const body = list.tiers.map((tier, r) => { const lim = V.saleLimit ? V.saleLimit(Number(tier.qty)) : null; return el('tr', { class: lim && lim.off ? 'cw-nosale' : null },
     el('th', { scope: 'row', title: tier.implicit ? 'Cena pojedynczej sztuki — tę cenę zapisujemy w Selly' : 'Cena za sztukę przy zamówieniu co najmniej ' + tier.qty + ' szt. ' + PACK_TIP },
       tier.implicit ? el('span', { class: 'cw-tier' }, qtyLabel(tier.qty, tier.implicit)) : packHead(V, Number(tier.qty)),
       tier.implicit ? el('span', { class: 'cw-where tip', title: 'Ten wiersz trafia do Selly: cena 1 szt. dla rodzajów klientów z polem w Selly (bieżący typ miesiąca)' }, '→ Selly')
         : V.packInSelly && V.packInSelly(tier.qty) ? el('span', { class: 'cw-where tip', title: PACK_TIP_ON }, '→ Selly: grupa')
-        : el('span', { class: 'cw-where cw-off tip', title: PACK_TIP }, 'tylko kalkulacja')),
+        : el('span', { class: 'cw-where cw-off tip', title: PACK_TIP }, 'tylko kalkulacja'),
+      // ograniczenie sprzedaży w Selly (minimalna ilość / przyrost z karty produktu): wiersz zostaje, z oznaczeniem i wyjaśnieniem
+      lim ? el('span', { class: 'cw-where cw-lim tip' + (lim.off ? ' cw-off' : ''), title: lim.tip }, lim.short) : null),
     cfg.customers.map((c, ci) => {
       const row = byKey.get(P.rowKey(tier.qty, c.id, S.month)), key = row.key;
       const saleAnchor = row.status === 'sale' && R.cmp(row.multiplier, list.sale.deepMultiplier) === 0;
@@ -175,9 +177,9 @@ export function priceMatrix(V) {
           onclick: () => V.act.select(key), ondblclick: () => V.act.startCell(key), onkeydown: ev => cellKeys(V, ev, r, ci, row), onmousedown: rowScrub(V, row) },
         el('span', { class: 'cw-l1' }, saleAnchor ? el('span', { class: 'cw-sa', 'aria-hidden': 'true' }, '◆ ') : null, row.aboveMax ? el('span', { class: 'cw-up', 'aria-hidden': 'true' }, '▲ ') : null, el('span', { class: 'cw-price' }, main.unit), linePart(main)),
         el('span', { class: 'cw-l2' }, second.label ? second.label + ' ' : null, second.unit, linePart(second))),
-        sy ? el('span', { class: 'cw-now ' + (sy.same ? 'cw-same' : 'cw-diff'), title: sy.tip ? sy.tip : sy.same ? 'W Selly jest już ta cena (' + V.fieldLabel(sy.field) + ')' : V.fieldLabel(sy.field) + ' w Selly teraz: ' + (sy.cur ? zl(sy.cur) : 'brak') + ' — po zapisie: ' + zl(sy.target) + ' (' + sy.basis + ')' },
-          sy.same ? '✓ w Selly' : sy.cur ? 'w Selly: ' + zl(sy.cur) + ' → ' + delta(sy.target - sy.cur) : 'w Selly: brak') : null);
-    })));
+        sy ? el('span', { class: 'cw-now ' + (sy.unknown || (sy.label && !sy.target) ? 'cw-unk' : sy.same ? 'cw-same' : 'cw-diff') + (sy.label ? ' tip' : ''), title: sy.tip ? sy.tip : sy.same ? 'W Selly jest już ta cena (' + V.fieldLabel(sy.field) + ')' : V.fieldLabel(sy.field) + ' w Selly teraz: ' + (sy.cur ? zl(sy.cur) : 'brak') + ' — po zapisie: ' + zl(sy.target) + ' (' + sy.basis + ')' },
+          sy.label ? sy.label : sy.same ? '✓ w Selly' : sy.cur ? 'w Selly: ' + zl(sy.cur) + ' → ' + delta(sy.target - sy.cur) : 'w Selly: brak') : null);
+    })); });
   return el('div', { class: 'cw-mx' },
     el('div', { class: 'cw-mx-bar' }, el('div', { class: 'cw-scroll' }, monthSeg)),
     S.view !== 'price' ? el('p', { class: 'cw-retail', id: 'cwRetail' }, t('matrix.retailInfo', { month: monthLabel(cfg, S.month), customer: cfg.customers[0].label.pl, net: zl(retail.net), gross: zl(retail.gross), relation: retailRelation(list, retail) })) : null,

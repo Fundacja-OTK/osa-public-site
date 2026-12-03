@@ -1,0 +1,198 @@
+// Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
+// etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
+import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=dbafe1c';
+import { api } from '../core/client.js?v=dbafe1c';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=dbafe1c';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=dbafe1c';
+
+const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
+const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
+
+/** Lista statusów do wyboru z podpowiedzią „Nadane”. */
+function statusSelect(id, label, tip) {
+  const s = el('select', { id, 'aria-label': label, title: tip }, statuses().map(x => el('option', { value: String(x.id) }, x.name)));
+  const g = sentStatusGuess(); if (g) s.value = g;
+  return s;
+}
+
+/**
+ * Wynik partii (listy przez API i przesyłki formularzem Selly): liczby OK / odrzucone, odrzucone z powodem (link do zamówienia),
+ * utworzone (zwinięte), jedna akcja główna — „Ponów nieudane”, a bez błędów „Pobierz etykiety”; niżej status udanych.
+ * o: { key, title, okWord, done: [{ id, tracking }], failed: [{ id, error }], retry(ids), retryTip, labels: bool, pendingNote, close }
+ */
+export function resultView(box, o) {
+  const { done, failed } = o;
+  const stSel = statusSelect('shipNewStatus', 'Nowy status', 'Status, który ustawimy zamówieniom z udaną akcją (podpowiadamy „Nadane”)');
+  const okTxt = o.okWord + ': ', badTxt = 'nieudane: ';
+  box.replaceChildren(
+    el('h3', null, o.title),
+    el('p', { id: 'shipSummary', class: 'ship-res-sum', role: 'status' },
+      el('span', { class: 'ship-res ok', title: 'Zamówienia, dla których akcja się udała' }, okTxt, el('strong', null, String(done.length))), ' · ',
+      el('span', { class: 'ship-res' + (failed.length ? ' bad' : ''), title: 'Zamówienia odrzucone przez przewoźnika lub Selly — powody poniżej' }, badTxt, el('strong', null, String(failed.length)))),
+    failed.length ? el('div', { class: 'notice error ship-fails', id: 'shipFails' },
+      el('strong', null, 'Odrzucone — popraw zamówienie i ponów:'),
+      el('ul', { class: 'ord-fails' }, failed.slice(0, 30).map(f => el('li', null, orderLink(f.id), el('span', { class: 'ship-why' }, ' — ' + f.error))),
+        failed.length > 30 ? el('li', { class: 'muted' }, '… i ' + (failed.length - 30) + ' więcej') : null)) : null,
+    done.length ? el('details', { class: 'ship-done-box', open: done.length <= 5 ? true : null },
+      el('summary', { title: 'Zamówienia z utworzonym listem / przesyłką i numerem przesyłki' }, 'Utworzone (' + done.length + ')'),
+      el('ul', { class: 'ship-done' }, done.slice(0, 50).map(d => el('li', null, el('strong', null, String(numOf(d.id))), ' — ',
+        d.tracking ? 'nr przesyłki ' + d.tracking : el('span', { class: 'muted', title: 'Selly zapisuje numer przesyłki w zamówieniu — pojawi się w kolejce po synchronizacji' }, o.pendingNote || 'bez numeru'),
+        o.labels ? [' ', el('button', { type: 'button', class: 'ghost small-btn ship-lbl', title: 'Pobierz etykietę PDF tej przesyłki', onclick: ev => downloadLabels([d], ev.target) }, 'Etykieta')] : null)),
+        done.length > 50 ? el('li', { class: 'muted' }, '… i ' + (done.length - 50) + ' więcej') : null)) : null,
+    el('div', { class: 'ord-actions' },
+      el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: o.close }, 'Zamknij'),
+      o.labels && done.length ? el('button', { type: 'button', class: failed.length ? 'secondary' : 'primary', id: 'shipLabels', title: 'Pobierz etykiety PDF wszystkich utworzonych (jedna etykieta — plik PDF, kilka — archiwum ZIP)',
+        onclick: ev => downloadLabels(done, ev.target) }, 'Pobierz etykiety (' + done.length + ')') : null,
+      failed.length ? el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipRetry', title: o.retryTip, onclick: () => o.retry(failed.map(f => f.id)) }, 'Ponów nieudane (' + failed.length + ')') : null),
+    done.length && statuses().length ? el('div', { class: 'ship-status-row' },
+      el('label', { class: 'field-inline', title: 'Ustaw wybrany status dla zamówień, którym akcja się udała (podpowiadamy status z „Nadane” w nazwie)' }, 'Status udanych', stSel),
+      el('button', { type: 'button', class: 'secondary', write: ['przesylki', 'zamowienia'], id: 'shipSetStatus', title: 'Zmienia status w Selly (może uruchomić powiadomienia dla klientów, jeśli tak skonfigurowano status)',
+        onclick: ev => setStatusDone(box, done.map(d => String(d.id)), stSel.value, ev.target) }, 'Zmień status udanych')) : null);
+}
+
+// ─── Tworzenie listów (przewoźnicy z API) ───────────────────────────────────
+
+/** rows: jedno zamówienie z przycisku w wierszu albo (domyślnie) zaznaczone bez numeru przesyłki. */
+export function startCreate(given) {
+  const host = S.ui.dlg, key = S.view, rows = (given || [...S.sel.values()]).filter(r => !r.tracking), name = courierName(key);
+  if (manualOf(key) || !rows.length) return;
+  const changed = key === 'inpost' ? rows.filter(r => lockerChange(r)) : [];
+  const badLocker = key === 'inpost' ? rows.filter(r => { const v = lockerOf(r); return v && !LOCKER_RE.test(v); }) : [];
+  const noLocker = key === 'inpost' && !isCourierService(key) ? rows.filter(r => !lockerOf(r)) : [];
+  const box = el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Tworzenie listów przewozowych' });
+  host.replaceChildren(box);
+  const doneAll = new Map();   // id → numer przesyłki
+  const close = () => host.replaceChildren();
+
+  box.replaceChildren(
+    el('h3', null, 'Utworzyć listy przewozowe dla ' + cnt(rows.length, 'zamówienia', 'zamówień', 'zamówień') + '?'),
+    el('p', null, 'Przewoźnik: ', el('strong', null, name)),
+    el('p', { class: 'muted small', id: 'shipParamsText' }, 'Parametry: ' + paramsText(key)),
+    changed.length ? el('p', { class: 'small', id: 'shipLockerNote' }, 'Poprawione paczkomaty (' + changed.length + ') zapiszemy w zamówieniach: ' + changed.slice(0, 5).map(r => (r.number || r.id) + ' → ' + lockerChange(r)).join(', ') + (changed.length > 5 ? ' …' : '')) : null,
+    badLocker.length ? el('div', { class: 'notice warn', role: 'status', id: 'shipBadLocker' }, 'Nieprawidłowy kod paczkomatu: ' + badLocker.map(r => r.number || r.id).join(', ') + ' — te listy się nie utworzą, popraw kod w tabeli.') : null,
+    noLocker.length ? el('div', { class: 'notice warn', role: 'status', id: 'shipNoLocker' }, 'Bez paczkomatu: ' + noLocker.map(r => r.number || r.id).slice(0, 10).join(', ') + (noLocker.length > 10 ? ' …' : '') + '. Dla usługi paczkomatowej list może się nie utworzyć — wpisz paczkomat w tabeli albo wybierz usługę kurierską.') : null,
+    el('p', { class: 'muted small' }, 'Listy zostaną utworzone w Selly u przewoźnika (może to naliczyć opłaty). Porcje po ' + maxBatch() + ' zamówień.'),
+    el('div', { class: 'ord-actions' },
+      el('button', { type: 'button', class: 'secondary', id: 'shipCancel', onclick: close }, 'Anuluj'),
+      el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipConfirm', onclick: () => run(rows.map(r => String(r.id))) }, 'Utwórz listy przewozowe (' + rows.length + ')')));
+  box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
+
+  async function run(ids) {
+    const params = buildParams(key), chunks = [];
+    for (let i = 0; i < ids.length; i += maxBatch()) chunks.push(ids.slice(i, i + maxBatch()));
+    const bar = el('progress', { max: String(ids.length), value: '0', id: 'shipProgress', 'aria-label': 'Postęp tworzenia listów' });
+    const label = el('div', { class: 'muted small', role: 'status' }, 'Tworzę: 0 z ' + ids.length);
+    box.replaceChildren(el('h3', null, 'Tworzę listy przewozowe…'), bar, label);
+    const failed = []; let handled = 0;
+    for (const chunk of chunks) {
+      const p = { courier: key, orderIds: chunk, params };
+      if (key === 'inpost') {
+        // Paczkomat odbiorcy integracja Selly bierze z zamówienia — wysyłamy tylko poprawione (Worker zapisze je w zamówieniu)
+        const per = {};
+        for (const id of chunk) { const r = rows.find(x => String(x.id) === id) || (S.lv ? S.lv.rows : []).find(x => String(x.id) === id); const v = r ? lockerChange(r) : null; if (v) per[id] = { locker: v }; }
+        if (Object.keys(per).length) p.perOrder = per;
+      }
+      try {
+        const r = await api('shipping:create', p);
+        const seen = new Set(), ok = [];
+        for (const d of r.done || []) { doneAll.set(String(d.id), d.tracking || ''); seen.add(String(d.id)); ok.push(String(d.id)); S.sel.delete(String(d.id)); S.lockers.delete(String(d.id)); }
+        for (const f of r.failed || []) { failed.push({ id: String(f.id), error: String(f.error || 'błąd') }); seen.add(String(f.id)); }
+        for (const id of chunk) if (!seen.has(id)) failed.push({ id, error: 'brak potwierdzenia z serwera — sprawdź w Selly, czy list nie powstał' });
+        noteMade(key, ok);
+      } catch (e) { for (const id of chunk) failed.push({ id, error: (e.message || 'błąd połączenia') + ' — sprawdź w Selly, czy list nie powstał' }); }
+      handled += chunk.length;
+      bar.value = handled; label.textContent = 'Tworzę: ' + handled + ' z ' + ids.length;
+    }
+    resultView(box, { key, title: failed.length ? 'Listy utworzone z błędami' : 'Listy przewozowe utworzone', okWord: 'Nadane', done: [...doneAll].map(([id, tracking]) => ({ id, tracking })), failed,
+      retry: run, retryTip: 'Spróbuj ponownie tylko dla zamówień, którym nie udało się utworzyć listu (popraw je najpierw, np. paczkomat)', labels: true, close });
+    S.lv.reload();
+  }
+}
+
+// ─── Status ─────────────────────────────────────────────────────────────────
+
+/** Zmiana statusu zamówień z kolejki (np. „Nadane” po oddaniu paczek kurierowi; z paska „Następny krok” — właśnie nadanych). */
+export function startStatus(ids, title) {
+  const host = S.ui.dlg;
+  if (!ids.length) return;
+  if (!statuses().length) { flash('', 'Nie udało się — brak listy statusów, odśwież stronę.'); return; }
+  const stSel = statusSelect('shipNewStatus', 'Nowy status', 'Status, który ustawimy tym zamówieniom (podpowiadamy „Nadane”)');
+  const box = el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Zmiana statusu' });
+  box.append(
+    el('h3', null, title || 'Zmienić status ' + cnt(ids.length, 'zamówienia', 'zamówień', 'zamówień') + '?'),
+    el('p', { class: 'small' }, 'Zamówienia: ' + ids.slice(0, 12).map(numOf).join(', ') + (ids.length > 12 ? ' …' : '')),
+    el('div', { class: 'ship-status-row' }, el('label', { class: 'field-inline', title: 'Podpowiadamy status z „Nadane” w nazwie' }, 'Nowy status', stSel)),
+    el('p', { class: 'muted small' }, 'Zmiana statusu w Selly może wysłać klientom powiadomienie, jeśli tak skonfigurowano status.'),
+    el('div', { class: 'ord-actions' },
+      el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: () => host.replaceChildren() }, 'Zamknij'),
+      el('button', { type: 'button', class: 'primary', write: ['przesylki', 'zamowienia'], id: 'shipSetStatus', onclick: ev => setStatusDone(box, ids, stSel.value, ev.target) }, 'Zmień status (' + ids.length + ')')));
+  host.replaceChildren(box);
+  box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
+}
+
+export async function setStatusDone(box, ids, statusId, btn) {
+  const batch = Math.max(1, Number(S.ordMeta && S.ordMeta.maxStatusBatch) || 50), key = S.view;
+  btn.disabled = true;
+  const bar = el('progress', { max: String(ids.length), value: '0', 'aria-label': 'Postęp zmiany statusu' });
+  const label = el('div', { class: 'muted small', role: 'status', id: 'shipStatusRes' }, 'Zmieniam status: 0 z ' + ids.length);
+  box.append(bar, label);
+  const okIds = [], badIds = [], idOf = x => String(x && typeof x === 'object' ? (x.id != null ? x.id : x.orderId) : x);
+  for (let i = 0; i < ids.length; i += batch) {
+    const chunk = ids.slice(i, i + batch);
+    try {
+      const r = await api('orders:setStatus', { ids: chunk, statusId });
+      const done = new Set((r.done || []).map(idOf));
+      okIds.push(...chunk.filter(id => done.has(id)));
+      badIds.push(...chunk.filter(id => !done.has(id)));
+    } catch (e) { badIds.push(...chunk); }
+    bar.value = okIds.length + badIds.length; label.textContent = 'Zmieniam status: ' + (okIds.length + badIds.length) + ' z ' + ids.length;
+  }
+  noteSent(key, okIds);
+  label.replaceChildren('Status „' + statusName(statusId) + '”: zmieniono ' + okIds.length + ', nieudane ' + badIds.length + '.',
+    ...(badIds.length ? [' (' + badIds.slice(0, 10).map(numOf).join(', ') + (badIds.length > 10 ? ' …' : '') + ') ',
+      el('button', { type: 'button', class: 'ghost small-btn', write: ['przesylki', 'zamowienia'], id: 'shipStatusRetry', title: 'Spróbuj ponownie zmienić status tylko tym zamówieniom, którym się nie udało',
+        onclick: ev => { ev.target.remove(); setStatusDone(box, badIds.slice(), statusId, btn); } }, 'Ponów nieudane (' + badIds.length + ')')] : []));
+  btn.disabled = false;
+  S.lv.reload();
+}
+
+// ─── Etykiety ───────────────────────────────────────────────────────────────
+
+function b64Bytes(b64) {
+  const bin = atob(String(b64 || '').replace(/\s+/g, '')), a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return a;
+}
+
+/** items: [{ id, tracking? }]. Jedna etykieta → PDF, więcej → ZIP z PDF-ami. */
+export async function downloadLabels(items, btn) {
+  const key = S.view;
+  if (btn) btn.disabled = true;
+  const bar = items.length > 1 ? el('progress', { max: String(items.length), value: '0', 'aria-label': 'Postęp pobierania etykiet', id: 'shipLblProgress' }) : null;
+  const slot = items.length > 1 ? (S.ui.dlg || document.body) : null;
+  if (bar && slot) slot.append(bar);
+  const files = [], errors = [];
+  for (const it of items) {
+    try {
+      const r = await api('shipping:label', { courier: key, orderId: String(it.id) });
+      files.push({ id: String(it.id), name: 'etykieta-' + safeFile(numOf(it.id)) + '.pdf', data: b64Bytes(r.content), type: r.type || 'application/pdf' });
+    } catch (e) { errors.push({ it, msg: numOf(it.id) + ': ' + (e.message || 'błąd') }); }
+    if (bar) bar.value = files.length + errors.length;
+  }
+  if (bar) bar.remove();
+  if (btn) btn.disabled = false;
+  const old = document.getElementById('shipLblRes'); if (old) old.remove();
+  if (errors.length) {
+    // Wynik per zamówienie: które etykiety się nie pobrały + ponowienie tylko dla nich
+    const host = S.ui.dlg && S.ui.dlg.isConnected ? S.ui.dlg : null;
+    if (host) host.append(el('div', { class: 'notice warn', role: 'status', id: 'shipLblRes' },
+      'Nie pobrano etykiet (' + errors.length + '): ' + errors.slice(0, 5).map(x => x.msg).join('; ') + (errors.length > 5 ? ' …' : '') + ' ',
+      el('button', { type: 'button', class: 'ghost small-btn', id: 'shipLblRetry', title: 'Pobierz ponownie tylko etykiety, których nie udało się pobrać', onclick: ev => downloadLabels(errors.map(x => x.it), ev.target) }, 'Ponów (' + errors.length + ')')));
+    else flash('', 'Nie pobrano etykiet: ' + errors.slice(0, 3).map(x => x.msg).join('; ') + (errors.length > 3 ? ' …' : ''));
+  }
+  if (!files.length) return;
+  markDownloaded(files.map(f => f.id));
+  if (S.lv && S.lv.node.isConnected && S.lv.rows.length) S.lv.render();
+  if (files.length === 1) saveBlob(new Blob([files[0].data], { type: files[0].type }), files[0].name, 'Pobrano etykietę');
+  else saveBlob(zipStored(files.map(f => ({ name: f.name, data: f.data })), 'application/zip'), 'etykiety-' + key + '-' + today() + '.zip', 'Pobrano etykiety (' + files.length + ') w archiwum ZIP');
+}

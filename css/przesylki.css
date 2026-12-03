@@ -1,11 +1,49 @@
-/* Moduł Przesyłki: zakładki przewoźników, formularz parametrów, tabela kolejki, dolny pasek akcji */
+/* Moduł Przesyłki: przewoźnik (przełącznik z linków), pasek „Następny krok”, parametry w „Więcej ▾”, tabela kolejki, wynik partii */
 .ship-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
-.ship-seg { display: inline-flex; align-items: center; gap: 6px; }
+/* Przewoźnik = przełącznik segmentowy (.seg), ale z linków <a href> — to nawigacja (środkowy klik, nowa karta) */
+.ship-navrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.ship-segs { flex-wrap: wrap; }
+.ship-segs > a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; min-height: calc(var(--ctl-h) - 6px); border-radius: var(--r1);
+  color: var(--text); font-size: var(--fs-sm); text-decoration: none; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.ship-segs > a:hover:not([aria-current=page]) { background: var(--hover); }
+.ship-segs > a[aria-current=page] { background: var(--accent); color: var(--accent-text); font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 3px rgba(0, 0, 0, .2); }
+.ship-segs > a[aria-current=page] .ord-n { color: inherit; }
+.ship-setlink { margin-left: auto; }
+.ship-setlink[aria-current=page] { color: var(--accent); }
 .ship-ico { display: inline-block; min-width: 22px; padding: 0 4px; border-radius: var(--r1); background: var(--surface-2); color: var(--muted);
   font-size: var(--fs-xs); font-weight: 700; line-height: 18px; text-align: center; letter-spacing: .02em; }
-.chip[aria-current=page] .ship-ico { background: var(--accent); color: var(--surface); }
-.ship-params { margin-top: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s2) var(--s3); }
-.ship-params > summary, .ship-more > summary { cursor: pointer; font-weight: 600; }
+.ship-segs > a[aria-current=page] .ship-ico { background: rgba(0, 0, 0, .14); color: inherit; }
+/* Pasek „Następny krok”: etapy (✓ zrobione · bieżący · dalsze) + jedno zdanie + jedna akcja główna */
+.ship-next { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
+.ship-next:empty { display: none; }
+.ship-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: 0; padding: 0; list-style: none; }
+.ship-step { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-sm); }
+.ship-step + .ship-step::before { content: "→"; margin-right: var(--s2); color: var(--muted); font-weight: 400; }
+.ship-step-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border-strong); border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; }
+.ship-step.cur { color: var(--text); font-weight: 600; }
+.ship-step.cur .ship-step-n { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.ship-step.ok .ship-step-n { border-color: var(--ok); color: var(--ok); }
+.ship-step-c { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+.ship-next-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.ship-next-txt { flex: 1 1 320px; margin: 0; font-size: var(--fs-sm); }
+.ship-next-act { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* Pusta kolejka: sam komunikat, bez nagłówków kolumn */
+#shipTable:has(> tbody > tr.lv-empty) > thead { display: none; }
+/* Wynik partii: liczby OK / odrzucone, odrzucone z powodem */
+.ship-res-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--fs-md); }
+.ship-res strong { font-size: var(--fs-lg); }
+.ship-res.ok strong { color: var(--ok); }
+.ship-res.bad strong { color: var(--no); }
+.ship-fails .ord-fails { margin: var(--s1) 0 0; }
+.ship-fails li a { font-weight: 700; }
+.ship-done-box { margin: var(--s2) 0; }
+.ship-done-box > summary { cursor: pointer; font-weight: 600; }
+/* Parametry listu (w „Więcej ▾”) */
+.ship-params-box { margin-top: var(--s3); }
+.ship-params { border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s2) var(--s3); }
+.ship-params-h { margin: 0; font-size: var(--fs-md); }
+.ship-more > summary { cursor: pointer; font-weight: 600; }
+.ship-age.ship-old { color: var(--no); font-weight: 700; }
 .ship-form { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s2); align-items: flex-end; }
 .ship-f { display: flex; flex-direction: column; gap: 2px; min-width: 160px; }
 .ship-checks { border: 0; padding: 0; margin: 0; flex-direction: row; flex-wrap: wrap; gap: var(--s2); align-items: center; }
@@ -93,3 +131,61 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .ord-drawer { width: min(560px, 100vw); height: 100%; overflow: auto; padding: var(--s3); background: var(--bg, var(--surface)); box-shadow: var(--shadow-pop); }
 .ord-drawer > .ord-dialog { margin-top: 0; }
 @media (max-width: 640px) { .ord-drawer { padding: var(--s2); } }
+
+/* ═══ Telefon i tablet (≤ 979 px): cele dotyku 44 px, przewoźnik w jednym przewijanym rzędzie, kolejka jako karty ═══ */
+@media (max-width: 979px) {
+  .ship-wrap { --ctl-h: 44px; --ctl-h-sm: 44px; }
+  .ship-wrap .seg button, .ship-segs > a { min-height: 44px; }
+  /* wspólna reguła tabletu z dotykiem (css/speedmail.css, fala 2) daje 40 px — kolejka nadawania ma 44 px wszędzie */
+  #mod-przesylki .ship-wrap :is(.seg button, .stick-toggle, .small-btn, button.small, .ghost.small, summary, td > a.cell-name) { min-height: 44px; }
+  #mod-przesylki .ship-wrap td > a.cell-name { display: inline-flex; align-items: center; }
+  .ship-navrow { flex-wrap: nowrap; }
+  .ship-segs { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ship-segs::-webkit-scrollbar { display: none; }
+  .ship-segs > a { flex: 0 0 auto; white-space: nowrap; }
+  .ship-setlink { flex: 0 0 auto; }
+  .ship-next-act { flex: 1 1 100%; }
+  .ship-next-act > * { flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  .ship-setlink-l { display: none; }   /* sama ikona ⚙ (nazwa w aria-label i tooltipie) */
+  /* kroki w jednym rzędzie: pełna nazwa tylko bieżącego (pozostałe — numer / ✓, nazwa w tooltipie) */
+  .ship-steps { flex-wrap: nowrap; }
+  .ship-step:not(.cur) :is(.ship-step-l, .ship-step-c) { display: none; }
+}
+/* Tablet (641–979 px): karty kolejki w dwóch kolumnach (telefon — wspólne karty listView z base.css) */
+@media (min-width: 641px) and (max-width: 979px) {
+  .table-wrap:has(> #shipTable.lv-cards) { max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  #shipTable.lv-cards { display: block; width: 100% !important; min-width: 0 !important; border: 0; }
+  #shipTable.lv-cards > thead { display: block; }
+  #shipTable.lv-cards > thead > tr { display: flex; align-items: center; gap: 6px; padding: 0 0 var(--s2); overflow-x: auto; scrollbar-width: none; }
+  #shipTable.lv-cards > thead > tr::before { content: "Sortuj:"; order: -1; flex: 0 0 auto; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  #shipTable.lv-cards > thead > tr > th { display: none; }
+  #shipTable.lv-cards > thead > tr > th:has(button), #shipTable.lv-cards > thead > tr > th.c { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; position: static;
+    width: auto !important; min-width: 0 !important; max-width: none !important; padding: 0; border: 0; background: transparent; white-space: nowrap; font-family: var(--font); }
+  #shipTable.lv-cards > thead > tr > th.c { order: -2; margin-right: var(--s2); }
+  #shipTable.lv-cards > thead > tr > th.c::after { content: "wszystkie"; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  #shipTable.lv-cards > thead th .col-rs, #shipTable.lv-cards > thead th .th-lbl { display: none; }
+  #shipTable.lv-cards > thead th .th-multi { display: inline-flex; flex-wrap: nowrap; gap: 6px; }
+  #shipTable.lv-cards > thead th button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px;
+    background: var(--surface); color: var(--text); font-size: var(--fs-xs); font-family: var(--font); }
+  #shipTable.lv-cards > thead th:is([aria-sort=ascending], [aria-sort=descending]) > button, #shipTable.lv-cards > thead th button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+  #shipTable.lv-cards > tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  #shipTable.lv-cards > tbody > tr { display: block; position: relative; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); box-shadow: var(--shadow-card); }
+  #shipTable.lv-cards > tbody > tr.sel { border-color: var(--accent); background: var(--accent-soft); }
+  #shipTable.lv-cards > tbody > tr > td { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr); gap: 2px var(--s3); align-items: baseline; padding: 5px 0; border: 0;
+    text-align: left; position: static; box-shadow: none; background: transparent; width: auto; max-width: none; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  #shipTable.lv-cards > tbody > tr > td::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; color: var(--muted); }
+  #shipTable.lv-cards > tbody > tr > td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
+  #shipTable.lv-cards > tbody > tr > td:not([data-label])::before, #shipTable.lv-cards > tbody > tr > td.c + td::before { content: none; }
+  #shipTable.lv-cards > tbody > tr > td:empty { display: none; }
+  #shipTable.lv-cards > tbody > tr > td.c + td { grid-template-columns: minmax(0, 1fr); padding: 0 48px var(--s2) 0; margin-bottom: 4px; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+  #shipTable.lv-cards > tbody > tr > td.c { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; }
+  #shipTable.lv-cards > tbody > tr > td.c::before { content: none; }
+  #shipTable.lv-cards > tbody > tr > td.n { text-align: left; }
+  #shipTable.lv-cards > tbody > tr.lv-empty { grid-column: 1 / -1; padding: 0; border-style: dashed; box-shadow: none; background: transparent; }
+  #shipTable.lv-cards > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
+  #shipTable.lv-cards .ship-acts { justify-content: flex-start; }
+}
+/* Ekran dotykowy (także tablet poziomo, 1024 px): przewoźnik i zakres 44 px */
+@media (pointer: coarse) { .ship-wrap .seg button, .ship-segs > a { min-height: 44px; } }

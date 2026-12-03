@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=c03b640';
-import { api, ctx } from '../core/client.js?v=c03b640';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=c03b640';
-import { loadingBox } from '../core/ui.js?v=c03b640';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=dbafe1c';
+import { api, ctx } from '../core/client.js?v=dbafe1c';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=dbafe1c';
+import { loadingBox } from '../core/ui.js?v=dbafe1c';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 

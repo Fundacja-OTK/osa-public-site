@@ -78,6 +78,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates',
     'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare', 'reports:variants', 'reports:stockAt',
+    'reports:voucherProbe',   // L4: sonda „gdzie są vouchery” (lib/voucherProbe.js) — tylko odczyt, tylko administrator, wynik bez danych osobowych
     'dashboard:get', 'ceneo:overview',
     'bulk:list', 'bulk:get', 'bulk:meta', 'bulk:preview', 'bulk:select',
     'mag:init', 'mag:orders', 'mag:settled',
@@ -233,6 +234,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^payments:\w+$/, ['wplaty']],
     // rodziny produktów w raportach: zmiana wspólna dla wszystkich — tylko administrator panelu (Selly „Konta administratorów” albo ADMIN_LOGINS)
     [/^reports:familySave$/, ADMIN],
+    [/^reports:voucherProbe$/, ADMIN],   // sonda voucherów: lista kuponów Selly kontem technicznym + kopia zamówień — tylko administrator panelu
     [/^reports:\w+$/, ['raporty']],
     [/^dashboard:\w+$/, ['pulpit']],
     [/^ceneo:\w+$/, ['produkty']],
