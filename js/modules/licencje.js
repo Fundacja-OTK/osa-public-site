@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=23d32c5';
-import { api, ctx } from '../core/client.js?v=23d32c5';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=23d32c5';
-import { loadingBox } from '../core/ui.js?v=23d32c5';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=30f0e80';
+import { api, ctx } from '../core/client.js?v=30f0e80';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=30f0e80';
+import { loadingBox } from '../core/ui.js?v=30f0e80';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -1954,7 +1954,13 @@ async function refreshData() {
   chg.msgKind = 'info';
   renderDataMsg();
   try {
-    const r = await api('refresh');
+    let r = await api('refresh');
+    // pobieranie w tle: pytamy o stan co 3 s (do ok. 3 min), żeby nie trzymać jednego żądania dłużej niż limit czasu
+    for (let i = 0; r.status === 'running' && i < 60; i++) {
+      await new Promise(res => setTimeout(res, 3000));
+      r = await api('refresh', { poll: 1 });
+    }
+    if (r.status === 'running') r = { ...r, status: 'busy' };
     renderBanners(r.sync);
     if (r.status === 'done' || r.status === 'error') {
       chg.refreshSince = r.startedMs - 1;
