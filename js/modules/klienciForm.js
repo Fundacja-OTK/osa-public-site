@@ -1,12 +1,12 @@
 // Formularz klienta (dodawanie i edycja) — walidacja po stronie przeglądarki lustrzana do Workera (clients.js), który i tak sprawdza wszystko.
 // Podstawy na wierzchu, reszta w zwijanych sekcjach (faktura, ceny i grupa, zaawansowane). Zapis wysyła tylko zmienione pola.
-import { el, dateInput } from '../core/ui.js?v=4ad3f2a';
-import { sameValue } from '../core/dirty.js?v=4ad3f2a';
+import { el, dateInput } from '../core/ui.js?v=5a043fa';
+import { sameValue } from '../core/dirty.js?v=5a043fa';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 // Walidatory (czysta logika, wspólna z importem CSV): klienciValid.js
-export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=4ad3f2a';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=4ad3f2a';
+export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=5a043fa';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=5a043fa';
 
 /** Opis pól: sec = sekcja, req = wymagane przy dodawaniu, kind = rodzaj kontrolki. */
 const SPEC = [

@@ -2,10 +2,10 @@
 // Węższy słupek na tej samej podstawie = koszt zakupu brutto sprzedanego towaru; widoczna reszta słupka ≈ marża (i dostawa).
 // Brak ceny zakupu części towaru → słupek kreskowany (koszt zaniżony), brak ceny dla całości → kreskowany obrys całego słupka („nieznany”).
 // Włącznik „Pokaż koszt zakupu” w legendzie, zapamiętany w przeglądarce (domyślnie włączony). Logika liczb: chartCostLogic.js.
-import { el, money, store } from '../core/ui.js?v=4ad3f2a';
-import { costInfo } from './chartCostLogic.js?v=4ad3f2a';
+import { el, money, store } from '../core/ui.js?v=5a043fa';
+import { costInfo } from './chartCostLogic.js?v=5a043fa';
 
-export { costInfo, costValue } from './chartCostLogic.js?v=4ad3f2a';
+export { costInfo, costValue } from './chartCostLogic.js?v=5a043fa';
 
 const KEY = 'osa-chart-cost';
 const zl = v => money(v) + ' zł';

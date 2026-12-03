@@ -79,6 +79,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'payments:candidates',
     'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare', 'reports:variants', 'reports:stockAt',
     'reports:voucherProbe',   // L4: sonda „gdzie są vouchery” (lib/voucherProbe.js) — tylko odczyt, tylko administrator, wynik bez danych osobowych
+    'vouchers:report',   // L4: raport licencji → „Vouchery wg województw” (lista kuponów Selly z kopii ≤ 15 min, użycia z kopii zamówień)
     'dashboard:get', 'ceneo:overview',
     'bulk:list', 'bulk:get', 'bulk:meta', 'bulk:preview', 'bulk:select',
     'mag:init', 'mag:orders', 'mag:settled',
@@ -130,6 +131,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // wgranie logo (plik obrazka, lib/imageUpload.js): typ z zawartości, limit rozmiaru i wgrań; tylko Worker
     'res:logoUpload',
     'reports:familySave',
+    'vouchers:configSave',   // L4: które kupony Selly są voucherami sezonu (lista ID w D1) — tylko administrator panelu
     'native:save', 'native:create', 'native:delete', 'native:send',
     'native:act',   // moderacja wpisu listy (zatwierdź / odrzuć komentarz) linkiem z wiersza Selly — tylko ekran z `act`; trasy odkrywa strażnik
     'perms:save',
@@ -247,6 +249,9 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^sm:(configSave|recount)$/, ADMIN],
     [/^sm:\w+$/, ['magazyny']],
     [/^(report|orszaki|changes|refresh|licfix)$/, ['licencje']],
+    [/^vouchers:configSave$/, ADMIN],   // ustawienia raportu voucherów wspólne dla wszystkich — tylko administrator panelu
+    [/^vouchers:report$/, ['licencje']],   // raport licencji → vouchery (klienci i numery zamówień jak w innych grupach raportu)
+    [/^vouchers:\w+$/, () => []],
     [/^res:(list|get|options)$/, p => { const r = String((p && p.res) || ''); return DICTS.includes(r) ? ANY : [r]; }],
     [/^res:\w+$/, p => [String((p && p.res) || '')]],
     // natywne ekrany: tylko z allowlisty; nieznany ekran / operacja = brak dostępu (pusta lista sekcji → 403)

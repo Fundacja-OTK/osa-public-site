@@ -4,7 +4,7 @@
 // Błędy „merytoryczne” (4xx: zła treść, limit) NIE przełączają ścieżki — na B byłyby takie same.
 // Bez zależności od przeglądarki — fetch, token i zegar wstrzykiwane (testy w node).
 
-import { backendList, requestFor } from './api.js?v=4ad3f2a';
+import { backendList, requestFor } from './api.js?v=5a043fa';
 
 export const TIMEOUT_MS = 10000;
 

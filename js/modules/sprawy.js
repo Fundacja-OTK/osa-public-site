@@ -2,14 +2,14 @@
 // serwer główny czyta i zapisuje Selly sesją zalogowanego użytkownika (native:read / native:save / native:create / native:delete — docs/selly-embed.md).
 // Lista: Selly podaje po 20 wpisów na stronę; filtry statusu i pola „Szukaj w Selly” idą do Selly, wyszukiwarka (składnia matchSearch), daty i sortowanie
 // działają na wczytanych wpisach („Wczytaj kolejne z Selly” dobiera następną stronę — każda to jedno żądanie do Selly). Zapisane widoki: w tej przeglądarce.
-import { el, store, menuButton, norm, statusPill } from '../core/ui.js?v=4ad3f2a';
-import { listView } from '../core/listView.js?v=4ad3f2a';
-import { go } from '../core/router.js?v=4ad3f2a';
-import { confirmDialog } from '../core/confirm.js?v=4ad3f2a';
-import { registerListKeys } from '../core/shortcuts.js?v=4ad3f2a';
-import { sellyCall } from './sellyNative.js?v=4ad3f2a';
-import { sellyUrl } from './_placeholder.js?v=4ad3f2a';
-import { panelLink } from './koszyki.js?v=4ad3f2a';
+import { el, store, menuButton, norm, statusPill } from '../core/ui.js?v=5a043fa';
+import { listView } from '../core/listView.js?v=5a043fa';
+import { go } from '../core/router.js?v=5a043fa';
+import { confirmDialog } from '../core/confirm.js?v=5a043fa';
+import { registerListKeys } from '../core/shortcuts.js?v=5a043fa';
+import { sellyCall } from './sellyNative.js?v=5a043fa';
+import { sellyUrl } from './_placeholder.js?v=5a043fa';
+import { panelLink } from './koszyki.js?v=5a043fa';
 
 /** Ton plakietki statusu sprawy z nazwy (Selly podaje tylko nazwę): do zrobienia = warn, w toku = acc, trzeba oddać pieniądze = bad, zamknięte = ok / neutral. */
 export function caseTone(name) {
@@ -170,7 +170,7 @@ export function createCases(cfg) {
   async function showCard(part, query) {
     const my = ++cardSeq;
     listBox.hidden = true; cardBox.hidden = false;
-    if (!cardMod) cardMod = await import('./sprawyKarta.js?v=4ad3f2a');
+    if (!cardMod) cardMod = await import('./sprawyKarta.js?v=5a043fa');
     if (my !== cardSeq || !host) return;
     const backHref = () => { try { return lv.hrefOf(); } catch (e) { return '#' + route; } };   // wejście wprost na kartę: lista bez stanu
     cardMod.showCaseCard(cardBox, { ...cfg, route, backHref, invalidate: () => { S.key = null; } }, part, query, () => my === cardSeq && !!host);   // invalidate: po zapisie lista pobierze Selly od nowa

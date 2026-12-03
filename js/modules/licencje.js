@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
-// Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=4ad3f2a';
-import { api, ctx } from '../core/client.js?v=4ad3f2a';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=4ad3f2a';
-import { loadingBox } from '../core/ui.js?v=4ad3f2a';
+// Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw), #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js).
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=5a043fa';
+import { api, ctx } from '../core/client.js?v=5a043fa';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=5a043fa';
+import { loadingBox } from '../core/ui.js?v=5a043fa';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -32,6 +32,7 @@ const TEMPLATE = `
 <nav class="viewnav" aria-label="Widok raportu" id="viewnav" hidden>
   <a href="#/licencje" data-view="list">Przedłużenia licencji</a>
   <a href="#/licencje/orszaki" data-view="orszaki">Orszaki wg województw</a>
+  <a href="#/licencje/vouchery" data-view="vouchery" title="Kody voucherów (kupony Selly): wydane, wykorzystane i kwota wg województw">Vouchery wg województw</a>
 </nav>
 <p class="intro" id="intro"></p>
 
@@ -1997,7 +1998,9 @@ async function refreshData() {
 }
 
 
-let root = null, pendingView = 'list', bootP = null;
+let root = null, pendingView = 'list', bootP = null, licHost = null, vouHost = null, vouMod = null;
+// widok voucherów wczytywany dopiero przy wejściu (raport licencji startuje bez listView i jego zależności)
+const stopVouchers = () => { if (vouMod) vouMod.stopVouchers(); };
 /** „init” (statusy, produkty, pakiety, stan synchronizacji) pobiera tylko ten moduł — raz na sesję; powłoka startuje bez niego.
  *  prefetch: backend dokłada od razu otwierany widok z domyślnymi ustawieniami — strona startuje jednym zapytaniem. */
 const loadBoot = () => bootP || (bootP = api('init', { prefetch: pendingView === 'orszaki' ? 'orszaki' : 'report' }).catch(e => { bootP = null; throw e; }));
@@ -2009,8 +2012,19 @@ const el0card = err => (err
 export default {
   id: 'licencje',
   title: 'Licencje',
-  routes: ['', 'orszaki'],
-  mount(el, params) {
+  routes: ['', 'orszaki', 'vouchery'],
+  mount(host, params) {
+    // dwa kontenery: raport licencji (wczytuje „init”) i vouchery (własna lista, bez „init”) — przełączanie bez przebudowy drugiego
+    if (!vouHost) { licHost = document.createElement('div'); vouHost = document.createElement('div'); host.replaceChildren(licHost, vouHost); }
+    const vou = !!(params && params.view === 'vouchery');
+    licHost.hidden = vou; vouHost.hidden = !vou;
+    if (vou) {
+      import('./licencjeVouchery.js?v=5a043fa').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+        .catch(e => vouHost.replaceChildren(el0card(e)));
+      return;
+    }
+    stopVouchers();
+    const el = licHost;
     pendingView = params && params.view === 'orszaki' ? 'orszaki' : 'list';
     if (BOOT) { setView(pendingView); return; }
     if (root) return;   // trwa wczytywanie — widok ustawi się po nim
@@ -2028,5 +2042,5 @@ export default {
       el.replaceChildren(el0card(err));
     });
   },
-  unmount() { /* stan i DOM zostają — kontener jest tylko ukrywany */ },
+  unmount() { stopVouchers(); /* stan i DOM zostają — kontener jest tylko ukrywany */ },
 };
