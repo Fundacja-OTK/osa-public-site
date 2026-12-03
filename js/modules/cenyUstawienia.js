@@ -2,13 +2,13 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=30f0e80';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=30f0e80';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=30f0e80';
-import { showWhenDirty } from '../core/dirty.js?v=30f0e80';
-import { confirmDialog } from '../core/confirm.js?v=30f0e80';
-import { api, ctx } from '../core/client.js?v=30f0e80';
-import { writeCheckSection } from './cenySprawdzenie.js?v=30f0e80';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=f97cead';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=f97cead';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=f97cead';
+import { showWhenDirty } from '../core/dirty.js?v=f97cead';
+import { confirmDialog } from '../core/confirm.js?v=f97cead';
+import { api, ctx } from '../core/client.js?v=f97cead';
+import { writeCheckSection } from './cenySprawdzenie.js?v=f97cead';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -20,6 +20,8 @@ const th = (text, title) => el('th', { scope: 'col', title: title || text }, tex
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
 const plProducts = n => (n === 1 ? 'produkt' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'produkty' : 'produktów');
+const BUILTIN_NAME = 'Domyślny';
+const BUILTIN_TIP = 'Wbudowane ustawienia fabryczne kalkulatora — nie można ich zmienić ani usunąć. Gdy coś zmienisz i klikniesz „Zapisz”, zapytamy o nazwę i utworzymy z tego nową konfigurację; „Domyślny” zostanie bez zmian.';
 const ADMIN_ONLY = 'Konfiguracjami może zarządzać tylko administrator panelu — Ty możesz je tylko oglądać.';
 
 /** o = { config, mapping, version, isDefault, profileId, profiles: [{ id, name, isDefault, version, updatedMs, products }] | null, onSaved({ config, mapping, version }),
@@ -37,9 +39,10 @@ export function settingsPanel(o) {
   const bar = el('div', { class: 'cu-bar' }, el('span', { class: 'cu-bar-note', id: 'cuDirty' }), undoBtn, saveBtn);
   const fileMsg = el('div', { class: 'cu-filemsg', 'aria-live': 'polite' });
   const profBox = el('div', { class: 'cu-profiles', id: 'cuProfiles' });
+  const builtinNote = el('div', { class: 'notice info', id: 'cuBuiltinNote' });
   root.append(
-    o.isDefault ? el('div', { class: 'notice info' }, 'To ustawienia domyślne — nikt ich jeszcze nie zapisał.') : null,
-    profBox, bar, summary, body,
+    profBox,
+    builtinNote, bar, summary, body,
     writeCheckSection({ gate: o.gate || {} }));   // tylko administrator: „Sprawdzenie zapisu w Selly” (cenySprawdzenie.js)
 
   function fresh() {   // odrzucenie: wracamy do wartości z serwera
@@ -51,6 +54,7 @@ export function settingsPanel(o) {
   // ---- konfiguracje (profile) ----
   const profList = () => (Array.isArray(o.profiles) ? o.profiles : null);
   const curProfile = () => { const l = profList(); return l ? l.find(p => String(p.id) === String(o.profileId)) || null : null; };
+  const isBuiltin = () => { const p = curProfile(); return !!(p && p.builtin); };
   const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
   const prodText = n => n + ' ' + plProducts(n);
   const failText = (e, what) => new Error((e && e.message ? e.message : what) + ' — spróbuj ponownie albo odśwież stronę.');
@@ -102,12 +106,12 @@ export function settingsPanel(o) {
   }
   function deleteProfile(p) {
     const others = profList().filter(x => String(x.id) !== String(p.id)), n = Number(p.products) || 0;
-    const def = others.find(x => x.isDefault) || others[0];
+    const def = others.find(x => x.builtin) || others.find(x => x.isDefault) || others[0];
     const sel = n ? el('select', { id: 'cuProfMoveTo', class: 'cu-sel', 'aria-label': 'Przepnij produkty do konfiguracji' }, others.map(x => el('option', { value: String(x.id) }, x.name))) : null;
     if (sel && def) sel.value = String(def.id);
     const body = el('div', null,
       el('p', { class: 'cf-msg' }, 'Usunięcie konfiguracji „' + p.name + '” jest nieodwracalne.'),
-      n ? el('p', { class: 'cf-msg' }, 'Używa jej ' + prodText(n) + '. Zostaną przepięte na wybraną niżej konfigurację i oznaczone „do przeliczenia” — trzeba będzie je przeliczyć w kalkulatorze.') : null,
+      n ? el('p', { class: 'cf-msg' }, 'Używa jej ' + prodText(n) + '. Zostaną przepięte na wybraną niżej konfigurację (domyślnie „Domyślny”) i oznaczone „do przeliczenia” — trzeba będzie je przeliczyć w kalkulatorze.') : null,
       sel ? el('label', { class: 'cu-lab' }, el('span', { class: 'cu-labtxt' }, 'Przepnij produkty do'), sel) : null);
     confirmDialog({ id: 'cuProfDelDlg', title: 'Usunąć konfigurację?', confirmLabel: 'Usuń konfigurację', danger: true, write: 'produkty', body,
       onConfirm: async () => {
@@ -122,25 +126,29 @@ export function settingsPanel(o) {
     const list = profList();
     if (!list) { profBox.replaceChildren(); return; }
     const me = curProfile(), admin = isAdmin();
+    builtinNote.style.display = (me && me.builtin) || (o.isDefault && !me) ? '' : 'none';
+    builtinNote.replaceChildren(me && me.builtin ? el('span', { class: 'tip', title: BUILTIN_TIP }, 'Domyślny (tylko do odczytu): ') : null,
+      me && me.builtin ? 'to ustawienia fabryczne. Możesz je zmieniać w formularzu, ale „Zapisz” utworzy z nich nową konfigurację (zapytamy o nazwę) — Domyślny się nie zmieni.' : 'To ustawienia domyślne — nikt ich jeszcze nie zapisał.');
     const n = me ? Number(me.products) || 0 : 0;
     const rows = list.map(p => {
       const mine = String(p.id) === String(o.profileId), pn = Number(p.products) || 0;
       const off = !admin;
       return el('tr', { 'data-profile': String(p.id), class: mine ? 'cu-prof-cur' : null },
-        el('td', null, el('strong', null, p.name), mine ? el('span', { class: 'muted small tip', title: 'Tę konfigurację edytujesz w formularzu poniżej.' }, ' · edytowana') : null),
+        el('td', null, p.builtin ? el('strong', { class: 'tip', title: BUILTIN_TIP }, p.name + ' (tylko do odczytu)') : el('strong', null, p.name), mine ? el('span', { class: 'muted small tip', title: 'Tę konfigurację edytujesz w formularzu poniżej.' }, ' · edytowana') : null),
         el('td', null, p.isDefault ? el('span', { class: 'tip', title: 'Domyślna konfiguracja jest przypisywana nowym kalkulacjom produktów. Nie da się jej usunąć.' }, 'domyślna') : '—'),
         el('td', null, String(pn)),
         el('td', null, syncedLabel(p.updatedMs)),
         el('td', { class: 'cu-act' },
           actionBtn('Edytuj', mine ? 'Tę konfigurację już edytujesz.' : 'Przełącza formularz poniżej na tę konfigurację (oraz podgląd cen w kalkulatorze).', () => switchTo(p.id), { disabled: mine, act: 'edit' }),
-          actionBtn('Zmień nazwę', off ? ADMIN_ONLY : 'Zmienia nazwę konfiguracji; produkty zostają przy niej.', () => renameProfile(p), { disabled: off, act: 'rename' }),
+          actionBtn('Zmień nazwę', off ? ADMIN_ONLY : p.builtin ? 'Wbudowanego profilu „Domyślny” nie można przemianować — skopiuj go, a kopię nazwij dowolnie.' : 'Zmienia nazwę konfiguracji; produkty zostają przy niej.', () => renameProfile(p), { disabled: off || !!p.builtin, act: 'rename' }),
           actionBtn('Ustaw jako domyślną', off ? ADMIN_ONLY : p.isDefault ? 'To już jest konfiguracja domyślna.' : 'Nowe kalkulacje produktów będą używać tej konfiguracji.', () => makeDefault(p), { disabled: off || !!p.isDefault, act: 'default' }),
           actionBtn('Kopiuj', off ? ADMIN_ONLY : 'Tworzy nową konfigurację z ustawieniami tej.', () => createProfile(p.id), { disabled: off, act: 'copy' }),
-          actionBtn('Usuń', off ? ADMIN_ONLY : p.isDefault ? 'Konfiguracji domyślnej nie można usunąć — najpierw ustaw jako domyślną inną.' : list.length < 2 ? 'Nie można usunąć jedynej konfiguracji.' : 'Usuwa konfigurację' + (pn ? '; jej produkty zostaną przepięte na inną konfigurację (wybierzesz w oknie).' : '.'),
-            () => deleteProfile(p), { danger: true, disabled: off || !!p.isDefault || list.length < 2, act: 'delete' })));
+          actionBtn('Usuń', off ? ADMIN_ONLY : p.builtin ? 'Profilu „Domyślny” nie można usunąć — jest wbudowany.' : p.isDefault ? 'Konfiguracji domyślnej nie można usunąć — najpierw ustaw jako domyślną inną.' : list.length < 2 ? 'Nie można usunąć jedynej konfiguracji.' : 'Usuwa konfigurację' + (pn ? '; jej produkty zostaną przepięte na inną konfigurację (wybierzesz w oknie).' : '.'),
+            () => deleteProfile(p), { danger: true, disabled: off || !!p.builtin || !!p.isDefault || list.length < 2, act: 'delete' })));
     });
     profBox.replaceChildren(
       el('p', { class: 'cu-profline', id: 'cuProfLine' }, 'Edytujesz konfigurację: ', el('strong', { id: 'cuProfCurName' }, me ? me.name : '—'),
+        me && me.builtin ? el('span', { class: 'tip', id: 'cuBuiltinTag', title: BUILTIN_TIP }, ' (tylko do odczytu)') : null,
         me && me.isDefault ? el('span', { class: 'muted tip', title: 'Domyślna konfiguracja jest przypisywana nowym kalkulacjom produktów.' }, ' · domyślna dla nowych kalkulacji') : null,
         me ? el('span', { class: 'muted tip', title: 'Liczba produktów z zapisaną kalkulacją policzoną wg tej konfiguracji. Zapis ustawień zmienia ich ceny (po przeliczeniu).' }, ' · używa jej ' + prodText(n)) : null),
       el('details', { class: 'cu-fold', id: 'cuProfManage' },
@@ -350,8 +358,15 @@ export function settingsPanel(o) {
       el('div', { class: 'cu-row cu-files' },
         el('button', { type: 'button', class: 'secondary', id: 'cuExport', title: 'Pobiera ustawienia tej konfiguracji (także niezapisane) do pliku JSON — kopia zapasowa albo przeniesienie.', onclick: exportFile }, 'Eksportuj do pliku'),
         el('label', { class: 'cu-importlab', title: 'Wczytuje ustawienia z pliku JSON (do 60 KB) do kopii roboczej tej konfiguracji. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia”.' }, 'Importuj z pliku: ', fileIn),
-        el('button', { type: 'button', class: 'secondary', id: 'cuReset', title: 'Wstawia ustawienia fabryczne do kopii roboczej tej konfiguracji. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia”.', onclick: () => { cur.reset(); fileMsg.replaceChildren(); build(); refresh(); } }, 'Przywróć ustawienia domyślne')),
+        isBuiltin() ? null : el('button', { type: 'button', class: 'secondary', id: 'cuReset', title: 'Wstawia ustawienia fabryczne („Domyślny”) do kopii roboczej tej konfiguracji. Niczego nie zapisuje, dopóki nie klikniesz „Zapisz ustawienia” — do tego czasu możesz to cofnąć przyciskiem „Odrzuć zmiany”.', onclick: resetToDefaults }, 'Przywróć ustawienia domyślne')),
       fileMsg);
+  }
+
+  async function resetToDefaults() {
+    if (isBuiltin()) return;
+    await confirmDialog({ id: 'cuResetDlg', title: 'Przywrócić ustawienia domyślne?', confirmLabel: 'Przywróć w formularzu',
+      body: 'W formularzu zostaną wstawione ustawienia fabryczne („Domyślny”). Niczego jeszcze nie zapisujemy — możesz to cofnąć przyciskiem „Odrzuć zmiany”, a zapisać dopiero „Zapisz ustawienia”.',
+      onConfirm: async () => { cur.reset(); fileMsg.replaceChildren(); build(); refresh(); } });
   }
 
   function exportFile() {
@@ -399,7 +414,8 @@ export function settingsPanel(o) {
     if (sf) sf.textContent = PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDays) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.';
     showWhenDirty(bar, dirty, undefined);
     saveBtn.disabled = !dirty || iss.errors.length > 0;
-    saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
+    saveBtn.textContent = isBuiltin() ? 'Zapisz jako nową konfigurację…' : 'Zapisz ustawienia';
+    saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : isBuiltin() ? 'Tworzy nową konfigurację z Twoich zmian (zapytamy o nazwę). „Domyślny” zostaje bez zmian.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
   }
 
   // ---- zapis ----
@@ -410,6 +426,16 @@ export function settingsPanel(o) {
     const key = JSON.stringify([config, mapping, o.version]);
     if (!currentOp || currentOp.key !== key) currentOp = { key, id: opId() };
     const op = currentOp;
+    if (isBuiltin()) {   // „Domyślny” nie jest nadpisywany — zmiany trafiają do nowej konfiguracji, która od razu staje się edytowaną / wybraną
+      nameDialog({ id: 'cuSaveAsDlg', title: 'Zapisz jako nową konfigurację', confirmLabel: 'Zapisz', initial: 'Moje ustawienia',
+        hint: 'Konfiguracja „Domyślny” jest tylko do odczytu. Twoje zmiany zapiszemy jako nową konfigurację — podaj jej nazwę.',
+        run: async name => {
+          const res = await api('price:profileCreate', { name, copyFrom: String(o.profileId), config, mapping, opId: op.id });
+          currentOp = null;
+          done('Zapisano jako nową konfigurację „' + name + '”', res && res.id != null ? res.id : o.profileId);
+        } });
+      return;
+    }
     await confirmDialog({
       id: 'cuConfirm', title: 'Zapisać ustawienia kalkulatora?', confirmLabel: 'Zapisz', write: 'produkty',
       body: curProfile()

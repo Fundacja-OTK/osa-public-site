@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=30f0e80';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=f97cead';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -206,6 +206,7 @@ export function profileNameError(name, profiles, selfId) {
   if (!n) return 'Podaj nazwę konfiguracji.';
   if (n.length > PROFILE_NAME_MAX) return 'Nazwa może mieć najwyżej ' + PROFILE_NAME_MAX + ' znaków.';
   const low = n.toLocaleLowerCase('pl');
+  if (low === 'domyślny' && String(selfId) !== '1') return 'Nazwa „Domyślny” jest zarezerwowana dla wbudowanej konfiguracji — wybierz inną.';
   const dup = (Array.isArray(profiles) ? profiles : []).some(p => p && String(p.id) !== String(selfId) && String(p.name || '').trim().toLocaleLowerCase('pl') === low);
   return dup ? 'Konfiguracja o takiej nazwie już istnieje — wybierz inną.' : '';
 }

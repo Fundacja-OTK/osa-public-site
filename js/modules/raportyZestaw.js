@@ -1,9 +1,9 @@
 // Widok „Zestaw” raportów sprzedaży: dowolny zestaw produktów (albo całych rodzin, kategorii, producentów) obok siebie w okresach (lata / sezony / te same dni), jak w widoku „Lata”.
 // Wybór: wyszukiwarka + chipy; zestaw siedzi w adresie (set=p11,p12,c5,r3), więc link można wysłać; nazwane zestawy zapamiętuje przeglądarka (localStorage).
-import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=30f0e80';
-import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=30f0e80';
-import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=30f0e80';
-import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=30f0e80';
+import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=f97cead';
+import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=f97cead';
+import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=f97cead';
+import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=f97cead';
 export { MAX_SET, parseSet, setKeys, axisLabels };
 
 const SETS_KEY = 'osa.raporty.zestawy';
