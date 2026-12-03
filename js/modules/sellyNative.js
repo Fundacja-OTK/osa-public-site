@@ -3,13 +3,13 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=143d101';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=143d101';
-import { api, ctx } from '../core/client.js?v=143d101';
-import { sellyUrl } from './_placeholder.js?v=143d101';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=143d101';
-import { addLeaveGuard } from '../core/router.js?v=143d101';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=143d101';
+import { el, loadingBox, tapOpen, sortMark } from '../core/ui.js?v=99eada7';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=99eada7';
+import { api, ctx } from '../core/client.js?v=99eada7';
+import { sellyUrl } from './_placeholder.js?v=99eada7';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=99eada7';
+import { addLeaveGuard } from '../core/router.js?v=99eada7';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=99eada7';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 export function sellyCall(req) {
@@ -49,6 +49,7 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0
  *  quick(rec) → [{ key, label, tip, changes }] (szybkie akcje na karcie — przez to samo potwierdzenie zmian),
  *  advanced: [pole | RegExp] (pola schowane w zwijanym panelu „Ustawienia zaawansowane”), advancedTitle, labelOf(f) → etykieta (pola o zmiennych nazwach),
  *  send: { title, tip, note, confirmTitle?, options: [{ key, label, fields: [pola], tip }] } (blok „Wyślij do klienta” na karcie: osobna akcja native:send, domyślnie nic nie zaznaczone, potwierdzenie „niebezpieczne”),
+ *  moderate: { approve?: { label, tip }, reject?: { label, tip, title } } (kolumna „Moderacja” na liście: przyciski z linków Selly w wierszu; serwer: native:act, ekran z `act`),
  *  remove: { title?, tip?, body?(id) } (przycisk „Usuń” na karcie — tylko administrator; serwer: native:delete, ekran z `del`), links: [{ href:"#/…", label, tip }] (powiązane widoki panelu w pasku — linki drugorzędne),
  *  contentTitle (nagłówek edytora treści HTML — pola `content` z odpowiedzi serwera; edytor: tresciEdytor.js) }
  */
@@ -151,6 +152,7 @@ export function createNative(cfg) {
     };
     const admin = !!(ctx.boot && ctx.boot.isAdmin);
     const delCol = !!cfg.remove && admin && rows.some(r => r.delId);   // numer z linku usuwania pokazanego przez Selly w wierszu
+    const modCol = !!cfg.moderate && rows.some(r => r.actId && (r.acts || []).length);   // moderacja: numer i czynności z linków Selly w wierszu (serwer: native:act)
     const cards = !!cfg.recordRoute && (!d.readOnly || rows.some(r => r.id));
     const open = r => { if (cfg.recordRoute && r.id) showRecord(r.id); };
     const anchor = (href, text) => {
@@ -159,10 +161,11 @@ export function createNative(cfg) {
     };
     const cellBody = c => c.links ? [el('span', null, c.text), el('div', { class: 'nat-links' }, c.links.map(l => [anchor(l.href, l.text), ' ']))] : c.href ? anchor(c.href, c.text) : c.text;
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'natTable' },
-      el('thead', null, el('tr', null, d.headers.map(th), cards ? el('th', { title: 'Otwiera kartę w panelu OSA' }, 'Karta') : null, delCol ? el('th', { title: 'Usuwa wpis z Selly (tylko administrator, po potwierdzeniu)' }, 'Usuń') : null)),
+      el('thead', null, el('tr', null, d.headers.map(th), cards ? el('th', { title: 'Otwiera kartę w panelu OSA' }, 'Karta') : null, modCol ? el('th', { title: 'Zatwierdza albo odrzuca wpis w Selly (przyciski pokazane przez Selly w tym wierszu)' }, 'Moderacja') : null, delCol ? el('th', { title: 'Usuwa wpis z Selly (tylko administrator, po potwierdzeniu)' }, 'Usuń') : null)),
       el('tbody', null, rows.map(r => el('tr', { class: cards && r.id ? 'pick' : null, 'data-id': r.id || null, onclick: tapOpen(() => open(r)) },
         r.cells.map(c => el('td', null, cellBody(c))),
         cards ? el('td', null, r.id ? el('button', { type: 'button', class: 'secondary small', 'data-open': r.id, title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA', onclick: ev => { ev.stopPropagation(); open(r); } }, 'Otwórz') : '') : null,
+        modCol ? el('td', { class: 'nat-mod' }, (r.acts || []).map(k => modButton(r.actId, k))) : null,
         delCol ? el('td', null, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null))))) :
       el('div', { class: 'empty', id: 'natEmpty' }, el('p', { class: 'muted' }, d.readOnly && !(d.extra || []).length && !(d.settings || []).length
         ? 'Selly nie pokazuje tu listy do odczytu (strona może być zbudowana inaczej albo nic tu jeszcze nie ma). Otwórz ją w Selly.' : 'Brak pozycji dla tych filtrów.'));
@@ -172,7 +175,7 @@ export function createNative(cfg) {
       el('button', { type: 'button', class: 'secondary', disabled: S.page >= d.pages || null, title: 'Następna strona', onclick: () => { S.page++; showList(); } }, 'Następna ›')) : null;
     const add = cfg.create && d.canCreate ? el('button', { type: 'button', class: 'primary', id: 'natNew', title: cfg.create.tip || 'Dodaje nową pozycję w Selly (przed wysłaniem pokażemy podsumowanie)', onclick: showCreate }, cfg.create.label || 'Dodaj') : null;
     root.replaceChildren(
-      toolbar(rows.length + ' ' + (rows.length === 1 ? 'pozycja' : 'pozycji') + ' na tej stronie', [add, cfg.remove && admin && delNoneNote(d) && !delCol ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelNone', disabled: true, title: d.del.none }, 'Usuń…') : null, el('button', { type: 'button', class: 'secondary', id: 'natRefresh', title: 'Pobiera listę z Selly ponownie', onclick: showList }, '↻ Odśwież')]),
+      toolbar(rows.length + ' ' + (rows.length === 1 ? 'pozycja' : 'pozycji') + ' na tej stronie', [add, cfg.moderate && modNoneNote(d) ? el('button', { type: 'button', class: 'secondary', id: 'natModNone', disabled: true, title: d.act.none }, 'Moderacja…') : null, cfg.remove && admin && delNoneNote(d) && !delCol ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelNone', disabled: true, title: d.del.none }, 'Usuń…') : null, el('button', { type: 'button', class: 'secondary', id: 'natRefresh', title: 'Pobiera listę z Selly ponownie', onclick: showList }, '↻ Odśwież')]),
       d.filters.length || !d.readOnly ? el('div', { class: 'card' }, filterBox(d)) : null, el('div', { class: 'card nat-tablecard' }, table, pager),
       (d.settings || []).length ? el('div', { class: 'card', id: 'natSettings' }, el('h3', null, 'Ustawienia (tylko podgląd)'), el('dl', { class: 'ord-dl' }, d.settings.flatMap(f => [el('dt', null, f.label || f.name), el('dd', null, f.value)]))) : null,
       (d.extra || []).map(t => el('div', { class: 'card nat-extra' }, el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: h }, h)))), el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c))))))))));
@@ -350,6 +353,30 @@ export function createNative(cfg) {
     });
   }
 
+  // ─── Moderacja wpisu z listy (cfg.moderate; serwer: native:act, ekran z `act`) — zatwierdzenie jednym kliknięciem, odrzucenie po potwierdzeniu ───
+  const MOD = { approve: { label: 'Zatwierdź', tip: 'Zatwierdza wpis — będzie widoczny w sklepie' }, reject: { label: 'Odrzuć', tip: 'Odrzuca wpis — zniknie ze sklepu (po potwierdzeniu)' } };
+  /** Selly nie pokazało (jeszcze) przycisków moderacji, których trasy odkrywa strażnik — przycisk wyłączony z wyjaśnieniem. */
+  const modNoneNote = d => !!(d && d.act && d.act.available === false);
+  const listQuery = () => { const q = { ...S.q }; if (S.page > 1) q.p = String(S.page); return q; };
+  const modButton = (id, kind) => el('button', { type: 'button', class: 'secondary small', 'data-act': kind, 'data-act-id': id, title: (cfg.moderate[kind] && cfg.moderate[kind].tip) || MOD[kind].tip,
+    onclick: ev => { ev.stopPropagation(); const b = ev.currentTarget; b.disabled = true; moderate(id, kind).finally(() => { if (b.isConnected) b.disabled = false; }); } }, (cfg.moderate[kind] && cfg.moderate[kind].label) || MOD[kind].label);
+  const listMsg = (cls, text) => { const old = root && root.querySelector('#natMsg'); if (old) old.remove(); const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(el('div', { class: 'card ' + cls, id: 'natMsg' }, el('p', null, text))); };
+  async function moderate(id, kind) {
+    const query = listQuery(), label = (cfg.moderate[kind] && cfg.moderate[kind].label) || MOD[kind].label;
+    const pre = await sellyCall({ op: 'act', screen: cfg.screen, id, act: kind, query, dryRun: true });
+    if (!pre || !pre.ok) { listMsg('nat-err', (pre && pre.error) || 'Nie udało się przygotować czynności'); return; }
+    const run = async close => {
+      const r = await sellyCall({ op: 'act', screen: cfg.screen, id, act: kind, query });
+      if (close) close();
+      if (!r || !r.ok) { listMsg('nat-err', label + ' — nie powiodło się: ' + ((r && r.error) || 'błąd')); return; }
+      await showList();
+      listMsg(r.data.verified ? 'nat-ok' : 'nat-err', r.data.verified ? (kind === 'approve' ? 'Zatwierdzono w Selly.' : 'Odrzucono w Selly.') : (r.data.note || 'Selly nie potwierdziło zmiany — sprawdź w Selly.'));
+    };
+    if (kind === 'approve') return run(null);   // przycisk zablokowany do końca (bez podwójnego kliknięcia)
+    confirmDialog({ id: 'natActConfirm', title: (cfg.moderate.reject && cfg.moderate.reject.title) || 'Odrzucić wpis?', confirmLabel: label, focus: 'cancel',
+      body: el('div', null, el('p', null, (cfg.recordTitle ? cfg.recordTitle(id) : 'Wpis nr ' + id) + ' — ' + label.toLowerCase() + ' w Selly?'), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
+      onConfirm: ({ close }) => run(close) });
+  }
   /** Usuwanie wpisu (cfg.remove; tylko administrator — serwer też to sprawdza): podgląd → okno „Usuń” → native:delete → powrót do listy. */
   /** Selly nie pokazało (jeszcze) przycisku usuwania, którego trasę odkrywa strażnik — przycisk wyłączony z wyjaśnieniem. */
   const delNoneNote = d => !!(d && d.del && d.del.available === false);

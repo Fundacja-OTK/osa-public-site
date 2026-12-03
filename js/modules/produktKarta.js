@@ -1,18 +1,18 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): nagłówek „w jednym spojrzeniu” (zdjęcie, cena, stan, widoczność, „Co nie gra”),
 // 6 sekcji z podzakładkami (GROUPS), pasek zapisu ze strażnikiem wyjścia, walidacja pól. Telefon: lista sekcji → sekcja na cały ekran z „← Sekcje”.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable, canWrite } from '../core/ui.js?v=143d101';
-import { askConfirm } from '../core/confirm.js?v=143d101';
-import { api, ctx, READONLY_TIP } from '../core/client.js?v=143d101';
-import { cachedRead } from '../core/cache.js?v=143d101';
-import { go, addLeaveGuard } from '../core/router.js?v=143d101';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=143d101';
-import { noteVisit } from '../core/recents.js?v=143d101';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=143d101';
-import { previewModal, shownValue } from './produktPodglad.js?v=143d101';
-import { variantsPanel } from './produktWarianty.js?v=143d101';
-import { sameValue } from '../core/dirty.js?v=143d101';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=143d101';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable, canWrite } from '../core/ui.js?v=99eada7';
+import { askConfirm } from '../core/confirm.js?v=99eada7';
+import { api, ctx, READONLY_TIP } from '../core/client.js?v=99eada7';
+import { cachedRead } from '../core/cache.js?v=99eada7';
+import { go, addLeaveGuard } from '../core/router.js?v=99eada7';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=99eada7';
+import { noteVisit } from '../core/recents.js?v=99eada7';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=99eada7';
+import { previewModal, shownValue } from './produktPodglad.js?v=99eada7';
+import { variantsPanel } from './produktWarianty.js?v=99eada7';
+import { sameValue } from '../core/dirty.js?v=99eada7';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=99eada7';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -773,7 +773,7 @@ export async function renderProductCard(box, id, o) {
   async function lookupRef(refId) {
     const seq = ++RS.seq, name = String(valOf('name')).trim();
     try {
-      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=143d101')).PC;
+      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=99eada7')).PC;
       let d = { ref: null, candidates: [] };
       if (!creating || name.length >= 3) d = await api('products:counterpart', { ...(creating ? { name } : { id }), ...(refId ? { refId } : {}) });
       if (seq !== RS.seq || !live()) return;
@@ -809,15 +809,15 @@ export async function renderProductCard(box, id, o) {
     if (LAZY_TABS.has(t)) loadExtra(false);
     if (t === 'ceny' && priceHost && !priceLoaded) {
       priceLoaded = true;
-      import('./cenyWidok.js?v=143d101').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
+      import('./cenyWidok.js?v=99eada7').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
         // ceny w Selly zmienione kalkulatorem: pola poniżej pokazują stare wartości — odświeżamy kartę (gdy nie ma w niej niezapisanych zmian)
         if (res && res.allSaved && !(cur && cur.dirty())) { reload(); return; }
         priceStale.replaceChildren(el('div', { class: 'notice info' }, 'Kalkulator zmienił ceny w Selly — pola poniżej pokazują wartości sprzed zapisu. ',
           el('button', { type: 'button', class: 'secondary small', onclick: () => reload() }, 'Odśwież kartę')));
       } })).catch(() => { priceLoaded = false; priceHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — przejdź na inną zakładkę i wróć, żeby spróbować ponownie.')); });
     }
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=143d101').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=143d101').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=99eada7').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=99eada7').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const g of groups) for (const k of g.list) {
     if (!g.on.includes(k)) {   // przy tworzeniu: zakładki zapisywane osobnymi ekranami Selly — widoczne, wyłączone
@@ -1008,6 +1008,6 @@ export async function renderProductCard(box, id, o) {
   if (visSwitch) visSwitch.addEventListener('change', schedRef);
   // Dodatki (odpowiednik i „Co nie gra”, stan automatu cen) startują dopiero po narysowaniu karty — nie konkurują z pierwszą treścią
   const afterPaint = fn => { const run = () => { if (live()) fn(); }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0)); else setTimeout(run, 30); };
-  if (creating) import('../lib/productCheck.js?v=143d101').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
+  if (creating) import('../lib/productCheck.js?v=99eada7').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
   if (!creating) bar.node.hidden = true;
 }

@@ -1,8 +1,10 @@
 // Treści (CMS) — natywne ekrany Selly z jednego pliku: strony, aktualności, menu, bloki HTML, formularze online, przekierowania SEO, gwarancje, opisy zaawansowane.
 // Lista + karta rekordu na sesji zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md); zapis tylko z allowlisty pól (extension/lib/sellyNative.js, blok „treści (CMS)”).
 // Treść HTML stron, bloków i nowych aktualności: edytor kodu + podgląd oczyszczony (tresciEdytor.js); do Selly idzie dokładnie wpisany tekst.
-// Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i komentarze bloga — tylko podgląd listy.
-import { createNative } from './sellyNative.js?v=143d101';
+// Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
+// (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
+// Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
+import { createNative } from './sellyNative.js?v=99eada7';
 
 export const screens = {
   cms: createNative({
@@ -59,7 +61,13 @@ export const screens = {
   formularze: createNative({
     id: 'formularze', title: 'Formularze online', screen: 'formularze', a: 'form.lista', recordRoute: null, noun: 'zgłoszenia',
     recordTitle: id => 'Zgłoszenie ' + id,
-    headerTips: { 'Id': 'Numer zgłoszenia', 'Datazgłoszenia': 'Kiedy klient wysłał formularz', 'Typ formularza': 'Który formularz sklepu został wypełniony', 'IP': 'Adres IP nadawcy', 'Nr zamówienia': 'Zamówienie, którego dotyczy zgłoszenie', 'Status': 'Etap obsługi zgłoszenia', 'Działanie': 'Dostępne czynności w Selly' },
+    headerTips: { 'Id': 'Numer zgłoszenia', 'Datazgłoszenia': 'Kiedy klient wysłał formularz', 'Typ formularza': 'Który formularz sklepu został wypełniony', 'Imię i nazwisko': 'Kto wysłał formularz (widoczne tylko z dostępem do sekcji Klienci)', 'IP': 'Adres IP nadawcy', 'Nr zamówienia': 'Zamówienie, którego dotyczy zgłoszenie', 'Status': 'Etap obsługi zgłoszenia', 'Działanie': 'Dostępne czynności w Selly' },
+  }),
+  'rejestracja-odpowiedzi': createNative({
+    id: 'rejestracja-odpowiedzi', title: 'Formularze rejestracji — odpowiedzi klientów', screen: 'rejestracja-odpowiedzi', a: 'registerform.answers', recordRoute: null, noun: 'odpowiedzi',
+    recordTitle: id => 'Odpowiedź ' + id,
+    links: [{ href: '#/rejestracja', label: 'Pytania formularza', tip: 'Lista pytań formularza rejestracji (edycja i dodawanie)' }],
+    headerTips: { 'Klient': 'Kto odpowiedział (konto klienta w Selly)', 'Data odpowiedzi': 'Kiedy klient odpowiedział', 'Treść pytania': 'Pytanie z formularza rejestracji', 'Odpowiedź': 'Co klient wpisał lub wybrał' },
   }),
   rejestracja: createNative({
     id: 'rejestracja', title: 'Formularze rejestracji', screen: 'rejestracja', a: 'registerform', recordRoute: 'registerform.edit', noun: 'pytania',
@@ -92,7 +100,8 @@ export const screens = {
     id: 'blog-komentarze', title: 'Blog — komentarze', screen: 'blog-komentarze', a: 'artykulyAdm.komentarze', recordRoute: null, noun: 'komentarza',
     remove: { title: 'Usunąć komentarz?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Komentarz nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Komentarz ' + id,
-    headerTips: { 'Zatwierdzono': 'Czy komentarz jest widoczny pod wpisem', 'Działania': 'Zatwierdzanie i usuwanie — w Selly' },
+    moderate: { approve: { label: 'Zatwierdź', tip: 'Zatwierdza komentarz — będzie widoczny pod wpisem w sklepie' }, reject: { label: 'Odrzuć', tip: 'Odrzuca komentarz — zniknie ze sklepu (po potwierdzeniu)', title: 'Odrzucić komentarz?' } },
+    headerTips: { 'Zatwierdzono': 'Czy komentarz jest widoczny pod wpisem', 'Działania': 'Czynności w Selly (zatwierdzanie i usuwanie — także przyciskami w panelu, gdy Selly je pokazuje)' },
   }),
   'przekierowania-grupy': createNative({
     id: 'przekierowania-grupy', title: 'Przekierowania — grupy', screen: 'przekierowania-grupy', a: 'redirection.group', recordRoute: null, noun: 'grupy',

@@ -4,12 +4,12 @@
 // z ponawianiem tym samym opId i wyraźnym stanem „Nie zapisano”. Wpisane wartości są w szkicu (sessionStorage) — przeładowanie ich nie gubi.
 // Tryby: „Szukaj / skanuj” (?q=), „Regał” (?tryb=regal&lok=H), „Braki” (?tryb=braki&brak=loc|weight|dims|ean); bieżący produkt: &id=.
 // Backend: products:list (q / location / missing, sort 'loc'), products:update (pola + opId), products:setStock (stan w jednym magazynie + opId).
-import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=143d101';
-import { api, canWriteSection } from '../core/client.js?v=143d101';
-import { dirtyTracker, normValue } from '../core/dirty.js?v=143d101';
-import { addLeaveGuard } from '../core/router.js?v=143d101';
-import { registerListKeys } from '../core/shortcuts.js?v=143d101';
-import { createSaveQueue } from '../core/saveQueue.js?v=143d101';
+import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=99eada7';
+import { api, canWriteSection } from '../core/client.js?v=99eada7';
+import { dirtyTracker, normValue } from '../core/dirty.js?v=99eada7';
+import { addLeaveGuard } from '../core/router.js?v=99eada7';
+import { registerListKeys } from '../core/shortcuts.js?v=99eada7';
+import { createSaveQueue } from '../core/saveQueue.js?v=99eada7';
 
 const HASH = '#/produkty/tryb-magazynowy';
 const QKEY = 'osa-pwm-queue', DKEY = 'osa-pwm-draft:', RKEY = 'osa-pwm-recent';
