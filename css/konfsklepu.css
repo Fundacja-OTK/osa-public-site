@@ -1,9 +1,9 @@
 /* Ekrany „strona ustawień” (konfiguracja sklepu) — paleta z base.css / palette.css (jasny i ciemny motyw), układ responsywny */
 .cfg-intro { margin: 0 0 var(--s3); }
 .cfg-sec { padding: 0; margin-bottom: var(--s3); }
-.cfg-sec > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); cursor: pointer; }
-.cfg-sec-t { font-weight: 600; }
-.cfg-sec-n { font-size: var(--fs-sm); }
+.cfg-sec > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); cursor: pointer; }
+.cfg-sec-t { font-weight: 600; text-align: left; }
+.cfg-sec-n { font-size: var(--fs-sm); margin-left: auto; }
 .cfg-rows { display: grid; gap: 0; border-top: 1px solid var(--edge); }
 .cfg-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr); gap: var(--s2) var(--s4); align-items: center; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--edge); }
 .cfg-row:last-child { border-bottom: 0; }
@@ -14,7 +14,12 @@
 .cfg-radios { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .cfg-row input[type=text], .cfg-row select, .cfg-row textarea { width: 100%; max-width: 420px; }
 .cfg-actions { position: sticky; bottom: 0; padding: var(--s3) 0; background: var(--bg); }
-@media (max-width: 640px) { .cfg-row { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .cfg-row { grid-template-columns: 1fr; }
+  .cfg-sec > summary { min-height: 44px; align-items: center; }
+  .cfg-row .nat-check { min-height: 44px; }   /* przełączniki i opcje (radio) — cały podpis jako cel dotyku */
+  .cfg-row input[type=text], .cfg-row select, .cfg-row textarea { max-width: none; }
+}
 /* P10: pola wysokiego ryzyka (koszty, ceny, stawki, e-maile do klientów) i edytor formy dostawy (modules/konfDostawa.js) */
 .cfg-risk { color: var(--warn); }
 .cfg-risk-row td:first-child { font-weight: 600; }

@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=5a043fa';
-import { T } from './cenyTeksty.js?v=5a043fa';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=5a043fa';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=5a043fa';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=5a043fa';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=9f5ba3b';
+import { T } from './cenyTeksty.js?v=9f5ba3b';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=9f5ba3b';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=9f5ba3b';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=9f5ba3b';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';

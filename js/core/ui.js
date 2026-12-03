@@ -128,7 +128,7 @@ export function store(key, value) {
 // Krótkie powiadomienie (toast) na dole ekranu; pierwszy argument zachowany dla zgodności wywołań
 /** Jedno powiadomienie z aktualizowanym tekstem (postęp dłuższych operacji, np. eksportu). */
 /** Toasty nad przyklejonym dolnym paskiem akcji (Zapisz / Zaznaczono…), a nie na jego przyciskach. */
-const STICKY_BOTTOM = '.save-bar, .sel-bar, .sm-setbar, .zs-actions, .cfg-actions, .ord-dock';
+const STICKY_BOTTOM = '.save-bar, .sel-bar, .sm-setbar, .zs-actions, .cfg-actions, .nat-savebar, .ord-dock';
 function placeToasts(host) {
   let top = innerHeight;
   for (const b of document.querySelectorAll(STICKY_BOTTOM)) {
@@ -979,7 +979,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=5a043fa';   // pole daty i zakres dat
+export * from './datepicker.js?v=9f5ba3b';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

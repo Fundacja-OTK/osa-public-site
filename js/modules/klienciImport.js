@@ -2,14 +2,14 @@
 // z ręczną poprawką; układ zapamiętany w tej przeglądarce — same nazwy kolumn) → sprawdzenie BEZ ZAPISU (błędne dane, duplikaty w pliku
 // i w sklepie — clients:emailsExist, odczyt kopii panelu) → dodawanie po jednym kliencie z przerwami (clients:create z opId), z postępem,
 // wynikiem dla każdego wiersza, ponowieniem nieudanych i raportem błędów do pobrania.
-import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=5a043fa';
-import { askConfirm } from '../core/confirm.js?v=5a043fa';
-import { api } from '../core/client.js?v=5a043fa';
-import { setLeaveGuard } from '../core/router.js?v=5a043fa';
-import { maskCell } from './wplatyCsv.js?v=5a043fa';
+import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=9f5ba3b';
+import { askConfirm } from '../core/confirm.js?v=9f5ba3b';
+import { api } from '../core/client.js?v=9f5ba3b';
+import { setLeaveGuard } from '../core/router.js?v=9f5ba3b';
+import { maskCell } from './wplatyCsv.js?v=9f5ba3b';
 import { FIELDS, MAX_BYTES, MAX_ROWS, IMPORT_GAP_MS, STATUS_TEXT, parseClientsFile, autoMapping, missingRequired, buildRecords, classify, summary,
-  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=5a043fa';
-import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=5a043fa';
+  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=9f5ba3b';
+import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=9f5ba3b';
 
 const MAP_KEY = 'osa-cli-imp-map';   // { podpis nagłówków → mapowanie } — bez danych z wierszy
 const TONE = { new: 'acc', invalid: 'bad', exists: 'warn', dupFile: 'warn', done: 'ok', failed: 'bad', running: 'info' };

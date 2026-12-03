@@ -16,8 +16,59 @@
 .nat-dialog { max-width: 560px; width: 100%; margin: 0; box-shadow: var(--shadow-pop); }
 .nat-dlg-actions { justify-content: flex-end; }
 .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; font-weight: inherit; }
-.nat-ro { margin-left: var(--s2); vertical-align: middle; color: var(--muted); border: 1px solid var(--border-strong); font-weight: 500; }
 .nat-extra { margin-top: var(--s3); }
+
+/* ═══ Ogólny ekran natywny (lista → karta, strona ustawień; ok. 120 ekranów): telefon, tablet, dostępność ═══ */
+/* tablet z dotykiem: kontrolki jak na telefonie (wzór Zamówień) */
+@media (pointer: coarse) { .nat-mod { --ctl-h: 44px; --ctl-h-sm: 40px; } }
+/* plakietka „tylko podgląd — zmiany w Selly ↗” (link do Selly, powód w podpowiedzi) — w linii opisu pod tytułem */
+.nat-ro { display: inline-flex; align-items: center; min-height: 26px; margin: 0 var(--s2) 4px 0; padding: 1px 10px; border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--surface-2); color: var(--text); font-size: var(--fs-xs); font-weight: 600; text-decoration: none; vertical-align: middle; }
+.nat-ro:hover { border-color: var(--accent); }
+/* filtry listy: każdy z etykietą nad polem; przyciski na końcu rzędu */
+.nat-frow { align-items: flex-end; }
+.nat-qf { flex: 1 1 170px; min-width: 0; max-width: 320px; }
+.nat-qf :is(input, select) { width: 100%; }
+.nat-fbtns { display: flex; gap: var(--s2); margin-left: auto; }
+.nat-fold > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.nat-fold[open] > summary { margin-bottom: var(--s2); }
+@media (min-width: 641px) { .nat-fold > summary { display: none; } }
+/* nagłówki kolumn z Selly bywają długie — zawijają się zamiast rozpychać tabelę */
+@media (min-width: 641px) { #natTable > thead > tr > th, #natTable thead .th-sort { white-space: normal; text-align: left; } #natTable > thead > tr > th { min-width: 7ch; } }
+/* „Wczytano N z Selly · Wczytaj kolejne” pod tabelą */
+.nat-loaded { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); font-size: var(--fs-sm); }
+.nat-loaded:focus { outline: none; }
+/* karta / formularz: grupy pól, przełączniki jako klikalne wiersze, gwiazdka pola wymaganego */
+.nat-group { margin: var(--s3) 0 0; padding: var(--s2) var(--s3) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); min-width: 0; }
+.nat-group > legend { padding: 0 var(--s1); font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.nat-lbl-wrap { color: var(--muted); }
+.nat-req { color: var(--no); font-weight: 700; }
+.nat-switchrow { flex-direction: row; align-items: center; gap: var(--s2); min-height: 36px; color: var(--text); cursor: pointer; }
+.nat-switchrow input { margin: 0; flex: none; }
+.nat-quick { padding-top: var(--s3); border-top: 1px solid var(--border); }
+/* pasek zapisu: tylko gdy coś zmieniono; przyklejony u dołu ekranu (akcja główna ostatnia) */
+.nat-savebar { position: sticky; bottom: var(--s2); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) var(--s3);
+  margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r2); box-shadow: var(--shadow-pop); }
+.nat-savebar[hidden] { display: none; }
+.nat-chg { margin-right: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.nat-mod [id$="Msg"]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .nat-qf { flex: 1 1 100%; max-width: none; }
+  .nat-fbtns { width: 100%; margin-left: 0; }
+  .nat-fbtns > button { flex: 1 1 0; }
+  .nat-loaded > button { width: 100%; }
+  .nat-switchrow { min-height: 44px; }
+  .nat-flags .nat-checks { flex-direction: column; gap: 0; }
+  /* karty listy: przyciski kolumn „Karta” / „Usuń” na całą szerokość karty (cel dotyku), link w pierwszej kolumnie jako duży nagłówek */
+  #natTable.lv-cards > tbody > tr > td.nat-open > button { width: 100%; }
+  #natTable.lv-cards > tbody > tr > td a { display: inline-flex; align-items: center; min-height: 44px; }
+  .nat-ro { min-height: 44px; }
+  .nat-fold > summary { margin: calc(-1 * var(--s2)) 0; }
+  /* „arkusz” edycji na telefonie: pasek zapisu na całą szerokość przy dolnej krawędzi, przyciski równe i duże */
+  .nat-savebar { bottom: 0; margin-left: calc(-1 * var(--s3)); margin-right: calc(-1 * var(--s3)); border-radius: var(--r2) var(--r2) 0 0; padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }
+  .nat-chg { flex: 1 1 100%; }
+  .nat-savebar > button { flex: 1 1 0; }
+}
 /* Podgląd treści HTML z Selly (L3): zamknięty w ramce — żaden element nie wyjdzie poza nią ani nie nakryje panelu */
 .nat-html { position: relative; overflow: hidden; contain: paint; max-height: 480px; overflow-y: auto; }
 .nat-html * { position: static !important; max-width: 100%; }

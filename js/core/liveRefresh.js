@@ -11,8 +11,8 @@
 //   const live = liveRefresh({ id: 'ord', reload: ({ background, manual }) => loadList(...), busy: () => … });
 //   toolbar.append(live.node); live.start();   // po każdym wczytaniu danych: live.loaded(r.stamp); przy wyjściu z widoku: live.stop()
 
-import { el } from './ui.js?v=5a043fa';
-import { api as defaultApi } from './client.js?v=5a043fa';
+import { el } from './ui.js?v=9f5ba3b';
+import { api as defaultApi } from './client.js?v=9f5ba3b';
 
 const SEC = 1000;
 
@@ -161,13 +161,14 @@ export function changedIds(prevRows, rows, key = r => r.id) {
  * „↻ Odśwież · dane sprzed 3 min” z podpowiedzią (skąd dane, dokładny czas synchronizacji). Bez zapytań w tle — tylko zegar co 30 s.
  *   const f = freshStamp({ id: 'cli', onRefresh: () => lv.reload({ manual: true }), source: 'kopii klientów' });
  *   toolbar.append(f.node); f.set(d.syncedMs);   // przy wyjściu z widoku: f.stop()
+ *   opcjonalnie: btnTip (podpowiedź przycisku), tip(ms) → podpowiedź znacznika (np. dane pobrane z Selly na żywo, nie z kopii)
  */
 export function freshStamp(o) {
   const S = { ms: 0, timer: 0 };
   const src = o.source || 'kopii panelu';
   const label = el('span', { class: 'live-age tip', id: o.id + 'FreshAge' });
   const btn = o.onRefresh ? el('button', { type: 'button', class: 'ghost live-btn', id: o.id + 'FreshBtn',
-    title: 'Wczytaj widok ponownie z ' + src + '. Kopia synchronizuje się z Selly w tle — najświeższe zmiany mogą pojawić się z opóźnieniem.',
+    title: o.btnTip || 'Wczytaj widok ponownie z ' + src + '. Kopia synchronizuje się z Selly w tle — najświeższe zmiany mogą pojawić się z opóźnieniem.',
     onclick: async () => { btn.disabled = true; btn.classList.add('busy'); try { await o.onRefresh(); } finally { btn.disabled = false; btn.classList.remove('busy'); } } }, '↻ Odśwież') : null;
   const node = el('span', { class: 'live-ctl fresh-ctl', id: o.id + 'Fresh', hidden: true }, btn, label);
   const now = () => (o.now ? o.now() : Date.now());
@@ -175,7 +176,7 @@ export function freshStamp(o) {
     if (!S.ms) { node.hidden = true; return; }
     node.hidden = false;
     label.textContent = ageText(now() - S.ms);
-    label.title = 'Dane z ' + src + ', synchronizowanej z Selly w tle. Ostatnia synchronizacja: ' + fullTime(S.ms) + '.';
+    label.title = o.tip ? o.tip(S.ms, fullTime(S.ms)) : 'Dane z ' + src + ', synchronizowanej z Selly w tle. Ostatnia synchronizacja: ' + fullTime(S.ms) + '.';
   }
   return {
     node,
