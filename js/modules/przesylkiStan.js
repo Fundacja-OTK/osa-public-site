@@ -1,7 +1,7 @@
 // Przesyłki — wspólny stan modułu i pomocnicze funkcje bez DOM (przewoźnicy, statusy, paczkomaty, etykiety pobrane, „Następny krok”).
 // Używają: przesylki.js (powłoka), przesylkiKolejka.js (tabela), przesylkiWynik.js (tworzenie listów, etykiety, status), przesylkiReczne.js (formularz Selly).
-import { store, today, norm } from '../core/ui.js?v=9f5ba3b';
-import { ctx } from '../core/client.js?v=9f5ba3b';
+import { store, today, norm } from '../core/ui.js?v=fff4a8a';
+import { ctx } from '../core/client.js?v=fff4a8a';
 
 export const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 export const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';

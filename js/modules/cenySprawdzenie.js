@@ -5,9 +5,9 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=9f5ba3b';
-import { confirmDialog } from '../core/confirm.js?v=9f5ba3b';
-import { api, ctx } from '../core/client.js?v=9f5ba3b';
+import { el, flash, syncedLabel } from '../core/ui.js?v=fff4a8a';
+import { confirmDialog } from '../core/confirm.js?v=fff4a8a';
+import { api, ctx } from '../core/client.js?v=fff4a8a';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
@@ -77,7 +77,11 @@ export function writeCheckSection(o = {}) {
           show(r.ok ? 'ok' : 'error', [r.ok ? 'Zgodne: Selly zapisał automatyzację z produktem, datą i ceną z planu.' : 'Niezgodne — sprawdź szczegóły i posprzątaj.',
             'Automatyzacja znaleziona po zapisie: ' + yes(r.found),
             r.found ? '' : 'Odpowiedź Selly na zapis: ' + (r.saveOk ? 'sukces' : 'odmowa') + (r.saveStatus ? ' (kod ' + r.saveStatus + ')' : '') + (r.saveMsg ? ' — „' + r.saveMsg + '”' : '') + (r.saveKeys && r.saveKeys.length && !r.saveMsg ? ' · pola: ' + r.saveKeys.join(', ') : ''),
-            r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '']);
+            r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '',
+            // cena stała: plan panelu vs. wyliczenie Selly i to, co Selly zapisało w wierszu produktu (ceny sklepu)
+            r.fixed ? 'Cena stała: plan ' + (r.fixed.planGr == null ? '—' : (r.fixed.planGr / 100).toFixed(2) + ' zł') + ', Selly liczy ' + (r.fixed.calcGr == null ? '—' : (r.fixed.calcGr / 100).toFixed(2) + ' zł') +
+              (r.fixed.after ? ' · w Selly: nadpisanie ' + (r.fixed.after.override ? 'tak' : 'nie') + ', cena stała „' + r.fixed.after.priceOverride + '”, cena ' + r.fixed.after.price + ', po zmianie ' + r.fixed.after.calc + (r.fixed.after.ignore ? ', pominięty' : '') + ', wierszy ' + r.fixed.after.rows : ' · wiersza produktu nie odczytano') : '',
+            r.why ? 'Uwaga: ' + r.why : '']);
         }
         unlockBtn.hidden = !r.ok || (isGroup ? gate.groupsVerified : gate.schedVerified);
         lastLine.textContent = probeLine({ ms: Date.now(), ok: !!r.ok, valid: !!r.ok }, days);

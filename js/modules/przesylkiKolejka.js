@@ -1,10 +1,10 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=9f5ba3b';
-import { ctx } from '../core/client.js?v=9f5ba3b';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=9f5ba3b';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=9f5ba3b';
-import { startManual, startInspect } from './przesylkiReczne.js?v=9f5ba3b';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=fff4a8a';
+import { ctx } from '../core/client.js?v=fff4a8a';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=fff4a8a';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=fff4a8a';
+import { startManual, startInspect } from './przesylkiReczne.js?v=fff4a8a';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
