@@ -2,10 +2,10 @@
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Zakładka „Gotowość zapisów”: sucha próba zapisu każdego ekranu z zapisem (formularz Selly kontra definicja ekranu; same nazwy pól).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=0e5555d';
-import { api } from '../core/client.js?v=0e5555d';
-import { listView } from '../core/listView.js?v=0e5555d';
-import { confirmDialog } from '../core/confirm.js?v=0e5555d';
+import { el, dateStr } from '../core/ui.js?v=95aa0b3';
+import { api } from '../core/client.js?v=95aa0b3';
+import { listView } from '../core/listView.js?v=95aa0b3';
+import { confirmDialog } from '../core/confirm.js?v=95aa0b3';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
@@ -36,7 +36,8 @@ function tabs(part) {
   return el('div', { class: 'toolbar' },
     el('a', { href: '#/straznik-selly', class: part ? 'btn-secondary' : 'btn-primary', title: 'Stan każdej pilnowanej strony Selly' }, 'Strony'),
     el('a', { href: '#/straznik-selly/zapisy', class: part === 'zapisy' ? 'btn-primary' : 'btn-secondary', title: 'Sucha próba zapisu: czy formularz Selly każdego ekranu z zapisem ma pola, których panel potrzebuje (bez wysyłania czegokolwiek)' }, 'Gotowość zapisów'),
-    el('a', { href: '#/straznik-selly/trasy', class: part === 'trasy' ? 'btn-primary' : 'btn-secondary', title: 'Trasy Selly (np. usuwanie, zapis) znalezione na stronach — do podłączenia w kolejnych etapach' }, 'Znalezione trasy'));
+    el('a', { href: '#/straznik-selly/trasy', class: part === 'trasy' ? 'btn-primary' : 'btn-secondary', title: 'Trasy Selly (np. usuwanie, zapis) znalezione na stronach — do podłączenia w kolejnych etapach' }, 'Znalezione trasy'),
+    el('a', { href: '#/weryfikacja', class: 'btn-secondary', title: 'Centrum weryfikacji: sprawdzenie zapisów na prawdziwym Selly (rekord testowy albo instrukcja) i ich stan' }, 'Centrum weryfikacji'));
 }
 
 function summary(d) {

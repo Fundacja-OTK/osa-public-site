@@ -5,8 +5,8 @@
 // przypisać ręcznie — przypisanie zapamiętujemy po „podpisie” nagłówków (headerSignature). Plik czytamy WYŁĄCZNIE w przeglądarce:
 // raport wysyłek może zawierać dane odbiorców — na serwer idą tylko numery zamówień / paczek, a potem (po potwierdzeniu) numery przesyłek.
 // Parser CSV, kodowanie, kwoty i maskowanie: wspólne z importem wpłat (wplatyCsv.js); .xlsx: lib/xlsxRead.js.
-import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature, parseAmount, maskCell } from './wplatyCsv.js?v=0e5555d';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=0e5555d';
+import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature, parseAmount, maskCell } from './wplatyCsv.js?v=95aa0b3';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=95aa0b3';
 
 export { headerSignature, maskCell };
 export const MAX_BYTES = 10 * 1024 * 1024;

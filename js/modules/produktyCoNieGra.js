@@ -2,10 +2,10 @@
 // Dane: products:issues (Worker liczy wg shared/productCheck.js — słownik w lib/productCheck.js), bez parametrów; filtry działają w przeglądarce.
 // Stan widoku w adresie: ?q=&lv=wazne,uwaga&all=1&cmp=1&g=<klucz otwartej grupy> (tylko wartości różne od domyślnych).
 // Pasek zakładek (Lista / Co nie gra / Tryb magazynowy) rysuje produkty.js.
-import { el, pageToolbar, loadingBox, emptyState, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel } from '../core/ui.js?v=0e5555d';
-import { cachedRead } from '../core/cache.js?v=0e5555d';
-import { go } from '../core/router.js?v=0e5555d';
-import { PC } from '../lib/productCheck.js?v=0e5555d';
+import { el, pageToolbar, loadingBox, emptyState, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel } from '../core/ui.js?v=95aa0b3';
+import { cachedRead } from '../core/cache.js?v=95aa0b3';
+import { go } from '../core/router.js?v=95aa0b3';
+import { PC } from '../lib/productCheck.js?v=95aa0b3';
 
 const PATH = '/produkty/co-nie-gra';
 const PAGE = 100;

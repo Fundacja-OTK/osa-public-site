@@ -2,7 +2,7 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, toggleSwitch } from '../core/ui.js?v=0e5555d';
+import { el, toggleSwitch } from '../core/ui.js?v=95aa0b3';
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */
@@ -39,7 +39,8 @@ export const autoKey = a => (!a ? 'none' : a.review && a.state === 'on' ? 'revie
  * st: { on: boolean (stan przełącznika), state: none|off|on|manual|error|hold, code?: string, review?: boolean,
  *       next: { ms, label } | null (najbliższa zmiana okresu wg kalendarza: data 00:00 PL i nazwa okresu), example?: { ms, label },
  *       schedule?: { mode: 'selly' | 'panel', why } (serwer: lib/promoPrices.js schedStatus), sched?: wynik price:schedSave po zapisie }
- * opts: { id = 'cwAuto', onToggle(on) — zmiana przełącznika, disabled?: string (powód — przełącznik wyłączony z tooltipem) }
+ * opts: { id = 'cwAuto', onToggle(on) — zmiana przełącznika, disabled?: string (powód — przełącznik wyłączony z tooltipem),
+ *         onSkipConflicts?() — „Zapisz bez kolidujących okresów” (sched.blocked: cudze automatyzacje obejmują produkt w części okresów) }
  */
 export function autoSwitchBlock(st, opts = {}) {
   const id = opts.id || 'cwAuto', next = st && st.next, ex = (st && st.example) || next;
@@ -61,8 +62,26 @@ export function autoSwitchBlock(st, opts = {}) {
   const sc = st && st.schedule, res = st && st.sched;
   const how = sc ? el('p', { class: 'cw-hint', id: id + 'Sched', title: 'Zmiany cen okresów zakłada w Selly „Zapisz ceny w Selly” jako „Automatyzacje zmian cen” (nazwy „OSA: …”); panel sam cen nie zmienia' },
     res && res.error ? 'Harmonogramu w Selly nie udało się zapisać (' + res.error + ') — ceny kolejnych okresów w Selly nie zmienią się same.'
-      : res && res.planned !== undefined ? (res.ok ? 'Zmiany cen zaplanowane w Selly („Automatyzacje zmian cen”): ' + res.planned + ' okresów.' : 'Harmonogram w Selly zapisany niepełnie — sprawdź „Automatyzacje zmian cen” w Selly.')
+      : res && res.blocked ? 'Harmonogramu w Selly nie zapisano — część okresów koliduje z Twoimi automatyzacjami (szczegóły poniżej).'
+      : res && res.planned !== undefined ? (res.ok ? 'Zmiany cen zaplanowane w Selly („Automatyzacje zmian cen”): ' + res.planned + ' okresów' + (res.skippedPeriods ? ' (pominięto ' + res.skippedPeriods + ' — kolidują z Twoimi automatyzacjami)' : '') + '.'
+        : 'Harmonogram w Selly zapisany niepełnie — sprawdź „Automatyzacje zmian cen” w Selly.')
         : sc.mode === 'selly' ? 'Przy zapisie panel zaplanuje zmiany cen okresów w Selly („Automatyzacje zmian cen”).' : sc.why,
     sc.levels !== true ? ' Ceny hurtowe (poziomy 1–3) w kolejnych okresach Selly nie zmienia automatycznie — ustaw je ręcznie w Selly albo zapisz ceny z kalkulatora na początku okresu.' : '') : null;
-  return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), how, warn);
+  return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), how, conflictBox(res, id, opts.onSkipConflicts), warn);
+}
+
+/**
+ * Kolizje harmonogramu z cudzymi automatyzacjami (price:schedSave → conflicts: [{ name, from, to, plan, why }]): ostrzeżenie z nazwą i datami
+ * automatyzacji właściciela; przy blocked — przycisk zapisu bez kolidujących okresów. Nazwy z Selly przez el() (textContent).
+ */
+export function conflictBox(res, id, onSkip) {
+  const conf = res && Array.isArray(res.conflicts) ? res.conflicts : [];
+  if (!conf.length) return null;
+  const rows = [...new Map(conf.map(x => [x.name + '|' + x.from + '|' + x.plan, x])).values()].slice(0, 12);
+  return el('div', { class: 'notice warn cw-small', id: id + 'Conf', role: 'status' },
+    el('strong', null, res.blocked ? 'Te okresy kolidują z Twoimi automatyzacjami w Selly:' : 'Pominięte okresy (kolidują z Twoimi automatyzacjami w Selly):'),
+    el('ul', null, rows.map(x => el('li', { title: x.why }, '„' + x.name + '” (' + x.from + ' → ' + x.to + ') — okres „' + String(x.plan || '').replace(/^OSA: /, '') + '”'))),
+    el('div', null, 'W tych okresach Selly zsumowałoby obie zmiany ceny, więc panel ich nie zapisze. Twoich automatyzacji panel nie zmienia.'),
+    res.blocked && onSkip ? el('button', { type: 'button', class: 'secondary', id: id + 'Skip', write: 'produkty', onclick: onSkip,
+      title: 'Zapisuje w Selly pozostałe okresy; w kolidujących cenę ustala Twoja automatyzacja (panel jej nie zmienia ani tam nie sprawdza cen)' }, 'Zapisz bez kolidujących okresów') : null);
 }

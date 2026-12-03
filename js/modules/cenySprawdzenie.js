@@ -1,17 +1,27 @@
 // „Ustawienia cennika” → „Sprawdzenie zapisu w Selly” (tylko administrator panelu): próbny zapis grupy rabatowej (price:groupProbe) i harmonogramu
 // w „Automatyzacjach zmian cen” (price:autoProbe) na WŁASNEJ sesji Selly administratora — wyłącznie produkt testowy i nazwy testowe (pilnuje serwer).
 // Kroki: Podgląd (dry, nic nie wysyła) → Uruchom sprawdzenie (run) → wynik zgodny / niezgodny → Posprzątaj (cleanup) i przy zgodności odblokowanie zapisu.
+// „Odblokuj” także po odświeżeniu strony: serwer pamięta ostatni przebieg (gate.probes z price:get / price:meta — dziennik audytu) i w price:verifySet
+// sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash } from '../core/ui.js?v=0e5555d';
-import { confirmDialog } from '../core/confirm.js?v=0e5555d';
-import { api, ctx } from '../core/client.js?v=0e5555d';
+import { el, flash, syncedLabel } from '../core/ui.js?v=95aa0b3';
+import { confirmDialog } from '../core/confirm.js?v=95aa0b3';
+import { api, ctx } from '../core/client.js?v=95aa0b3';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
 
+/** Opis ostatniego przebiegu (gate.probes.group / .auto): { ms, by, ok, valid } → zdanie albo ''. */
+export function probeLine(p, days = 7) {
+  if (!p || !p.ms) return '';
+  const who = String(p.by || '').replace(/@.*$/, '');
+  const tail = p.valid ? ' — odblokowanie możliwe do ' + syncedLabel(p.ms + days * 86400e3) : p.ok ? ' — starsze niż ' + days + ' dni albo inny produkt testowy: uruchom ponownie, żeby odblokować' : '';
+  return 'Ostatnie sprawdzenie: ' + syncedLabel(p.ms) + (who ? ' (' + who + ')' : '') + ', ' + (p.ok ? 'zgodne' : 'niezgodne') + tail + '.';
+}
+
 /**
- * Sekcja sprawdzenia. o: { testProductId = '9002', gate: { groupsVerified, schedVerified } }. Zwraca null dla nie-administratora (serwer i tak odmawia).
+ * Sekcja sprawdzenia. o: { testProductId = '9002', gate: { groupsVerified, schedVerified, probes?: { group, auto, validDays } } }. Zwraca null dla nie-administratora (serwer i tak odmawia).
  */
 export function writeCheckSection(o = {}) {
   if (!(ctx.boot && ctx.boot.isAdmin)) return null;
@@ -28,6 +38,9 @@ export function writeCheckSection(o = {}) {
     const unlockBtn = el('button', { type: 'button', class: 'secondary', id: 'cuChk' + kind + 'Ok', write: 'produkty', hidden: true,
       title: isGroup ? 'Odblokowuje dla wszystkich automatyczne dobieranie grup rabatowych przy zapisie cen' : 'Odblokowuje zapis harmonogramu cen do „Automatyzacji zmian cen” Selly' },
       isGroup ? 'Grupy sprawdzone — odblokuj zapis' : 'Harmonogram sprawdzony — odblokuj zapis');
+    const probes = gate.probes || {}, last = probes[isGroup ? 'group' : 'auto'] || null, days = Number(probes.validDays) || 7;
+    const lastLine = el('p', { class: 'muted small', id: 'cuChk' + kind + 'Last', title: 'Wynik zapamiętany przez serwer — „Odblokuj” działa ' + days + ' dni po zgodnym sprawdzeniu, także po odświeżeniu strony' }, probeLine(last, days));
+    if (!(isGroup ? gate.groupsVerified : gate.schedVerified) && last && last.valid) unlockBtn.hidden = false;
     const show = (cls, lines) => out.replaceChildren(el('div', { class: 'notice ' + cls }, lines.filter(Boolean).map((t, i) => (i ? el('div', { class: 'small' }, t) : el('strong', null, t)))));
     const call = async (params, label) => {
       try { return await api(action, params); } catch (e) { show('error', [label + ': ' + ((e && e.message) || 'błąd')]); return null; }
@@ -65,6 +78,7 @@ export function writeCheckSection(o = {}) {
             'Automatyzacja znaleziona po zapisie: ' + yes(r.found), r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '']);
         }
         unlockBtn.hidden = !r.ok || (isGroup ? gate.groupsVerified : gate.schedVerified);
+        lastLine.textContent = probeLine({ ms: Date.now(), ok: !!r.ok, valid: !!r.ok }, days);
         runBtn.disabled = true;
       } });
     cleanBtn.onclick = () => confirmDialog({ id: 'cuChk' + kind + 'CleanDlg', title: 'Posprzątać po sprawdzeniu?', write: 'produkty', confirmLabel: 'Posprzątaj',
@@ -80,7 +94,8 @@ export function writeCheckSection(o = {}) {
       confirmLabel: 'Potwierdzam — odblokuj', body: isGroup ? 'Potwierdzasz, że sprawdzenie było zgodne i cena w koszyku dla progów zgadza się z kalkulacją. Od teraz przy „Zapisz ceny w Selly” panel sam dobierze grupę rabatową.'
         : 'Potwierdzasz, że sprawdzenie było zgodne. Od teraz przy „Zapisz ceny w Selly” panel zaplanuje zmiany cen w „Automatyzacjach zmian cen” Selly (panel tylko sprawdza, czy Selly zmienił ceny — sam ich nie zmienia; zostaje jako kontrola).',
       onConfirm: async () => {
-        await api('price:verifySet', { ...(isGroup ? { groupsVerified: true } : { schedVerified: true }), confirm: true, opId: opId() });
+        try { await api('price:verifySet', { ...(isGroup ? { groupsVerified: true } : { schedVerified: true }), confirm: true, opId: opId() }); }
+        catch (e) { show('error', ['Nie odblokowano: ' + ((e && e.message) || 'błąd')]); unlockBtn.hidden = true; return; }
         if (isGroup) gate.groupsVerified = true; else gate.schedVerified = true;
         unlockBtn.hidden = true;
         flash('', isGroup ? 'Zapis grup rabatowych odblokowany' : 'Harmonogram w Selly odblokowany');
@@ -92,7 +107,7 @@ export function writeCheckSection(o = {}) {
       el('p', { class: 'muted small' }, isGroup
         ? 'Panel utworzy w Selly testową grupę rabatową i przypnie do niej tylko produkt testowy ' + testId + '. Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'
         : 'Panel utworzy w Selly testową automatyzację zmiany cen dla produktu testowego ' + testId + ' (z jego bieżącymi cenami — sklep się nie zmieni). Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'),
-      el('div', { class: 'cu-row cu-files' }, preview, runBtn, cleanBtn, unlockBtn), out);
+      lastLine, el('div', { class: 'cu-row cu-files' }, preview, runBtn, cleanBtn, unlockBtn), out);
   };
   return el('details', { class: 'cu-sec card cu-fold', id: 'cuSecCheck' },
     el('summary', { title: 'Tylko administrator: próbny zapis na produkcie testowym, odczyt kontrolny i odblokowanie zapisu dla wszystkich' }, 'Sprawdzenie zapisu w Selly'),

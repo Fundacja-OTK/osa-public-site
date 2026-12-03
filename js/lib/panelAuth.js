@@ -94,6 +94,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'guard:status',
     // ekrany Selly budowane skryptem (Automatyzacje zadań, Integrator — API JSON na sesji użytkownika, panel/worker/src/modules/sellyAppScreens.js)
     'app:list', 'app:get',
+    // Centrum weryfikacji (#/weryfikacja): rejestr zapisów do sprawdzenia i podgląd sprawdzenia na rekordzie testowym (tylko GET) — tylko administrator
+    'verify:list', 'verify:preview',
   ];
   const WRITE_ACTIONS = [
     'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'grants:set', 'map:report', 'map:retry',
@@ -140,6 +142,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'guard:reset', 'guard:checkShip',
     // ekrany Selly budowane skryptem: włącz / wyłącz, zmiana prostych pól, uruchomienie importu (Integrator, potwierdzenie numerem) — tylko administrator, opId
     'app:toggle', 'app:save', 'app:run',
+    // Centrum weryfikacji: sprawdzenie zapisu na rekordzie testowym (zapis → odczyt → przywrócenie), ręczne oznaczenie, numer klienta testowego — tylko administrator, opId
+    'verify:run', 'verify:mark', 'verify:config',
   ];
   const READ_SET = new Set(READ_ACTIONS);
 
@@ -218,7 +222,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^price:configSave$/, ADMIN],   // wspólna konfiguracja cen (minimalny zysk, wyprzedaż) — tylko administrator: inaczej obejście progu „poniżej minimalnego zysku” (przegląd bezpieczeństwa 2026-12-01)
     [/^price:profile(Create|Rename|Default|Delete)$/, ADMIN],   // profile konfiguracji cen (jak price:configSave) — tylko administrator panelu
     [/^price:(groupProbe|autoProbe)$/, ADMIN],   // sprawdzenie zapisu grup / harmonogramu na sesji Selly administratora (produkt testowy, nazwy testowe — modules/priceGroupProbe.js, priceSched.js)
-    [/^price:verifySet$/, ADMIN],   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
+    [/^price:verifySet$/, ADMIN],
+    [/^verify:(list|preview|run|mark|config)$/, ADMIN],   // Centrum weryfikacji (modules/verifyCenter.js): tylko rekordy testowe (serwer wymusza), administrator panelu   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
     [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)
     [/^shipping:\w+$/, ['przesylki']],

@@ -1,0 +1,183 @@
+// Moduł „Centrum weryfikacji” (#/weryfikacja, tylko administrator): które zapisy panelu sprawdzono na prawdziwym Selly, a które nie.
+// Lista z rejestru shared/verifyRegistry.js (verify:list) pogrupowana wg modułu, stan z D1: niesprawdzone / sprawdzone (kto, kiedy) / niezgodne.
+// Karta wpisu (#/weryfikacja/<id>): sprawdzenie automatyczne na rekordzie testowym (verify:preview → potwierdzenie → verify:run: zapis próbny,
+// odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
+// Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=95aa0b3';
+import { api, ctx } from '../core/client.js?v=95aa0b3';
+import { go } from '../core/router.js?v=95aa0b3';
+import { listView } from '../core/listView.js?v=95aa0b3';
+import { confirmDialog } from '../core/confirm.js?v=95aa0b3';
+
+const STATUS = {
+  todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
+  ok: ['sprawdzone', 'ok', 'Zapis potwierdzony na prawdziwym Selly (kto i kiedy — w podpowiedzi).'],
+  bad: ['niezgodne', 'bad', 'Sprawdzenie pokazało, że Selly zapisuje inaczej, niż zakłada panel — do poprawki.'],
+};
+const RISK_RANK = { wysokie: 3, 'średnie': 2, niskie: 1 };
+const S = { data: null, lv: null, root: null, head: null, box: null, seq: 0 };
+const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
+const opId = () => 'ver-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+const when = ms => (ms ? dateStr(new Date(Number(ms)).toISOString()) : '');
+const safeHref = h => (typeof h === 'string' && /^#\/[\w/-]*$/.test(h) ? h : null);
+const who = it => (it.status === 'todo' ? '' : (it.via === 'auto' ? 'sprawdzenie automatyczne' : 'oznaczenie ręczne') + (it.login ? ', ' + it.login : '') + (it.ms ? ', ' + when(it.ms) : ''));
+const pill = it => statusPill(STATUS[it.status][0], STATUS[it.status][1], STATUS[it.status][2] + (who(it) ? '\n' + who(it) : '') + (it.note ? '\nWynik: ' + it.note : ''));
+
+async function load(force) {
+  if (!S.data || force) S.data = await api('verify:list', {});
+  return S.data;
+}
+
+function list() {
+  return listView({
+    id: 'ver', route: '/weryfikacja', title: 'Zapisy do sprawdzenia', noun: ['zapis', 'zapisy', 'zapisów'], cards: true,
+    intro: ['Każdy zapis panelu, którego jeszcze nie potwierdzono na prawdziwym Selly. Otwórz wpis: część sprawdzisz jednym kliknięciem na rekordzie testowym, resztę według instrukcji.'],
+    columns: [
+      { key: 'title', label: 'Zapis', sort: true, tip: 'Co panel zapisuje w Selly — kliknij, żeby sprawdzić',
+        cell: r => el('a', { href: '#/weryfikacja/' + encodeURIComponent(r.id), class: 'cell-name' }, r.title) },
+      { key: 'module', label: 'Moduł', sort: true, tip: 'Część panelu, której dotyczy zapis' },
+      { key: 'risk', label: 'Ryzyko', sort: true, num: true, tip: 'Co grozi, gdy zapis działa źle: wysokie = zła dana lub utracona praca, średnie = funkcja nie działa, niskie = kosmetyka',
+        value: r => RISK_RANK[r.risk] || 0, cell: r => r.risk },
+      { key: 'auto', label: 'Sposób', sort: true, tip: 'Automatycznie = panel sam zapisze próbnie na rekordzie testowym i przywróci; ręcznie = według instrukcji',
+        value: r => (r.auto ? 'automatycznie' : 'ręcznie'), cell: r => (r.auto ? 'automatycznie' : 'ręcznie') },
+      { key: 'status', label: 'Stan', sort: true, tip: 'Niesprawdzone / sprawdzone (kto i kiedy — najedź) / niezgodne', value: r => STATUS[r.status][0], cell: pill },
+    ],
+    defaultSort: { key: 'module', dir: 'asc' }, search: { placeholder: 'Szukaj zapisu' },
+    local: { searchFields: ['title', 'module', 'how'], match: (r, st) => (!st.filters.stan || r.status === st.filters.stan) && (!st.filters.modul || r.module === st.filters.modul)
+      && (!st.filters.sposob || (st.filters.sposob === 'a' ? !!r.auto : !r.auto)) },
+    filters: [
+      { key: 'stan', label: 'Stan', tip: 'Tylko zapisy w wybranym stanie', options: Object.keys(STATUS).map(k => [k, STATUS[k][0]]) },
+      { key: 'modul', label: 'Moduł', tip: 'Tylko zapisy jednej części panelu', options: async () => [...new Set(((await load()).items || []).map(x => x.module))].map(m => [m, m]) },
+      { key: 'sposob', label: 'Sposób', tip: 'Automatycznie (na rekordzie testowym) albo ręcznie (instrukcja)', options: [['a', 'automatycznie'], ['r', 'ręcznie']] },
+    ],
+    headActions: [el('a', { class: 'btn-secondary', href: '#/straznik-selly/zapisy', title: 'Sucha próba Strażnika: czy formularze Selly mają pola, których panel potrzebuje (bez zapisu)' }, 'Gotowość zapisów')],
+    load: async (st, kind) => { const d = await load(!!(kind && (kind.manual || kind.background))); return { rows: d.items, total: d.items.length }; },
+    open: r => go('/weryfikacja/' + encodeURIComponent(r.id)),
+    empty: 'Rejestr jest pusty.',
+  });
+}
+
+// ─── Rekordy testowe (nagłówek listy) ──────────────────────────────────────
+function testCard(d) {
+  const t = d.test || {}, c = d.counts || {};
+  const input = el('input', { type: 'text', inputmode: 'numeric', id: 'verClient', value: t.clientId || '', maxlength: '10', size: '8', 'aria-label': 'Numer klienta testowego',
+    title: 'Numer klienta „Test Test” w Selly — serwer sprawdza nazwę klienta przed każdym zapisem' });
+  const save = el('button', { type: 'button', class: 'secondary', id: 'verClientSave', title: 'Zapisuje numer klienta testowego (serwer odrzuci klienta o innej nazwie)' }, 'Zapisz');
+  save.onclick = async () => {
+    save.disabled = true;
+    try { await api('verify:config', { clientId: input.value.trim(), opId: opId() }); flash('', input.value.trim() ? 'Zapisano klienta testowego' : 'Usunięto klienta testowego'); await load(true); renderHead(); }
+    catch (e) { flash('', 'Nie zapisano: ' + ((e && e.message) || 'błąd')); }
+    finally { save.disabled = false; }
+  };
+  const cand = (t.candidates || []).length && !t.clientId
+    ? el('span', { class: 'small muted', id: 'verCand' }, ' W kopii panelu ta nazwa ma nr: ', ...(t.candidates.map(id => el('button', { type: 'button', class: 'ghost', title: 'Wpisz ten numer', onclick: () => { input.value = id; } }, id))))
+    : null;
+  return el('div', { class: 'card', id: 'verHead' },
+    el('p', { class: 'sub' },
+      statusPill('sprawdzone: ' + (c.ok || 0), 'ok', STATUS.ok[2]), ' ', statusPill('niezgodne: ' + (c.bad || 0), 'bad', STATUS.bad[2]), ' ',
+      statusPill('niesprawdzone: ' + (c.todo || 0), 'neutral', STATUS.todo[2])),
+    el('p', { class: 'small' }, el('span', { class: 'tip', title: 'Sprawdzenia automatyczne działają wyłącznie na tych rekordach — serwer odmawia innych' }, 'Rekordy testowe:'),
+      ' produkt ' + (t.product || '9002') + ' (musi być ukryty), zamówienie ' + (t.order || '') + ', kupon ' + (t.coupon || '') + '.'),
+    el('div', { class: 'ord-filter-row' }, el('label', { class: 'field-inline', for: 'verClient' }, 'Klient testowy (nr): '), input, save, cand));
+}
+
+function renderHead() { if (S.head && S.data) S.head.replaceChildren(testCard(S.data)); }
+
+// ─── Karta wpisu ────────────────────────────────────────────────────────────
+function resultTable(fields, run) {
+  const head = run ? ['Pole', 'Przed', 'Wartość próbna', 'Odczyt po zapisie', 'Po przywróceniu'] : ['Pole', 'Teraz', 'Wartość próbna'];
+  const tips = run ? ['Zapisywane pole', 'Wartość przed sprawdzeniem', 'Co panel zapisał', 'Co Selly zwróciło po zapisie', 'Co Selly zwraca po przywróceniu']
+    : ['Zapisywane pole', 'Wartość w Selly teraz', 'Co panel zapisze na chwilę (potem przywróci)'];
+  const v = x => (x === '' || x == null ? '(puste)' : String(x));
+  return el('div', { class: 'table-wrap' }, el('table', { class: 'ver-res' }, el('thead', null, el('tr', null, head.map((h, i) => el('th', { title: tips[i] }, h)))),
+    el('tbody', null, fields.map(f => el('tr', null, el('td', null, f.label), el('td', null, v(f.before)), el('td', null, v(f.after)),
+      run ? el('td', null, v(f.got), ' ', statusPill(f.applied ? 'zapisane' : 'NIE', f.applied ? 'ok' : 'bad', f.applied ? 'Selly zapisało wartość próbną' : 'Selly nie zapisało wartości próbnej (albo zapisało inaczej)')) : null,
+      run ? el('td', null, v(f.now), ' ', statusPill(f.restored ? 'przywrócone' : 'NIE', f.restored ? 'ok' : 'bad', f.restored ? 'Wartość wróciła do stanu sprzed sprawdzenia' : 'Wartość NIE wróciła — popraw ją w Selly')) : null)))));
+}
+
+async function showItem(root, id) {
+  const my = ++S.seq;
+  root.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję…')));
+  let d;
+  try { d = await load(); } catch (e) { if (my === S.seq) root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się wczytać: ' + ((e && e.message) || 'błąd')))); return; }
+  if (my !== S.seq) return;
+  const it = (d.items || []).find(x => x.id === id);
+  const back = el('a', { class: 'btn-secondary', href: '#/weryfikacja', id: 'verBack' }, '← Lista');
+  if (!it) { root.replaceChildren(pageToolbar({ title: 'Centrum weryfikacji', actions: [back] }), el('div', { class: 'card' }, el('div', { class: 'empty' }, 'Nie ma takiego wpisu.'))); return; }
+  const out = el('div', { id: 'verOut', 'aria-live': 'polite' });
+  const show = (cls, lines, extra) => out.replaceChildren(el('div', { class: 'notice ' + cls }, lines.filter(Boolean).map((t, i) => (i ? el('div', { class: 'small' }, t) : el('strong', null, t)))), extra || null);
+  const where = safeHref(it.where);
+  const actions = [back, where ? el('a', { class: 'btn-secondary', href: where, id: 'verWhere', title: 'Widok panelu, w którym ten zapis się wykonuje' }, 'Otwórz w panelu') : null];
+
+  const mark = status => {
+    const note = el('input', { type: 'text', id: 'verNote', maxlength: '200', placeholder: 'np. zapis OK, Selly zaokrągla do 1 cm', 'aria-label': 'Uwaga (opcjonalnie)',
+      title: 'Krótki wynik — bez danych klientów (e-maili, telefonów, numerów kont)' });
+    const label = status === 'ok' ? 'Oznaczyć jako sprawdzone?' : status === 'bad' ? 'Oznaczyć jako niezgodne?' : 'Cofnąć oznaczenie?';
+    confirmDialog({ id: 'verMarkDlg', title: label, confirmLabel: status === 'todo' ? 'Cofnij' : 'Oznacz',
+      body: el('div', null, el('p', null, status === 'todo' ? 'Wpis wróci do „niesprawdzone”.' : 'Zapiszemy Twój login i datę. Uwaga jest opcjonalna.'), status === 'todo' ? null : note),
+      onConfirm: async () => {
+        await api('verify:mark', { id: it.id, status, note: status === 'todo' ? '' : note.value, opId: opId() });
+        flash('', status === 'ok' ? 'Oznaczono jako sprawdzone' : status === 'bad' ? 'Oznaczono jako niezgodne' : 'Cofnięto oznaczenie');
+        await load(true); if (S.lv) S.lv.reload(); showItem(root, id);
+      } });
+  };
+
+  let autoBox = null;
+  if (it.auto) {
+    const runBtn = el('button', { type: 'button', class: 'primary', id: 'verRun', title: 'Pokaże, co i gdzie zmieni; po potwierdzeniu zapisze próbnie na rekordzie testowym, odczyta i przywróci' }, 'Sprawdź');
+    runBtn.onclick = async () => {
+      runBtn.disabled = true;
+      let pv;
+      try { pv = await api('verify:preview', { id: it.id }); }
+      catch (e) { show('error', ['Podgląd: ' + ((e && e.message) || 'błąd')]); return; }
+      finally { runBtn.disabled = false; }
+      if (pv.canRun === false) { show('warn', ['Nie da się sprawdzić automatycznie', pv.why, 'Sprawdź ręcznie według instrukcji poniżej.']); return; }
+      confirmDialog({ id: 'verRunDlg', title: 'Sprawdzić zapis w Selly?', confirmLabel: 'Zapisz próbnie i przywróć', focus: 'cancel',
+        body: el('div', null, el('p', null, 'Gdzie: ' + pv.target + '. Panel zapisze wartości próbne, odczyta je z Selly i od razu przywróci poprzednie.'),
+          resultTable(pv.plan || [], false), pv.warn ? el('p', { class: 'notice warn' }, pv.warn) : null),
+        onConfirm: async () => {
+          const r = await api('verify:run', { id: it.id, confirm: true, opId: opId() });
+          show(r.ok ? 'ok' : 'error', [r.ok ? 'Zgodne: Selly zapisało wartości próbne i wróciło do poprzednich.' : 'Niezgodne — szczegóły w tabeli.',
+            r.writeErr ? 'Zapis: ' + r.writeErr : '', r.restoreErr ? 'Przywrócenie: ' + r.restoreErr : '',
+            r.restoreOk === false ? 'UWAGA: nie wszystko wróciło do stanu sprzed sprawdzenia — popraw w Selly według kolumny „Przed”.' : ''], resultTable(r.fields || [], true));
+          await load(true); if (S.lv) S.lv.reload();
+          stateLine.replaceChildren(pill(r.ok ? { ...it, status: 'ok', via: 'auto', ms: r.ms, login: r.login, note: r.note } : { ...it, status: 'bad', via: 'auto', ms: r.ms, login: r.login, note: r.note }));
+        } });
+    };
+    autoBox = el('div', { class: 'card', id: 'verAuto' }, el('h3', null, 'Sprawdzenie automatyczne'),
+      el('p', { class: 'muted small' }, 'Zapis próbny tylko na rekordzie testowym (pilnuje serwer), odczyt kontrolny i przywrócenie poprzedniej wartości. Raz na minutę.'),
+      it.fields.length ? el('p', { class: 'small' }, 'Pola: ' + it.fields.join(', ')) : null,
+      it.warn ? el('p', { class: 'notice warn' }, it.warn) : null,
+      el('div', { class: 'ord-actions' }, runBtn), out);
+  }
+  const stateLine = el('span', { id: 'verState' }, pill(it));
+  root.replaceChildren(
+    pageToolbar({ title: it.title, sub: it.module + ' · ryzyko ' + it.risk, actions }),
+    el('div', { class: 'card' }, el('p', null, 'Stan: ', stateLine, who(it) ? el('span', { class: 'small muted' }, ' ' + who(it)) : null),
+      it.note ? el('p', { class: 'small muted' }, 'Wynik: ' + it.note) : null),
+    autoBox,
+    el('div', { class: 'card', id: 'verManual' }, el('h3', null, it.auto ? 'Albo ręcznie' : 'Jak sprawdzić'), el('p', null, it.how),
+      el('div', { class: 'ord-actions' },
+        el('button', { type: 'button', class: 'secondary', id: 'verMarkOk', title: 'Potwierdzasz, że sprawdziłeś ten zapis w Selly i działa' }, 'Oznacz jako sprawdzone'),
+        el('button', { type: 'button', class: 'ghost', id: 'verMarkBad', title: 'Selly zapisuje inaczej, niż zakłada panel — do poprawki' }, 'Niezgodne'),
+        it.status !== 'todo' ? el('button', { type: 'button', class: 'ghost', id: 'verMarkTodo', title: 'Wraca do „niesprawdzone”' }, 'Cofnij oznaczenie') : null)),
+    it.auto ? null : out);
+  root.querySelector('#verMarkOk').onclick = () => mark('ok');
+  root.querySelector('#verMarkBad').onclick = () => mark('bad');
+  const t = root.querySelector('#verMarkTodo'); if (t) t.onclick = () => mark('todo');
+}
+
+export default {
+  id: 'weryfikacja', title: 'Centrum weryfikacji', routes: ['', '<id>'],
+  mount(host, params) {
+    if (!isAdmin()) { S.root = null; host.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Ten moduł jest dostępny tylko dla administratora panelu.'))); return; }
+    const id = (params && params.parts && params.parts[0]) || '';
+    if (id) { S.root = null; showItem(host, decodeURIComponent(id)); return; }
+    if (!S.root || !S.root.isConnected) { S.root = host; S.head = el('div'); S.box = el('div'); host.replaceChildren(S.head, S.box); }
+    if (!S.lv) S.lv = list();
+    if (!S.lv.node.isConnected) S.box.replaceChildren(S.lv.node);
+    S.lv.mount(params && params.query);
+    load().then(renderHead).catch(() => {});
+  },
+  unmount() { S.seq++; if (S.lv) S.lv.stop(); },
+};
