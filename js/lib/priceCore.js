@@ -1370,15 +1370,27 @@
   const KEY_RE = /^\d{1,8}\|[^|\u0000-\u001f]{1,64}(\|[^|\u0000-\u001f]{1,64})?$/;
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  /** Domyślny dzień rozpoczęcia wyprzedaży po szczycie: 7 (szczyt obejmuje Orszak Trzech Króli 6.01). */
+  /** Domyślny dzień rozpoczęcia wyprzedaży po szczycie w styczniu: 7 (szczyt obejmuje Orszak Trzech Króli 6.01); w pozostałych miesiącach 1. */
   const DEFAULT_SALE_DAY = 7;
   const isSaleDay = v => Number.isInteger(v) && v >= 1 && v <= 31;
+  const defaultSaleDayOf = m => (m === 0 ? DEFAULT_SALE_DAY : 1);
+  /**
+   * „Specyfikacja dni startu wyprzedaży” (parametr saleDay funkcji kalendarza): liczba 1–31 = ten sam dzień przy każdym przejściu (zatwierdzone migawki
+   * sprzed podziału na miesiące: snap.saleDay), albo obiekt { "<miesiąc 0–11>": dzień } (mapping.saleDays, snap.saleDays; brak miesiąca = 1).
+   */
+  const saleDayAt = (spec, m) => (isSaleDay(spec) ? spec : (isObj(spec) && own(spec, String(m)) && isSaleDay(spec[String(m)]) ? spec[String(m)] : 1));
+  /** Dni startu z migawki: saleDays (obiekt) albo stare saleDay (liczba); brak = 1 (harmonogram założony z granicami 1. dnia miesiąca). */
+  function snapSale(snap) {
+    if (!isObj(snap)) return 1;
+    if (isObj(snap.saleDays)) { const o = {}; for (const k of Object.keys(snap.saleDays)) if (/^(?:[0-9]|1[01])$/.test(k) && isSaleDay(snap.saleDays[k])) o[k] = snap.saleDays[k]; return o; }
+    return isSaleDay(snap.saleDay) ? snap.saleDay : 1;
+  }
 
   /** Mapowanie rodzajów klientów kalkulatora na pola Selly: tylko znane pola, każde najwyżej raz, klucze = identyfikatory klientów z konfiguracji. */
   function checkMapping(raw, config) {
     const errors = [], warnings = [];
     const src = isObj(raw) ? raw : {};
-    for (const k of Object.keys(src)) if (!['customers', 'levelBasis', 'saleDay'].includes(k)) errors.push('Nieznane pole mapowania: ' + String(k).slice(0, 40));
+    for (const k of Object.keys(src)) if (!['customers', 'levelBasis', 'saleDay', 'saleDays'].includes(k)) errors.push('Nieznane pole mapowania: ' + String(k).slice(0, 40));
     const cust = isObj(src.customers) ? src.customers : {};
     const ids = (config.customers || []).map(c => c.id);
     for (const k of Object.keys(cust)) if (!ids.includes(k)) errors.push('Mapowanie wskazuje rodzaj klienta, którego nie ma w konfiguracji: ' + String(k).slice(0, 64));
@@ -1392,13 +1404,26 @@
     }
     const levelBasis = src.levelBasis === undefined ? 'gross' : src.levelBasis;
     if (levelBasis !== 'gross' && levelBasis !== 'net') errors.push('Ceny poziomów: dozwolone „brutto” albo „netto”.');
-    // dzień startu wyprzedaży po szczycie (np. 7 = po Orszaku Trzech Króli 6.01); brak = DEFAULT_SALE_DAY (stare profile)
-    const saleDay = src.saleDay === undefined ? DEFAULT_SALE_DAY : src.saleDay;
-    if (!isSaleDay(saleDay)) errors.push('Wyprzedaż od dnia: podaj dzień miesiąca od 1 do 31.');
+    // dni startu wyprzedaży osobno dla każdego przejścia na wyprzedaż (styczeń domyślnie 7 = po Orszaku Trzech Króli 6.01, reszta 1);
+    // stare profile: saleDay (liczba) → styczeń; brak = domyślne. W wyniku tylko miesiące, w których kalendarz przechodzi na wyprzedaż.
+    let given = {};
+    if (src.saleDays !== undefined) {
+      if (!isObj(src.saleDays)) errors.push('Wyprzedaż od dnia: nieprawidłowy zapis dni startu.');
+      else given = src.saleDays;
+    } else if (src.saleDay !== undefined) given = { 0: src.saleDay };
+    for (const k of Object.keys(given)) {
+      if (!/^(?:[0-9]|1[01])$/.test(k)) errors.push('Wyprzedaż od dnia: nieznany miesiąc ' + String(k).slice(0, 8) + '.');
+      else if (!isSaleDay(given[k])) errors.push('Wyprzedaż od dnia: podaj dzień miesiąca od 1 do 31.');
+    }
+    const saleDays = {};
+    for (const x of saleStarts(config.calendar, {})) {
+      const g = own(given, String(x.m)) ? given[String(x.m)] : undefined;
+      saleDays[String(x.m)] = isSaleDay(g) ? g : (src.saleDays === undefined && src.saleDay !== undefined ? 1 : defaultSaleDayOf(x.m));
+    }
     if (!used.has('price')) warnings.push('Żaden rodzaj klienta nie jest przypisany do ceny sklepowej — cena detaliczna w Selly nie będzie zmieniana.');
     const none = (config.customers || []).filter(c => out[c.id] === '');
     if (none.length) warnings.push('Bez pola w Selly (ceny nie zostaną zapisane): ' + none.map(c => c.label.pl).join(', ') + '.');
-    return { ok: !errors.length, errors, warnings, mapping: { customers: out, levelBasis: levelBasis === 'net' ? 'net' : 'gross', saleDay: isSaleDay(saleDay) ? saleDay : DEFAULT_SALE_DAY } };
+    return { ok: !errors.length, errors, warnings, mapping: { customers: out, levelBasis: levelBasis === 'net' ? 'net' : 'gross', saleDays } };
   }
   /** Domyślne mapowanie dopasowane do konfiguracji: klienci w kolejności → cena sklepowa, poziomy 1–3; kolejni bez pola. */
   function defaultMapping(config) {
@@ -1408,7 +1433,7 @@
     if (r.ok && Object.values(r.mapping.customers).some(Boolean)) return r.mapping;
     const seq = {};
     (config.customers || []).forEach((c, i) => { seq[c.id] = FIELDS[i] || ''; });
-    return { customers: seq, levelBasis: 'gross', saleDay: DEFAULT_SALE_DAY };
+    return checkMapping({ customers: seq, levelBasis: 'gross' }, config).mapping;
   }
 
   const intIn = (v, min, max, what) => {
@@ -1575,13 +1600,13 @@
   /**
    * Granice okresów: zwykle 1. dnia miesiąca; wyjątek — miesiąc, w którym zaczyna się wyprzedaż (kalendarz: poprzedni miesiąc nie jest
    * wyprzedażą), zaczyna się dnia saleDay (1–31, przycięty do długości miesiąca); dni przed nim należą jeszcze do okresu poprzedniego miesiąca.
-   * saleDay = 1 → dawne zachowanie (same pierwsze dni miesięcy). Profil: mapping.saleDay; zatwierdzona migawka: snap.saleDay (brak = 1).
+   * saleDay = 1 → dawne zachowanie (same pierwsze dni miesięcy). Profil: mapping.saleDays (dzień osobno dla każdego przejścia); zatwierdzona migawka: snap.saleDays albo stare snap.saleDay (brak = 1).
    */
   const daysIn = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const isSaleStart = (cal, m) => cal[m] === P.SALE && cal[(m + 11) % 12] !== P.SALE;
   /** Dzień miesiąca (y, m 0–11), od którego obowiązuje typ z kalendarza (1 albo dzień startu wyprzedaży). */
   function startDayOf(cal, y, m, saleDay) {
-    const sd = isSaleDay(saleDay) ? saleDay : 1;
+    const sd = saleDayAt(saleDay, m);
     return isSaleStart(cal, m) ? Math.min(sd, daysIn(y, m)) : 1;
   }
   /** Identyfikator typu z kalendarza dla dnia (y, m 0–11, d) — bez sprawdzania, czy typ istnieje. */
@@ -1616,11 +1641,10 @@
     }
     return null;
   }
-  /** Miesiące, w których zaczyna się wyprzedaż, z dniem startu → [{ m (0–11), day }] (etykiety „Wyprzedaż od 7.01”). Dzień bez przycięcia do roku. */
+  /** Miesiące, w których zaczyna się wyprzedaż, z dniem startu (saleDay: liczba albo { miesiąc: dzień }) → [{ m (0–11), day }] (etykiety „Wyprzedaż od 7.01”). Dzień bez przycięcia do roku. */
   function saleStarts(calendar, saleDay = 1) {
     const cal = Array.isArray(calendar) && calendar.length === 12 ? calendar : [];
-    const sd = isSaleDay(saleDay) ? saleDay : 1;
-    return cal.map((id, m) => (isSaleStart(cal, m) ? { m, day: Math.min(sd, [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m]) } : null)).filter(Boolean);
+    return cal.map((id, m) => (isSaleStart(cal, m) ? { m, day: Math.min(saleDayAt(saleDay, m), [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m]) } : null)).filter(Boolean);
   }
   /** „Wyprzedaż od 7.01” / „Wyprzedaż od 7.01 i 7.07”; '' gdy w kalendarzu nie ma wyprzedaży po innym okresie. */
   function saleStartText(calendar, saleDay = 1) {
@@ -1753,7 +1777,7 @@
   };
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
-    currentMonth, monthOf, nextChange, saleStarts, saleStartText, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
+    currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -1,14 +1,14 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox } from '../core/ui.js?v=484cded';
-import { dirtyTracker } from '../core/dirty.js?v=484cded';
-import { listView } from '../core/listView.js?v=484cded';
-import { api, ctx } from '../core/client.js?v=484cded';
-import { cachedRead } from '../core/cache.js?v=484cded';
-import { go, addLeaveGuard } from '../core/router.js?v=484cded';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=484cded';
-import { warehousesScreen } from './produktMagazyny.js?v=484cded';
-import { registerListKeys } from '../core/listKeys.js?v=484cded';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox } from '../core/ui.js?v=40ac593';
+import { dirtyTracker } from '../core/dirty.js?v=40ac593';
+import { listView } from '../core/listView.js?v=40ac593';
+import { api, ctx } from '../core/client.js?v=40ac593';
+import { cachedRead } from '../core/cache.js?v=40ac593';
+import { go, addLeaveGuard } from '../core/router.js?v=40ac593';
+import { renderProductCard, closeProductCard } from './produktKarta.js?v=40ac593';
+import { warehousesScreen } from './produktMagazyny.js?v=40ac593';
+import { registerListKeys } from '../core/listKeys.js?v=40ac593';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -378,8 +378,8 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=484cded'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=484cded'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=40ac593'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=40ac593'),
 };
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],

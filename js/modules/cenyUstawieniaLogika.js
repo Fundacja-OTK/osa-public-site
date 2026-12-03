@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=484cded';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=40ac593';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -65,7 +65,7 @@ export function editState(config, mapping) {
       const p = path.split('.');
       if (p[1] === 'levelBasis') st.mapping.levelBasis = value === 'net' ? 'net' : 'gross';
       else if (p[1] === 'customers' && p[2]) st.mapping.customers[p[2]] = String(value || '');
-      else if (p[1] === 'saleDay' && Number.isInteger(value) && value >= 1 && value <= 31) { st.mapping.saleDay = value; delete st.bad[path]; }
+      else if (p[1] === 'saleDays' && /^(?:[0-9]|1[01])$/.test(p[2] || '') && Number.isInteger(value) && value >= 1 && value <= 31) { st.mapping.saleDays[p[2]] = value; delete st.bad[path]; }
       return;
     }
     const parts = path.split('.');
@@ -85,6 +85,9 @@ export function editState(config, mapping) {
   };
 
   /** Pole liczbowe z tekstu: kind = percent | money | int | multiplier; to = (liczba) → wartość w konfiguracji albo komunikat. */
+  /** Dzień startu wyprzedaży w miesiącu m (0–11) w kopii roboczej; brak wpisu (kalendarz zmieniony) = domyślny (styczeń 7, reszta 1). */
+  st.saleDay = m => { const v = st.mapping.saleDays && st.mapping.saleDays[String(m)]; return Number.isInteger(v) ? v : (m === 0 ? PRICE_SELLY.DEFAULT_SALE_DAY : 1); };
+  const saleMap = (days, cal) => Object.fromEntries(PRICE_SELLY.saleStarts(cal, {}).map(x => [x.m, days && Number.isInteger(days[String(x.m)]) ? days[String(x.m)] : (x.m === 0 ? PRICE_SELLY.DEFAULT_SALE_DAY : 1)]));
   st.setField = (path, kind, text, to) => {
     const r = PARSERS[kind](String(text));
     if (!r.ok) { st.bad[path] = { text: String(text), msg: parseMessage(r.error, kind) }; return false; }
@@ -148,7 +151,7 @@ export function editState(config, mapping) {
     const old = st.mapping.customers, customers = {};
     for (const c of r.config.customers) customers[c.id] = own(old, c.id) ? old[c.id] : '';
     st.config = r.config;
-    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDay: st.mapping.saleDay };   // plik = sama konfiguracja (format otk-price-helper); ustawienia Selly zostają
+    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDays: st.mapping.saleDays };   // plik = sama konfiguracja (format otk-price-helper); ustawienia Selly zostają
     st.bad = {};
     return { ok: true, migratedFrom: r.migratedFrom };
   };
@@ -159,7 +162,7 @@ export function editState(config, mapping) {
     if (['handling', 'minProfit', 'vatBp', 'fees'].some(k => !same(c[k], b[k]))) out.push(SECTION.costs);
     if (!same(c.packages, b.packages)) out.push(SECTION.packages);
     if (!same(c.customers, b.customers) || !same(st.mapping.customers, baseMap.customers)) out.push(SECTION.customers);
-    if (!same(c.months, b.months) || !same(c.sale, b.sale) || st.mapping.saleDay !== baseMap.saleDay) out.push(SECTION.months);
+    if (!same(c.months, b.months) || !same(c.sale, b.sale) || !same(saleMap(st.mapping.saleDays, st.config.calendar), saleMap(baseMap.saleDays, base.calendar))) out.push(SECTION.months);
     if (!same(c.calendar, b.calendar) || c.discountMode !== b.discountMode || !same(c.ui, b.ui) || st.mapping.levelBasis !== baseMap.levelBasis) out.push(SECTION.advanced);
     return out;
   };

@@ -2,13 +2,13 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=484cded';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=484cded';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=484cded';
-import { showWhenDirty } from '../core/dirty.js?v=484cded';
-import { confirmDialog } from '../core/confirm.js?v=484cded';
-import { api, ctx } from '../core/client.js?v=484cded';
-import { writeCheckSection } from './cenySprawdzenie.js?v=484cded';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=40ac593';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=40ac593';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=40ac593';
+import { showWhenDirty } from '../core/dirty.js?v=40ac593';
+import { confirmDialog } from '../core/confirm.js?v=40ac593';
+import { api, ctx } from '../core/client.js?v=40ac593';
+import { writeCheckSection } from './cenySprawdzenie.js?v=40ac593';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -279,12 +279,32 @@ export function settingsPanel(o) {
       el('h4', null, 'Wyprzedaż'),
       field('Minimum wyprzedaży', saleHint, sale),
       el('p', { class: 'muted small' }, saleHint + '.'),
-      field('Wyprzedaż od dnia', 'Dzień miesiąca, od którego zaczyna się wyprzedaż po szczycie (w miesiącu oznaczonym w kalendarzu jako pierwszy miesiąc wyprzedaży). '
-        + 'Do dnia poprzedniego obowiązują jeszcze ceny szczytu — np. 7: szczyt do 6 stycznia (Orszak Trzech Króli), wyprzedaż od 7 stycznia. '
-        + 'Według tej daty panel planuje zmiany cen w Selly i sprawdza, który okres obowiązuje. 1 = od pierwszego dnia miesiąca.',
-      numField({ path: 'mapping.saleDay', kind: 'int', label: 'Wyprzedaż od dnia', width: 'n', get: () => String(s.mapping.saleDay),
-        to: v => (v < 1 || v > 31 ? 'Podaj dzień miesiąca od 1 do 31.' : v) })),
-      el('p', { class: 'muted small', id: 'cuSaleFrom' }, PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDay) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.'));
+      el('div', { id: 'cuSaleRows' }, saleRows()),
+      el('p', { class: 'muted small', id: 'cuSaleFrom' }, PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDays) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.'));
+  }
+  const MONTH_NOM = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  const MONTH_GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+  /** Jeden wiersz na każde przejście na wyprzedaż w kalendarzu: dzień startu w miesiącu, w którym wyprzedaż się zaczyna. */
+  function saleRows() {
+    const s = cur, cal = s.config.calendar;
+    return PRICE_SELLY.saleStarts(cal, {}).map(x => {
+      const prev = cal[(x.m + 11) % 12], pm = s.config.months.find(m => m.id === prev), pname = pm ? pm.label.pl : String(prev);
+      const path = 'mapping.saleDays.' + x.m;
+      return field('Wyprzedaż po okresie „' + pname + '” (' + MONTH_NOM[(x.m + 11) % 12] + ') od dnia',
+        'Dzień miesiąca, od którego zaczyna się wyprzedaż po okresie „' + pname + '” — w miesiącu: ' + MONTH_NOM[x.m] + '. Do dnia poprzedniego obowiązują jeszcze ceny tego okresu'
+        + (x.m === 0 ? ' — np. 7: szczyt do 6 stycznia (Orszak Trzech Króli), wyprzedaż od 7 stycznia' : '') + '. 1 = od pierwszego dnia miesiąca. '
+        + 'Według tej daty panel planuje zmiany cen w Selly i sprawdza, który okres obowiązuje.',
+        el('span', { class: 'cu-salerow' },
+          numField({ path, kind: 'int', label: 'Dzień startu wyprzedaży w miesiącu: ' + MONTH_NOM[x.m], width: 'n', get: () => String(s.saleDay(x.m)),
+            to: v => (v < 1 || v > 31 ? 'Podaj dzień miesiąca od 1 do 31.' : v) }),
+          el('span', { class: 'muted' }, ' ' + MONTH_GEN[x.m])));
+    });
+  }
+  function rebuildSaleRows() {
+    const box = body.querySelector('#cuSaleRows');
+    if (!box) return;
+    fields = fields.filter(f => !f.path.startsWith('mapping.saleDays.'));
+    box.replaceChildren(...saleRows());
   }
 
   function sectionAdvanced() {
@@ -295,7 +315,7 @@ export function settingsPanel(o) {
         c.months.map(m => el('option', { value: m.id }, m.label.pl)), el('option', { value: PRICE.SALE }, 'Wyprzedaż'));
       sel.value = c.calendar[i];
       if (sel.value !== c.calendar[i]) sel.value = '';
-      sel.addEventListener('change', () => { s.set('calendar.' + i, sel.value); refresh(); });
+      sel.addEventListener('change', () => { s.set('calendar.' + i, sel.value); rebuildSaleRows(); refresh(); });
       const err = errBox();
       register('calendar.' + i, sel, err);
       return el('label', { class: 'cu-cal' }, el('span', null, n), sel, err);
@@ -376,7 +396,7 @@ export function settingsPanel(o) {
     bar.querySelector('#cuDirty').textContent = dirty ? 'Masz niezapisane zmiany: ' + s.sections().join(', ') + '.' : 'Brak zmian.';
     undoBtn.disabled = !dirty;
     const sf = body.querySelector('#cuSaleFrom');   // „Wyprzedaż od 7.01” nadąża za polem dnia i kalendarzem
-    if (sf) sf.textContent = PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDay) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.';
+    if (sf) sf.textContent = PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDays) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.';
     showWhenDirty(bar, dirty, undefined);
     saveBtn.disabled = !dirty || iss.errors.length > 0;
     saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
