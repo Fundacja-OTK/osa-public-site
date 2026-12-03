@@ -5,9 +5,9 @@
 //    edycja i dodawanie (GET/POST/PUT /api/warehouses — products:warehouses / warehouseSave; zapis wymaga prawa do sekcji „Magazyny”),
 //  - usuwanie produktu (DELETE /api/products/{id} — products:delete, tylko administrator panelu).
 // Każdy zapis: walidacja → podgląd zmian → potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
-import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=9148cdf';
-import { api, ctx } from '../core/client.js?v=9148cdf';
-import { previewModal } from './produktPodglad.js?v=9148cdf';
+import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=41db5e7';
+import { api, ctx } from '../core/client.js?v=41db5e7';
+import { previewModal } from './produktPodglad.js?v=41db5e7';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const sellyRoute = route => ((ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK) + '?a=' + route;
@@ -60,8 +60,8 @@ export function stockPanel(o) {
         intro: 'Produkt przestanie być prowadzony w tym magazynie w Selly' + (Number(s.quantity) ? ' — jego stan (' + num(s.quantity) + ' szt.) zniknie z sumy' : '') + '.',
         note: 'Ruchy w module Magazyny zostają bez zmian. Produkt możesz przypiąć ponownie.',
         onOk: async (close, fail) => { try { await api('products:stockRemove', { id, whId: wid }); await done('Odpięto od magazynu', close)(); } catch (e) { fail('Nie udało się odpiąć: ' + (e.message || 'błąd')); } } }) }, 'Odepnij');
-    return el('tr', null, el('td', null, name), el('td', { class: 'n' }, num(s.quantity)), el('td', { class: 'n nw' }, s.purchase_price != null && s.purchase_price !== '' ? money(s.purchase_price) : ''),
-      el('td', { class: 'nw' }, qty), el('td', { class: 'nw' }, pp), el('td', { class: 'nw pk-vact' }, set, rm));
+    return el('tr', null, el('td', { class: 'pk-ct' }, name), el('td', { class: 'n', 'data-label': 'Stan' }, num(s.quantity)), el('td', { class: 'n nw', 'data-label': 'Cena zakupu (zł)' }, s.purchase_price != null && s.purchase_price !== '' ? money(s.purchase_price) : '—'),
+      el('td', { class: 'nw', 'data-label': 'Nowy stan' }, qty), el('td', { class: 'nw', 'data-label': 'Nowa cena zakupu' }, pp), el('td', { class: 'nw pk-vact' }, set, rm));
   });
   // Przypięcie do magazynu, w którym produktu jeszcze nie ma
   const have = new Set(list.map(s => str(s.warehouse_id != null ? s.warehouse_id : s.id)));
@@ -89,7 +89,7 @@ export function stockPanel(o) {
   }
   return el('div', { class: 'pk-sec' }, el('h3', null, 'Stany w magazynach ', el('span', { class: 'sub tip', title: STOCK_TIP }, '(na żywo z Selly)')),
     stockError || !Array.isArray(stock) ? el('div', { class: 'notice warn', role: 'status' }, 'Nie udało się pobrać stanów z Selly' + (stockError ? ' (' + textVal(stockError) + ')' : '') + '. Reszta danych jest aktualna.')
-      : rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'prodStock' }, el('thead', null, el('tr', null, th('Magazyn', 'Magazyn'), th('Stan', 'Stan w Selly (szt.)', 'n'),
+      : rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'prodStock', class: 'pk-cards' }, el('thead', null, el('tr', null, th('Magazyn', 'Magazyn'), th('Stan', 'Stan w Selly (szt.)', 'n'),
         th('Cena zakupu (zł)', 'Cena zakupu przypisana do tego magazynu w Selly', 'n'), th('Nowy stan', STOCK_TIP), th('Nowa cena zakupu', 'Cena zakupu (netto) do zapisania; puste = bez zmiany'), th('Akcje', 'Zapis zmian albo odpięcie produktu od magazynu'))), el('tbody', null, rows)))
         : el('div', { class: 'empty' }, 'Produkt nie jest przypisany do żadnego magazynu.'),
     err, addBox,

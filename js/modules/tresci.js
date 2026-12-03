@@ -2,7 +2,7 @@
 // Lista + karta rekordu na sesji zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md); zapis tylko z allowlisty pól (extension/lib/sellyNative.js, blok „treści (CMS)”).
 // Treść HTML stron, bloków i nowych aktualności: edytor kodu + podgląd oczyszczony (tresciEdytor.js); do Selly idzie dokładnie wpisany tekst.
 // Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i komentarze bloga — tylko podgląd listy.
-import { createNative } from './sellyNative.js?v=9148cdf';
+import { createNative } from './sellyNative.js?v=41db5e7';
 
 export const screens = {
   cms: createNative({

@@ -1,9 +1,10 @@
 // Dane GPSR (bezpieczeństwo produktu): lista / dodawanie / edycja wpisów (natywny ekran `gpsr`) oraz sekcja w karcie produktu
 // (osadzony ekran `produkt-gpsr`: przypisanie wpisu producenta i podmiotu odpowiedzialnego + opis). Sesja Selly zalogowanego użytkownika.
 // Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja. Usuwanie wpisów i import CSV zostają w Selly.
-import { el, sellyLink, flash } from '../core/ui.js?v=9148cdf';
-import { confirmDialog } from '../core/confirm.js?v=9148cdf';
-import { createNative, sellyCall } from './sellyNative.js?v=9148cdf';
+import { el, sellyLink, flash } from '../core/ui.js?v=41db5e7';
+import { confirmDialog } from '../core/confirm.js?v=41db5e7';
+import { createNative, sellyCall } from './sellyNative.js?v=41db5e7';
+import { showWhenDirty } from '../core/dirty.js?v=41db5e7';
 
 export const GPSR_TIP = 'GPSR to unijne rozporządzenie o bezpieczeństwie produktów: każdy produkt w sklepie musi mieć dane producenta oraz podmiotu odpowiedzialnego w UE (nazwa, adres, e-mail, telefon).';
 
@@ -68,11 +69,14 @@ export async function mountProductGpsr(host, id) {
       mountProductGpsr(host, id);
     } });
   };
+  const saveBtn = can ? el('button', { type: 'button', class: 'primary', id: 'gpsrSave', write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, 'Zapisz GPSR') : null;
+  const upd = () => showWhenDirty(saveBtn, [...ctl].some(([n, c]) => c.value !== orig[n]));   // zapis widoczny dopiero przy rzeczywistej zmianie
+  host.oninput = upd; host.onchange = upd; upd();
   host.replaceChildren(
     el('p', { class: 'muted small tip', title: GPSR_TIP }, 'Dane producenta i podmiotu odpowiedzialnego (GPSR) tego produktu — wybierz z listy wpisów.'),
-    ...rows,
+    el('div', { class: 'pz-fields' }, rows),
     el('div', { class: 'ord-actions' },
-      can ? el('button', { type: 'button', class: 'primary', id: 'gpsrSave', write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, 'Zapisz GPSR') : null,
+      saveBtn,
       el('a', { href: '#/gpsr', class: 'btn-secondary', id: 'gpsrList', title: 'Lista wpisów GPSR: dodawanie i edycja producentów oraz podmiotów odpowiedzialnych' }, 'Wpisy GPSR (lista)')),
     can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
 }

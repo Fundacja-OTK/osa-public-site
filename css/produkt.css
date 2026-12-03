@@ -786,3 +786,78 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pk-top .pk-actions { margin-left: auto; }
   .pk-top #prodBack { margin-left: 0; padding: 0 12px; }
 }
+
+/* Karta produktu — telefon/tablet, poprawki (feat/pk-mobile) */
+/* pasek „← Sekcje”: sekcja + nazwa edytowanego produktu (ucinana) */
+.pk-backtxt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.pk-backtxt > .pk-sectitle, .pk-backname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.pk-backname { font-size: var(--fs-xs); color: var(--muted); }
+.pk-backthumb { flex: none; width: 36px; height: 36px; border-radius: var(--r1); object-fit: cover; border: 1px solid var(--border); }
+/* formularze z ekranów Selly (Opcje sprzedaży, Płatności i dostawa, GPSR, Wymiary, Dodatkowe): etykieta nad polem, checkbox z lewej */
+.pz-group, .pz-fields { display: grid; gap: var(--s3) var(--s4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); min-width: 0; }
+.pz-group { border: 0; border-radius: 0; padding: 0; margin: 0 0 var(--s4); }
+.pz-fields { margin: var(--s2) 0 var(--s3); }
+.pz-group > legend { float: left; grid-column: 1 / -1; width: 100%; box-sizing: border-box; margin: 0; padding: 0 0 var(--s1); font-size: var(--fs-md); font-weight: 700; border-bottom: 1px solid var(--border); }
+:is(.pz-group, .pz-fields) > .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+:is(.pz-group, .pz-fields) > .field > span:first-child { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+:is(.pz-group, .pz-fields) > .field > :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+:is(.pz-group, .pz-fields) > .field > textarea { font: inherit; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--r1); resize: vertical; }
+.pz-fields > .field:has(textarea) { grid-column: 1 / -1; }
+:is(.pz-group, .pz-fields) > .field.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--s2); min-height: var(--ctl-h); cursor: pointer; }
+:is(.pz-group, .pz-fields) > .field.check > span:first-child { color: var(--text); font-weight: 400; font-size: var(--fs-md); }
+:is(.pz-group, .pz-fields) > .field.check > input { margin: 0; flex: none; width: 20px; height: 20px; }
+/* zdjęcia: pole pliku i adresu jak reszta kontrolek */
+.pk-upload input[type=file] { flex: 1 1 260px; min-width: 0; max-width: 100%; box-sizing: border-box; min-height: var(--ctl-h); padding: 3px; font: inherit; font-size: var(--fs-sm); color: var(--muted);
+  background: var(--field-bg); border: 1px dashed var(--border-strong); border-radius: var(--r1); cursor: pointer; }
+.pk-upload input[type=file]::file-selector-button { font: 600 var(--fs-sm)/1.2 var(--font); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong);
+  border-radius: var(--r1); min-height: calc(var(--ctl-h) - 8px); padding: 0 12px; margin-right: var(--s2); cursor: pointer; }
+.pk-upload input[type=url] { min-width: 0; max-width: 100%; box-sizing: border-box; min-height: var(--ctl-h); padding: 4px 9px; font: inherit; font-size: var(--fs-sm); color: var(--text);
+  background: var(--field-bg); border: 1px solid var(--border-strong); border-radius: var(--r1); }
+.pk-upload input[type=url]:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent); }
+.pk-photo-act { flex-wrap: nowrap; }
+.pk-photo-act > button { padding: 0 10px; }
+.pk-photo-act > button:nth-child(3) { margin-left: auto; }
+@media (max-width: 640px) {
+  .pk-upload > * { flex: 1 1 100%; }
+  .pk-upload input[type=file], .pk-upload input[type=url] { min-height: 44px; }
+  .pk-upload input[type=file]::file-selector-button { min-height: 36px; }
+  /* zdjęcie: zwarta karta poziomo — miniatura z lewej, opis, blokada i akcje w jednym rzędzie (cele 44 px) */
+  .pk-photos { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  .pk-photo { grid-template-columns: 72px minmax(0, 1fr); column-gap: var(--s2); row-gap: 4px; }
+  .pk-photo > :is(img, .pk-noimg) { grid-row: 1 / span 4; font-size: var(--fs-xs); text-align: center; }
+  .pk-photo > :not(img, .pk-noimg, .pk-badge) { grid-column: 2; }
+  .pk-badge { top: calc(var(--s2) + 4px); left: calc(var(--s2) + 4px); padding: 1px 6px; }
+  .pk-photo .pk-chk { min-height: 44px; }
+  .pk-photo-act { gap: 4px; }
+  .pk-photo-act > button { min-width: 44px; min-height: 44px; }
+  .pk-photo-act > button { white-space: nowrap; }
+  .pk-photo-act > .pk-ph-main { font-size: 0; }
+  .pk-photo-act > .pk-ph-main::before { content: '★'; font-size: 18px; }
+  :is(.pz-group, .pz-fields) > .field.check { min-height: 44px; }
+  :is(.pz-group, .pz-fields) > .field > :is(input:not([type=checkbox]), select) { min-height: 44px; }
+  /* tabele „Stany w magazynach” i „Warianty” jako karty: nazwa jako nagłówek, pola w 2 kolumnach (etykieta nad polem), akcje w rzędzie */
+  .table-wrap:has(> table.pk-cards) { overflow: visible; max-height: none; border: 0; background: none; box-shadow: none; border-radius: 0; }
+  table.pk-cards, table.pk-cards > tbody { display: block; width: 100%; min-width: 0; }
+  table.pk-cards > thead { display: none; }
+  table.pk-cards > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); margin: 0 0 var(--s2);
+    border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
+  table.pk-cards > tbody > tr[hidden] { display: none; }
+  table.pk-cards > tbody > tr.pk-vmore { margin-top: calc(-1 * var(--s2) - 1px); border-top: 0; border-radius: 0 0 var(--r2) var(--r2); }
+  table.pk-cards > tbody > tr:nth-child(n) > td { display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0; min-width: 0; text-align: left; white-space: normal; background: none; }
+  table.pk-cards > tbody > tr > td[data-label]::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  table.pk-cards > tbody > tr > td:has(> input[type=checkbox]) { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--s2); min-height: 44px; }
+  table.pk-cards > tbody > tr > td:has(> input[type=checkbox])::before { font-size: var(--fs-sm); color: var(--text); font-weight: 400; }
+  table.pk-cards > tbody > tr > td > input[type=checkbox] { margin: 0; width: 20px; height: 20px; }
+  table.pk-cards > tbody > tr > :is(td.pk-ct, td.pk-vact, td[colspan]) { grid-column: 1 / -1; }
+  table.pk-cards > tbody > tr > td.pk-ct { font-weight: 700; font-size: var(--fs-md); overflow-wrap: anywhere; }
+  table.pk-cards > tbody > tr > td.pk-vact { flex-direction: row; flex-wrap: nowrap; gap: var(--s2); }
+  table.pk-cards > tbody > tr > td.pk-vact > button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; }
+  table.pk-cards > tbody > tr > td :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; max-width: none; min-height: 44px; box-sizing: border-box; }
+  table.pk-cards > tbody > tr > td.n { align-items: stretch; }
+  table.pk-cards > tbody > tr > td.n:not(:has(input)) { font-variant-numeric: tabular-nums; }
+  table.pk-cards .pk-vmove button { min-width: 44px; min-height: 44px; }
+  /* pozycja wariantu: pole i strzałki w jednym rzędzie, na całą szerokość karty (Domyślny i Promocja zostają obok siebie) */
+  table.pk-cards > tbody > tr > td[data-label="Pozycja"] { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px var(--s2); }
+  table.pk-cards > tbody > tr > td[data-label="Pozycja"]::before { flex: 1 1 100%; }
+  table.pk-cards > tbody > tr > td[data-label="Pozycja"] > input { flex: 1 1 80px; width: auto; }
+}

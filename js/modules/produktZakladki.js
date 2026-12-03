@@ -4,10 +4,11 @@
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=9148cdf';
-import { confirmDialog } from '../core/confirm.js?v=9148cdf';
-import { ctx } from '../core/client.js?v=9148cdf';
-import { sellyCall } from './sellyNative.js?v=9148cdf';
+import { el, sellyLink, flash } from '../core/ui.js?v=41db5e7';
+import { confirmDialog } from '../core/confirm.js?v=41db5e7';
+import { ctx } from '../core/client.js?v=41db5e7';
+import { sellyCall } from './sellyNative.js?v=41db5e7';
+import { showWhenDirty } from '../core/dirty.js?v=41db5e7';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
@@ -133,12 +134,16 @@ async function editable(host, id, screen, o) {
     } });
   };
   const ref = (d.tables || []).filter(t => t.rows.length);
+  // „Zapisz…” pojawia się dopiero przy rzeczywistej zmianie pola (jak pasek zapisu karty)
+  const saveBtn = can ? el('button', { type: 'button', class: 'primary', id: 'pzSave_' + screen, write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, o.saveLabel) : null;
+  const upd = () => showWhenDirty(saveBtn, [...ctl].some(([n, c]) => !c.disabled && valueOf(c) !== orig[n]));
+  host.oninput = upd; host.onchange = upd; upd();
   host.replaceChildren(
     el('p', { class: 'muted small tip', title: o.tip }, o.intro),
     ...[...groups].map(([g, rows]) => el('fieldset', { class: 'pz-group' }, el('legend', null, g), rows)),
     ref.length ? el('details', { class: 'pz-ref' }, el('summary', { title: 'Co Selly pokazuje o ustawieniach odziedziczonych i bieżących' }, 'Ustawienia odziedziczone (podgląd)'), ...ref.map(tableEl)) : null,
     el('div', { class: 'ord-actions' },
-      can ? el('button', { type: 'button', class: 'primary', id: 'pzSave_' + screen, write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, o.saveLabel) : null,
+      saveBtn,
       sellyLink('Otwórz w Selly ↗', sUrl(o.route, id), 'Pełny ekran w Selly, w nowej karcie')),
     can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
 }
@@ -153,6 +158,8 @@ async function jsEditor(host, id, s) {
   const d = r && r.ok && r.data;
   if (!d || !d.canSave || !d.jsSave) return readOnly(host, id, s, r);
   const lists = d.jsSave.lists || [], prices = d.jsSave.prices || [];
+  const saveBtn = el('button', { type: 'button', class: 'primary', id: 'pzSave_' + s.screen, write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: () => save() }, 'Zapisz');
+  const upd = () => showWhenDirty(saveBtn, priceCtl.size === (d.jsSave.prices || []).length && Object.keys(changes().ch).length > 0);
   const state = new Map(lists.map(l => [l.name, { orig: l.items.map(x => x.value), add: [], remove: new Set(), names: new Map(l.items.concat(l.options || []).map(x => [x.value, x.text])) }]));
   const priceCtl = new Map();
   const listBox = l => {
@@ -179,6 +186,7 @@ async function jsEditor(host, id, s) {
         if (taken.size - st.remove.size >= l.max) { flash('', 'Limit pozycji: ' + l.max); return; }
         st.add.push(v); draw();
       };
+      upd();
       box.replaceChildren(items.length ? el('ul', { class: 'pz-items' }, items) : el('p', { class: 'muted small' }, 'Lista jest pusta.'),
         el('div', { class: 'pz-add' }, inp, el('button', { type: 'button', class: 'secondary', id: 'pzAddBtn_' + s.screen, onclick: add }, 'Dodaj')));
     };
@@ -222,15 +230,16 @@ async function jsEditor(host, id, s) {
   host.replaceChildren(
     el('p', { class: 'muted small tip', title: s.tipEdit || s.tip }, s.intro),
     ...lists.map(listBox),
-    prices.length ? el('fieldset', { class: 'pz-group' }, el('legend', null, 'Ceny netto dla klientów'), prices.map(p => {
+    prices.length ? el('fieldset', { class: 'pz-group', oninput: () => upd() }, el('legend', null, 'Ceny netto dla klientów'), prices.map(p => {
       const c = el('input', { type: 'text', id: 'pzF_' + p.name.replace(/[^\w]/g, '_'), value: str(p.value), maxlength: 14, inputmode: 'decimal', placeholder: 'brak' });
       priceCtl.set(p.name, c);
       return el('label', { class: 'field' }, el('span', { class: 'tip', title: 'Cena netto tylko dla tego klienta; puste = cena zwykła. Dane klienta — w tabeli poniżej (zamaskowane).' }, p.label), c);
     })) : null,
     ref.length ? el('details', { class: 'pz-ref' }, el('summary', { title: 'Tabela z ekranu Selly (dane osobowe zamaskowane)' }, 'Podgląd z Selly'), ...ref.map(tableEl)) : null,
     el('div', { class: 'ord-actions' },
-      el('button', { type: 'button', class: 'primary', id: 'pzSave_' + s.screen, write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, 'Zapisz'),
+      saveBtn,
       sellyLink('Otwórz w Selly ↗', sUrl(s.route, id), 'Pełny ekran w Selly, w nowej karcie')));
+  upd();
 }
 
 /** Sekcja tylko do podglądu (tabele + wypełnione pola). pre = odpowiedź już pobrana (jsEditor bez zgodnego skryptu Selly — note mówi dlaczego). */

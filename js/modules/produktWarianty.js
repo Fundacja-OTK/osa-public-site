@@ -3,10 +3,10 @@
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=9148cdf';
-import { api } from '../core/client.js?v=9148cdf';
-import { cachedRead } from '../core/cache.js?v=9148cdf';
-import { previewModal } from './produktPodglad.js?v=9148cdf';
+import { el, flash, money, filterSection } from '../core/ui.js?v=41db5e7';
+import { api } from '../core/client.js?v=41db5e7';
+import { cachedRead } from '../core/cache.js?v=41db5e7';
+import { previewModal } from './produktPodglad.js?v=41db5e7';
 
 const str = v => (v == null ? '' : String(v));
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -61,7 +61,7 @@ export function variantsPanel(host, o) {
     const body = el('tbody', null);
     const order = sortedVariants(vs);
     for (const v of order) for (const tr of variantRows(v, { ...o, order })) body.append(tr);
-    host.append(el('div', { class: 'table-wrap' }, el('table', { id: 'prodVariants', class: 'pk-vtable' }, el('thead', null, el('tr', null,
+    host.append(el('div', { class: 'table-wrap' }, el('table', { id: 'prodVariants', class: 'pk-vtable pk-cards' }, el('thead', null, el('tr', null,
       th('Wariant', 'Cechy wariantu (np. kolor, rozmiar) — z „Warianty i opcje”'), th('Kod', 'Kod producenta wariantu'), th('EAN', 'Kod EAN wariantu'), th('Cena (zł)', 'Cena brutto wariantu', 'n'),
       th('Stan', 'Stan wariantu w Selly (szt.) — korekta liczby w Selly, bez ruchu w module Magazyny', 'n'), th('Poz.', 'Pozycja na liście wariantów (mniejsza = wyżej)', 'n'),
       th('Domyślny', 'Wariant wybrany domyślnie na stronie produktu'), th('Promocja', 'Wariant oznaczony jako promowany na karcie produktu'), th('Akcje', 'Więcej pól, zapis i usuwanie wariantu'))), body)));
@@ -70,7 +70,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=9148cdf').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=41db5e7').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem); kolejność — strzałkami ▲ ▼. Zdjęcie wariantu, blokady importu i blokady form dostawy — w Selly: ',
@@ -161,8 +161,8 @@ function variantRows(v, o) {
     el('div', { class: 'pk-grid' }, MORE.map(([k, label, , tip]) => el('label', { class: 'pk-f', title: tip }, el('span', { class: 'pk-l tip' }, label), more[k])))));
   function toggleMore() { moreRow.hidden = !moreRow.hidden; moreBtn.setAttribute('aria-expanded', String(!moreRow.hidden)); moreBtn.textContent = moreRow.hidden ? 'Więcej ▾' : 'Mniej ▴'; }
   const chg = () => { const d = Object.keys(changes()).length > 0; save.disabled = !d; tr.classList.toggle('dirty-row', d); moreRow.classList.toggle('dirty-row', d); };
-  const tr = el('tr', { 'data-variant': vid }, el('td', null, name, err), el('td', null, ins.code), el('td', null, ins.ean), el('td', { class: 'n' }, ins.price), el('td', { class: 'n' }, ins.quantity),
-    el('td', { class: 'n nw' }, ins.position, moveBtns(vid, name, o)), el('td', null, def), el('td', null, promo), el('td', { class: 'nw pk-vact' }, moreBtn, save, del));
+  const tr = el('tr', { 'data-variant': vid }, el('td', { class: 'pk-ct' }, name, err), el('td', { 'data-label': 'Kod' }, ins.code), el('td', { 'data-label': 'EAN' }, ins.ean), el('td', { class: 'n', 'data-label': 'Cena (zł)' }, ins.price), el('td', { class: 'n', 'data-label': 'Stan' }, ins.quantity),
+    el('td', { class: 'n nw', 'data-label': 'Pozycja' }, ins.position, moveBtns(vid, name, o)), el('td', { 'data-label': 'Domyślny' }, def), el('td', { 'data-label': 'Promocja' }, promo), el('td', { class: 'nw pk-vact' }, moreBtn, save, del));
   for (const n of [tr, moreRow]) { n.addEventListener('input', chg); n.addEventListener('change', chg); }
   return [tr, moreRow];
 }
