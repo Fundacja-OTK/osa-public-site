@@ -3,9 +3,9 @@
 // Kroki: Podgląd (dry, nic nie wysyła) → Uruchom sprawdzenie (run) → wynik zgodny / niezgodny → Posprzątaj (cleanup) i przy zgodności odblokowanie zapisu.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash } from '../core/ui.js?v=41db5e7';
-import { confirmDialog } from '../core/confirm.js?v=41db5e7';
-import { api, ctx } from '../core/client.js?v=41db5e7';
+import { el, flash } from '../core/ui.js?v=f358eff';
+import { confirmDialog } from '../core/confirm.js?v=f358eff';
+import { api, ctx } from '../core/client.js?v=f358eff';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');

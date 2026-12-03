@@ -2,13 +2,13 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=41db5e7';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=41db5e7';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=41db5e7';
-import { showWhenDirty } from '../core/dirty.js?v=41db5e7';
-import { confirmDialog } from '../core/confirm.js?v=41db5e7';
-import { api, ctx } from '../core/client.js?v=41db5e7';
-import { writeCheckSection } from './cenySprawdzenie.js?v=41db5e7';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=f358eff';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=f358eff';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=f358eff';
+import { showWhenDirty } from '../core/dirty.js?v=f358eff';
+import { confirmDialog } from '../core/confirm.js?v=f358eff';
+import { api, ctx } from '../core/client.js?v=f358eff';
+import { writeCheckSection } from './cenySprawdzenie.js?v=f358eff';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -278,7 +278,13 @@ export function settingsPanel(o) {
       labelledSection('months', SECTION.months.split(' i ')[0], 'Własne nazwy i rabaty, np. szczyt letni i zimowy. Wyprzedaż jest ustawiana osobno, niżej.', '+ Dodaj rodzaj miesiąca', 'cuAddMonth', false),
       el('h4', null, 'Wyprzedaż'),
       field('Minimum wyprzedaży', saleHint, sale),
-      el('p', { class: 'muted small' }, saleHint + '.'));
+      el('p', { class: 'muted small' }, saleHint + '.'),
+      field('Wyprzedaż od dnia', 'Dzień miesiąca, od którego zaczyna się wyprzedaż po szczycie (w miesiącu oznaczonym w kalendarzu jako pierwszy miesiąc wyprzedaży). '
+        + 'Do dnia poprzedniego obowiązują jeszcze ceny szczytu — np. 7: szczyt do 6 stycznia (Orszak Trzech Króli), wyprzedaż od 7 stycznia. '
+        + 'Według tej daty panel planuje zmiany cen w Selly i sprawdza, który okres obowiązuje. 1 = od pierwszego dnia miesiąca.',
+      numField({ path: 'mapping.saleDay', kind: 'int', label: 'Wyprzedaż od dnia', width: 'n', get: () => String(s.mapping.saleDay),
+        to: v => (v < 1 || v > 31 ? 'Podaj dzień miesiąca od 1 do 31.' : v) })),
+      el('p', { class: 'muted small', id: 'cuSaleFrom' }, PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDay) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.'));
   }
 
   function sectionAdvanced() {
@@ -369,6 +375,8 @@ export function settingsPanel(o) {
       iss.warnings.length ? el('div', { class: 'notice warn', id: 'cuWarns' }, el('strong', null, 'Uwaga:'), el('ul', null, iss.warnings.map(t => el('li', null, t)))) : null);
     bar.querySelector('#cuDirty').textContent = dirty ? 'Masz niezapisane zmiany: ' + s.sections().join(', ') + '.' : 'Brak zmian.';
     undoBtn.disabled = !dirty;
+    const sf = body.querySelector('#cuSaleFrom');   // „Wyprzedaż od 7.01” nadąża za polem dnia i kalendarzem
+    if (sf) sf.textContent = PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDay) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.';
     showWhenDirty(bar, dirty, undefined);
     saveBtn.disabled = !dirty || iss.errors.length > 0;
     saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';

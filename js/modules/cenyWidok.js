@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=41db5e7';
-import { showWhenDirty } from '../core/dirty.js?v=41db5e7';
-import { T } from './cenyTeksty.js?v=41db5e7';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=41db5e7';
-import { confirmDialog } from '../core/confirm.js?v=41db5e7';
-import { api, ctx } from '../core/client.js?v=41db5e7';
-import { addLeaveGuard } from '../core/router.js?v=41db5e7';
-import { createHistory } from './cenyHistoria.js?v=41db5e7';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=41db5e7';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=41db5e7';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=41db5e7';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS } from './cenyCennik.js?v=41db5e7';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=f358eff';
+import { showWhenDirty } from '../core/dirty.js?v=f358eff';
+import { T } from './cenyTeksty.js?v=f358eff';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=f358eff';
+import { confirmDialog } from '../core/confirm.js?v=f358eff';
+import { api, ctx } from '../core/client.js?v=f358eff';
+import { addLeaveGuard } from '../core/router.js?v=f358eff';
+import { createHistory } from './cenyHistoria.js?v=f358eff';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=f358eff';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=f358eff';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=f358eff';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=f358eff';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -78,6 +78,17 @@ export function mountPriceView(host, id, o = {}) {
     if (S.sel && !(S.res.ok && S.res.list.rows.some(r => r.key === S.sel))) S.sel = '';
   }
   const list = () => (S.res && S.res.ok ? S.res.list : null);
+  /** Ręczne zmiany w słowach użytkownika (PS.overrideSummary: ile cen zmienionych, przesunięcie, pojedyncze) — null bez zmian; liczone raz na wynik. */
+  let sumMemo = null;
+  function overrideSum() {
+    const l = list();
+    if (!l || !countOverrides(S.overrides)) return null;
+    if (sumMemo && sumMemo.l === l) return sumMemo.v;
+    let plain = null;
+    try { const a = coreArgs(); const r = a && P.calculate(a.input, S.cfg, { rows: {} }, a.options); plain = r && r.ok ? r.list : null; } catch (e) { plain = null; }
+    sumMemo = { l, v: PS.overrideSummary(S.overrides, l, plain) };
+    return sumMemo.v;
+  }
   const rowOf = key => { const l = list(); return l ? l.rows.find(r => r.key === key) : null; };
   const vatFactor = () => R.add(R.ONE, R.fromBp(S.cfg ? S.cfg.vatBp : 2300));
   const sellyProduct = () => Object.fromEntries(PS.FIELDS.map(f => { const g = S.data.product.prices[f]; return [f, g == null ? null : PS.grToSelly(g)]; }));
@@ -525,7 +536,7 @@ export function mountPriceView(host, id, o = {}) {
   /** Stan automatu cen wg kalendarza (cenyAuto.js) — jedno źródło dla podsumowania kroku 4, nagłówków sekcji i uwagi „automat wstrzymany”. */
   function autoInfo() {
     const cfg = S.data.config, a = (S.data.stored && S.data.stored.auto) || { state: 'none' }, key = autoKey(a);
-    const nc = PS.nextChange(cfg.calendar, Date.now()), next = nc ? { ms: nc.ms, label: monthLabel(cfg, nc.month) } : null;
+    const nc = PS.nextChange(cfg.calendar, Date.now(), S.data.mapping.saleDay), next = nc ? { ms: nc.ms, label: monthLabel(cfg, nc.month) } : null;
     const attention = S.autoOn && ['manual', 'error', 'hold', 'review'].includes(key);
     const text = !S.autoOn ? 'wyłączona' : attention ? AUTO_STATE[key][0] : a.state === 'on' ? 'włączona' : 'włączy się po zapisie';
     return { a, key, next, attention, text: text + (S.autoOn && next ? ' (następna ' + shortDate(next.ms) + ' → ' + next.label + ')' : ''), tip: !S.autoOn ? AUTO_STATE.off[1] : AUTO_STATE[attention ? key : 'on'][1] };
@@ -542,14 +553,14 @@ export function mountPriceView(host, id, o = {}) {
       } });
   }
   /** Strefa „Dla zaawansowanych” (dawny krok 5 i dodatki): jedna zwijana sekcja z zakładkami zamiast długiej kolumny. */
-  function proZone(nOver) {
+  function proZone(oSum) {
     const tabs = segmented({ id: 'cwProTab', label: 'Narzędzia dla zaawansowanych', value: S.proTab, key: 'pro',
       options: [['all', 'Wszystkie kombinacje', 'Każdy pakiet × rodzaj klienta × typ miesiąca w jednej tabeli: filtry, sortowanie, zysk i marża, wpisywanie cen'], ['why', 'Skąd ta cena?', 'Wyliczenie wybranej ceny krok po kroku: koszt → cena minimalna → rabaty → cena']],
       onChange: v => { S.proTab = v; savePrefs(S); renderLive(); const b = root.querySelector('#cwProTab button[aria-pressed="true"]'); if (b) b.focus(); } });
     return el('details', { class: 'cw-acc cw-pro', id: 'cwDetails', open: S.details ? true : null, ontoggle: ev => { const o = ev.target.open; if (o === S.details) return; S.details = o; savePrefs(S); renderLive(); const s = root.querySelector('#cwDetailsS'); if (s) s.focus(); } },
       el('summary', { id: 'cwDetailsS', title: 'Tabela wszystkich kombinacji, wyliczenie ceny krok po kroku, zmiana pojedynczych cen i edycja ceny bazowej (krok 2). Do zwykłego ustalenia cen nie są potrzebne.' },
-        el('span', { class: 'cw-acc-t' }, 'Dla zaawansowanych'), el('span', { class: 'cw-acc-s' }, 'wszystkie kombinacje · skąd ta cena · ręczne zmiany' + (nOver ? ' (' + nOver + ')' : ''))),
-      S.details ? el('div', { class: 'cw-acc-b', id: 'cwStep5' }, el('div', { class: 'cw-pro-bar' }, tabs, el('span', { class: 'spacer' }), detailsTools(V, nOver)), S.proTab === 'why' ? whyTab() : priceTable(V)) : null);
+        el('span', { class: 'cw-acc-t' }, 'Dla zaawansowanych'), el('span', { class: 'cw-acc-s' }, 'wszystkie kombinacje · skąd ta cena · ręczne zmiany' + (oSum ? ' (' + cenLabel(oSum.cells || oSum.entries) + ')' : ''))),
+      S.details ? el('div', { class: 'cw-acc-b', id: 'cwStep5' }, el('div', { class: 'cw-pro-bar' }, tabs, el('span', { class: 'spacer' }), detailsTools(V, oSum)), S.proTab === 'why' ? whyTab() : priceTable(V)) : null);
   }
   function whyTab() {
     const cfg = S.cfg, row = (S.sel && rowOf(S.sel)) || rowOf(list().retailKey);
@@ -678,7 +689,7 @@ export function mountPriceView(host, id, o = {}) {
       const ae = document.activeElement;
       const keepFocus = ae && live.body.contains(ae) ? (ae.dataset.cell ? '[data-cell="' + CSS.escape(ae.dataset.cell) + '"]' : ae.id && ae.id !== 'cwEdit' ? '#' + CSS.escape(ae.id) : '') : '';
       const blocked = S.res && !S.res.ok && S.res.issues.some(i => !(i.path || '').startsWith('input.'));
-      const nOver = countOverrides(S.overrides);
+      const oSum = overrideSum();
       live.body.replaceChildren(...[
         S.cleared ? el('div', { class: 'notice info cw-row', id: 'cwNotice' }, el('span', null, t('details.overridesCleared', { count: S.cleared })), el('span', { class: 'spacer' }), el('button', { type: 'button', class: 'ghost small', title: 'Ukrywa ten komunikat', 'aria-label': 'Zamknij', onclick: () => { S.cleared = 0; renderLive(); } }, '×')) : null,
         !l && !blocked ? el('div', { class: 'cw-empty-state', id: 'cwHint' }, el('h3', null, T.empty.title), el('p', null, T.empty.text),
@@ -690,8 +701,8 @@ export function mountPriceView(host, id, o = {}) {
           S.flexible || (m.ok && m.value > 0n) || S.overrides.base !== undefined ? toggleSwitch({ id: 'cwFlexible', label: T.flex.label, checked: S.flexible, tip: T.flex.tooltip, onChange: v => { S.flexible = v; change('flexible'); } }) : null),
           el('div', { class: 'cw-card' }, amountMatrix(V), el('div', { id: 'cwMatrixHost' }, priceMatrix(V)))) : null,
         l ? el('section', { class: 'cw-sec', id: 'cwStep4' }, stepHeader(4, 'Selly', 'Co trafi do sklepu po zapisie'), el('div', { class: 'cw-card' }, resultBox(), sellyStep())) : null,
-        l ? proZone(nOver) : null,
-        l && !S.details && nOver ? el('div', { class: 'cw-row' }, detailsTools(V, nOver)[1]) : null,
+        l ? proZone(oSum) : null,
+        l && !S.details && oSum ? el('div', { class: 'cw-row' }, detailsTools(V, oSum)[1]) : null,
       ].filter(Boolean));
       if (keepFocus) { const f = root.querySelector(keepFocus); if (f && document.activeElement !== f) f.focus(); }
     } else {
@@ -732,7 +743,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=41db5e7').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=f358eff').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

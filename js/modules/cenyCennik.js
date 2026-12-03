@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P } from '../lib/priceCore.js?v=41db5e7';
-import { T } from './cenyTeksty.js?v=41db5e7';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=41db5e7';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=41db5e7';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=41db5e7';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=f358eff';
+import { T } from './cenyTeksty.js?v=f358eff';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=f358eff';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=f358eff';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=f358eff';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa (zapis grup: wkrótce).';
@@ -108,7 +108,7 @@ export function priceMatrix(V) {
   const retail = P.monthRetail(list, cfg, S.month), retailKey = P.rowKey(1n, cfg.customers[0].id, S.month), isSale = S.month === P.SALE;
   const inSelly = cfg.customers.filter(c => mapping.customers[c.id]).map(c => c.label.pl), offSelly = cfg.customers.filter(c => !mapping.customers[c.id]).map(c => c.label.pl);
   const monthSeg = segmented({ id: 'cwMonth', label: 'Typ miesiąca', cls: 'wrap', value: S.month, key: 'month',
-    options: P.monthIds(cfg).map(m => [m, [m === P.SALE ? el('span', { class: 'cw-sale-dot', 'aria-hidden': 'true' }) : null, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : '')], m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)']),
+    options: P.monthIds(cfg).map(m => [m, [m === P.SALE ? el('span', { class: 'cw-sale-dot', 'aria-hidden': 'true' }) : null, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : '')], (m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)') + (m === P.SALE && PS.saleStartText(cfg.calendar, mapping.saleDay) ? ' · ' + PS.saleStartText(cfg.calendar, mapping.saleDay) + ' (ustawienie „Wyprzedaż od dnia”)' : '')]),
     onChange: v => V.act.setMonth(v) });
   const hint = S.view === 'amount' ? T.matrix.cellHintAmount : S.view === 'percent' ? T.matrix.cellHintPercent
     : S.gross ? 'W komórce: brutto za szt. / za cały pakiet, pod spodem netto za szt. / za pakiet.' : T.matrix.cellHint;
@@ -337,9 +337,32 @@ export function breakdownDrawer(V) {
     stepsTable(V, row, 'cwSteps'));
 }
 
-/** Przełączniki kroku „Szczegóły”: edycja indywidualna i licznik ręcznych zmian. */
-export function detailsTools(V, overrideCount) {
+/** Polska liczba mnoga: 1 cena, 2–4 ceny, 5 cen (12–14 cen). */
+export const cenLabel = n => n + ' ' + (n === 1 ? 'cena' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'ceny' : 'cen');
+const signedZl = gr => (gr > 0 ? '+' : gr < 0 ? '−' : '') + zl(Math.abs(gr));
+/**
+ * Licznik ręcznych zmian w słowach użytkownika (PS.overrideSummary): liczba zmienionych cen cennika i skąd się wzięły —
+ * jedna edycja w trybie domyślnym przesuwa cały cennik, więc „1 zmiana” byłaby myląca. → { text, tip }
+ */
+export function overridesText(sum) {
+  const cells = sum.cells || sum.entries, how = [];
+  if (sum.shiftGr) how.push('przesunięcie cennika ' + signedZl(sum.shiftGr));
+  if (sum.saleShiftGr) how.push('przesunięcie wyprzedaży ' + signedZl(sum.saleShiftGr));
+  if (sum.single) how.push(sum.single + ' pojedynczo');
+  if (sum.flex) how.push('elastyczny cennik');
+  const tip = ['Zmienione ceny w cenniku: ' + cells + ' z ' + sum.total + ' (wszystkie kombinacje pakiet × klient × miesiąc).',
+    sum.shiftGr ? 'Przesunięcie cennika: cena bazowa (netto) ' + signedZl(sum.shiftGr) + ' — zmiana jednej ceny w trybie domyślnym przesuwa wszystkie ceny poza wyprzedażą zgodnie z rabatami; kolejne takie zmiany poprawiają to samo przesunięcie.' : '',
+    sum.saleShiftGr ? 'Przesunięcie wyprzedaży: baza wyprzedaży (netto) ' + signedZl(sum.saleShiftGr) + ' — przesuwa wszystkie ceny wyprzedaży.' : '',
+    sum.single ? 'Ceny zmienione pojedynczo (edycja indywidualna): ' + sum.single + '.' : '',
+    sum.flex ? 'Podniesiony dół elastycznego cennika.' : '',
+    'Kliknij, aby cofnąć wszystkie ręczne zmiany — wraca cennik wyliczony z kosztu i ustawień (można cofnąć).'].filter(Boolean).join('\n');
+  return { text: t('details.overrides', { count: cenLabel(cells) }) + (how.length ? ' (' + how.join(', ') + ')' : ''), tip };
+}
+
+/** Przełączniki kroku „Szczegóły”: edycja indywidualna i licznik ręcznych zmian (sum = PS.overrideSummary albo null). */
+export function detailsTools(V, sum) {
+  const o = sum && sum.entries > 0 ? overridesText(sum) : null;
   return [toggleSwitch({ id: 'cwIndividual', label: T.edit.individually, checked: V.S.individual, tip: 'Wyłączone (domyślnie): zmiana jednej ceny przesuwa cały cennik zgodnie z rabatami. Włączone: zmienia się tylko ta jedna kombinacja.', onChange: v => V.act.setIndividual(v) }),
-    overrideCount > 0 ? el('button', { type: 'button', class: 'secondary small', id: 'cwResetAll', title: 'Usuwa wszystkie ręczne zmiany cen i przesunięcia — wraca cennik wyliczony z kosztu i ustawień (można cofnąć)', onclick: () => V.act.resetOverrides() },
-      t('details.overrides', { count: overrideCount }) + ' · ' + T.details.resetOverrides) : null];
+    o ? el('button', { type: 'button', class: 'secondary small', id: 'cwResetAll', title: o.tip, onclick: () => V.act.resetOverrides() },
+      o.text + ' · ' + T.details.resetOverrides) : null];
 }

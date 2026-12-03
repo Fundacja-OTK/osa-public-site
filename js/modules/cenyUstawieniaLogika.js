@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=41db5e7';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=f358eff';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -65,6 +65,7 @@ export function editState(config, mapping) {
       const p = path.split('.');
       if (p[1] === 'levelBasis') st.mapping.levelBasis = value === 'net' ? 'net' : 'gross';
       else if (p[1] === 'customers' && p[2]) st.mapping.customers[p[2]] = String(value || '');
+      else if (p[1] === 'saleDay' && Number.isInteger(value) && value >= 1 && value <= 31) { st.mapping.saleDay = value; delete st.bad[path]; }
       return;
     }
     const parts = path.split('.');
@@ -147,7 +148,7 @@ export function editState(config, mapping) {
     const old = st.mapping.customers, customers = {};
     for (const c of r.config.customers) customers[c.id] = own(old, c.id) ? old[c.id] : '';
     st.config = r.config;
-    st.mapping = { customers, levelBasis: st.mapping.levelBasis };
+    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDay: st.mapping.saleDay };   // plik = sama konfiguracja (format otk-price-helper); ustawienia Selly zostają
     st.bad = {};
     return { ok: true, migratedFrom: r.migratedFrom };
   };
@@ -158,7 +159,7 @@ export function editState(config, mapping) {
     if (['handling', 'minProfit', 'vatBp', 'fees'].some(k => !same(c[k], b[k]))) out.push(SECTION.costs);
     if (!same(c.packages, b.packages)) out.push(SECTION.packages);
     if (!same(c.customers, b.customers) || !same(st.mapping.customers, baseMap.customers)) out.push(SECTION.customers);
-    if (!same(c.months, b.months) || !same(c.sale, b.sale)) out.push(SECTION.months);
+    if (!same(c.months, b.months) || !same(c.sale, b.sale) || st.mapping.saleDay !== baseMap.saleDay) out.push(SECTION.months);
     if (!same(c.calendar, b.calendar) || c.discountMode !== b.discountMode || !same(c.ui, b.ui) || st.mapping.levelBasis !== baseMap.levelBasis) out.push(SECTION.advanced);
     return out;
   };
@@ -182,7 +183,7 @@ export function editState(config, mapping) {
   };
   function pathName(p) {
     const q = p.split('.');
-    const nm = { handling: 'koszty obsługi', minProfit: 'minimalny zysk', fees: 'opłaty', vatBp: 'VAT', sale: 'wyprzedaż' };
+    const nm = { handling: 'koszty obsługi', minProfit: 'minimalny zysk', fees: 'opłaty', vatBp: 'VAT', sale: 'wyprzedaż', mapping: 'wyprzedaż od dnia' };
     if (nm[q[0]]) return nm[q[0]];
     const row = Number(q[1]) + 1;
     return ({ packages: 'pakiet ' + row, customers: 'klient ' + row, months: 'typ miesiąca ' + row }[q[0]]) || p;
