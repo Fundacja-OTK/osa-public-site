@@ -2,12 +2,12 @@
 // (brak kalkulacji / zgodne / rozjazd Selly vs kalkulacja / poniżej progu / do przeliczenia) oraz wejście do widoku „Ceny” produktu.
 // Lista: core/listView.js (dane z kopii panelu — price:list, bez zapytań do Selly). #/ustalanie-cen/<id> = ten sam komponent co zakładka „Ceny”
 // karty produktu (modules/cenyWidok.js), ładowany dopiero po wejściu w produkt.
-import { el, statusPill, syncedLabel } from '../core/ui.js?v=95aa0b3';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
-import { listView } from '../core/listView.js?v=95aa0b3';
-import { api } from '../core/client.js?v=95aa0b3';
-import { go } from '../core/router.js?v=95aa0b3';
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=95aa0b3';
-import { AUTO_STATE, AUTO_CODE, autoKey, plDate } from './cenyAuto.js?v=95aa0b3';
+import { el, statusPill, syncedLabel } from '../core/ui.js?v=143d101';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
+import { listView } from '../core/listView.js?v=143d101';
+import { api } from '../core/client.js?v=143d101';
+import { go } from '../core/router.js?v=143d101';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=143d101';
+import { AUTO_STATE, AUTO_CODE, autoKey, plDate } from './cenyAuto.js?v=143d101';
 
 const zl = gr => (gr == null ? '—' : P.formatMoney(BigInt(gr), 'pl'));
 const TONE = { none: 'neutral', stale: 'warn', below: 'bad', match: 'ok', diff: 'warn' };
@@ -119,7 +119,7 @@ function renderDetail(id) {
       el('a', { href: '#/produkty/' + encodeURIComponent(id) + '?tab=ceny', class: 'btn-secondary', id: 'ucCard', title: 'Pełna karta produktu, zakładka „Ceny”: te same ceny oraz pozostałe pola cen (VAT, cena poprzednia, zakupu…)' }, 'Karta produktu')),
       el('div', { class: 'card-head' }, el('h2', { id: 'ucTitle' }, 'Kalkulator cen produktu ' + id))),
     el('div', { class: 'card' }, host));
-  import('./cenyWidok.js?v=95aa0b3').then(m => {
+  import('./cenyWidok.js?v=143d101').then(m => {
     if (S.view) S.view.stop();
     S.view = m.mountPriceView(host, id, { standalone: true, onName: name => { const t = document.getElementById('ucTitle'); if (t && name) t.textContent = 'Kalkulator cen: ' + name; } });
   }).catch(() => host.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — odśwież stronę.')));

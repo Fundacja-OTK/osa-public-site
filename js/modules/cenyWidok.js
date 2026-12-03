@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=95aa0b3';
-import { showWhenDirty } from '../core/dirty.js?v=95aa0b3';
-import { T } from './cenyTeksty.js?v=95aa0b3';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=95aa0b3';
-import { confirmDialog } from '../core/confirm.js?v=95aa0b3';
-import { api, ctx } from '../core/client.js?v=95aa0b3';
-import { addLeaveGuard } from '../core/router.js?v=95aa0b3';
-import { createHistory } from './cenyHistoria.js?v=95aa0b3';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=95aa0b3';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=95aa0b3';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=95aa0b3';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=95aa0b3';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=143d101';
+import { showWhenDirty } from '../core/dirty.js?v=143d101';
+import { T } from './cenyTeksty.js?v=143d101';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=143d101';
+import { confirmDialog } from '../core/confirm.js?v=143d101';
+import { api, ctx } from '../core/client.js?v=143d101';
+import { addLeaveGuard } from '../core/router.js?v=143d101';
+import { createHistory } from './cenyHistoria.js?v=143d101';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=143d101';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=143d101';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=143d101';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=143d101';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -251,6 +251,8 @@ export function mountPriceView(host, id, o = {}) {
     note(text) { flash('', text, 'error'); },
   };
   const V = { root, S, list, rowOf, cfg: () => S.cfg, data: () => S.data, act, scrub, selly: sellyOf, fieldLabel: f => PS.FIELD_LABEL[f],
+    // pakiet → Selly: zapis grup odblokowany (price_gate.groupsVerified) i próg wybrany w „Rabaty za ilość” (S.groupOff)
+    packInSelly: qty => !!gate().groupsVerified && !S.groupOff[String(qty)],
     get constrain() { return flexOn() ? constrainRow : null; } };
 
   /** Przejście do pola wskazanego przez komunikat: pole kroku 1, rabat kwotowy albo ustawienie (zakładka „Ustawienia”). */
@@ -619,11 +621,16 @@ export function mountPriceView(host, id, o = {}) {
       el('details', { class: 'cw-acc', id: 'cwLimitsD' }, el('summary', { title: 'Co zostaje w Selly bez zmian po tym zapisie (szczegóły w kroku 4)' }, el('span', { class: 'cw-acc-t' }, 'Czego ten zapis nie zmienia')),
         el('p', { class: 'cw-hint cw-acc-b' }, 'Bez zmian zostają: ' + notItems(tg).map(x => x.plain).join('; ') + '. ', el('span', { id: 'cwVatLineD' }, vatSpan()), '. Po zapisie odczytamy ceny z Selly i pokażemy wynik dla każdego pola.')),
       groupLine(true) ? el('p', { class: 'cw-hint', id: 'cwGroupLineD' }, groupLine(true) + '.') : null);
+    const groupWill = !!g.groupsVerified && chosenQtys().length > 0, schedWill = !!(S.data.schedule && S.data.schedule.mode === 'selly') && S.autoOn !== false;
+    const saveParts = [changed.length ? nCen(changed.length) : '', groupWill ? 'rabaty za ilość' : '', schedWill ? 'harmonogram okresów' : ''].filter(Boolean);
+    if (!schedWill && tg.unsaved && tg.unsaved.months && tg.unsaved.months.length) body.insertBefore(alertLine('cwDlgNoSched', 'info', [el('strong', null, 'Ceny innych okresów: '), S.autoOn === false ? 'zmiana cen wg kalendarza jest wyłączona.' : 'harmonogram w Selly („Automatyzacje zmian cen”) czeka jeszcze na sprawdzenie zapisu przez administratora — teraz zapiszą się ceny okresu „' + monthLabel(cfg, curMonth()) + '”.'],
+      'Gdy harmonogram zostanie odblokowany (Ustawienia cennika → Sprawdzenie zapisu w Selly), ten sam zapis ustawi w Selly od razu ceny wszystkich okresów wg kalendarza.'), body.children[2] || null);
     const payload = { id, inputs: jsonInputs(), month: curMonth(), cfgVersion: S.data.version, ...profArg(), expect: Object.fromEntries(tg.items.map(i => [i.field, i.valueGr])), seen: Object.fromEntries(diff.map(d => [d.field, d.current])) };
     const key = JSON.stringify(payload);
     if (!S.op || S.op.key !== key) S.op = { key, id: newOp() };   // ponowienie tego samego zapisu = ten sam opId (bez duplikatu)
     confirmDialog({ id: 'cwSaveDlg', title: 'Zapisać ceny w Selly?', body, write: 'produkty',
-      confirmLabel: changed.length ? 'Zapisz ' + nCen(changed.length) + ' w Selly' : 'Zapisz samą kalkulację',
+      // etykieta = wszystko, co ten zapis zrobi w Selly: ceny bieżącego okresu, progi pakietów (grupa) i harmonogram kolejnych okresów
+      confirmLabel: saveParts.length ? 'Zapisz w Selly: ' + saveParts.join(' + ') : 'Zapisz samą kalkulację',
       onConfirm: async ({ fail }) => {
         if (below.length && !isAdmin) { fail('Cena poniżej ceny minimalnej — zapis może zatwierdzić tylko administrator panelu.'); return; }
         if (below.length && !chk.checked) { fail('Zaznacz potwierdzenie zapisu ceny poniżej ceny minimalnej.'); return; }
@@ -753,7 +760,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=95aa0b3').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=143d101').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

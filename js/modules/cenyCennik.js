@@ -2,14 +2,15 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=95aa0b3';
-import { T } from './cenyTeksty.js?v=95aa0b3';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=95aa0b3';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=95aa0b3';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=95aa0b3';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=143d101';
+import { T } from './cenyTeksty.js?v=143d101';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=143d101';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=143d101';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=143d101';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
-const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa (zapis grup: wkrótce).';
+const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';
+const PACK_TIP_ON = 'Ten próg trafia do Selly jako próg grupy rabatowej produktu (sekcja „Rabaty za ilość”): od tej liczby sztuk klient płaci tę cenę za sztukę.';
 const SALE_ANCHOR_TIP = 'Kotwica wyprzedaży: najgłębsza kombinacja pakiet × klient — ma dokładnie minimum wyprzedaży, pozostałe ceny wyprzedażowe są od niej wyższe wg rabatów';
 /** Wyprzedaż liczy się od kosztu, nie od ceny bazowej — objaśnienie nad tabelą (jak „Minimum wyprzedaży” w ustawieniach oryginału). */
 function saleInfo(list, cfg) {
@@ -123,6 +124,7 @@ export function priceMatrix(V) {
     el('th', { scope: 'row', title: tier.implicit ? 'Cena pojedynczej sztuki — tę cenę zapisujemy w Selly' : 'Cena za sztukę przy zamówieniu co najmniej ' + tier.qty + ' szt. ' + PACK_TIP },
       el('span', { class: 'cw-tier' }, qtyLabel(tier.qty, tier.implicit)),
       tier.implicit ? el('span', { class: 'cw-where tip', title: 'Ten wiersz trafia do Selly: cena 1 szt. dla rodzajów klientów z polem w Selly (bieżący typ miesiąca)' }, '→ Selly')
+        : V.packInSelly && V.packInSelly(tier.qty) ? el('span', { class: 'cw-where tip', title: PACK_TIP_ON }, '→ Selly: grupa')
         : el('span', { class: 'cw-where cw-off tip', title: PACK_TIP }, 'tylko kalkulacja')),
     cfg.customers.map((c, ci) => {
       const row = byKey.get(P.rowKey(tier.qty, c.id, S.month)), key = row.key;
