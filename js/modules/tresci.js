@@ -4,7 +4,7 @@
 // Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
 // (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
 // Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
-import { createNative } from './sellyNative.js?v=99eada7';
+import { createNative } from './sellyNative.js?v=23d32c5';
 
 export const screens = {
   cms: createNative({

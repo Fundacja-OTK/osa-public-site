@@ -5,9 +5,9 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=99eada7';
-import { confirmDialog } from '../core/confirm.js?v=99eada7';
-import { api, ctx } from '../core/client.js?v=99eada7';
+import { el, flash, syncedLabel } from '../core/ui.js?v=23d32c5';
+import { confirmDialog } from '../core/confirm.js?v=23d32c5';
+import { api, ctx } from '../core/client.js?v=23d32c5';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
@@ -58,7 +58,7 @@ export function writeCheckSection(o = {}) {
         show(r.ready ? 'info' : 'warn', [r.ready ? 'Podgląd: zapis próbny jest możliwy (nic nie wysłano).' : 'Podgląd: zapis próbny jeszcze niedostępny.', r.why,
           'Budowa danych automatyzacji w Selly: ' + ((r.initShape || []).length ? (r.initShape || []).length + ' pól' : 'nie odczytano') + ' (automatyzacja Selly ma jedną wartość — obejmuje cenę sklepową)',
           'Automatyzacji na liście: ' + r.listRows + (r.testRows ? ' (w tym testowych: ' + r.testRows + ' — najpierw „Posprzątaj”)' : ''),
-          r.would ? 'Zostanie wysłane: produkt ' + r.would.product + ', „' + r.would.name + '”, od ' + r.would.from + ' na jeden dzień, ' + (r.would.kind === 'price' ? 'cena stała = bieżąca cena' : 'obniżka 0') + ' (bez zmiany cen w sklepie)' : '']);
+          r.would ? 'Zostanie wysłane: produkt ' + r.would.product + ', „' + r.would.name + '”, od ' + r.would.from + ' na jeden dzień, ' + 'cena stała = bieżąca cena' + ' (bez zmiany cen w sklepie)' : '']);
         runBtn.disabled = !r.ready || !!r.testRows; runBtn.title = !r.ready ? (r.why || 'Zapis próbny niedostępny') : r.testRows ? 'Najpierw „Posprzątaj”' : 'Tworzy w Selly automatyzację „' + testName + '” dla produktu ' + testId;
       }
     };
