@@ -5,9 +5,9 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=71e3ee4';
-import { confirmDialog } from '../core/confirm.js?v=71e3ee4';
-import { api, ctx } from '../core/client.js?v=71e3ee4';
+import { el, flash, syncedLabel } from '../core/ui.js?v=c03b640';
+import { confirmDialog } from '../core/confirm.js?v=c03b640';
+import { api, ctx } from '../core/client.js?v=c03b640';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
@@ -75,7 +75,9 @@ export function writeCheckSection(o = {}) {
             r.ok ? 'Sprawdź jeszcze cenę w koszyku sklepu dla 10 i 50 szt. produktu ' + r.product + ' — potem odblokuj zapis.' : (r.tiersOk ? '' : 'Inny układ pól progów — zgłoś wynik (styl ' + r.style + ').')]);
         } else {
           show(r.ok ? 'ok' : 'error', [r.ok ? 'Zgodne: Selly zapisał automatyzację z produktem, datą i ceną z planu.' : 'Niezgodne — sprawdź szczegóły i posprzątaj.',
-            'Automatyzacja znaleziona po zapisie: ' + yes(r.found), r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '']);
+            'Automatyzacja znaleziona po zapisie: ' + yes(r.found),
+            r.found ? '' : 'Odpowiedź Selly na zapis: ' + (r.saveOk ? 'sukces' : 'odmowa') + (r.saveStatus ? ' (kod ' + r.saveStatus + ')' : '') + (r.saveMsg ? ' — „' + r.saveMsg + '”' : '') + (r.saveKeys && r.saveKeys.length && !r.saveMsg ? ' · pola: ' + r.saveKeys.join(', ') : ''),
+            r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '']);
         }
         unlockBtn.hidden = !r.ok || (isGroup ? gate.groupsVerified : gate.schedVerified);
         lastLine.textContent = probeLine({ ms: Date.now(), ok: !!r.ok, valid: !!r.ok }, days);
