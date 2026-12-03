@@ -1,10 +1,10 @@
 // Widok „Ceneo”: produkty widoczne w sklepie — które trafiają do plików dla porównywarek cen (pole „Eksportuj do porównywarek cen”)
 // i którym brakuje danych potrzebnych Ceneo. Dane z kopii w D1 (ceneo:overview, bez zapytań do Selly).
 // Zmiana flagi dla zaznaczonych produktów: ta sama masowa zmiana danych co w „Masowa zmiana danych” (bulk:* — podgląd, potwierdzenie, audyt, cofanie).
-import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=fff4a8a';
-import { listView } from '../core/listView.js?v=fff4a8a';
-import { confirmDialog } from '../core/confirm.js?v=fff4a8a';
-import { api } from '../core/client.js?v=fff4a8a';
+import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=b9fdda8';
+import { listView } from '../core/listView.js?v=b9fdda8';
+import { confirmDialog } from '../core/confirm.js?v=b9fdda8';
+import { api } from '../core/client.js?v=b9fdda8';
 
 const CAP = 200;   // produktów na jedno wywołanie z tego widoku (większe zmiany: Masowa zmiana danych)
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -3,11 +3,11 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=fff4a8a';
-import { confirmDialog } from '../core/confirm.js?v=fff4a8a';
-import { sellyCall, createNative } from './sellyNative.js?v=fff4a8a';
-import { ctx } from '../core/client.js?v=fff4a8a';
-import { lazyFold } from './klienciExtra.js?v=fff4a8a';
+import { el, flash, sellyLink } from '../core/ui.js?v=b9fdda8';
+import { confirmDialog } from '../core/confirm.js?v=b9fdda8';
+import { sellyCall, createNative } from './sellyNative.js?v=b9fdda8';
+import { ctx } from '../core/client.js?v=b9fdda8';
+import { lazyFold } from './klienciExtra.js?v=b9fdda8';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
