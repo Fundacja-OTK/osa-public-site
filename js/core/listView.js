@@ -2,12 +2,12 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=f97cead';
-import { go } from './router.js?v=f97cead';
-import { cachedRead } from './cache.js?v=f97cead';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=f97cead';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=f97cead';
-import * as LL from './listLogic.js?v=f97cead';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=adb1430';
+import { go } from './router.js?v=adb1430';
+import { cachedRead } from './cache.js?v=adb1430';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=adb1430';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=adb1430';
+import * as LL from './listLogic.js?v=adb1430';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {

@@ -778,6 +778,16 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 /* edytor pakietów własnych produktu (cenyWidok.js packageEditor) */
 .cw-pkged-t .cw-pkged-in { width: 6.5em; text-align: right; }
 .cw-pkged-t td, .cw-pkged-t th { padding: 2px 6px; }
+/* pakiety w macierzy (cenyCennik.js packHead / packBar): liczba sztuk do kliknięcia, „×” usuń, „+ Dodaj pakiet” pod tabelą */
+.cw-pk { display: flex; align-items: center; gap: 2px; }
+.cw-pk-q { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
+.cw-pk-ed { display: flex; align-items: center; gap: 4px; }
+.cw-pk-od { font-size: var(--fs-sm); font-weight: 400; }
+.cw-pk-in { width: 5.5em; text-align: right; }
+.cw-pk-bar { align-items: center; margin-top: var(--s1); }
+@media (max-width: 640px) {
+  .cw-pk-q, .cw-pk-in { min-height: 44px; min-width: 44px; }   /* „×” i „+ Dodaj pakiet” to przyciski systemu (44 px na telefonie) */
+}
 
 /* Karta produktu, telefon: nawigacja w jednym rzędzie (← Lista · ‹ · › · Więcej) zamiast trzech; „dane z:” ukryte (data synchronizacji jest też na liście) */
 @media (max-width: 640px) {

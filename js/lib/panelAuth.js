@@ -71,6 +71,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:issues', 'products:counterpart',   // „Co nie gra” i odpowiednik z poprzedniego roku: odczyt z kopii panelu, tylko sekcja Produkty
     // „Ustalanie cen” (kalkulator, modules/priceHelper.js): konfiguracja zespołu, dane produktu do kalkulacji, lista ze statusem
     'price:meta', 'price:get', 'price:list', 'price:groupPlan',
+    'price:groupGet',   // progi grupy rabatowej produktu w Selly (karta grupy: GET na sesji Selly użytkownika, cache 10 min) — „✓ w Selly” przy pakietach
     // automat cen wg kalendarza (modules/priceAuto.js): dziennik zmian i podsumowanie stanów
     'price:autoLog',
     'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:manualForm', 'shipping:inspect',
