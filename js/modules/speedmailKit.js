@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
-// Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (same numery zamówień, daty, produkty i liczby —
-// żadnych danych klientów), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle. Bez odpytywania w pętli.
-import { $, el, flash, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard } from '../core/ui.js?v=0d66d86';
-import { api, ctx } from '../core/client.js?v=0d66d86';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=0d66d86';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=0d66d86';
-import { SM } from '../lib/speedmailLogic.js?v=0d66d86';
+// Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
+// dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
+import { $, el, flash, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=20641ff';
+import { api, ctx } from '../core/client.js?v=20641ff';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=20641ff';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=20641ff';
+import { SM } from '../lib/speedmailLogic.js?v=20641ff';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -47,10 +47,13 @@ function cached(k) {
   } catch (e) { /* brak pamięci sesji albo uszkodzony wpis */ }
   return null;
 }
+// Dane klienta (imię i nazwisko, firma, miejscowość — kolumna „Klient”) zostają tylko w pamięci karty, nie w sessionStorage:
+// kopia z przeładowania strony pokazuje kolumnę pustą do czasu odświeżenia w tle (zawsze następuje).
+const noCust = (key, val) => (key === 'cust' ? undefined : val);
 function remember(k, v) {
   const key = keyOf(k), e = { t: Date.now(), s: SNAP, v };
   mem.set(key, e);
-  try { const s = JSON.stringify(e); if (s.length < 1.5e6) sessionStorage.setItem(key, s); else sessionStorage.removeItem(key); } catch (x) { /* pełna pamięć — zostaje kopia w pamięci karty */ }
+  try { const s = JSON.stringify(e, noCust); if (s.length < 1.5e6) sessionStorage.setItem(key, s); else sessionStorage.removeItem(key); } catch (x) { /* pełna pamięć — zostaje kopia w pamięci karty */ }
   return e;
 }
 function forget(k) { mem.delete(keyOf(k)); try { sessionStorage.removeItem(keyOf(k)); } catch (e) { /* ok */ } }
@@ -164,6 +167,10 @@ export const statusName = id => { const s = S.d && S.d.v.statuses.find(x => Stri
 export const prodOf = key => (S.d ? S.d.v.cfg.products.find(p => p.key === key) : null);
 export const needText = need => Object.keys(need || {}).map(k => { const p = prodOf(k); return (p ? p.name : k) + ' × ' + nf(need[k]) + (p && p.unit !== 'szt.' ? ' ' + p.unit : ''); }).join(', ');
 export const skeleton = (rows = 6) => el('div', { class: 'card loading', 'aria-busy': 'true', 'aria-label': 'Wczytuję dane SpeedMail' }, Array.from({ length: rows }, () => el('div', { class: 'skel' })));
+/** Plakietka statusu zlecenia (SM.ZL: przygotowane / zmienione / pobrane / przesłane / anulowane) z opisem w podpowiedzi. */
+export const zlPill = (state, extra) => { const z = SM.ZL[state] || SM.ZL.przygotowane; return el('span', { class: 'ord-st ' + z.cls + ' sm-zl', 'data-zl': state, title: 'Status zlecenia: ' + z.label + ' — ' + z.tip + (extra ? '\n' + extra : '') }, z.label); };
+/** Opcje filtra statusu zlecenia: [[klucz, etykieta]]. */
+export const ZL_OPTS = Object.keys(SM.ZL).map(k => [k, SM.ZL[k].label]);
 export const timeOf = ms => (ms ? new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : '—');
 
 const openFolds = new Set();
@@ -241,14 +248,29 @@ export async function batchTable(no) {
   return { t: SM.smTable(S.d.v.cfg, r.orders.filter(o => !o.cancelled), r.batch), r };
 }
 const partialWarn = t => { if (t.partial.length) flash('', 'Uwaga: ' + t.partial.length + ' pozycji to niepełne opakowania — sprawdź przeliczniki w Ustawieniach'); };
+/** Zakładka Paczki ustawia: co zrobić, gdy zmienił się status paczki (np. zapomnieć pobrane szczegóły). */
+export const hooks = { batchChanged: () => {} };
+/**
+ * Status paczki „pobrane” / „przesłane” (sm:state; tylko w przód). Pobranie pliku zapisuje „pobrane” po cichu — tylko z prawem zmian
+ * (podgląd bez prawa pobiera plik, ale statusu nie zmienia). → true, gdy status się zmienił.
+ */
+export async function batchState(no, state, quiet) {
+  if (!canWrite(WRITE)) return false;
+  try {
+    const r = await api('sm:state', { no, state });
+    if (r && r.changed) { hooks.batchChanged(no); await reload('list', 'init'); }
+    return !!(r && r.changed);
+  } catch (e) { if (!quiet) { S.err = (e && e.message) || 'Nie udało się zapisać statusu paczki.'; S.rerender(); } return false; }
+}
 /** Pobranie pliku .xlsx paczki (nazwa: data + numer paczki). */
 export async function downloadBatch(no) {
   try {
     const { t } = await batchTable(no);
     saveBlob(buildXlsx({ sheetName: t.sheet, columns: t.columns, rows: t.rows }), t.file + '.xlsx', 'Pobrano plik dla SpeedMail: ' + t.file + '.xlsx');
     partialWarn(t);
+    batchState(no, 'pobrane', true);
   } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować pliku.'; S.rerender(); }
 }
 export async function copyBatch(no) {
-  try { const { t } = await batchTable(no); copyToClipboard(tableTsv(t), tableHtml(t), 'Skopiowano tabelę paczki nr ' + no); partialWarn(t); } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować tabeli.'; S.rerender(); }
+  try { const { t } = await batchTable(no); copyToClipboard(tableTsv(t), tableHtml(t), 'Skopiowano tabelę paczki nr ' + no); partialWarn(t); batchState(no, 'pobrane', true); } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować tabeli.'; S.rerender(); }
 }

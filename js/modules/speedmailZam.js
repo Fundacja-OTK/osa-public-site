@@ -1,22 +1,25 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=0d66d86';
-import { registerListKeys } from '../core/shortcuts.js?v=0d66d86';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=0d66d86';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=0d66d86';
-import { askConfirm } from '../core/confirm.js?v=0d66d86';
-import { go } from '../core/router.js?v=0d66d86';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=0d66d86';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch } from './speedmailKit.js?v=0d66d86';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=20641ff';
+import { registerListKeys } from '../core/shortcuts.js?v=20641ff';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=20641ff';
+import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=20641ff';
+import { PN } from '../lib/paymentNote.js?v=20641ff';
+import { askConfirm } from '../core/confirm.js?v=20641ff';
+import { go } from '../core/router.js?v=20641ff';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=20641ff';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=20641ff';
 
-const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'q'];
-const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason'];
+const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'q'];
+const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason', 'client'];
 // Bez stronicowania: cała lista pasująca do filtrów to jeden zbiór roboczy. Wiersze rysujemy porcjami (kolejne przy przewijaniu),
 // żeby przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień.
 const CHUNK = 300;
 const DEC = { sm: ['do SpeedMail', 'ok', 'SpeedMail pakuje to zamówienie w całości'], my: ['pakujemy sami', 'neutral', 'Zamówienie zostaje u nas — pakujemy je w całości sami'], sent: ['przekazane', 'acc', 'Zamówienie jest już w paczce zleceń przekazanej do SpeedMail'] };
 const DEC_ORDER = { sm: 0, my: 1, sent: 2 }, STOCK_ORDER = { ok: 0, brak: 1, '': 2 };
+// Należność do porównania z wpłatą: kwota do zapłaty z serwera (z dopłatą za płatność i rabatem na zamówienie); stary serwer — wartość zamówienia
+const dueOf = o => (o.due != null ? o.due : o.total);
 const set = csv => new Set(String(csv || '').split(',').filter(Boolean));
 
 function readQ(q) {
@@ -42,12 +45,29 @@ const activeFilters = Q => KEYS.filter(k => Q[k]).length;
  * BEZ uwzględnienia zaznaczenia (zwykła kolejność od najstarszych) — według niej działają filtry, zakładki i przyciski „Zaznacz …”, żeby
  * samo zaznaczanie nie przesuwało zamówień między filtrami (inaczej zaznaczone znikało z widoku, a pasek liczył niewidoczne).
  */
+// Komentarze zamówienia jako zwykły tekst (bez HTML) i informacja o płatności z nich — liczone raz na obiekt zamówienia (dane sm:init),
+// nie przy każdym przerysowaniu (zaznaczanie przerysowuje listę ~3000 zamówień)
+const cmMemo = new WeakMap();
+function cmOf(o) {
+  let m = cmMemo.get(o);
+  if (!m) {
+    const list = commentsOf(o), by = k => (list.find(c => c.key === k) || {}).text || '';
+    m = { client: !!by('client'), internal: !!(by('internal') || by('groups')),
+      pay: PN.detect([{ text: by('internal'), source: 'notatka wewnętrzna' }, { text: by('groups'), source: 'notatka dla grup' }, { text: by('client'), source: 'komentarz klienta' }]) };
+    cmMemo.set(o, m);
+  }
+  return m;
+}
+const custText = o => (o.cust ? [o.cust.name || o.cust.company, o.cust.name && o.cust.company ? o.cust.company : '', o.cust.city].filter(Boolean).join(' · ') : '');
 function rowsOf(p, base) {
   const v = S.d.v, b0 = new Map(base.rows.map(r => [String(r.o.orderId), { result: r.result, code: r.code, stock: r.stock, reason: r.reason }]));
   return p.rows.map(r => {
-    const id = String(r.o.orderId), prev = v.sent[id] && v.sent[id].cancelled ? v.sent[id].no : 0;
+    const id = String(r.o.orderId), sent = v.sent[id], prev = sent && sent.cancelled ? sent.no : 0;
+    // status zlecenia: czynne przekazanie — jego status; zlecenie anulowane (zamówienie wróciło na listę) — „anulowane”
+    const zl = sent ? (sent.cancelled ? 'anulowane' : sent.state || 'przygotowane') : '';
     return { r, id, num: r.o.orderNumber, day: String(r.o.date || '').slice(0, 10), statusId: r.o.statusId, status: statusName(r.o.statusId), delivery: r.o.delivery || '—',
-      items: r.o.items.filter(i => i.qty > 0).map(i => i.name + ' × ' + nf(i.qty)).join(', '), result: r.result, code: r.code, reason: r.reason, stock: r.stock, presale: r.presale, prev,
+      items: r.o.items.filter(i => i.qty > 0).map(i => i.name + ' × ' + nf(i.qty)).join(', '), result: r.result, code: r.code, reason: r.reason, stock: r.stock, presale: r.presale, prev, zl,
+      cm: cmOf(r.o), client: custText(r.o),
       b: b0.get(id) || { result: r.result, code: r.code, stock: r.stock, reason: r.reason } };
   });
 }
@@ -58,20 +78,25 @@ function match(x, Q, f) {
   if (f.delivery.size && !f.delivery.has(x.delivery)) return false;
   if (Q.from && x.day < Q.from) return false;
   if (Q.to && x.day > Q.to) return false;
-  if (f.product.size && ![...f.product].some(k => x.r.need[k])) return false;
+  // „Produkt” = rzeczywiste pozycje zamówienia (r.lines z SM.explode), nie składniki zestawów: licencja nie „zawiera” koron ani gazet
+  if (f.product.size && !(x.r.lines || []).some(k => f.product.has(k))) return false;
   if (Q.stock && x.b.stock !== Q.stock) return false;
   if (Q.pre && (Q.pre === '1') !== !!x.presale) return false;
-  if (f.pay.size && !payMatches(f.pay, x.r.o.paid, x.r.o.total)) return false;
+  if (f.pay.size && !payMatches(f.pay, x.r.o.paid, dueOf(x.r.o))) return false;
+  if (Q.cmc && (Q.cmc === '1') !== x.cm.client) return false;
+  if (Q.cmi && (Q.cmi === '1') !== x.cm.internal) return false;
+  if (f.zl.size && !f.zl.has(x.zl)) return false;
   if (f.q && !matchSearch([x.num], f.q)) return false;
   return true;
 }
 const collator = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' });
 // Kto pakuje / towar / powód — wg decyzji bez zaznaczenia (x.b), żeby zaznaczanie nie przestawiało wierszy między stronami
-const SORT_VAL = { num: x => x.num, date: x => x.r.o.date, status: x => x.status, delivery: x => x.delivery, items: x => x.items, stock: x => STOCK_ORDER[x.b.stock], dec: x => DEC_ORDER[x.b.result], reason: x => x.b.reason };
+const SORT_VAL = { client: x => x.client, num: x => x.num, date: x => x.r.o.date, status: x => x.status, delivery: x => x.delivery, items: x => x.items, stock: x => STOCK_ORDER[x.b.stock], dec: x => DEC_ORDER[x.b.result], reason: x => x.b.reason };
 function sortRows(rows, Q) {
   const val = SORT_VAL[Q.sort], sign = Q.dir === 'desc' ? -1 : 1;
   return rows.slice().sort((a, b) => {
-    const va = val(a), vb = val(b);
+    const va = val(a), vb = val(b), ea = va === '' || va == null, eb = vb === '' || vb == null;
+    if (ea !== eb) return ea ? 1 : -1;   // puste wartości zawsze na końcu
     const c = typeof va === 'number' ? va - vb : collator.compare(String(va), String(vb));
     return (c || collator.compare(a.r.o.date, b.r.o.date) || collator.compare(a.id, b.id)) * (c ? sign : 1);
   });
@@ -88,7 +113,8 @@ function build() {
   u.status = ms('smFStatus', 'Każdy status', 'Status', 'statusy zamówień', 'Status zamówienia w Selly', 'status');
   u.delivery = ms('smFDelivery', 'Każda dostawa', 'Dostawa', 'formy dostawy', 'Forma dostawy wybrana w zamówieniu', 'delivery');
   u.pay = ms('smFPay', 'Każda płatność', 'Płatność', 'stany płatności', 'Stan płatności: wpłacono wobec wartości zamówienia (tolerancja 1 gr). Można wybrać kilka naraz.', 'pay');
-  u.product = ms('smFProduct', 'Każdy produkt', 'Produkt', 'produkty SpeedMail', 'Zamówienia zawierające wybrany produkt z listy SpeedMail (także w zestawie, np. korony w licencji)', 'product');
+  u.product = ms('smFProduct', 'Każdy produkt', 'Produkt', 'produkty SpeedMail', 'Zamówienia, które mają wybrany produkt jako POZYCJĘ zamówienia (wg ID produktu w Selly). Licencja to osobna pozycja — korony, śpiewniki i gazety z licencji nie są liczone jako zamówione korony. Pakiet jednego produktu (np. 150 koron) liczy się jako ten produkt.', 'product');
+  u.zl = ms('smFZl', 'Każdy status zlecenia', 'Zlecenie', 'statusy zleceń', 'Status zlecenia SpeedMail: przygotowane, zmienione, pobrane (plik pobrany), przesłane (wysłane do SpeedMail), anulowane. Zamówienia jeszcze nie przekazane nie mają statusu zlecenia.', 'zl');
   const pick = (id, label, tip, field, opts) => {
     const s = el('select', { id, 'aria-label': label, title: tip }, opts.map(([v, t]) => el('option', { value: v }, t)));
     s.addEventListener('change', () => setQ({ [field]: s.value }));
@@ -97,9 +123,12 @@ function build() {
   u.dec = pick('smFDec', 'Decyzja', 'Kto pakuje zamówienie wg podpowiedzi (albo ręcznego oznaczenia)', 'dec', [['', 'Każda decyzja'], ['sm', 'Do SpeedMail'], ['my', 'Pakujemy sami'], ['sent', 'Już przekazane']]);
   u.stock = pick('smFStock', 'Towar w SpeedMail', 'Czy SpeedMail ma towar na całe zamówienie (po odjęciu wcześniejszych zamówień)', 'stock', [['', 'Bez znaczenia'], ['ok', 'Towar jest'], ['brak', 'Towaru brakuje']]);
   u.pre = pick('smFPre', 'Przedsprzedaż', 'Zamówienia z produktami z przedsprzedaży (korony, śpiewniki OTK, naklejki, identyfikatory) — SpeedMail wysyła je od dnia startu przedsprzedaży', 'pre', [['', 'Bez znaczenia'], ['1', 'Z przedsprzedażą'], ['0', 'Bez przedsprzedaży']]);
+  u.cmc = pick('smFCmc', 'Komentarz klienta', 'Czy klient wpisał komentarz przy składaniu zamówienia', 'cmc', [['', 'Bez znaczenia'], ['1', 'Jest komentarz klienta'], ['0', 'Bez komentarza klienta']]);
+  u.cmi = pick('smFCmi', 'Notatka wewnętrzna', 'Czy obsługa dopisała notatkę wewnętrzną (albo notatkę dla grup administratorów) — klient ich nie widzi', 'cmi', [['', 'Bez znaczenia'], ['1', 'Jest notatka wewnętrzna'], ['0', 'Bez notatki wewnętrznej']]);
+  u.cmSec = filterSection('Komentarze', el('div', { class: 'sm-fcm' }, u.cmc, u.cmi), { tip: 'Komentarz klienta i notatka wewnętrzna (uwagi do zamówienia dla obsługi)' });
   u.range = dateRange({ idFrom: 'smFFrom', idTo: 'smFTo', labelFrom: 'Od dnia', labelTo: 'Do dnia', titleFrom: 'Zamówienia złożone od tego dnia (włącznie)', titleTo: 'Zamówienia złożone do tego dnia (włącznie)',
     onChange: ({ from, to }) => setQ({ from, to }) });
-  u.filtersBtn = el('button', { type: 'button', class: 'secondary fbtn', id: 'smFiltersBtn', 'aria-controls': 'smFilters', title: 'Pokaż albo ukryj filtry: decyzja, powód, status, dostawa, data, produkt, towar w SpeedMail, przedsprzedaż',
+  u.filtersBtn = el('button', { type: 'button', class: 'secondary fbtn', id: 'smFiltersBtn', 'aria-controls': 'smFilters', title: 'Pokaż albo ukryj filtry: decyzja, powód, status, dostawa, płatność, data, produkt, towar w SpeedMail, przedsprzedaż, komentarze, status zlecenia',
     onclick: () => { u.layout.setOpen(!u.layout.isOpen()); syncFiltersBtn(activeFilters(readQ(S.query))); } });   // sam panel i etykieta — bez przeliczania planu i przerysowania tabeli (3000 zamówień = setki ms)
   u.clear = el('button', { type: 'button', class: 'ghost small', id: 'smFClear', title: 'Usuń wszystkie filtry i wyszukiwanie', onclick: () => setQ(Object.fromEntries(KEYS.map(k => [k, ''])) ) }, 'Wyczyść filtry');
   u.segs = el('div', { class: 'toolbar sm-segs', id: 'smSegs', role: 'group', 'aria-label': 'Decyzja' });
@@ -113,7 +142,8 @@ function build() {
     panelNodes: [
       filterSection('Decyzja', u.dec), filterSection('Powód decyzji', u.reason.node, { tip: 'Która reguła zdecydowała' }), filterSection('Towar w SpeedMail', u.stock),
       filterSection('Status w Selly', u.status.node), filterSection('Forma dostawy', u.delivery.node), filterSection('Płatność', u.pay.node, { tip: 'Opłacone, nieopłacone, niedopłata, nadpłata — wg kwoty wpłaconej w Selly' }), filterSection('Data zamówienia', u.range.node),
-      filterSection('Produkt', u.product.node), filterSection('Przedsprzedaż', u.pre)] });
+      filterSection('Produkt', u.product.node, { tip: 'Pozycje zamówienia (nie składniki licencji ani zestawów kilku produktów)' }), filterSection('Przedsprzedaż', u.pre), u.cmSec,
+      filterSection('Status zlecenia', u.zl.node, { tip: 'Dla zamówień przekazanych do SpeedMail: przygotowane → pobrane → przesłane; zmienione (zaktualizowane przed pobraniem pliku); anulowane' })] });
   u.root = el('div', { id: 'smOrders' });
 }
 
@@ -124,6 +154,12 @@ function syncFiltersBtn(n) {
   u.filtersBtn.classList.toggle('on', n > 0);
 }
 
+/** Nazwa pozycji do filtra „Produkt”: produkt SpeedMail albo zestaw kilku produktów ('b:<ID>' — np. licencja). */
+function lineName(k) {
+  if (!k.startsWith('b:')) return (prodOf(k) || { name: k }).name;
+  const b = (S.d.v.cfg.bundles || []).find(x => String(x.id) === k.slice(2));
+  return (b ? b.name : 'Zestaw ' + k.slice(2)) + ' (zestaw)';
+}
 const countBy = (rows, f) => { const m = new Map(); for (const x of rows) { const k = f(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
 const opts = (m, labelOf) => [...m].map(([key, n]) => ({ key: String(key), label: labelOf(key), n })).sort((a, b) => collator.compare(a.label, b.label));
 
@@ -133,7 +169,7 @@ export function viewOrders() {
     extra: [{ keys: ['w'], label: 'W', desc: 'Przekaż zaznaczone do SpeedMail (otwiera potwierdzenie)', id: 'smSend' }] }), 0);
   if (!u) build();
   const v = S.d.v, Q = readQ(S.query);
-  const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), pay: new Set([...set(Q.pay)].filter(k => PAY_FILTERS.some(p => p.key === k))), q: String(Q.q || '').trim() };
+  const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), zl: set(Q.zl), pay: new Set([...set(Q.pay)].filter(k => PAY_FILTERS.some(p => p.key === k))), q: String(Q.q || '').trim() };
   // Zbiór roboczy = zamówienia pasujące do filtrów (cała lista, bez stron). Zaznaczenie jest zawsze jego podzbiorem: po zmianie filtrów,
   // odświeżeniu albo przekazaniu reszta jest odznaczana (z krótką notką) — liczba w pasku = zaznaczone pola wyboru.
   const pickable = new Set(rowsOf(base, base).filter(x => x.b.result !== 'sent' && match(x, Q, f)).map(x => x.id));
@@ -145,16 +181,18 @@ export function viewOrders() {
 
   // filtry: wartości z adresu + listy z liczbą zamówień
   if (u.search.value.trim() !== Q.q) u.search.value = Q.q;
-  u.dec.value = Q.dec; u.stock.value = Q.stock; u.pre.value = Q.pre;
+  u.dec.value = Q.dec; u.stock.value = Q.stock; u.pre.value = Q.pre; u.cmc.value = Q.cmc; u.cmi.value = Q.cmi;
+  u.cmSec.hidden = v.notesOk === false;
   if (u.range.from.value !== Q.from) u.range.from.value = Q.from;
   if (u.range.to.value !== Q.to) u.range.to.value = Q.to;
   u.reason.set(opts(countBy(all, x => x.b.code), k => SM.REASONS[k].label), Q.reason);
   u.status.set(opts(countBy(all, x => String(x.statusId)), statusName), Q.status);
   u.delivery.set(opts(countBy(all, x => x.delivery), k => k), Q.delivery);
-  u.pay.set(PAY_FILTERS.map(p => ({ key: p.key, label: p.label, n: all.filter(x => payMatches([p.key], x.r.o.paid, x.r.o.total)).length, tip: p.tip })), Q.pay);
+  u.pay.set(PAY_FILTERS.map(p => ({ key: p.key, label: p.label, n: all.filter(x => payMatches([p.key], x.r.o.paid, dueOf(x.r.o))).length, tip: p.tip })), Q.pay);
   const prodN = new Map();
-  for (const x of all) for (const k in x.r.need) prodN.set(k, (prodN.get(k) || 0) + 1);
-  u.product.set(opts(prodN, k => (prodOf(k) || { name: k }).name), Q.product);
+  for (const x of all) for (const k of x.r.lines || []) prodN.set(k, (prodN.get(k) || 0) + 1);
+  u.product.set(opts(prodN, lineName), Q.product);
+  u.zl.set(opts(countBy(all.filter(x => x.zl), x => x.zl), k => (SM.ZL[k] || { label: k }).label), Q.zl);
   const nf2 = activeFilters(Q);
   syncFiltersBtn(nf2);
   if (!u.prefsOn && v.prefs) { u.prefsOn = true; applyPrefs(v.prefs); }
@@ -190,8 +228,9 @@ function head(v, all) {
 function results(v, Q, all, shown) {
   // Porcje wierszy: liczba narysowanych rośnie przy przewijaniu; nowe filtry / sortowanie zaczynają od pierwszej porcji
   const viewKey = qsOf(Q);
-  if (u.viewKey !== viewKey) { u.viewKey = viewKey; u.limit = CHUNK; }
+  if (u.viewKey !== viewKey) { u.viewKey = viewKey; u.limit = CHUNK; u.scrollReset = true; }
   const visible = shown.slice(0, u.limit);
+  const resetNow = u.scrollReset; u.scrollReset = false;
   const byId = new Map(all.map(x => [x.id, x]));
   const selRows = [...S.sel].map(id => byId.get(id)).filter(Boolean);
   const selSm = selRows.filter(x => x.result === 'sm'), selMy = selRows.filter(x => x.result === 'my');
@@ -249,7 +288,9 @@ function results(v, Q, all, shown) {
     el('span', { class: 'muted small', id: 'smShown', title: 'Ile zamówień pasuje do filtrów / ile jest wszystkich' }, 'Pokazano ' + shown.length + ' z ' + all.length));
 
   return [picks,
-    el('div', { class: 'table-wrap' }, el('table', { id: 'smTable', class: 'sm-table rich sm-cards' }, el('thead', null, head), body)),
+    // id + data-keep-scroll: przewinięcie tabeli przeżywa przerysowanie (zaznaczenie pola nie wraca na górę listy — speedmail.js draw);
+    // nowe filtry / sortowanie (scrollReset) zaczynają od góry
+    el('div', { class: 'table-wrap', id: 'smTableWrap', 'data-keep-scroll': resetNow ? null : '1' }, el('table', { id: 'smTable', class: 'sm-table rich sm-cards' }, el('thead', null, head), body)),
     el('p', { class: 'muted small' }, 'Reguła 4 (wysyłka pilna, prośba o innego kuriera niż FedEx) nie ma jeszcze źródła danych w zamówieniu — takie zamówienia oznacz ręcznie: „Zmień” → „pakujemy sami”.'),
     selBar(v, selRows, selSm, selMy, short, clearSel), modal(v)];
 }
@@ -300,7 +341,7 @@ const BAR_OPEN = 'osa.sm.barOpen';
  */
 function payBadge(o) {
   if (o.total == null) return null;
-  const ps = payState(o.paid, o.total);
+  const ps = payState(o.paid, dueOf(o));
   return el('span', { class: 'ord-ico ' + ps.cls, title: ps.tip }, ps.label);
 }
 function selBar(v, selRows, selSm, selMy, sh, clearSel) {
@@ -456,9 +497,15 @@ function colDefs(v) {
   return [
     { key: 'num', label: 'Zamówienie', sort: 'num', locked: true, tip: 'Numer zamówienia w Selly — klik otwiera kartę zamówienia',
       cell: x => el('td', { class: 'nw' }, el('a', { href: '#/zamowienia/' + encodeURIComponent(x.id), class: 'ord-no', title: 'Otwórz kartę zamówienia ' + x.num }, x.num),
-        x.prev ? el('span', { class: 'ord-st warn', title: 'To zamówienie było już w paczce nr ' + x.prev + ', a zlecenie anulowano. Ponowne przekazanie wymaga podania powodu.' }, 'było w paczce ' + x.prev) : null) },
+        x.prev ? el('span', { class: 'ord-st warn', title: 'To zamówienie było już w paczce nr ' + x.prev + ', a zlecenie anulowano (status zlecenia: anulowane). Ponowne przekazanie wymaga podania powodu.' }, 'było w paczce ' + x.prev) : null) },
     { key: 'date', label: 'Data', sort: 'date', tip: 'Data złożenia zamówienia (od niej zależy reguła terminów)', firstDir: 'asc', cell: x => el('td', { class: 'nw' }, dmy(x.day)) },
-    { key: 'status', label: 'Status', sort: 'status', tip: 'Obecny status zamówienia w Selly i stan płatności', cell: x => el('td', null, x.status, ' ', payBadge(x.r.o)) },
+    { key: 'client', label: 'Klient', sort: 'client', def: true, unavailable: notesNa ? 'Dane klienta widzą osoby z dostępem do sekcji Zamówienia.' : '', tipHeader: true,
+      tip: 'Imię i nazwisko z faktury (albo z wysyłki), firma i miejscowość wysyłki — jak w Zamówieniach. Ukryjesz kolumnę w „Kolumny ▾”.',
+      cell: x => { const c = x.r.o.cust; return el('td', { class: 'sm-client' }, c && (c.name || c.company || c.city) ? [el('div', { class: 'cell-name' }, c.name || c.company || '—'),
+        c.name && c.company ? el('div', { class: 'cell-sub' }, c.company) : null, c.city ? el('div', { class: 'cell-sub', title: 'Miejscowość z adresu wysyłki' }, c.city) : null]
+        : el('span', { class: 'muted', title: x.r.o.cust ? 'Brak danych klienta w zamówieniu' : 'Dane klienta pojawią się po odświeżeniu (nie są zapisywane w pamięci przeglądarki)' }, '—')); } },
+    { key: 'status', label: 'Status', sort: 'status', tip: 'Obecny status zamówienia w Selly, stan płatności i informacja o płatności z komentarza (np. „po 1 stycznia”)',
+      cell: x => el('td', null, x.status, ' ', payBadge(x.r.o), x.cm.pay ? el('span', { class: 'ord-ico info sm-paynote tip', title: x.cm.pay.tip + '\n\nWykryte automatycznie w komentarzu — sprawdź treść komentarza.' }, '⏱ ' + x.cm.pay.label) : null) },
     { key: 'delivery', label: 'Dostawa', sort: 'delivery', tipHeader: true, tip: 'Forma dostawy (🚚) i płatności (💳) z zamówienia. Do SpeedMail idą tylko: ' + ((v && v.cfg.couriers.join(', ')) || '—') + ' (zmienisz w Ustawieniach)',
       cell: x => el('td', null, el('div', { class: 'ord-tags' }, deliveryTag(x.r.o.delivery, x.r.o.deliveryPrice) || '—', paymentTag(x.r.o.payment))) },
     { key: 'items', label: 'Produkty', sort: 'items', tipHeader: true, tip: 'Pozycje zamówienia (jak na liście Zamówień; zdjęcia i symbol — „Kolumny ▾ → Widok produktów”). Najedź na komórkę, aby zobaczyć je przeliczone na produkty SpeedMail (zestawy rozbite na składniki)',
@@ -479,11 +526,11 @@ function colDefs(v) {
 
 function rowEl(x, cols) {
   const r = x.r;
-  const cb = el('input', { type: 'checkbox', 'aria-label': 'Zaznacz zamówienie ' + x.num, disabled: x.result === 'sent', title: x.result === 'sent' ? 'To zamówienie jest już w paczce zleceń' : null });
+  const cb = el('input', { type: 'checkbox', id: 'smCb_' + x.id, 'aria-label': 'Zaznacz zamówienie ' + x.num, disabled: x.result === 'sent', title: x.result === 'sent' ? 'To zamówienie jest już w paczce zleceń' : null });
   cb.checked = S.sel.has(x.id);
   cb.addEventListener('change', () => { if (cb.checked) S.sel.add(x.id); else S.sel.delete(x.id); u.dropped = 0; S.rerender(); });
   const change = x.result === 'sent'
-    ? el('a', { href: '#/speedmail/paczki?paczka=' + r.batch, title: 'Otwórz paczkę zleceń nr ' + r.batch + ' (plik, statusy, anulowanie zlecenia)' }, 'paczka ' + r.batch)
+    ? el('span', { class: 'sm-sentcell' }, el('a', { href: '#/speedmail/paczki?paczka=' + r.batch, title: 'Otwórz paczkę zleceń nr ' + r.batch + ' (plik, statusy, anulowanie zlecenia)' }, 'paczka ' + r.batch), ' ', zlPill(x.zl))
     : r.manual ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Usuń ręczne oznaczenie — wróć do podpowiedzi wg reguł', onclick: () => mark([x.id], '', '') }, '↺ wg reguł')
       : x.result === 'sm' ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Oznacz ręcznie: to zamówienie pakujemy sami (np. wysyłka pilna, inny kurier)', onclick: () => { S.dlg = { kind: 'mark', to: 'my', ids: [x.id] }; S.rerender(); } }, '→ my')
         : r.canForce ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Oznacz ręcznie: to zamówienie idzie do SpeedMail mimo reguł', onclick: () => { S.dlg = { kind: 'mark', to: 'sm', ids: [x.id] }; S.rerender(); } }, '→ SM')

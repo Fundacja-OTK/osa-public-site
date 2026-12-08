@@ -130,7 +130,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'payments:apply', 'payments:undo',
     'bulk:start', 'bulk:step', 'bulk:pause', 'bulk:resume', 'bulk:stop', 'bulk:undo',
     'mag:moves', 'mag:packs', 'mag:confirm',
-    'sm:configSave', 'sm:recount', 'sm:mark', 'sm:keep', 'sm:batch', 'sm:cancel', 'sm:move',
+    'sm:configSave', 'sm:recount', 'sm:mark', 'sm:keep', 'sm:batch', 'sm:cancel', 'sm:move', 'sm:state', 'sm:update',
     'mag:sellyStart',
     'res:save', 'res:delete', 'res:itemSave', 'res:itemDelete', 'res:marginsSave',
     // wgranie logo (plik obrazka, lib/imageUpload.js): typ z zawartości, limit rozmiaru i wgrań; tylko Worker

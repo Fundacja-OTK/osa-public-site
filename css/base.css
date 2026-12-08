@@ -1471,6 +1471,17 @@ table:has(th.col-sized) td { overflow-wrap: anywhere; }
 :is(button.secondary, button).fbtn { border-color: var(--accent); color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent); }
 :is(button.secondary, button).fbtn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 :is(button.secondary, button).fbtn.on:hover:not(:disabled) { background: var(--accent-strong); color: var(--accent-text); }
+/* „Szukaj w ▾” (core/listView.js): wybrana tylko część pól — obramowanie akcentem, jak „Filtry” z aktywnym filtrem (bez wypełnienia) */
+button.secondary.lv-sin.on { border-color: var(--accent); color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent); }
+.ord-paynote { margin-left: 4px; }
+.lv-sin-i { display: none; }
+@media (max-width: 640px) {
+  /* telefon: „Szukaj w ▾” jako mała ikona w rzędzie wyszukiwarki (bez dodatkowego wiersza paska) */
+  .lv-toolbar > .menu:has(> .lv-sin) { order: 5; flex: 0 0 auto !important; }
+  .lv-toolbar .lv-sin { width: auto !important; min-width: 44px; padding-left: 8px !important; padding-right: 8px !important; }
+  .lv-sin-l { display: none; }
+  .lv-sin-i { display: inline; }
+}
 
 /* ─── Spójność ekranów (audyt docs/ui-audit-2026-11.md) ───────────────────── */
 /* Jeden tytuł na ekran: tytuł karty równy nagłówkowi strony zostaje tylko dla czytników ekranu (core/shell.js syncTitle) */

@@ -224,3 +224,13 @@
   :is(#mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) input[type=checkbox] { width: 20px; height: 20px; }
   :is(#mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) td.c { padding-top: 12px; padding-bottom: 12px; }
 }
+
+/* Zgłoszenia 2026-12: filtry komentarzy, kolumna „Klient”, informacja o płatności z komentarza, status zlecenia, okno anulowania */
+#modSm .sm-fcm { display: flex; flex-direction: column; gap: 6px; }
+#modSm .sm-client .cell-sub { font-size: var(--fs-xs); color: var(--muted); }
+#modSm .sm-paynote { margin-left: 4px; white-space: nowrap; }
+#modSm .sm-sentcell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#modSm .sm-zl { white-space: nowrap; }
+#modSm .sm-drift { margin-left: 4px; }
+#modSm .sm-dlg-st { display: flex; align-items: center; gap: 6px; margin-top: var(--s2); }
+#modSm #smDlgStatus { width: 100%; margin-top: 4px; }

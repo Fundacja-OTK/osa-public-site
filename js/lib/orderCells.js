@@ -1,7 +1,7 @@
 // Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
 // wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
 // wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=0d66d86';
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=20641ff';
 
 
 // ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
@@ -101,14 +101,37 @@ export function applyCommentColors(colors, root) {
 }
 /** Komentarze zamówienia z wiersza listy / zamówienia Selly → [{ key, text }] w stałej kolejności, bez pustych. */
 function groupLabel(r) {
-  const ids = String((r && (r.groupNoteIds || r.id_group_notes)) || '').split(/[,;s]+/).filter(Boolean);
+  const ids = String((r && (r.groupNoteIds || r.id_group_notes)) || '').split(/[,;\s]+/).filter(Boolean);
   if (!ids.length) return null;
   const names = Array.isArray(r.groupNoteNames) ? r.groupNoteNames : [];
   const named = ids.map((id, i) => names[i] || '').filter(Boolean);
   return { text: named.length ? named.join(', ') : 'grupy: ' + ids.join(', '), tip: 'Notatka widoczna dla grup administratorów: ' + (named.length ? named.join(', ') + ' (numery ' + ids.join(', ') + ')' : 'numery grup w Selly ' + ids.join(', ')) };
 }
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’',
+  laquo: '«', raquo: '»', bull: '•', middot: '·', deg: '°', euro: '€', copy: '©', reg: '®', times: '×', shy: '',
+  aogon: 'ą', Aogon: 'Ą', cacute: 'ć', Cacute: 'Ć', eogon: 'ę', Eogon: 'Ę', lstrok: 'ł', Lstrok: 'Ł', nacute: 'ń', Nacute: 'Ń',
+  oacute: 'ó', Oacute: 'Ó', sacute: 'ś', Sacute: 'Ś', zacute: 'ź', Zacute: 'Ź', zdot: 'ż', Zdot: 'Ż' };
+const cp = n => (n > 0 && n <= 0x10FFFF && !(n >= 0xD800 && n <= 0xDFFF) ? String.fromCodePoint(n) : '');
+/**
+ * Komentarz z Selly bywa HTML-em (edytor w panelu Selly: <p>, <br>, &oacute;…) → zwykły tekst: znaczniki usunięte (treść <script>/<style> razem z nimi),
+ * akapity i <br> = nowa linia, encje zdekodowane. Wynik trafia do textContent / title — nigdy do innerHTML (bezpieczne z założenia).
+ */
+export function htmlToText(s) {
+  let t = String(s == null ? '' : s);
+  if (!/[<&]/.test(t)) return t.trim();
+  t = t.replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote|pre)\s*>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '• ')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h) => cp(parseInt(h, 16)))
+    .replace(/&#(\d{1,7});/g, (_, d) => cp(Number(d)))
+    .replace(/&([a-z]{2,8});/gi, (m, n) => (Object.prototype.hasOwnProperty.call(ENT, n) ? ENT[n] : Object.prototype.hasOwnProperty.call(ENT, n.toLowerCase()) ? ENT[n.toLowerCase()] : m));
+  return t.replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 export function commentsOf(r) {
-  const pick = (...ks) => { for (const k of ks) { const v = r && r[k]; if (typeof v === 'string' && v.trim()) return v.trim(); } return ''; };
+  const pick = (...ks) => { for (const k of ks) { const v = r && r[k]; if (typeof v === 'string' && v.trim()) { const t = htmlToText(v); if (t) return t; } } return ''; };
   return [
     { key: 'client', text: pick('comment', 'client_comment') },
     { key: 'internal', text: pick('attention', 'order_attention') },

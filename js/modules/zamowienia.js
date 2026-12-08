@@ -1,30 +1,47 @@
 // Moduł „Zamówienia”: lista z filtrami i akcjami masowymi (#/zamowienia?status=..&q=..&page=..), szczegóły (#/zamowienia/<id>) i lista faktur (#/zamowienia/faktury).
 // Lista = wspólny komponent core/listView.js (tabela, sortowanie, strony, zaznaczenie z dolnym paskiem, stan w adresie, świeżość).
 // Dane i zapisy: backend Cloudflare (akcje orders:meta, orders:list, orders:get, orders:setStatus).
-import { payState } from '../lib/payState.js?v=0d66d86';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=0d66d86';
-import { applyPrefs } from '../lib/orderCells.js?v=0d66d86';
-import { photoSrc } from '../core/photo.js?v=0d66d86';
-import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=0d66d86';
-import { askConfirm } from '../core/confirm.js?v=0d66d86';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=0d66d86';
-import { api, ctx } from '../core/client.js?v=0d66d86';
-import { go, setLeaveGuard } from '../core/router.js?v=0d66d86';
-import { noteVisit } from '../core/recents.js?v=0d66d86';
-import { registerListKeys, noteRow } from '../core/listKeys.js?v=0d66d86';
-import { changedIds } from '../core/liveRefresh.js?v=0d66d86';
-import { cachedRead } from '../core/cache.js?v=0d66d86';
-import { listView } from '../core/listView.js?v=0d66d86';
-import { parseOrderQuery, yearNote } from '../core/recents.js?v=0d66d86';
-import * as LL from '../core/listLogic.js?v=0d66d86';
-import { buildOrderCard, productPicker, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=0d66d86';
-import { createFilterUi } from './zamowieniaFiltry.js?v=0d66d86';
-import { FKEYS, EMPTY_F, readFilters, writeFilters, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=0d66d86';
-import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=0d66d86';
+import { payState, payNoteOf } from '../lib/payState.js?v=20641ff';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=20641ff';
+import { applyPrefs } from '../lib/orderCells.js?v=20641ff';
+import { photoSrc } from '../core/photo.js?v=20641ff';
+import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=20641ff';
+import { askConfirm } from '../core/confirm.js?v=20641ff';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=20641ff';
+import { api, ctx } from '../core/client.js?v=20641ff';
+import { go, setLeaveGuard } from '../core/router.js?v=20641ff';
+import { noteVisit } from '../core/recents.js?v=20641ff';
+import { registerListKeys, noteRow } from '../core/listKeys.js?v=20641ff';
+import { changedIds } from '../core/liveRefresh.js?v=20641ff';
+import { cachedRead, invalidate } from '../core/cache.js?v=20641ff';
+import { listView } from '../core/listView.js?v=20641ff';
+import { parseOrderQuery, yearNote } from '../core/recents.js?v=20641ff';
+import * as LL from '../core/listLogic.js?v=20641ff';
+import { buildOrderCard, productPicker, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=20641ff';
+import { createFilterUi } from './zamowieniaFiltry.js?v=20641ff';
+import { FKEYS, EMPTY_F, readFilters, writeFilters, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=20641ff';
+import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=20641ff';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SIZES = [25, 50, 100, 200];
 const SIZE_STORE = 'osa-ord-size';
+// Pola wyszukiwarki (klucze = allowlista SEARCH_FIELDS w worker/modules/orders.js); wybór w „Szukaj w ▾” idzie do serwera jako searchIn
+const SEARCH_IN = [
+  { key: 'number', label: 'numer zamówienia', tip: 'Numer zamówienia (np. 1308/2026). Sam numer w polu wyszukiwania pokazuje dokładnie to zamówienie.' },
+  { key: 'email', label: 'e-mail', tip: 'Adres e-mail kupującego' },
+  { key: 'phone', label: 'telefon', tip: 'Numer telefonu z zamówienia' },
+  { key: 'name', label: 'imię, nazwisko, firma', tip: 'Imię i nazwisko z faktury i z adresu wysyłki oraz nazwa firmy' },
+  { key: 'city', label: 'miasto', tip: 'Miasto z adresu wysyłki' },
+  { key: 'tracking', label: 'nr przesyłki', tip: 'Numer listu przewozowego' },
+  { key: 'comments', label: 'komentarze i uwagi', tip: 'Komentarz klienta, uwaga wewnętrzna i notatki dla grup administratorów' },
+];
+/** Wybór „Szukaj w ▾” — z listy, a przed jej zbudowaniem (pierwsze zapytanie równoległe z orders:meta) z pamięci przeglądarki (ten sam klucz co listView). */
+function searchInNow() {
+  if (S.lv) return S.lv.searchIn();
+  const saved = store('osa-sin-zamowienia') || {};
+  const on = SEARCH_IN.filter(f => (saved[f.key] != null ? !!saved[f.key] : f.def !== false)).map(f => f.key);
+  return on.length && on.length < SEARCH_IN.length ? on : null;
+}
 const NOUN = ['zamówienie', 'zamówienia', 'zamówień'];
 const EXTRA_CLEAR = { payment: '', delivery: '', handler: '', product: '', pname: '', rfrom: '', rto: '' };
 const CLEAR_ALL = () => ({ q: '', from: '', to: '', ...EXTRA_CLEAR, ...EMPTY_F, ...OSA_CLEAR });
@@ -93,7 +110,9 @@ const listParams = (Q, extra) => {
   const p = { sort: Q.sort, dir: Q.dir, pageSize: Q.size || 50, page: Q.page };
   Object.assign(p, filterParams(Q));
   if (Q.q) p.q = Q.q;
-  if (Q.q && S.broad === Q.q) p.broad = 1;   // „pokaż też zawierające”: szukanie wielopolowe zamiast samego numeru
+  if (Q.q && S.broad === Q.q) p.broad = 1;
+  const sin = Q.q ? searchInNow() : null;   // „Szukaj w ▾”: tylko wybrane pola (null = wszystkie)
+  if (sin) p.searchIn = sin;   // „pokaż też zawierające”: szukanie wielopolowe zamiast samego numeru
   if (Q.from) p.dateFrom = Q.from;
   const to = effectiveDateTo(Q.to, Q.older);
   if (to) p.dateTo = to;
@@ -129,8 +148,12 @@ S.view = normView(store(VIEW_KEY), store('osa-ord-thumbs') === 0);
 const prefs = () => (S.meta && S.meta.prefs) || {};
 const itemsOpts = { get view() { return S.view; }, photo: x => photoSrc(x.ph, adminUrl()), onMore: r => openOrder(r.id) };
 function paidBadge(r) {
-  const ps = payState(r.paid, r.total);
-  return el('span', { class: 'ord-ico ' + ps.cls, title: ps.tip }, ps.label);
+  // `due` = kwota do zapłaty (z dopłatą za płatność i rabatem — jak karta zamówienia); starszy backend bez `due` → wartość z dostawą
+  const ps = payState(r.paid, r.due != null ? r.due : r.total);
+  const badge = el('span', { class: 'ord-ico ' + ps.cls, title: ps.tip }, ps.label);
+  // termin płatności z komentarza klienta (np. „po 1 stycznia”) — tylko przy nieopłaconych / niedopłacie
+  const note = ps.state === 'unpaid' || ps.state === 'partial' ? payNoteOf(r.comment) : null;
+  return note ? [badge, el('span', { class: 'ord-ico info ord-paynote tip', title: note.tip }, note.label)] : badge;
 }
 /** Telefon (wiersz = karta): klient i oznaczenia zawsze na karcie, także gdy kolumny „Klient” / „Informacje dodatkowe” są wyłączone.
  *  Na szerokim ekranie ukryte (CSS .ord-cx); gdy kolumna jest włączona, jej treść zastępuje ten skrót. */
@@ -218,10 +241,15 @@ function buildList() {
     columns: COLS, columnsStore: 'osa-ord-cols2', columnsId: 'ordColsBtn', columnsExtra: [
       viewControls({ id: 'ordCols', view: () => S.view, set: patch => { S.view = { ...S.view, ...patch }; store(VIEW_KEY, S.view); if (S.lv.data) S.lv.render(); } }),
       el('div', { class: 'menu-sec' }, el('button', { type: 'button', class: 'link', id: 'ordPrefsBtn', title: 'Kolory komentarzy (dla siebie albo — administrator — dla całego sklepu) i nazwy poziomów cen',
-        onclick: () => import('./zamowieniaUst.js?v=0d66d86').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, onSaved: pr => { if (pr && S.meta) S.meta.prefs = pr; if (S.lv.data) S.lv.render(); } })) }, 'Ustawienia listy…'))],   // okno wczytywane dopiero po kliknięciu   // v2: Klient i Informacje dodatkowe domyślnie wyłączone
+        onclick: () => import('./zamowieniaUst.js?v=20641ff').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, statusNames: () => S.meta && S.meta.statusNames, onSaved: (pr, how) => {
+          if (pr && S.meta) S.meta.prefs = pr;
+          // inne nazwy statusów → świeże orders:meta (nazwy przychodzą z serwera) i bez starej kopii w pamięci odczytów
+          if (how && how.namesChanged) { invalidate('orders:meta'); api('orders:meta').then(mm => { S.meta = mm; renderSegs(); if (S.lv.data) S.lv.render(); S.ui.fx.sync(); }).catch(() => {}); }
+          if (S.lv.data) S.lv.render(); } })) }, 'Ustawienia listy…'))],   // okno wczytywane dopiero po kliknięciu   // v2: Klient i Informacje dodatkowe domyślnie wyłączone
     defaultSort: SPEC.defaultSort, sizes: SIZES, defaultSize: 50, sizeStore: SIZE_STORE, extra: EXTRA,
-    search: { placeholder: 'Szukaj: numer, e-mail, telefon, nazwisko, firma, miasto, nr przesyłki', label: 'Szukaj zamówień',
-      tip: 'Szuka w numerze zamówienia, e-mailu, telefonie, imieniu i nazwisku (faktura i wysyłka), firmie, mieście i numerze przesyłki' },
+    search: { placeholder: 'Szukaj: numer, e-mail, telefon, nazwisko, firma, miasto, nr przesyłki, komentarz', label: 'Szukaj zamówień',
+      tip: 'Szuka w numerze zamówienia, e-mailu, telefonie, imieniu i nazwisku (faktura i wysyłka), firmie, mieście, numerze przesyłki i komentarzach (klienta, uwagach wewnętrznych, notatkach dla grup). Pola wybierzesz w „Szukaj w ▾”.',
+      fields: SEARCH_IN },
     filtersTip: 'Pokaż lub ukryj panel filtrów po lewej: płatność, dostawa, produkt, zakres dat, dane z notatek klientów. Wybór jest zapamiętywany.',
     actions: [u.fx.viewsMenu, u.exportBtn], info: u.info, panelNodes: [u.filtersInner], top: [u.fx.sum, u.dlg],
     loadingText: 'Pobieram zamówienia…', load: loadOrders, onData, onSync: syncList,
@@ -325,7 +353,7 @@ function onData(d) {
   for (const row of d.rows || []) if (sel.has(String(row.id))) sel.set(String(row.id), row);   // zaznaczenie zostaje, z aktualnym statusem
   S.ui.info.replaceChildren();
   S.ui.foot.replaceChildren(...(d.sumTotal != null ? [el('span', { class: 'tip', id: 'ordSum', title: 'Suma wartości (z kosztami dostawy) wszystkich zamówień pasujących do bieżących filtrów i wyszukiwania, ze wszystkich stron — nie tylko widocznej strony' }, 'Razem dla bieżących filtrów (wszystkie strony): ' + money(d.sumTotal) + ' zł')] : []));
-  const qn = curQ().q, exact = qn && S.broad !== qn && parseOrderQuery(qn);
+  const sin = searchInNow(), qn = curQ().q, exact = qn && S.broad !== qn && (!sin || sin.includes('number')) && parseOrderQuery(qn);
   if (exact) S.ui.info.prepend(el('span', { class: 'tip', id: 'ordExactNote', title: 'Wpisany numer pokazuje tylko zamówienia o takim numerze (z każdego roku). Enter otwiera zamówienie od razu.' }, 'Tylko numer ' + qn + ' · '),
     el('a', { href: '#', id: 'ordBroad', title: 'Szuka wpisanej wartości we wszystkich polach: numerze, e-mailu, telefonie, nazwisku, firmie, mieście i przesyłce',
       onclick: e => { e.preventDefault(); S.broad = qn; S.lv.reload({ manual: true }); } }, 'pokaż też zawierające „' + qn + '”'), ' · ');
@@ -394,16 +422,21 @@ function startStatusChange(host, orders, targetId, onDone) {
     const bar = el('progress', { max: String(ids.length), value: '0', id: 'ordProgress', 'aria-label': 'Postęp zmiany statusu' });
     const label = el('div', { class: 'muted small', role: 'status' }, 'Zapisuję: 0 z ' + ids.length);
     box.replaceChildren(el('h3', null, 'Zmieniam status na „' + target + '”…'), bar, label);
-    const { done, failed } = await setStatusInChunks(api, ids, targetId, { batch, onProgress: (n, all) => { bar.value = n; label.textContent = 'Zapisuję: ' + n + ' z ' + all; } });
+    const { done, failed, gone = [] } = await setStatusInChunks(api, ids, targetId, { batch, onProgress: (n, all) => { bar.value = n; label.textContent = 'Zapisuję: ' + n + ' z ' + all; } });
     doneAll.push(...done);
+    goneAll.push(...gone);
     summary(failed);
-    if (done.length && onDone) onDone(done);
+    // usunięte w Selly: znikają z zaznaczenia i z listy (serwer usunął je już z kopii)
+    if ((done.length || gone.length) && onDone) onDone([...done, ...gone]);
   }
+  const goneAll = [];
 
   function summary(failed) {
     box.replaceChildren(
       el('h3', null, failed.length ? 'Zmiana statusu zakończona z błędami' : 'Status zmieniony'),
       el('p', { id: 'ordSummary' }, 'Zmieniono: ', el('strong', null, String(doneAll.length)), ' · nieudane: ', el('strong', null, String(failed.length))),
+      goneAll.length ? el('p', { class: 'notice info', id: 'ordGone', title: 'Selly nie ma już tych zamówień (usunięto je w panelu Selly). Panel usunął je też ze swojej listy — nie trzeba nic robić.' },
+        'Usunięte w Selly (' + goneAll.length + '): ' + goneAll.slice(0, 10).map(id => numOf.get(id) || id).join(', ') + (goneAll.length > 10 ? '…' : '') + ' — zniknęły też z listy OSA.') : null,
       failed.length ? el('ul', { class: 'ord-fails' }, failed.slice(0, 20).map(f => el('li', null, el('strong', null, numOf.get(f.id) || f.id), ' — ' + f.error)),
         failed.length > 20 ? el('li', { class: 'muted' }, '… i ' + (failed.length - 20) + ' więcej') : null) : null,
       el('div', { class: 'ord-actions' },
@@ -612,9 +645,9 @@ async function mountRoute() {
 
 // #/zamowienia/kompletacja?ids=… → zamowieniaKompletacja.js, #/zamowienia/faktury → zamowieniaFaktury.js, #/zamowienia/nowe → zamowienieNowe.js
 const SUBS = {
-  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=0d66d86'), show: (m, host, on, q) => m.showPick(host, on, q) },
-  faktury: { load: () => import('./zamowieniaFaktury.js?v=0d66d86'), show: (m, host, on) => m.showInvoices(host, on) },
-  nowe: { load: () => import('./zamowienieNowe.js?v=0d66d86'), show: (m, host, on) => m.showNewOrder(host, on) },
+  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=20641ff'), show: (m, host, on, q) => m.showPick(host, on, q) },
+  faktury: { load: () => import('./zamowieniaFaktury.js?v=20641ff'), show: (m, host, on) => m.showInvoices(host, on) },
+  nowe: { load: () => import('./zamowienieNowe.js?v=20641ff'), show: (m, host, on) => m.showNewOrder(host, on) },
 };
 const SUB_MODS = {};
 S.subSeq = 0;

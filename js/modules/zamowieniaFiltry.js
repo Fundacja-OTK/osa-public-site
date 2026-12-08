@@ -1,8 +1,8 @@
 // Zamówienia — interfejs filtrów złożonych: szybkie widoki, zdanie z usuwalnymi plakietkami, grupy statusów, płatność, przesyłka,
 // wartość, zapisane widoki. Logika (bez DOM) jest w zamFiltry.js. Moduł dostaje od zamowienia.js uchwyty `h` (stan, setQ, adres).
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=0d66d86';
-import { PAY_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, addView, renameView, removeView, viewQs, FKEYS, EMPTY_F } from './zamFiltry.js?v=0d66d86';
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=20641ff';
+import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
+  presetsOf, presetActive, olderToDate, cleanViews, addView, renameView, removeView, viewQs, FKEYS, EMPTY_F } from './zamFiltry.js?v=20641ff';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -113,6 +113,8 @@ export function createFilterUi(h) {
   U.statusBox = el('div', { class: 'fx-groups', id: 'ordFstatus' });
   U.payBox = el('div', { class: 'fx-row', id: 'ordFpay', role: 'group', 'aria-label': 'Stan płatności' });
   U.trkBox = el('div', { class: 'fx-row', id: 'ordFtrk', role: 'group', 'aria-label': 'Numer przesyłki' });
+  U.formBox = el('div', { class: 'fx-row', id: 'ordFform', role: 'group', 'aria-label': 'Forma płatności' });
+  U.cmtBox = el('div', { class: 'fx-row', id: 'ordFcmt', role: 'group', 'aria-label': 'Komentarze w zamówieniu' });
   U.min = el('input', { type: 'number', id: 'ordMin', min: '0', step: '0.01', inputMode: 'decimal', 'aria-label': 'Wartość od (zł)', title: 'Wartość zamówienia z dostawą — od (zł, włącznie)', class: 'fx-num', onchange: () => h.setQ({ min: U.min.value.trim() }) });
   U.max = el('input', { type: 'number', id: 'ordMax', min: '0', step: '0.01', inputMode: 'decimal', 'aria-label': 'Wartość do (zł)', title: 'Wartość zamówienia z dostawą — do (zł, włącznie)', class: 'fx-num', onchange: () => h.setQ({ max: U.max.value.trim() }) });
   U.older = el('select', { id: 'ordOlder', 'aria-label': 'Złożone co najmniej tyle dni temu', title: 'Tylko zamówienia złożone co najmniej tyle dni temu (liczone od dziś, więc widok „starsze niż 7 dni” zawsze jest aktualny)',
@@ -147,8 +149,11 @@ export function createFilterUi(h) {
     ...extra.more.map(m => sec(extra.moreTitle, extra.moreTip, { key: 'cli', open: true, active: extra.moreActive }, m)),
     sec('Status zamówienia', 'Statusy z Selly pogrupowane tematycznie. Kliknij nazwę grupy, aby wybrać wszystkie jej statusy naraz. Zaznaczone opcje w jednej grupie łączą się słowem LUB, a różne grupy — ORAZ.',
       { key: 'status', active: () => !!(Q().status || Q().xstatus) }, U.statusBox),
-    sec('Płatność', 'Czy zamówienie jest opłacone — wyliczane z kwoty wpłaconej w Selly, niezależnie od statusu. Można łączyć np. „opłacone” ze statusem „Złożone”.',
-      { key: 'pay', active: () => !!(Q().pay || Q().xpay || Q().payment) }, U.payBox, extra.payMethod),
+    sec('Płatność', 'Stan płatności — czy zamówienie jest opłacone (z kwoty wpłaconej w Selly, niezależnie od statusu) — oraz forma i sposób płatności. Można łączyć np. „opłacone” ze statusem „Złożone”.',
+      { key: 'pay', active: () => !!(Q().pay || Q().xpay || Q().payment || Q().form) }, el('div', { class: 'muted small tip', title: 'Wyliczane z kwoty wpłaconej w Selly i kwoty do zapłaty (produkty + dostawa + dopłata za płatność − rabat na zamówienie)' }, 'Stan płatności'), U.payBox,
+      el('div', { class: 'muted small tip', title: 'Jak klient płaci: przy odbiorze (pobranie) albo z góry. To nie jest stan płatności — zamówienie za pobraniem jest zwykle jeszcze nieopłacone.' }, 'Forma płatności'), U.formBox, extra.payMethod),
+    sec('Komentarze', 'Czy w zamówieniu jest komentarz klienta, uwaga wewnętrzna albo notatka dla grup administratorów. Szukanie po treści komentarzy — w polu wyszukiwania (Szukaj w ▾ → komentarze).',
+      { key: 'cmt', active: () => !!Q().cmt }, U.cmtBox),
     sec('Dostawa i przesyłka', 'Sposób dostawy oraz to, czy zamówienie ma już numer przesyłki.', { key: 'ship', active: () => !!(Q().trk || Q().delivery) }, extra.delivery, U.trkBox),
     sec('Wartość i data', 'Wartość zamówienia z dostawą oraz zakres dat złożenia i wymagana data realizacji.', { key: 'val', active: () => !!(Q().min || Q().max || Q().older || Q().from || Q().to || Q().rfrom || Q().rto) }, el('div', { class: 'fx-row' },
       el('label', { class: 'field-inline' }, 'Wartość od (zł)', U.min), el('label', { class: 'field-inline' }, 'do (zł)', U.max)),
@@ -174,6 +179,11 @@ export function createFilterUi(h) {
     const oc = M.optionCounts || null;
     U.payBox.replaceChildren(...PAY_STATES.map(p => optChip({ id: 'ordFp-' + p.key, label: p.label, n: oc && oc.pay ? oc.pay[p.key] : null, tip: p.tip,
       state: stateOf('pay', 'xpay', p.key), onpick: m => h.setQ(toggleOption(Qn, 'pay', 'xpay', p.key, m)) })));
+    const flip = (key, v) => h.setQ({ [key]: csvHas(Qn[key], v) ? csvList(Qn[key]).filter(x => x !== v).join(',') : csvList(Qn[key]).concat(v).join(',') });
+    U.formBox.replaceChildren(...PAY_FORMS.map(p => optChip({ id: 'ordFf-' + p.key, label: p.label, n: oc && oc.form ? oc.form[p.key] : null, tip: p.tip,
+      state: csvHas(Qn.form, p.key) ? 'in' : '', onpick: () => flip('form', p.key) })));
+    U.cmtBox.replaceChildren(...COMMENT_STATES.map(p => optChip({ id: 'ordFc-' + p.key, label: p.label, n: oc && oc.cmt ? oc.cmt[p.key] : null, tip: p.tip,
+      state: csvHas(Qn.cmt, p.key) ? 'in' : '', onpick: () => flip('cmt', p.key) })));
     U.trkBox.replaceChildren(...TRACK_STATES.map(p => optChip({ id: 'ordFt-' + p.key, label: p.label, n: oc && oc.trk ? oc.trk[p.key] : null, tip: p.tip,
       state: csvHas(Qn.trk, p.key) ? 'in' : '', onpick: () => h.setQ({ trk: csvHas(Qn.trk, p.key) ? csvList(Qn.trk).filter(x => x !== p.key).join(',') : csvList(Qn.trk).concat(p.key).join(',') }) })));
     U.min.value = Qn.min; U.max.value = Qn.max; U.older.value = Qn.older;

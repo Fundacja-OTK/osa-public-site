@@ -35,7 +35,7 @@
     anulowanie: { label: 'Anulowanie zlecenia', sign: 1, tip: 'Zamówienie anulowane po przekazaniu do SpeedMail — towar wraca na stan' },
   };
   const ORDERED = 'zlecone';
-  const LIMITS = { products: 200, ids: 10, bundles: 100, parts: 20, couriers: 30, open: 30, points: 30, text: 120, orders: 500, moves: 200, note: 200, qty: 1e7, ship: 2000, refs: 50 };
+  const LIMITS = { products: 200, ids: 10, bundles: 100, parts: 20, couriers: 30, open: 30, points: 30, text: 120, orders: 500, moves: 200, note: 200, qty: 1e7, ship: 2000, refs: 50, cancelBatches: 20 };
 
   // ─── Konfiguracja domyślna (sekcje 2, 3, 4, 6 i 8 specyfikacji) ─────────────────────────────────────────────
 
@@ -217,10 +217,13 @@
   /**
    * Pozycje zamówienia → zapotrzebowanie w produktach SM (jednostki produktu). Obsługuje zestaw rozbity przez Selly na składniki
    * (zwykłe pozycje z ID produktów SM) i zestaw jako jedną linię (rozbicie z konfiguracji).
-   * → { need: { key: ilość }, unknown: [{ productId, name }], located: [{ productId, name }], presale, bundled }
+   * → { need: { key: ilość }, unknown: [{ productId, name }], located: [{ productId, name }], presale, bundled, lines }
+   * lines = produkty RZECZYWIŚCIE zamówione (pozycje zamówienia po ID Selly — do filtra „Produkt”): klucz produktu SM dla zwykłej pozycji
+   *   i dla zestawu jednego produktu (pakiet 150 koron = korona); zestaw kilku produktów (licencja, pakiet sztandarów) = 'b:<ID zestawu>' —
+   *   jego składniki (korony, śpiewniki, gazety z licencji) NIE są pozycjami zamówienia.
    */
   function explode(items, ix) {
-    const need = {}, unknown = [], located = [];
+    const need = {}, unknown = [], located = [], lines = new Set();
     let presale = false, bundled = 0;
     const add = (key, q) => { need[key] = r3((need[key] || 0) + q); if (ix.prod.get(key).presale) presale = true; };
     for (const it of items || []) {
@@ -229,11 +232,45 @@
       const row = { productId: id, name: String(it.name || '') };
       if (ix.loc && (plain(it.name).includes(ix.loc) || plain(it.variant).includes(ix.loc))) { located.push(row); continue; }
       const b = ix.bundles.get(id), p = ix.byId.get(id);
-      if (b) { bundled++; for (const part of b.parts) add(part.key, part.qty * qty); }
-      else if (p) add(p.key, p.per * qty);
-      else unknown.push(row);
+      if (b) {
+        bundled++;
+        for (const part of b.parts) add(part.key, part.qty * qty);
+        const keys = new Set(b.parts.map(x => x.key));
+        lines.add(keys.size === 1 ? [...keys][0] : 'b:' + id);
+      } else if (p) { add(p.key, p.per * qty); lines.add(p.key); } else unknown.push(row);
     }
-    return { need, unknown, located, presale, bundled };
+    return { need, unknown, located, presale, bundled, lines: [...lines] };
+  }
+
+  // ─── Statusy zleceń (zamówienie w paczce zleceń) ───────────────────────────────────────────────────────
+  // przygotowane → (pobranie / skopiowanie pliku paczki) pobrane → („Oznacz: przesłane do SpeedMail” albo „SpeedMail przyjął”) przesłane.
+  // przygotowane → (aktualizacja zlecenia po zmianie zamówienia w Selly) zmienione → pobrane → przesłane.
+  // Każde nieanulowane → anulowane (towar wraca na stan). „Zmienione” tylko przed pobraniem pliku: po pobraniu / przesłaniu
+  // SpeedMail może już mieć stare zlecenie — wtedy anuluj zlecenie i przekaż zamówienie ponownie.
+  const ZL = {
+    przygotowane: { label: 'przygotowane', cls: 'info', tip: 'Zlecenie zapisane w paczce; pliku paczki jeszcze nikt nie pobrał — można je zaktualizować albo anulować' },
+    zmienione: { label: 'zmienione', cls: 'warn', tip: 'Zlecenie zaktualizowane po zmianie zamówienia w Selly (przed pobraniem pliku paczki)' },
+    pobrane: { label: 'pobrane', cls: 'acc', tip: 'Plik paczki został pobrany albo skopiowany — zlecenia nie można już zmienić, tylko anulować' },
+    przeslane: { label: 'przesłane', cls: 'ok', tip: 'Paczkę oznaczono jako przesłaną do SpeedMail (albo SpeedMail ją przyjął) — zmiana tylko przez anulowanie i ponowne przekazanie' },
+    anulowane: { label: 'anulowane', cls: 'bad', tip: 'Zlecenie anulowane po przekazaniu — towar wrócił na stan SpeedMail, zamówienia nie ma w pliku' },
+  };
+  /** Status zlecenia: o = { cancelled, changedMs }, b = { fileMs, sentMs } (paczka). */
+  function zlState(o, b) {
+    if (o && o.cancelled) return 'anulowane';
+    if (b && b.sentMs > 0) return 'przeslane';
+    if (b && b.fileMs > 0) return 'pobrane';
+    if (o && o.changedMs > 0) return 'zmienione';
+    return 'przygotowane';
+  }
+  /** Status całej paczki: przesłane / pobrane / przygotowane; anulowane, gdy wszystkie zlecenia anulowano. */
+  function batchState(b) {
+    if (b && b.orders > 0 && b.cancelled >= b.orders) return 'anulowane';
+    return zlState(null, b);
+  }
+  /** Czy dwa zapotrzebowania (klucz → ilość) są takie same (zamówienie zmienione po przekazaniu?). */
+  function sameNeed(a, b) {
+    const ka = Object.keys(a || {}).filter(k => a[k]), kb = Object.keys(b || {}).filter(k => b[k]);
+    return ka.length === kb.length && ka.every(k => Math.abs(r3(a[k]) - r3((b || {})[k] || 0)) < 1e-9);
   }
 
   // ─── Reguły przydziału (sekcja 3) ──────────────────────────────────────────────────────────────────────
@@ -278,7 +315,7 @@
     const D = cfg.dates, cour = (cfg.couriers || []).join(', ');
     const rows = (orders || []).map(ord => {
       const ex = explode(ord.items, ix), id = String(ord.orderId), d = String(ord.date || '').slice(0, 10);
-      const row = { o: ord, need: ex.need, presale: ex.presale, waits: ex.presale && today < D.presaleStart, bundled: ex.bundled, manual: false, missing: [], stock: '', canForce: false, note: '' };
+      const row = { o: ord, need: ex.need, lines: ex.lines, presale: ex.presale, waits: ex.presale && today < D.presaleStart, bundled: ex.bundled, manual: false, missing: [], stock: '', canForce: false, note: '' };
       const set = (result, code, reason) => Object.assign(row, { result, code, rule: REASONS[code].rule, reason });
       if (sent[id]) { row.batch = sent[id].no; return set('sent', 'sent', 'Przekazane do SpeedMail w paczce nr ' + sent[id].no); }
       const hasNeed = Object.keys(ex.need).length > 0;
@@ -706,7 +743,7 @@
   }
 
   const api = { MOVE_KINDS, ORDERED, LIMITS, REASONS, LEVELS, plain, isDay, dayNum, addDays, r3, nf, ddmm,
-    defaultConfig, checkConfig, index, explode, isCourier, stockOf, plan, selectionUse, stockRows, batchRef, tableProducts, smTable, curveAt, pace,
+    defaultConfig, checkConfig, index, explode, ZL, zlState, batchState, sameNeed, isCourier, stockOf, plan, selectionUse, stockRows, batchRef, tableProducts, smTable, curveAt, pace,
     HIST, shiftYear, seasons, seasonDays, historyAgg, histCurve, peaks, peakPoints,
     defaultStatuses, effectiveStatuses, orderIds, checkMoves, parseRef, shipInput };
   globalThis.OSA_SPEEDMAIL = api;

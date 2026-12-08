@@ -3,15 +3,55 @@
 // niedopłata = między 0 a wartością − 1 gr; nieopłacone = zapłacono ≤ 0.
 
 const f2 = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+// Porównanie w groszach (zaokrąglone) — bez błędów liczb zmiennoprzecinkowych (np. 0,1 + 0,2, 99,995)
+const gr = v => Math.round((Number(v) || 0) * 100);
 
-/** → { state: 'paid'|'over'|'partial'|'unpaid', label, cls: 'yes'|'warn'|'no'|'info', tip } */
+/**
+ * Kwota do zapłaty za zamówienie — jak suma w karcie zamówienia (orderTotals) i PAY_SQL Workera:
+ * pozycje + dostawa (`total` z kopii) + dopłata za sposób płatności (np. pobranie) − rabat kwotowy na zamówienie (kupon, voucher); nie mniej niż 0.
+ * Wcześniej lista porównywała wpłatę z samą wartością pozycji z dostawą — zamówienie z rabatem / kuponem wyglądało na „niedopłatę”, a z dopłatą za pobranie na „nadpłatę”.
+ */
+export function orderDue(total, paymentPrice, discount) {
+  return Math.max(0, gr(total) + gr(paymentPrice) - gr(discount)) / 100;
+}
+
+/** → { state: 'paid'|'over'|'partial'|'unpaid', label, cls: 'yes'|'warn'|'no'|'info', tip }. total = kwota do zapłaty (orderDue). Tolerancja 1 gr. */
 export function payState(paid, total) {
-  const p = Number(paid) || 0, t = Number(total) || 0, d = Math.round((p - t) * 100) / 100;
+  const pg = gr(paid), tg = gr(total), dg = pg - tg, p = pg / 100, t = tg / 100, d = dg / 100;
   const sum = 'zapłacono ' + f2(p) + ' z ' + f2(t) + ' zł';
-  if (p > t + 0.01 && p > 0) return { state: 'over', label: 'Nadpłata', cls: 'info', tip: 'Nadpłata: ' + sum + ', różnica +' + f2(d) + ' zł' };
-  if (t > 0 && p >= t - 0.01) return { state: 'paid', label: 'Opłacone', cls: 'yes', tip: 'Opłacone: ' + sum };
-  if (p > 0) return { state: 'partial', label: 'Niedopłata', cls: 'warn', tip: 'Niedopłata: ' + sum + ', brakuje ' + f2(-d) + ' zł' };
+  if (pg > 0 && dg > 1) return { state: 'over', label: 'Nadpłata', cls: 'info', tip: 'Nadpłata: ' + sum + ', różnica +' + f2(d) + ' zł' };
+  if (tg > 0 && dg >= -1) return { state: 'paid', label: 'Opłacone', cls: 'yes', tip: 'Opłacone: ' + sum };
+  if (pg > 0) return { state: 'partial', label: 'Niedopłata', cls: 'warn', tip: 'Niedopłata: ' + sum + ', brakuje ' + f2(-d) + ' zł' };
   return { state: 'unpaid', label: 'Nieopłacone', cls: 'no', tip: 'Nieopłacone: ' + sum + ' (przy płatności przy odbiorze to normalne)' };
+}
+
+// ─── Termin płatności z komentarza klienta („zapłacę po 1 stycznia”) — ostrożnie: zdanie z mową o płatności I z terminem tuż obok ───
+const MONTHS = 'stycz\\w*|lut\\w*|marc\\w*|marz\\w*|kwie\\w*|maj\\w*|czerw\\w*|lip\\w*|sierp\\w*|wrze[sś]\\w*|pa[zź]dziern\\w*|listopad\\w*|grud\\w*';
+const PAY_WORD = /(zap[łl]a[ct]|p[łl]atn|p[łl]atno|op[łl]ac|przelew|przelej|wp[łl]at|uregul)/i;
+const WHEN_RE = new RegExp('(?:^|[\\s(,;:])((?:najp[óo][źz]niej\\s+)?(?:po|do|od|przed|w|we|na)\\s+'
+  + '(?:\\d{1,2}(?:\\.|\\s+)(?:\\d{1,2}(?:\\.\\d{2,4})?|(?:' + MONTHS + '))|(?:' + MONTHS + ')(?:\\s+\\d{4})?|(?:nowym|nowy)\\s+rok\\w*'
+  + '|wyp[łl]a[ct]\\w*|pensj\\w*|feri\\w*|[śs]wi[eę]t\\w*|\\d{1,3}\\s+(?:dni|dniach|tygodni\\w*)))(?=$|[\\s.,;:!?)])', 'i');
+const NEAR = 60;   // termin najwyżej tyle znaków od słowa o płatności
+/**
+ * Termin płatności podany w komentarzu klienta → { label, tip } | null. Tylko gdy w TYM SAMYM zdaniu, blisko słowa o płatności
+ * (zapłacę, płatność, przelew, wpłata…), jest określenie czasu („po 1 stycznia”, „do 15.01”, „w lutym”, „po nowym roku”, „w ciągu 14 dni”).
+ * Bez zgadywania: „dostawa po 1 stycznia” nie daje etykiety. Wynik tylko do textContent / title (nie HTML).
+ */
+export function payNoteOf(comment) {
+  const text = String(comment == null ? '' : comment).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').slice(0, 1000);
+  if (!text.trim()) return null;
+  for (const raw of text.split(/[\n;!?]+|\.\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ])/)) {
+    const sent = raw.replace(/\s+/g, ' ').trim().replace(/w\s+ci[aą]gu\s+/gi, 'w ');
+    const pm = sent.match(PAY_WORD);
+    if (!pm) continue;
+    const m = sent.match(WHEN_RE);
+    if (!m) continue;
+    const at = m.index + m[0].indexOf(m[1]);
+    if (Math.abs(at - pm.index) > NEAR) continue;
+    const label = m[1].replace(/\s+/g, ' ').trim().slice(0, 32);
+    return { label, tip: 'Z komentarza klienta (wykryte automatycznie — sprawdź treść): „' + raw.replace(/\s+/g, ' ').trim().slice(0, 200) + '”' };
+  }
+  return null;
 }
 
 /**
@@ -28,9 +68,9 @@ export const PAY_FILTERS = [
 export function payMatches(keys, paid, total) {
   const ks = keys instanceof Set ? keys : new Set(keys || []);
   if (!ks.size) return true;
-  const p = Number(paid) || 0, t = Number(total) || 0;
-  return (ks.has('paid') && t > 0 && p >= t - 0.01) || (ks.has('unpaid') && t > 0 && p <= 0.009)
-    || (ks.has('partial') && p > 0.009 && p < t - 0.01) || (ks.has('over') && p > t + 0.01);
+  const p = gr(paid), t = gr(total);
+  return (ks.has('paid') && t > 0 && p >= t - 1) || (ks.has('unpaid') && t > 0 && p <= 0)
+    || (ks.has('partial') && p > 0 && p < t - 1) || (ks.has('over') && p > t + 1);
 }
 
 // ─── Etapy obsługi zamówienia i „następny krok” (nagłówek karty zamówienia) ───

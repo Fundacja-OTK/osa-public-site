@@ -6,14 +6,28 @@
 const normTxt = s => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** Klucze filtrów złożonych w adresie / stanie Q (wszystkie jako tekst). */
-export const FKEYS = ['status', 'xstatus', 'pay', 'xpay', 'trk', 'min', 'max', 'older'];
+export const FKEYS = ['status', 'xstatus', 'pay', 'xpay', 'form', 'cmt', 'trk', 'min', 'max', 'older'];
 
 export const PAY_STATES = [
-  { key: 'paid', label: 'Opłacone', low: 'opłacone', tip: 'Wpłacono co najmniej całą wartość zamówienia z dostawą (pole „wpłacono” w Selly ≥ wartość − 1 gr). Zamówienia za 0 zł nie są zaliczane.' },
-  { key: 'unpaid', label: 'Nieopłacone', low: 'nieopłacone', tip: 'Nic nie wpłacono (pole „wpłacono” w Selly = 0), a zamówienie ma wartość większą od zera.' },
-  { key: 'partial', label: 'Niedopłata', low: 'z niedopłatą', tip: 'Wpłacono coś, ale mniej niż wartość zamówienia z dostawą.' },
-  { key: 'over', label: 'Nadpłata', low: 'z nadpłatą', tip: 'Wpłacono więcej niż wartość zamówienia (to podzbiór „Opłacone” — do sprawdzenia lub zwrotu).' },
-  { key: 'cod', label: 'Pobranie', low: 'za pobraniem', tip: 'Sposób płatności zawiera słowo „pobranie” (płatność u kuriera). Selly nie ma osobnej flagi, więc rozpoznajemy to po nazwie sposobu płatności.' },
+  { key: 'paid', label: 'Opłacone', low: 'opłacone', tip: 'Wpłacono co najmniej kwotę do zapłaty (pole „wpłacono” w Selly ≥ kwota − 1 gr). Kwota do zapłaty = produkty + dostawa + dopłata za sposób płatności − rabat na zamówienie (kupon). Zamówienia za 0 zł nie są zaliczane.' },
+  { key: 'unpaid', label: 'Nieopłacone', low: 'nieopłacone', tip: 'Nic nie wpłacono (pole „wpłacono” w Selly = 0), a kwota do zapłaty jest większa od zera.' },
+  { key: 'partial', label: 'Niedopłata', low: 'z niedopłatą', tip: 'Wpłacono coś, ale mniej niż kwota do zapłaty (produkty + dostawa + dopłata za płatność − rabat; brakuje więcej niż 1 gr).' },
+  { key: 'over', label: 'Nadpłata', low: 'z nadpłatą', tip: 'Wpłacono więcej niż kwota do zapłaty (to podzbiór „Opłacone” — do sprawdzenia lub zwrotu).' },
+];
+// Wartość „Płatność” spoza przycisków: 'ready' = opłacone LUB za pobraniem (widok „Do nadania dziś” — jedyne LUB stanu z formą płatności)
+const PAY_HIDDEN = [{ key: 'ready', low: 'opłacone lub za pobraniem' }];
+/** Forma płatności (to nie stan płatności): po nazwie sposobu płatności w Selly — Selly nie ma osobnej flagi „pobranie”. */
+export const PAY_FORMS = [
+  { key: 'cod', label: 'Przy odbiorze (pobranie)', low: 'przy odbiorze (pobranie)', tip: 'Sposób płatności zawiera „pobranie” albo „przy odbiorze” — klient płaci kurierowi. Rozpoznajemy po nazwie sposobu płatności (Selly nie ma osobnej flagi).' },
+  { key: 'pre', label: 'Z góry (przelew, online…)', low: 'z góry', tip: 'Każdy inny sposób płatności niż pobranie: przelew, płatność online, gotówka przy odbiorze osobistym itp.' },
+];
+/** Komentarze w zamówieniu: klienta, uwaga wewnętrzna (klient jej nie widzi), notatki dla grup administratorów. */
+export const COMMENT_STATES = [
+  { key: 'any', label: 'Jest jakikolwiek', low: 'z komentarzem', tip: 'Zamówienie ma komentarz klienta, uwagę wewnętrzną albo notatkę dla grup administratorów.' },
+  { key: 'client', label: 'Komentarz klienta', low: 'z komentarzem klienta', tip: 'Klient wpisał komentarz przy składaniu zamówienia.' },
+  { key: 'internal', label: 'Uwaga wewnętrzna', low: 'z uwagą wewnętrzną', tip: 'W zamówieniu jest uwaga dla obsługi sklepu (klient jej nie widzi).' },
+  { key: 'groups', label: 'Notatka dla grup', low: 'z notatką dla grup', tip: 'W zamówieniu jest notatka dla wybranych grup administratorów Selly.' },
+  { key: 'none', label: 'Brak komentarzy', low: 'bez komentarzy', tip: 'Ani komentarza klienta, ani uwagi wewnętrznej, ani notatki dla grup.' },
 ];
 export const TRACK_STATES = [
   { key: 'with', label: 'Z numerem przesyłki', low: 'z numerem przesyłki', tip: 'W zamówieniu jest wpisany numer przesyłki (list przewozowy).' },
@@ -82,11 +96,23 @@ export function toggleMany(F, key, xkey, values, mode) {
 
 const clean = (v, re) => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return re.test(s) ? s : ''; };
 const NUM = /^\d+(\.\d{1,2})?$/;
-const validPay = v => csvList(v).filter(k => PAY_STATES.some(p => p.key === k)).join(',');
+const validPay = v => csvList(v).filter(k => PAY_STATES.some(p => p.key === k) || PAY_HIDDEN.some(p => p.key === k)).join(',');
+const validIn = list => v => csvList(v).filter(k => list.some(p => p.key === k)).join(',');
+const validForm = validIn(PAY_FORMS), validCmt = validIn(COMMENT_STATES);
 const validTrk = v => csvList(v).filter(k => TRACK_STATES.some(p => p.key === k)).join(',');
 export function readFilters(g) {
   const older = clean(g('older'), /^\d{1,3}$/);
-  return { status: csvList(g('status')).join(','), xstatus: csvList(g('xstatus')).join(','), pay: validPay(g('pay')), xpay: validPay(g('xpay')), trk: validTrk(g('trk')),
+  // Stare linki: „Pobranie” było wśród stanów płatności (pay=cod / xpay=cod) — teraz to forma płatności (form=cod / form=pre);
+  // „opłacone LUB pobranie” (pay=paid,cod — dawny widok „Do nadania dziś”) = pay=ready
+  let pay = validPay(g('pay'));
+  const form = csvList(g('form'));
+  if (csvHas(g('pay'), 'cod')) {
+    if (csvHas(pay, 'paid')) pay = csvWith(csvWithout(pay, 'paid'), 'ready');
+    else if (!form.includes('cod')) form.push('cod');
+  }
+  if (csvHas(g('xpay'), 'cod') && !form.includes('pre')) form.push('pre');
+  return { status: csvList(g('status')).join(','), xstatus: csvList(g('xstatus')).join(','), pay, xpay: csvWithout(validPay(g('xpay')), 'ready'),
+    form: validForm(form.join(',')), cmt: validCmt(g('cmt')), trk: validTrk(g('trk')),
     min: clean(g('min'), NUM), max: clean(g('max'), NUM), older: older && Number(older) > 0 ? older : '' };
 }
 export function writeFilters(F, p) { for (const k of FKEYS) if (F[k]) p.set(k, F[k]); }
@@ -99,6 +125,8 @@ export function filterParams(F) {
   if (F.pay) p.payState = arr(F.pay);
   if (F.xpay) p.notPayState = arr(F.xpay);
   if (F.trk) p.trackState = arr(F.trk);
+  if (F.form) p.payForm = arr(F.form);
+  if (F.cmt) p.commentState = arr(F.cmt);
   if (F.min) p.minTotal = F.min;
   if (F.max) p.maxTotal = F.max;
   return p;
@@ -139,16 +167,20 @@ export function clausesOf(Q, ctx) {
     if (!vals.length) return;
     out.push({ id, name, neg, items: vals.map(v => ({ label: label(v), patch: { [key]: csvWithout(csv, v) } })), clear: { [key]: '' } });
   };
-  const payLabel = v => (PAY_STATES.find(p => p.key === v) || { low: v }).low;
+  const payLabel = v => ([...PAY_STATES, ...PAY_HIDDEN].find(p => p.key === v) || { low: v }).low;
+  const formLabel = v => (PAY_FORMS.find(p => p.key === v) || { low: v }).low;
+  const cmtLabel = v => (COMMENT_STATES.find(p => p.key === v) || { low: v }).low;
   const trkLabel = v => (TRACK_STATES.find(p => p.key === v) || { low: v }).low;
   list('pay', 'płatność', 'pay', false, Q.pay, payLabel);
   list('xpay', 'płatność', 'xpay', true, Q.xpay, payLabel);
   list('status', 'status', 'status', false, Q.status, v => ctx.statusName(v));
   list('xstatus', 'status', 'xstatus', true, Q.xstatus, v => ctx.statusName(v));
+  list('form', 'forma płatności', 'form', false, Q.form, formLabel);
   list('payment', 'sposób płatności', 'payment', false, Q.payment, v => ctx.payName(v));
   list('delivery', 'dostawa', 'delivery', false, Q.delivery, v => ctx.deliveryName(v));
   list('handler', 'opiekun', 'handler', false, Q.handler, v => (ctx.handlerName ? ctx.handlerName(v) : v));
   list('trk', 'przesyłka', 'trk', false, Q.trk, trkLabel);
+  list('cmt', 'komentarze', 'cmt', false, Q.cmt, cmtLabel);
   const plain = (id, name, label, clear) => out.push({ id, name, neg: false, items: [{ label, patch: clear }], clear });
   if (Q.min || Q.max) plain('total', 'wartość', (Q.min ? 'od ' + money0(Q.min) + ' zł' : '') + (Q.min && Q.max ? ' ' : '') + (Q.max ? 'do ' + money0(Q.max) + ' zł' : ''), { min: '', max: '' });
   if (Q.older) plain('older', 'złożone', 'co najmniej ' + Q.older + ' ' + (Number(Q.older) === 1 ? 'dzień' : 'dni') + ' temu', { older: '' });
@@ -183,7 +215,7 @@ export function presetsOf(groups) {
     { id: 'paid-todo', label: 'Opłacone do wysłania', tip: 'Płatność: opłacone w całości ORAZ status z grup „Nowe i oczekujące” lub „W realizacji” ORAZ bez numeru przesyłki. Czyli: klient zapłacił, a paczka jeszcze nie ma listu przewozowego.',
       build: () => ({ ...EMPTY_F, pay: 'paid', status: open, trk: 'without' }) },
     { id: 'to-send', label: 'Do nadania dziś', tip: 'Płatność: opłacone LUB za pobraniem ORAZ status z grup „Nowe i oczekujące” lub „W realizacji” ORAZ bez numeru przesyłki — wszystko, co można dziś nadać (bez anulowanych).',
-      build: () => ({ ...EMPTY_F, pay: 'paid,cod', status: open, trk: 'without' }) },
+      build: () => ({ ...EMPTY_F, pay: 'ready', status: open, trk: 'without' }) },
     { id: 'unpaid-old', label: 'Nieopłacone starsze niż 7 dni', tip: 'Płatność: nieopłacone ORAZ złożone 7 dni temu lub wcześniej ORAZ status inny niż anulowane/zwroty — kandydaci do przypomnienia o płatności.',
       build: () => ({ ...EMPTY_F, pay: 'unpaid', older: '7', xstatus: bad }) },
     { id: 'partial', label: 'Z niedopłatą', tip: 'Wpłacono mniej niż wartość zamówienia (bez anulowanych) — do dopłaty lub wyjaśnienia.',

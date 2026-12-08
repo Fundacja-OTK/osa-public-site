@@ -730,8 +730,9 @@ export function columnMenu(o) {
   const saved = store(o.storeKey) || {};
   // c.unavailable = powód, dla którego kolumny nie da się włączyć (np. brak danych w kopii panelu) — pole wyłączone z tooltipem
   const isOn = key => { const c = o.cols.find(x => x.key === key); return !c || c.locked || (!c.unavailable && (saved[key] != null ? !!saved[key] : c.def !== false)); };
-  const btn = el('button', { type: 'button', class: 'secondary', id: o.id, 'aria-haspopup': 'true', 'aria-expanded': 'false',
-    title: 'Wybierz, które kolumny tabeli są widoczne. Wybór jest zapamiętywany w tej przeglądarce.' }, 'Kolumny', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+  // o.label / o.title / o.cls — ten sam mechanizm dla innych wyborów „pola włączone / wyłączone” (np. „Szukaj w ▾” listy)
+  const btn = el('button', { type: 'button', class: o.cls || 'secondary', id: o.id, 'aria-haspopup': 'true', 'aria-expanded': 'false',
+    title: o.title || 'Wybierz, które kolumny tabeli są widoczne. Wybór jest zapamiętywany w tej przeglądarce.' }, o.label || 'Kolumny', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
   const pop = el('div', { class: 'menu-pop wide', id: o.id + 'Pop', hidden: true }, o.cols.map(c => {
     const cb = el('input', { type: 'checkbox', checked: isOn(c.key), disabled: !!(c.locked || c.unavailable), 'data-col': c.key,
       onchange: () => { saved[c.key] = cb.checked; store(o.storeKey, saved); o.onChange(); } });
@@ -748,7 +749,7 @@ export function columnMenu(o) {
     unplace = placePop(btn, pop, close);
   });
   node.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); close(); btn.focus(); } });
-  return { node, isOn };
+  return { node, isOn, btn };
 }
 
 /**
@@ -979,7 +980,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=0d66d86';   // pole daty i zakres dat
+export * from './datepicker.js?v=20641ff';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

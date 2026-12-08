@@ -3,18 +3,18 @@
 // paczki — przekazane paczki zleceń (plik .xlsx, statusy, anulowanie); tempo — sprzedaż wobec prognozy; ustawienia — lista produktów SM,
 // rozbicia, terminy, progi. Dane i zapisy: akcje sm:* (Worker + D1), zmiana statusu: orders:setStatus porcjami (lib/statusBatch.js).
 // Logika bez DOM: shared/speedmail.js → lib/speedmailLogic.js (ta sama na serwerze). Bez danych osobowych.
-import { $, el } from '../core/ui.js?v=0d66d86';
-import { go, addLeaveGuard } from '../core/router.js?v=0d66d86';
-import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=0d66d86';
-import { importRetry } from '../core/preload.js?v=0d66d86';
-import { viewOrders } from './speedmailZam.js?v=0d66d86';
+import { $, el } from '../core/ui.js?v=20641ff';
+import { go, addLeaveGuard } from '../core/router.js?v=20641ff';
+import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=20641ff';
+import { importRetry } from '../core/preload.js?v=20641ff';
+import { viewOrders } from './speedmailZam.js?v=20641ff';
 // Zakładki poza domyślną (Zamówienia) ładują się dopiero po otwarciu — mniej plików przy pierwszym wejściu.
 // [() => import('…') (dosłownie — scripts/bust-cache.js), moduł → widok]; nieudane pobranie: jedno ponowienie z ominięciem pamięci (importRetry).
 const LAZY = {
-  stan: [() => import('./speedmailStan.js?v=0d66d86'), m => m.viewStock],
-  paczki: [() => import('./speedmailPaczki.js?v=0d66d86'), m => m.viewBatches],
-  tempo: [() => import('./speedmailTempo.js?v=0d66d86'), m => m.viewPace],
-  ustawienia: [() => import('./speedmailUst.js?v=0d66d86'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
+  stan: [() => import('./speedmailStan.js?v=20641ff'), m => m.viewStock],
+  paczki: [() => import('./speedmailPaczki.js?v=20641ff'), m => m.viewBatches],
+  tempo: [() => import('./speedmailTempo.js?v=20641ff'), m => m.viewPace],
+  ustawienia: [() => import('./speedmailUst.js?v=20641ff'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
 };
 const tabLoading = {};
 const VIEWS = { zamowienia: viewOrders };
@@ -57,6 +57,9 @@ function draw(root) {
     title: tip + (c[k] != null ? '\n\nLiczba w nawiasie: ' + COUNT_TIP[k] : '') }, label + (c[k] ? ' (' + c[k] + ')' : ''))));
   // fokus i kursor w polu (np. wyszukiwarka) przeżywają przerysowanie
   const a = document.activeElement, keep = a && a.id && root.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+  // Przewinięcie wewnętrznych przewijanych pól (tabela zamówień: .table-wrap z max-height) przeżywa przerysowanie — przepięcie węzłów
+  // (replaceChildren) zeruje ich scrollTop, więc każde zaznaczenie pola wracało na górę listy. Element z [data-keep-scroll] i id.
+  const scrolls = [...root.querySelectorAll('[data-keep-scroll][id]')].map(n => [n.id, n.scrollTop, n.scrollLeft]).filter(x => x[1] || x[2]);
   const parts = [];
   const err = loadError('init', 'zamówienia i stan SpeedMail');
   if (err) parts.push(err);
@@ -68,7 +71,8 @@ function draw(root) {
     root.replaceChildren(...parts); return;
   }
   if (S.err) parts.push(notice('error', S.err, ' ', el('button', { type: 'button', class: 'link', onclick: () => { S.err = ''; render(); } }, 'Zamknij')));
-  if (S.job) parts.push(jobCard());
+  // Postęp zmiany statusu: w Paczkach (anulowanie z poziomu listy przewiniętej w dół) — okno na środku ekranu, inaczej karta u góry
+  if (S.job) parts.push(S.view === 'paczki' ? el('div', { class: 'sm-modal', id: 'smJobModal' }, jobCard()) : jobCard());
   const cfgOk = S.d.v && S.d.v.cfg && Array.isArray(S.d.v.cfg.products);
   if (!cfgOk) { parts.push(notice('error', 'Serwer zwrócił niepełne dane SpeedMail (brak ustawień produktów). Odśwież stronę; jeśli problem wraca, sprawdź wdrożenie backendu.')); root.replaceChildren(...parts); return; }
   const view = VIEWS[S.view];
@@ -88,7 +92,8 @@ function draw(root) {
   }
   parts.push(view());
   root.replaceChildren(...parts);
-  if (keep) { const n = $(keep.id); if (n && n !== document.activeElement) { n.focus(); try { if (keep.s != null) n.setSelectionRange(keep.s, keep.e); } catch (e) { /* pole bez zaznaczenia */ } } }
+  for (const [id, top, left] of scrolls) { const n = $(id); if (n && n.hasAttribute('data-keep-scroll')) { n.scrollTop = top; n.scrollLeft = left; } }
+  if (keep) { const n = $(keep.id); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); try { if (keep.s != null) n.setSelectionRange(keep.s, keep.e); } catch (e) { /* pole bez zaznaczenia */ } } }
 }
 S.rerender = render;
 

@@ -2,12 +2,12 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=0d66d86';
-import { go } from './router.js?v=0d66d86';
-import { cachedRead } from './cache.js?v=0d66d86';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=0d66d86';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=0d66d86';
-import * as LL from './listLogic.js?v=0d66d86';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=20641ff';
+import { go } from './router.js?v=20641ff';
+import { cachedRead } from './cache.js?v=20641ff';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=20641ff';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=20641ff';
+import * as LL from './listLogic.js?v=20641ff';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -74,6 +74,13 @@ export function listView(o) {
     u.search = o.search === false ? null : el('input', { type: 'search', id: p + 'Search', placeholder: (o.search && o.search.placeholder) || 'Szukaj…',
       'aria-label': (o.search && o.search.label) || (o.search && o.search.placeholder) || 'Szukaj', title: ((o.search && o.search.tip) ? o.search.tip + '\n\n' : '') + SEARCH_TIP,
       oninput: debounce(() => { const v = u.search.value.trim(); if (v !== S.st.q) set({ q: v }, { replace: true }); }, 350) });
+    // „Szukaj w ▾”: lista deklaruje pola wyszukiwania (search.fields), użytkownik wyłącza zbędne — wybór per lista w localStorage (domyślnie wszystkie z def !== false)
+    const sf = o.search && Array.isArray(o.search.fields) && o.search.fields.length > 1 ? o.search.fields : null;
+    u.searchIn = sf && u.search ? columnMenu({ id: p + 'SearchIn', storeKey: 'osa-sin-' + (o.storeKey || p), label: [el('span', { class: 'lv-sin-i', 'aria-hidden': 'true' }, '⌕'), el('span', { class: 'lv-sin-l' }, 'Szukaj w')], cls: 'secondary lv-sin',
+      title: 'Wybierz, w których polach szukać (wybór zapamiętany w tej przeglądarce, osobno dla każdej listy). Gdy nic nie zaznaczysz — szukamy we wszystkich.',
+      cols: sf.map(x => ({ key: x.key, label: x.label, tip: x.tip, def: x.def })),
+      onChange: () => { syncSearchIn(); if (S.st && S.st.q) load(); } }) : null;
+    if (u.searchIn) u.searchIn.btn.setAttribute('aria-label', 'Szukaj w — wybór pól wyszukiwania');
     u.filters = (o.filters || []).map(filterControl);
     u.clearBtn = el('button', { type: 'button', class: 'ghost', id: p + 'Clear', title: 'Usuń wyszukiwanie i wszystkie filtry', onclick: clear }, 'Wyczyść wyszukiwanie i filtry');
     const groups = [];
@@ -90,7 +97,7 @@ export function listView(o) {
       title: o.filtersTip || 'Pokaż lub ukryj panel filtrów', onclick: () => setPanel(!u.layout.isOpen()) }, 'Filtry') : null;
     u.results = el('div', { id: p + 'Results' });
     u.bar = o.select ? el('div', { class: 'save-bar lv-bar', id: p + 'Bulk', role: 'region', 'aria-label': 'Akcje dla zaznaczonych', hidden: true }) : null;
-    const toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.search, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
+    const toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.search, u.searchIn && u.searchIn.node, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
     // `filterSheet`: na wąskim ekranie panel filtrów jest arkuszem nad listą (nagłówek z „×”, tło, „Pokaż wyniki”) — CSS .lv-sheet; na szerokim te węzły są ukryte
     u.sheetDone = o.filterSheet ? el('button', { type: 'button', class: 'primary', id: p + 'FiltersDone', title: 'Zamknij filtry i wróć do listy', onclick: () => { setPanel(false); if (u.filtersBtn) u.filtersBtn.focus({ preventScroll: true }); } }, 'Pokaż wyniki') : null;
     const sheetHead = o.filterSheet ? el('div', { class: 'fp-sheet-head' }, el('strong', null, 'Filtry'), el('button', { type: 'button', class: 'ghost', id: p + 'FiltersClose', 'aria-label': 'Zamknij filtry', title: 'Zamknij filtry', onclick: () => setPanel(false) }, '×')) : null;
@@ -104,6 +111,19 @@ export function listView(o) {
     }
     const head = o.title ? el('div', { class: 'toolbar head lv-head' }, el('h2', { id: o.titleId || null }, o.title), ...(o.headActions || [])) : null;
     api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []).map(introNode), toolbar, u.layout.node);
+  }
+  /** Klucze pól wyszukiwania wybrane w „Szukaj w ▾” albo null = wszystkie domyślne (lista bez search.fields też null). */
+  function searchIn() {
+    if (!u.searchIn) return null;
+    const sf = o.search.fields, on = sf.filter(x => u.searchIn.isOn(x.key)).map(x => x.key);
+    const def = sf.filter(x => x.def !== false).map(x => x.key);
+    return !on.length || (on.length === def.length && on.every(k => def.includes(k))) ? null : on;
+  }
+  function syncSearchIn() {
+    if (!u.searchIn) return;
+    const keys = searchIn(), names = keys ? o.search.fields.filter(x => keys.includes(x.key)).map(x => x.label) : null;
+    u.searchIn.btn.classList.toggle('on', !!keys);
+    u.searchIn.btn.title = (keys ? 'Szukam tylko w: ' + names.join(', ') + '.\n' : 'Szukam we wszystkich polach.\n') + 'Kliknij, aby wybrać pola (wybór zapamiętany w tej przeglądarce).';
   }
   /** Wąski ekran z `filterSheet`: panel filtrów jest arkuszem nad listą — otwiera go tylko użytkownik, stan nie jest zapamiętywany. */
   function sheetNow() { return !!o.filterSheet && typeof matchMedia === 'function' && matchMedia('(max-width: 979px)').matches; }
@@ -134,7 +154,10 @@ export function listView(o) {
   function prepare() {
     const d = S.data || { rows: [] }, st = S.st;
     if (!o.local) { S.view = d.rows || []; S.total = d.total; return; }
-    let rows = (d.rows || []).filter(r => LL.matchQuery(r, st.q, o.local.searchFields || (x => Object.values(x)), matchSearch) && (!o.local.match || o.local.match(r, st)));
+    // pola z „Szukaj w ▾” (search.fields[].value) mają pierwszeństwo przed local.searchFields
+    const keys = searchIn(), sfv = u.searchIn && o.search.fields.every(x => typeof x.value === 'function') ? o.search.fields.filter(x => (keys ? keys.includes(x.key) : x.def !== false)) : null;
+    const fieldsOf = sfv ? (x => sfv.map(fd => fd.value(x))) : (o.local.searchFields || (x => Object.values(x)));
+    let rows = (d.rows || []).filter(r => LL.matchQuery(r, st.q, fieldsOf, matchSearch) && (!o.local.match || o.local.match(r, st)));
     if (o.select) LL.pruneSelection(S.sel, rows.map(rowId));
     const c = cols.find(x => LL.sortKeyOf(x) === st.sort);
     if (c) rows = LL.sortRows(rows, { value: c.value || c.key, num: c.num, dir: st.dir });
@@ -194,6 +217,19 @@ export function listView(o) {
   }
   function render() {
     if (!S.data) { if (S.err) renderError(S.err); return; }
+    // ten sam widok (strona, sort, filtry, tryb „tylko zaznaczone”) → zachowaj przewinięcie tabeli (pionowe i poziome) i strony;
+    // inny widok (nowa strona, filtr) zaczyna od góry tabeli, jak dotąd
+    const key = LL.writeState(S.st, spec) + '|' + S.only, oldWrap = u.results.querySelector('.table-wrap');
+    const keep = key === S.viewKey && oldWrap ? { top: oldWrap.scrollTop, left: oldWrap.scrollLeft, y: window.scrollY } : null;
+    S.viewKey = key;
+    renderNow();
+    if (keep) {
+      const w = u.results.querySelector('.table-wrap');
+      if (w) { if (keep.top) w.scrollTop = keep.top; if (keep.left) w.scrollLeft = keep.left; }
+      if (Math.abs(window.scrollY - keep.y) > 1) window.scrollTo(window.scrollX, keep.y);
+    }
+  }
+  function renderNow() {
     const st = S.st, vc = visibleCols();
     if (S.only && !S.sel.size) S.only = false;
     const rows = S.only ? [...S.sel.values()] : o.view ? o.view(S.view, S.data) : S.view;
@@ -296,6 +332,8 @@ export function listView(o) {
 
   const api = {
     node: null, spec, u,
+    /** Wybrane pola wyszukiwania („Szukaj w ▾”) — tablica kluczy albo null (wszystkie domyślne); moduł przekazuje je serwerowi (np. searchIn). */
+    searchIn: () => searchIn(),
     get state() { return S.st; },
     get data() { return S.data; },
     get rows() { return S.view; },
@@ -310,6 +348,7 @@ export function listView(o) {
       if (!S.built) build();
       S.st = LL.readState(k => (query && query.get(k)) || '', spec, o.sizeStore ? store(o.sizeStore) : undefined);
       sync();
+      syncSearchIn();
       // skróty listy (F C / R N J K Enter X) — te same litery na każdej liście; moduł może dopisać swoje (registerListKeys), `keys: false` wyłącza
       if (o.keys !== false) {
         const add = [...(o.headActions || []), ...(o.actions || [])].find(n => n && n.matches && n.matches('.primary, .btn-primary, .btn-primary-link, .zs-add') && /^\s*(\+|Dodaj|Now)/.test(n.textContent));
