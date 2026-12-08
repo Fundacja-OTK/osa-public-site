@@ -1,6 +1,6 @@
 // Dane orszaków („OSA”) z notatki klienta: pasek filtrów, oznaczenia (badge) i helpery wspólne dla modułów Zamówienia i Klienci.
-import { el, store, multiSelect } from './ui.js?v=2bcfd1e';
-import { postcodeWojewodztwo } from '../lib/noteParser.js?v=2bcfd1e';
+import { el, store, multiSelect } from './ui.js?v=0d66d86';
+import { postcodeWojewodztwo } from '../lib/noteParser.js?v=0d66d86';
 
 export const NONE = '__none';
 const WOJ_NAMES = {

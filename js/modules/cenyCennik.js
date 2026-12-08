@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=2bcfd1e';
-import { T } from './cenyTeksty.js?v=2bcfd1e';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=2bcfd1e';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=2bcfd1e';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=2bcfd1e';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0d66d86';
+import { T } from './cenyTeksty.js?v=0d66d86';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=0d66d86';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=0d66d86';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=0d66d86';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';
@@ -361,7 +361,7 @@ export function breakdownDrawer(V) {
   const S = V.S, list = V.list(), row = S.sel && list ? V.rowOf(S.sel) : null;
   if (!row) return null;
   const cfg = V.cfg();
-  const sy = row.qty === 1n ? V.selly(row) : null;
+  const sy0 = row.qty === 1n ? V.selly(row) : null, sy = sy0 && !sy0.label && !sy0.tip ? sy0 : null;   // inne okresy (harmonogram): stan tylko w komórce z opisem
   return el('aside', { class: 'cw-drawer', id: 'cwDrawer', role: 'complementary', 'aria-label': T.breakdown ? T.breakdown.title : 'Skąd ta cena?', onkeydown: ev => { if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); ev.stopPropagation(); V.act.select(''); } } },
     el('div', { class: 'cw-drawer-h' }, el('h3', null, 'Skąd ta cena?'), el('span', { class: 'spacer' }),
       el('button', { type: 'button', class: 'ghost small', id: 'cwDrawerClose', 'data-kbd': 'Esc', title: 'Zamknij wyliczenie', 'aria-label': 'Zamknij', onclick: () => V.act.select('') }, '×')),

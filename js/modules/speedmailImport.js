@@ -3,12 +3,12 @@
 //   shipCard() w zakładce Paczki: raport wysyłek SpeedMail → które zamówienia paczek SM wysłał, a które nie (sm:shipMatch, tylko numery) →
 //   na żądanie, po podglądzie i potwierdzeniu: numery przesyłek w Selly (orders:update tracking_code) i status (orders:setStatus).
 // Pliki czytane wyłącznie w przeglądarce; nie są nigdzie zapisywane. Nic nie dzieje się automatycznie.
-import { el, cnt, flash } from '../core/ui.js?v=2bcfd1e';
-import { askConfirm } from '../core/confirm.js?v=2bcfd1e';
-import { api } from '../core/client.js?v=2bcfd1e';
-import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName } from './speedmailKit.js?v=2bcfd1e';
-import * as L from './speedmailImportLogic.js?v=2bcfd1e';
-import { runThrottled } from './klienciImportLogic.js?v=2bcfd1e';
+import { el, cnt, flash } from '../core/ui.js?v=0d66d86';
+import { askConfirm } from '../core/confirm.js?v=0d66d86';
+import { api } from '../core/client.js?v=0d66d86';
+import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName } from './speedmailKit.js?v=0d66d86';
+import * as L from './speedmailImportLogic.js?v=0d66d86';
+import { runThrottled } from './klienciImportLogic.js?v=0d66d86';
 
 const ORD_WRITE = ['zamowienia'];               // jak reguła orders:update (shared/panelAuth.js)
 const TRACK_GAP_MS = 400;                       // przerwa między zapisami w Selly (limit API ~500/min)

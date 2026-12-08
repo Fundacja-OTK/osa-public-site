@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=2bcfd1e';
-import { showWhenDirty } from '../core/dirty.js?v=2bcfd1e';
-import { T } from './cenyTeksty.js?v=2bcfd1e';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=2bcfd1e';
-import { confirmDialog } from '../core/confirm.js?v=2bcfd1e';
-import { api, ctx } from '../core/client.js?v=2bcfd1e';
-import { addLeaveGuard } from '../core/router.js?v=2bcfd1e';
-import { createHistory } from './cenyHistoria.js?v=2bcfd1e';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=2bcfd1e';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=2bcfd1e';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=2bcfd1e';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=2bcfd1e';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0d66d86';
+import { showWhenDirty } from '../core/dirty.js?v=0d66d86';
+import { T } from './cenyTeksty.js?v=0d66d86';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=0d66d86';
+import { confirmDialog } from '../core/confirm.js?v=0d66d86';
+import { api, ctx } from '../core/client.js?v=0d66d86';
+import { addLeaveGuard } from '../core/router.js?v=0d66d86';
+import { createHistory } from './cenyHistoria.js?v=0d66d86';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=0d66d86';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=0d66d86';
+import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=0d66d86';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=0d66d86';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -110,10 +110,75 @@ export function mountPriceView(host, id, o = {}) {
   const targets = () => { const l = list(), m = curMonth(); if (!tgMemo || tgMemo.l !== l || tgMemo.m !== m || tgMemo.map !== S.data.mapping) tgMemo = { l, m, map: S.data.mapping, v: PS.targets(l, S.cfg, S.data.mapping, m) }; return tgMemo.v; };
   /** Cena w Selly obok wyliczonej dla wiersza „1 szt.” (null = ten rodzaj klienta nie ma pola w Selly albo inny typ miesiąca). */
   function sellyOf(row) {
+    if (row.qty === 1n && row.month !== curMonth()) return periodSellyOf(row);
     const f = row.qty === 1n && row.month === curMonth() ? S.data.mapping.customers[row.customerId] : '';
     if (!f) return null;
     const it = targets().items.find(i => i.field === f), cur = S.data.product.prices[f];
     return it ? { field: f, cur: cur || null, target: it.valueGr, same: cur === it.valueGr, basis: basisOf(f) } : null;
+  }
+
+  // ── „w Selly” w zakładkach INNYCH okresów (ceny 1 szt.): harmonogram „Automatyzacje zmian cen” (price:schedGet — lista automatyzacji panelu
+  //    i ceny wyliczone przez Selly; cache serwera 10 min, unieważniany po zapisie harmonogramu). Wczytywany dopiero przy pierwszej takiej zakładce. ──
+  let ptMemo = null;
+  /** Cena kalkulacji (grosze) pola Selly w danym okresie — jak PS.targets dla bieżącego. */
+  const periodTarget = (m, f) => {
+    const l = list();
+    if (!ptMemo || ptMemo.l !== l || ptMemo.map !== S.data.mapping) ptMemo = { l, map: S.data.mapping, by: {} };
+    if (!ptMemo.by[m]) { try { ptMemo.by[m] = PS.targets(l, S.cfg, S.data.mapping, m); } catch (e) { ptMemo.by[m] = { items: [] }; } }
+    const it = ptMemo.by[m].items.find(i => i.field === f);
+    return it ? it.valueGr : null;
+  };
+  /** Zapis harmonogramu porcjami: serwer zapisuje tyle okresów, ile mieści limit zapytań wywołania, i zwraca more: true — ponawiamy (inny opId), najwyżej 6 razy. */
+  async function schedSaveAll(params, op) {
+    let r = await api('price:schedSave', { ...params, opId: op });
+    for (let i = 1; i < 6 && r && r.more && !r.blocked; i++) r = await api('price:schedSave', { ...params, skipConflicts: true, opId: op + ':' + i });
+    return r;
+  }
+  async function loadSched() {
+    S.sched = { loading: true };
+    let d;
+    try { d = await api('price:schedGet', { id }); }
+    catch (e) { if (alive) { S.sched = { err: ((e && e.message) || 'błąd odczytu') + (e && (e.code || e.status) ? ' (kod ' + String(e.code || e.status).slice(0, 20) + ')' : '') }; renderLive(); } return; }
+    if (!alive) return;
+    S.sched = { data: d && typeof d === 'object' ? d : {} };
+    renderLive();
+  }
+  function periodSellyOf(row) {
+    const f = S.data.mapping.customers[row.customerId];
+    if (!f) return null;
+    const cfg = S.data.config || S.cfg, ml = monthLabel(cfg, row.month), cur = S.data.product.prices[f] || null, target = periodTarget(row.month, f);
+    if (target == null) return null;
+    const L = PS.FIELD_LABEL[f], base = { field: f, cur, target, basis: basisOf(f) };
+    const brak = tip => ({ ...base, label: 'brak w Selly', unknown: true, tip });
+    if (f !== 'price') {
+      // poziomy hurtowe: automatyzacja Selly ich nie zmienia — w okresie zostaje to, co jest w Selly teraz
+      const why = 'Automatyzacja Selly zmienia tylko cenę detaliczną; poziomy hurtowe w okresie „' + ml + '” nie zmienią się same — w Selly zostanie ' + L + ' ' + (cur ? zl(cur) : 'bez ceny') + ' (obecna). Aby ją zmienić, zapisz ceny z kalkulatora, gdy ten okres się zacznie.';
+      return cur != null && cur === target ? { ...base, same: true, tip: 'W Selly jest już ta cena (' + L + ') i w okresie „' + ml + '” się nie zmieni. ' + why } : { ...base, same: false, tip: why };
+    }
+    const sch = S.data.schedule;
+    if (!S.data.live) return { ...base, label: 'w Selly: ?', unknown: true, tip: 'Selly nie odpowiedziało przy otwarciu widoku — nie sprawdzono harmonogramu.' };
+    if (!sch || sch.mode !== 'selly') return brak('Harmonogram w Selly („Automatyzacje zmian cen”) jest wyłączony' + (sch && sch.why ? ': ' + sch.why : '') + ' — cena okresu „' + ml + '” nie ustawi się w Selly sama.');
+    if (S.autoOn === false) return brak('Zmiana cen wg kalendarza jest wyłączona dla tego produktu — cena okresu „' + ml + '” nie ustawi się w Selly sama.');
+    if (!S.sched) queueMicrotask(() => { if (alive && !S.sched) loadSched(); });
+    const st = S.sched;
+    if (!st || st.loading) return { ...base, label: 'w Selly: …', unknown: true, tip: 'Sprawdzam harmonogram w Selly…' };
+    if (st.err) return { ...base, label: 'w Selly: ?', unknown: true, tip: 'Nie udało się odczytać harmonogramu z Selly: ' + st.err };
+    const d = st.data || {};
+    if (d.mode !== 'selly') return brak(String(d.why || 'Harmonogram tego produktu nie jest zapisany w Selly.'));
+    if (d.base && d.base === row.month) {
+      const bg = Number(d.basePriceGr) || null, tip = 'Okres bazowy: po końcu automatyzacji Selly wraca do ceny bazowej ustawionej przy ostatnim zapisie (' + (bg ? zl(bg) : 'brak') + ').';
+      return bg && bg === target ? { ...base, cur: bg, same: true, tip: 'W Selly (cena bazowa) jest już ta cena. ' + tip } : { ...base, cur: bg, same: false, tip: tip + ' Kalkulacja jest inna — zapisz ceny w Selly.' };
+    }
+    const it = (Array.isArray(d.items) ? d.items : []).find(x => x && x.month === row.month);
+    const when = it ? ' (od ' + new Date(it.fromMs).toLocaleDateString('pl-PL') + ')' : '';
+    if (!it) return brak('W kalendarzu na najbliższe 12 miesięcy nie ma okresu „' + ml + '” do zaplanowania albo nie ma go w zapisanej kalkulacji — zapisz ceny w Selly.');
+    if (it.skipped) return { ...base, label: 'w Selly: cudza', unknown: true, tip: 'Okres „' + ml + '”' + when + ' pominięty przy zapisie — produkt obejmuje Twoja automatyzacja w Selly; cenę ustala ona.' };
+    if (!it.exists) return brak('Brak automatyzacji panelu dla okresu „' + ml + '”' + when + ' w Selly — „Zapisz ceny w Selly” ją założy.');
+    const sg = Number(it.sellyGr) || null;
+    if (!sg) return { ...base, label: 'w Selly: ?', unknown: true, tip: 'Automatyzacja okresu „' + ml + '”' + when + ' jest w Selly, ale Selly nie podało jej ceny.' };
+    const pend = it.pending ? ' Selly wyliczy cenę w dniu startu; pokazana cena z ostatniego zapisu.' : '';
+    return sg === target ? { ...base, cur: sg, same: true, tip: 'Automatyzacja okresu „' + ml + '”' + when + ' w Selly ustawi tę cenę (' + L + ').' + pend }
+      : { ...base, cur: sg, same: false, tip: 'Automatyzacja okresu „' + ml + '”' + when + ' w Selly ustawi ' + zl(sg) + ' — kalkulacja: ' + (target ? zl(target) : 'brak') + '. „Zapisz ceny w Selly” ją poprawi.' + pend };
   }
 
   // ── historia zmian (cofnij / ponów) ─────────────────────────────────────────
@@ -182,6 +247,7 @@ export function mountPriceView(host, id, o = {}) {
     if (!P.monthIds(d.config).includes(S.month)) S.month = d.month;
     recalc();
     if (!keep) { S.saved = d.stored && d.stored.inputs && !S.cleared ? snapshotKey() : ''; hist.reset(snap()); }
+    S.sched = null;   // harmonogram w Selly (zakładki innych okresów) — odczyt od nowa przy pierwszej takiej zakładce
     const grp = loadGroup();   // progi grupy rabatowej produktu w Selly (w tle; produkt bez grupy — od razu)
     render();
     await grp;
@@ -398,6 +464,10 @@ export function mountPriceView(host, id, o = {}) {
         body: () => [' — ', tipSpan('Selly ma cenę sklepową i 3 poziomy cen', 'Przypisanie pól Selly do rodzajów klientów zmienisz w „Więcej ▾ → Ustawienia cennika” → Rodzaje klientów.'), ', więc ' + (noField.length === 1 ? 'ta cena zostaje' : 'te ceny zostają') + ' w kalkulacji.'] } : null,
       others.length && !(S.data.schedule && S.data.schedule.mode === 'selly') ? { id: 'cwNotMonths', short: 'inne okresy', plain: 'ceny innych okresów (' + others.join(', ') + ') — nie są zaplanowane w Selly', head: 'Ceny innych okresów',
         body: () => ' (' + others.join(', ') + ') — nie są zaplanowane w Selly („Automatyzacje zmian cen”); po zmianie okresu zapisz ceny ponownie.' } : null,
+      // harmonogram Selly zmienia tylko cenę detaliczną (PROMO_DECL.fields) — poziomy hurtowe w kolejnych okresach zostają takie, jak zapisane teraz
+      others.length && S.data.schedule && S.data.schedule.mode === 'selly' && ['discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'].some(f => Object.values(S.data.mapping.customers).includes(f))
+        ? { id: 'cwNotLevels', short: 'hurt w innych okresach', plain: 'poziomy hurtowe 1–3 w innych okresach (' + others.join(', ') + ') — harmonogram Selly zmienia tylko cenę detaliczną', head: 'Poziomy hurtowe w innych okresach',
+          body: () => [' (' + others.join(', ') + ') — ', tipSpan('harmonogram Selly zmienia tylko cenę detaliczną', 'Automatyzacje zmian cen w Selly zmieniają cenę sklepową; poziomy hurtowe 1–3 zostają takie, jak zapisane teraz, także po zmianie okresu. Aby je zmienić, zapisz ceny z kalkulatora na początku okresu.'), '; po zmianie okresu zapisz ceny ponownie.'] } : null,
       { id: 'cwNotOmni', short: 'Omnibus', plain: 'oznaczenie wyprzedaży i cena poprzednia (Omnibus)', head: 'Oznaczenie wyprzedaży i cena poprzednia',
         body: () => [' (', tipSpan('Omnibus', 'Cena poprzednia i oznaczenie „wyprzedaż” mają skutki prawne (najniższa cena z 30 dni) — zmieniasz je świadomie w polach produktu.'), ') — bez zmian.'] },
       S.data.product.hasVariants ? { id: 'cwVariants', short: 'warianty', plain: 'ceny wariantów', head: 'Ceny wariantów', body: () => ' (zakładka „Warianty”) — bez zmian.' } : null,
@@ -792,7 +862,7 @@ export function mountPriceView(host, id, o = {}) {
       onSkipConflicts: () => confirmDialog({ id: 'cwSchedSkipDlg', title: 'Zapisać harmonogram bez kolidujących okresów?', write: 'produkty', confirmLabel: 'Zapisz bez nich',
         body: 'Panel zapisze w Selly zmiany cen pozostałych okresów. W okresach kolidujących cenę ustala Twoja automatyzacja — panel jej nie zmienia i nie sprawdza tam cen.',
         onConfirm: async () => {
-          try { S.schedRes = await api('price:schedSave', { id, skipConflicts: true, opId: newOp() }); } catch (e) { S.schedRes = { error: (e && e.message) || 'błąd' }; }
+          try { S.schedRes = await schedSaveAll({ id, skipConflicts: true }, newOp()); } catch (e) { S.schedRes = { error: (e && e.message) || 'błąd' }; }
           renderLive();
         } }),
       onToggle: async on => {
@@ -861,7 +931,12 @@ export function mountPriceView(host, id, o = {}) {
         el('p', { class: 'cw-hint cw-acc-b' }, 'Bez zmian zostają: ' + notItems(tg).map(x => x.plain).join('; ') + '. ', el('span', { id: 'cwVatLineD' }, vatSpan()), '. Po zapisie odczytamy ceny z Selly i pokażemy wynik dla każdego pola.')),
       gd === true ? el('p', { class: 'cw-hint', id: 'cwDlgPacks' }, el('strong', null, 'Rabaty za ilość (pakiety): '), groupDiffText() + ' — względem grupy rabatowej produktu w Selly.') : null,
       groupLine(true) ? el('p', { class: 'cw-hint', id: 'cwGroupLineD' }, groupLine(true) + '.') : null);
-    const groupWill = !!g.groupsVerified && (gd === true || (gd === null && chosenQtys().length > 0)), schedWill = !!(S.data.schedule && S.data.schedule.mode === 'selly') && S.autoOn !== false;
+    // zapis grup wstrzymany (Strażnik / formularz grupy — price:get groupWrite.canWrite false): przycisk nie obiecuje rabatów, ostrzeżenie nad przyciskiem
+    const groupWanted = !!g.groupsVerified && (gd === true || (gd === null && chosenQtys().length > 0)), gb = groupBlocked();
+    const groupWill = groupWanted && !gb;
+    if (groupWanted && gb) body.appendChild(alertLine('cwDlgGroupPaused', 'warn', [el('strong', null, 'Rabaty za ilość nie zapiszą się: '), gb.replace(/\.$/, '') + '. Ceny 1 szt.' + (S.data.schedule && S.data.schedule.mode === 'selly' && S.autoOn !== false ? ' i harmonogram okresów' : '') + ' zapiszą się normalnie.'],
+      'Grupa rabatowa produktu w Selly zostanie bez zmian. Gdy Strażnik Selly potwierdzi formularz grupy (sam, przy kolejnym sprawdzeniu), zapisz ceny ponownie — rabaty za ilość dopiszą się wtedy.'));
+    const schedWill = !!(S.data.schedule && S.data.schedule.mode === 'selly') && S.autoOn !== false;
     const saveParts = [changed.length ? nCen(changed.length) : '', groupWill ? 'rabaty za ilość' : '', schedWill ? 'harmonogram okresów' : ''].filter(Boolean);
     if (!schedWill && tg.unsaved && tg.unsaved.months && tg.unsaved.months.length) body.insertBefore(alertLine('cwDlgNoSched', 'info', [el('strong', null, 'Ceny innych okresów: '), S.autoOn === false ? 'zmiana cen wg kalendarza jest wyłączona.' : 'harmonogram w Selly („Automatyzacje zmian cen”) czeka jeszcze na sprawdzenie zapisu przez administratora — teraz zapiszą się ceny okresu „' + monthLabel(cfg, curMonth()) + '”.'],
       'Gdy harmonogram zostanie odblokowany (Ustawienia cennika → Sprawdzenie zapisu w Selly), ten sam zapis ustawi w Selly od razu ceny wszystkich okresów wg kalendarza.'), body.children[2] || null);
@@ -889,7 +964,7 @@ export function mountPriceView(host, id, o = {}) {
         }
         // harmonogram w Selly („Automatyzacje zmian cen”) — tylko gdy serwer mówi „selly” (formularz znany i sprawdzony); inaczej nocny automat panelu
         if (res.schedule && res.schedule.mode === 'selly' && res.auto && res.auto.on) {
-          try { S.schedRes = await api('price:schedSave', { id, opId: opBase + ':sched' }); } catch (e) { S.schedRes = { error: (e && e.message) || 'błąd' }; }
+          try { S.schedRes = await schedSaveAll({ id }, opBase + ':sched'); } catch (e) { S.schedRes = { error: (e && e.message) || 'błąd' }; }
         }
         const gf = groupFail();
         flash('', !res.allSaved ? 'Nie wszystkie ceny zapisały się w Selly — sprawdź wynik w kroku 4' : gf ? 'Ceny zapisane w Selly, ale rabaty za ilość NIE zapisały się: ' + gf : 'Zapisano ceny w Selly i sprawdzono odczytem', res.allSaved && !gf ? undefined : 'error');
@@ -1008,7 +1083,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=2bcfd1e').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=0d66d86').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });
