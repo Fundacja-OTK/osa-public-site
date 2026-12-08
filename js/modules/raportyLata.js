@@ -1,11 +1,11 @@
 // Widok „Lata” raportów sprzedaży — odpowiednik „Analizy OSA” z rozszerzenia (extension/content/reportsAnalysis.js), ale z danych D1:
 // kilka okresów (lat, sezonów albo tych samych dni w każdym roku) obok siebie. Ostatni okres = „bieżący”, przedostatni = „porównanie”.
 // Kolory jak w widoku „Okres”: bieżący = pełna brązowa linia, porównanie = przerywana niebieska, wcześniejsze = cienkie.
-import { el, loadingBox, sortTh, downloadMenuButton, debounce } from '../core/ui.js?v=8a021c8';
-import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=8a021c8';
-import { variantsBox } from './raportyWarianty.js?v=8a021c8';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=c92c0ee';
+import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=c92c0ee';
+import { variantsBox } from './raportyWarianty.js?v=c92c0ee';
 
-import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=8a021c8';
+import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=c92c0ee';
 export { lataPeriods, partialMonth };
 const nfCompact = new Intl.NumberFormat('pl-PL', { notation: 'compact', maximumFractionDigits: 1 });
 const pad = n => String(n).padStart(2, '0');
@@ -216,8 +216,8 @@ export function lataRender(c) {
   const dm = Q.dm, [dmLabel, dmTip, dmFmt] = DETAIL[dm];
   const mv = (it, i) => (it.per[i] ? it.per[i][dm] : 0) || 0;
   const lastTotal = [...items.values()].reduce((s, it) => s + mv(it, last), 0);
-  const q = (Q.q || '').trim().toLowerCase();
-  let rows = [...items.values()].filter(it => it.per.some(v => v && v[dm])).filter(it => !q || it.name.toLowerCase().includes(q) || String(it.key).includes(q) || (it.code || '').toLowerCase().includes(q)).map(it => {
+  const q = (Q.q || '').trim();
+  let rows = [...items.values()].filter(it => it.per.some(v => v && v[dm])).filter(it => !q || matchSearch([it.name, String(it.key), it.code || ''], q)).map(it => {
     const vs = P.map((_, i) => mv(it, i)), cur = vs[last], before = cmp ? vs[prev] : null, everBefore = vs.slice(0, last).some(v => v > 0);
     return { it, vs, sum: vs.reduce((a, b) => a + b, 0), cur, before, chg: cmp ? pctText(cur, before) : null, share: lastTotal ? cur / lastTotal : 0, badge: !everBefore && cur > 0 && last > 0 ? 'nowy' : cur === 0 && everBefore ? 'wycofany' : '' };
   });

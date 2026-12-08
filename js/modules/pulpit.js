@@ -1,12 +1,14 @@
-// Pulpit: sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, „Do zrobienia” (otwarte statusy),
-// najnowsze zamówienia, ostatnie zmiany i szybkie skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=8a021c8';
-import { api } from '../core/client.js?v=8a021c8';
-import { liveRefresh } from '../core/liveRefresh.js?v=8a021c8';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=8a021c8';
+// Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
+// z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=c92c0ee';
+import { api, ctx } from '../core/client.js?v=c92c0ee';
+import { liveRefresh } from '../core/liveRefresh.js?v=c92c0ee';
+import { canSee } from '../lib/panelAuth.js?v=c92c0ee';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=c92c0ee';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
+const SEASON_KEY = 'osa-pulpit-season';   // { hide: true } = kafle sezonu schowane (ustawienie tej przeglądarki)
 const TODO_DEF = { unpaidDays: 3, lowStock: 5 };
 const zl = v => money(v) + ' zł';
 const zl0 = v => Math.round(Number(v) || 0).toLocaleString('pl-PL') + ' zł';
@@ -31,7 +33,7 @@ const QUICK = [
   ['licencje', 'Raport licencji', 'Licencje na orszaki'],
 ];
 
-let root = null, seq = 0, mode = 'value', live = null, touchedAt = 0;
+let root = null, seq = 0, mode = 'value', live = null, touchedAt = 0, lastData = null;
 const touchHosts = new WeakSet();
 
 /** Progi „Dziś do zrobienia” zapamiętane w przeglądarce (z domyślnymi i w dozwolonych granicach). */
@@ -157,7 +159,7 @@ export function todoItem(it, d) {
     case 'unpaid': return { text: 'Nieopłacone od ponad ' + t.unpaidDays + ' ' + (t.unpaidDays === 1 ? 'dnia' : 'dni') + ' (' + it.name + ')',
       href: '#/zamowienia?status=' + st + '&from=' + shiftDay(d.today, -59) + '&to=' + shiftDay(it.olderThan, -1),
       tip: 'Zamówienia w statusie „' + it.name + '” złożone przed ' + it.olderThan + ' (starsze niż ' + t.unpaidDays + ' dni), ale nie wcześniej niż 60 dni temu. Próg zmienisz w „Ustawieniach” poniżej.' };
-    case 'speedmail': return { text: 'Czekają na wysyłkę SpeedMail (' + it.name + ')', href: '#/magazyny/speedmail',
+    case 'speedmail': return { text: 'Czekają na wysyłkę SpeedMail (' + it.name + ')', href: '#/speedmail',
       tip: 'Zamówienia w statusie „' + it.name + '” z ostatnich 60 dni. Kliknij, by przejść do wysyłki SpeedMail.' };
     case 'zero': return { text: 'Produkty bez stanu', href: '#/produkty?seg=zero&vis=on',
       tip: 'Produkty widoczne w sklepie, których stan w Selly (łącznie) wynosi 0 lub mniej.' };
@@ -170,19 +172,97 @@ export function todoItem(it, d) {
 function todayCard(d) {
   const items = ((d.todo && d.todo.items) || []).map(it => ({ it, v: todoItem(it, d) })).filter(x => x.v);
   const cfg = todoSettings();
-  const num = (id, label, tip, key, lo, hi) => el('label', { class: 'pl-set tip', title: tip }, label,
-    el('input', { type: 'number', id, min: String(lo), max: String(hi), value: String(cfg[key]), inputmode: 'numeric',
-      onchange: ev => { store(TODO_KEY, { ...todoSettings(), [key]: ev.target.value }); load(); } }));
-  const opts = el('details', { class: 'fold pl-opts', id: 'plTodoOpts' }, el('summary', { title: 'Progi, od których pozycje pojawiają się na liście (zapamiętane w tej przeglądarce)' }, 'Ustawienia'),
+  // Każde ustawienie: pole + krótki opis pod spodem (co zmienia i gdzie to widać) — bez zgadywania z samego tooltipa
+  const num = (id, label, tip, key, lo, hi, hint) => el('div', { class: 'pl-set-row' },
+    el('label', { class: 'pl-set' }, el('span', { class: 'tip', title: tip }, label),
+      el('input', { type: 'number', id, min: String(lo), max: String(hi), value: String(cfg[key]), inputmode: 'numeric', title: tip,
+        onchange: ev => { store(TODO_KEY, { ...todoSettings(), [key]: ev.target.value }); load(); } })),
+    el('div', { class: 'pl-set-hint' }, hint));
+  const seasonTip = 'Pokazuje lub chowa kafle „Sezon — co czeka” nad tą listą (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen).';
+  const opts = el('details', { class: 'fold pl-opts', id: 'plTodoOpts' }, el('summary', { title: 'Progi, od których pozycje pojawiają się na liście, i widoczność kafli sezonu (zapamiętane w tej przeglądarce)' }, 'Ustawienia'),
+    el('p', { class: 'pl-set-intro muted' }, 'Ustawienia dotyczą tylko tej przeglądarki — inne osoby i komputery mają własne. Zmiana od razu przelicza listę.'),
     el('div', { class: 'pl-sets' },
-      num('plSetUnpaid', 'Nieopłacone od ponad (dni)', 'Zamówienia nieopłacone dłużej niż tyle dni trafiają na listę. Domyślnie ' + TODO_DEF.unpaidDays + '.', 'unpaidDays', 1, 30),
-      num('plSetLow', 'Niski stan do (szt.)', 'Produkty ze stanem od 1 do tylu sztuk trafiają na listę niskich stanów. Domyślnie ' + TODO_DEF.lowStock + '.', 'lowStock', 1, 1000)));
+      num('plSetUnpaid', 'Nieopłacone od ponad (dni)', 'Zamówienia nieopłacone dłużej niż tyle dni trafiają na listę. Domyślnie ' + TODO_DEF.unpaidDays + '.', 'unpaidDays', 1, 30,
+        'Od ilu dni bez wpłaty zamówienie jest zaległe. Dotyczy pozycji „Nieopłacone od ponad…” i kafla sezonu. Zakres 1–30, domyślnie ' + TODO_DEF.unpaidDays + '.'),
+      num('plSetLow', 'Niski stan do (szt.)', 'Produkty ze stanem od 1 do tylu sztuk trafiają na listę niskich stanów. Domyślnie ' + TODO_DEF.lowStock + '.', 'lowStock', 1, 1000,
+        'Produkt widoczny w sklepie z tyloma sztukami lub mniej (ale więcej niż 0) ma „niski stan”. Zakres 1–1000, domyślnie ' + TODO_DEF.lowStock + '.'),
+      el('div', { class: 'pl-set-row' },
+        el('label', { class: 'check pl-set', title: seasonTip },
+          el('input', { type: 'checkbox', id: 'plSetSeason', checked: !seasonHidden(), title: seasonTip,
+            onchange: ev => { store(SEASON_KEY, { hide: !ev.target.checked }); if (lastData) { render(lastData); const cb = document.getElementById('plSetSeason'); if (cb) cb.focus(); } } }), ' Pokazuj kafle sezonu'),
+        el('div', { class: 'pl-set-hint' }, 'Poza sezonem możesz je schować. Pozostałe progi na kafle nie wpływają, poza „Nieopłacone”.'))));
   const rows = items.length ? items.map(({ it, v }) => el('a', { class: 'pl-row pl-act', href: v.href, 'data-key': it.key, title: v.tip },
     el('span', null, v.text), el('span', { class: 'pl-count' }, it.count.toLocaleString('pl-PL')), el('span', { class: 'pl-chev', 'aria-hidden': 'true' }, '›')))
     : [el('div', { class: 'muted pl-none', id: 'plTodayNone' }, 'Nic pilnego — nic nie czeka na Twoją reakcję. ✓')];
   return el('section', { class: 'card pl-card', id: 'plToday2' },
     el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Rzeczy, które warto zrobić dziś. Liczby pochodzą z ostatniej synchronizacji z Selly; pozycje z zerem są ukryte. Kliknij pozycję, by otworzyć listę z już ustawionym filtrem.' }, 'Dziś do zrobienia')),
     ...rows, opts);
+}
+
+// ─── Sezon — co czeka ──────────────────────────────────────────────────────
+// Kafle z liczbami z dashboard:get → season (Worker liczy z kopii D1, bez Selly; cache wg znacznika zamówień). Każdy kafel to link
+// <a href> do listy z gotowym filtrem. Kafel widzi tylko osoba z dostępem do listy docelowej (ta i tak sprawdza uprawnienia na serwerze).
+
+const seasonHidden = () => !!(store(SEASON_KEY) || {}).hide;
+const sees = section => canSee({ perms: (ctx.boot && ctx.boot.perms) || [], admin: !!(ctx.boot && ctx.boot.isAdmin) }, section);
+const nf = n => Number(n || 0).toLocaleString('pl-PL');
+const qs = o => Object.entries(o).filter(([, v]) => v !== '' && v != null).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+
+/** Opisy kafli sezonu: [{ id, label, count, unit, sub, tip, href, section }] — czysta funkcja (dane z serwera + ustawienia). */
+export function seasonTiles(d) {
+  const s = d.season;
+  if (!s) return [];
+  const out = [], t = d.todo || {};
+  const ship = s.ship;
+  if (ship) {
+    const since = ship.from ? ddmm(ship.from) + '.' + ship.from.slice(0, 4) : '';
+    const which = 'Zamówienia złożone od ' + since + ' (60 dni) w statusach: ' + ((ship.statusNames || []).join(', ') || '—') + ' — bez numeru przesyłki.';
+    const base = { status: (ship.statusIds || []).join(','), from: ship.from || '', scope: 'mapped' };
+    if ((ship.couriers || []).length) for (const c of ship.couriers) out.push({ id: 'plSShip-' + c.key, label: 'Do nadania · ' + c.name, count: c.count, unit: ['zamówienie', 'zamówienia', 'zamówień'],
+      sub: 'bez etykiety', section: 'przesylki', href: '#/przesylki/' + encodeURIComponent(c.key) + '?' + qs(base),
+      tip: which + ' Sposób dostawy przypisany do ' + c.name + ' (Przesyłki → Ustawienia przewoźników). Nie liczymy nieopłaconych ani przekazanych do SpeedMail. Kliknij, by otworzyć kolejkę ' + c.name + ' z tym filtrem.' });
+    else out.push({ id: 'plSShip', label: 'Do nadania', count: 0, unit: ['zamówienie', 'zamówienia', 'zamówień'], sub: 'wszystko nadane', section: 'przesylki', href: '#/przesylki',
+      tip: which + ' Żadne takie zamówienie nie czeka na etykietę u przewoźnika przypisanego do sposobu dostawy.' });
+  }
+  if (s.noInvoice) out.push({ id: 'plSInv', label: 'Bez faktury', count: s.noInvoice.count, unit: ['zamówienie', 'zamówienia', 'zamówień'], sub: s.noInvoice.count ? 'klient chciał fakturę' : 'faktury wystawione',
+    section: 'zamowienia', href: '#/zamowienia/faktury?todo=1',
+    tip: 'Zamówienia, w których klient wybrał dokument „faktura”, sprawdzone w Selly i nadal bez faktury (ta sama lista co „Zamówienia bez faktury” w Fakturach). Niesprawdzone zamówienia uzupełnisz tam przyciskiem „Uzupełnij z Selly”.' });
+  const unpaid = (t.items || []).filter(it => it.key === 'unpaid');
+  if (t.unpaidDays) {
+    const n = unpaid.reduce((a, it) => a + (Number(it.count) || 0), 0), older = unpaid.length ? unpaid[0].olderThan : shiftDay(d.today, -t.unpaidDays);
+    out.push({ id: 'plSUnpaid', label: 'Nieopłacone > ' + t.unpaidDays + ' ' + (t.unpaidDays === 1 ? 'dnia' : 'dni'), count: n, unit: ['zamówienie', 'zamówienia', 'zamówień'],
+      sub: n ? unpaid.map(it => it.name).join(', ') : 'brak zaległych', section: 'zamowienia',
+      href: unpaid.length ? '#/zamowienia?' + qs({ status: unpaid.map(it => it.statusId).join(','), from: shiftDay(d.today, -59), to: shiftDay(older, -1) }) : '#/zamowienia',
+      tip: 'Zamówienia w statusach „nieopłacone / oczekuje na płatność” złożone przed ' + older + ' (dawniej niż ' + t.unpaidDays + ' dni), ale nie wcześniej niż 60 dni temu. Próg zmienisz w „Ustawieniach” listy „Dziś do zrobienia”.' });
+  }
+  if (s.sm) {
+    const m = s.sm, n = m.stop + m.red + m.yellow + m.presale;
+    const parts = [m.stop ? 'stop: ' + m.stop : '', m.red ? 'czerwone: ' + m.red : '', m.yellow ? 'żółte: ' + m.yellow : '', m.presale ? 'przedsprzedaż: ' + m.presale : ''].filter(Boolean);
+    out.push({ id: 'plSSm', label: 'Braki SpeedMail', count: n, unit: ['produkt', 'produkty', 'produktów'], sub: parts.join(' · ') || 'zapas wystarcza', section: 'magazyny', bad: m.stop > 0 || m.red > 0,
+      href: '#/speedmail/stan?poziom=uwaga',
+      tip: 'Produkty SpeedMail z alertem stanu (jak „Do uwagi” w Wysyłka SpeedMail → Stan): stop = nie ma już towaru, czerwony = zapas na mniej dni niż próg albo poniżej minimum, żółty = rozważ dosyłkę, przedsprzedaż = zlecono ponad próg % towaru. Progi ustawiasz w SpeedMail → Ustawienia.' });
+  }
+  if (s.price && s.price.auto) {
+    const p = s.price, n = p.paused + p.review;
+    out.push({ id: 'plSPrice', label: 'Kontrola cen', count: n, unit: ['produkt', 'produkty', 'produktów'], section: 'produkty',
+      sub: n ? [p.paused ? 'wstrzymane / błąd: ' + p.paused : '', p.review ? 'do zatwierdzenia: ' + p.review : ''].filter(Boolean).join(' · ') : 'ceny okresów zgodne',
+      href: '#/ustalanie-cen' + (p.paused ? '?auto=paused' : p.review ? '?auto=review' : ''),
+      tip: 'Produkty z automatyczną zmianą cen okresów (' + p.auto + '), które wymagają reakcji: wstrzymane (ktoś zmienił cenę ręcznie w Selly, błąd zapisu, blokada) albo do zatwierdzenia (ustawienia kalkulatora zmieniły się po zapisie cen). Kliknij, by otworzyć „Ustalanie cen” z tym filtrem.' });
+  }
+  return out;
+}
+
+function seasonCard(d) {
+  if (seasonHidden()) return null;
+  const list = seasonTiles(d).filter(x => sees(x.section));
+  if (!list.length) return null;
+  const form = (n, u) => (n === 1 ? u[0] : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? u[1] : u[2]);
+  return el('section', { class: 'card pl-card pl-season', id: 'plSeason', 'aria-label': 'Sezon — co czeka' },
+    el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Stan pracy w sezonie: ile zamówień i produktów czeka na reakcję. Liczby z ostatniej synchronizacji (bez zapytań do Selly), odświeżane razem z pulpitem. Kliknij kafel, by otworzyć listę z gotowym filtrem. Kafle schowasz w „Ustawieniach” niżej.' }, 'Sezon — co czeka')),
+    el('div', { class: 'pl-stiles' }, ...list.map(x => el('a', { class: 'pl-stile ' + (x.count ? (x.bad ? 'bad' : 'warn') : 'ok'), id: x.id, href: x.href, title: x.tip },
+      el('span', { class: 'pl-stile-label' }, x.label),
+      el('span', { class: 'pl-stile-main' }, el('span', { class: 'pl-stile-n' }, nf(x.count)), el('span', { class: 'pl-unit' }, form(x.count, x.unit))),
+      el('span', { class: 'pl-stile-sub' }, x.count ? x.sub : '✓ ' + x.sub)))));
 }
 
 function latestCard(d) {
@@ -207,11 +287,14 @@ function quick() {
 // ─── Moduł ──────────────────────────────────────────────────────────────────
 
 function render(d) {
-  root.replaceChildren(
+  lastData = d;
+  const opts = document.getElementById('plTodoOpts'), wasOpen = !!(opts && opts.open);   // rozwinięte „Ustawienia” zostają rozwinięte po odświeżeniu
+  root.replaceChildren(...[
     el('div', { class: 'pl-top' }, live ? live.node : el('span', { class: 'muted tip', title: 'Dane z ostatniej synchronizacji z Selly' }, 'Dane z synchronizacji: ' + syncedLabel(d.syncedMs))),
-    todayCard(d), tiles(d), chartCard(d),
+    seasonCard(d), todayCard(d), tiles(d), chartCard(d),
     el('div', { class: 'pl-cols' }, el('div', null, todoCard(d), eventsCard(d)), latestCard(d)),
-    quick());
+    quick()].filter(Boolean));
+  if (wasOpen) { const o = document.getElementById('plTodoOpts'); if (o) o.open = true; }
 }
 
 /** kind: { background | manual } — odświeżenie bez ekranu wczytywania i z zachowaniem przewinięcia (core/liveRefresh.js). */

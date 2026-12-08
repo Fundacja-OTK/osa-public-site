@@ -3,10 +3,10 @@
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=8a021c8';
-import { api } from '../core/client.js?v=8a021c8';
-import { cachedRead } from '../core/cache.js?v=8a021c8';
-import { previewModal } from './produktPodglad.js?v=8a021c8';
+import { el, flash, money, filterSection } from '../core/ui.js?v=c92c0ee';
+import { api } from '../core/client.js?v=c92c0ee';
+import { cachedRead } from '../core/cache.js?v=c92c0ee';
+import { previewModal } from './produktPodglad.js?v=c92c0ee';
 
 const str = v => (v == null ? '' : String(v));
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -70,7 +70,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=8a021c8').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=c92c0ee').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem); kolejność — strzałkami ▲ ▼. Zdjęcie wariantu, blokady importu i blokady form dostawy — w Selly: ',

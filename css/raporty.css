@@ -9,7 +9,10 @@
 
 /* Pasek „co oglądasz” */
 .rp-summary { display: block; margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r2); box-shadow: var(--shadow-card); }
-@media (min-width: 980px) { .rp-summary { position: sticky; top: 0; z-index: 5; } }
+/* przyklejanie i zwijanie: wspólna klasa stick-bar (base.css, shell.js) — pasek zostaje pod górnym paskiem na każdej szerokości */
+.rp-summary.stick-bar { margin-top: 0; padding-top: var(--s2); }
+.rp-summary.stick-bar:not(.stick-collapsed) { padding-right: var(--s3); }
+.rp-summary.stick-bar > .stick-toggle { top: 4px; right: 6px; }
 .rp-sum-title { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; margin-right: var(--s2); }
 .rp-dot { color: var(--muted); }
 .rp-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font-size: var(--fs-sm); cursor: pointer; text-align: left; max-width: 100%; }
@@ -188,4 +191,9 @@ dialog.rp-zoom::backdrop { background: rgb(0 0 0 / .55); }
 @media (max-width: 640px) {
   dialog.rp-zoom { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
   .rp-subrow > td { padding-left: var(--s3); }
+}
+
+/* B2: tablet (dotyk, od 641 px) — przełączniki, przyciski wykresu i zakładki mają ≥ 40 px */
+@media (min-width: 641px) and (pointer: coarse) {
+  #mod-raporty :is(.rp-seg, .chip, .rp-zoombtn, .rp-expand, .rp-chip, .rp-sumpart) { min-height: 40px; }
 }

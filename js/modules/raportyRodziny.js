@@ -1,10 +1,10 @@
 // Widok „Rodziny” raportów sprzedaży: ten sam produkt „kanoniczny” w kolejnych latach (np. „Śpiewnik OTK 2021 … 2026” to osobne produkty w Selly).
 // Lista rodzin (grupowanie automatyczne po nazwie bez roku — Worker, lib/families.js) → wybór rodziny → porównanie rok do roku: wykres, tabela, produkty-członkowie.
 // Zaawansowane (ukryte, tylko administrator): scalanie, podział, dodawanie / usuwanie produktów, zmiana nazwy rodziny — zapis w D1, wspólny dla wszystkich.
-import { el, loadingBox, sortTh, downloadMenuButton, debounce, flash } from '../core/ui.js?v=8a021c8';
-import { svg, zl, zl0, int, qty, pctText, pctFmt, deltaEl, niceMax, tile, zoomButton, pcsLabel, PCS_TIP, periodsBatched } from './raportyKit.js?v=8a021c8';
-import { lineChart, sortState, sortRows, slotLabels, periodReq } from './raportyLata.js?v=8a021c8';
-import { costShown, costValue, costDefs, costBar, costTipText, costLegend } from './chartCost.js?v=8a021c8';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, flash, matchSearch } from '../core/ui.js?v=c92c0ee';
+import { svg, zl, zl0, int, qty, pctText, pctFmt, deltaEl, niceMax, tile, zoomButton, pcsLabel, PCS_TIP, periodsBatched } from './raportyKit.js?v=c92c0ee';
+import { lineChart, sortState, sortRows, slotLabels, periodReq } from './raportyLata.js?v=c92c0ee';
+import { costShown, costValue, costDefs, costBar, costTipText, costLegend } from './chartCost.js?v=c92c0ee';
 
 const MEAS = {
   qty: { label: 'Sprzedane sztuki', short: 'Sztuki', i: 0, fmt: qty, tip: 'Suma sztuk wszystkich produktów rodziny w liczonych zamówieniach' },
@@ -31,8 +31,8 @@ export async function rodzinyFetch(api, E, Q, lataRequest, onProgress) {
 }
 
 function listView(c, d) {
-  const { Q, setQ } = c, q = (Q.q || '').trim().toLowerCase();
-  const all = d.families, rows0 = all.filter(f => !q || f.name.toLowerCase().includes(q) || f.members.some(m => m.name.toLowerCase().includes(q)));
+  const { Q, setQ } = c, q = (Q.q || '').trim();
+  const all = d.families, rows0 = all.filter(f => !q || matchSearch([f.name, ...f.members.map(m => m.name)], q));
   const st = sortState(Q, 'fl', { sort: 'n', dir: 'desc' });
   const rows = sortRows(rows0, st, (f, k) => (k === 'name' ? f.name.toLowerCase() : k === 'n' ? f.members.length : k === 'y' ? f.members.map(m => m.year).filter(Boolean).sort()[0] || null : null));
   const th = (key, label, tip, num, fd) => sortTh({ label, sort: key, num, tip, tipHeader: tip !== label, firstDir: fd }, st, (k, dd) => setQ({ so: 'fl_' + k + ':' + dd }, true));

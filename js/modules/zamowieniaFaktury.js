@@ -5,12 +5,12 @@
 // (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
 // Faktura zbiorcza: przycisk pojawia się, gdy zaznaczone ≥ 2 zamówienia tego samego nabywcy (buyerKey z serwera) i Strażnik włączył formularz zbiorczy.
 // Usuwanie faktury: tylko administrator (przycisk „Usuń…” w wierszu; serwer: invoices:delete z numerem do potwierdzenia).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=8a021c8';
-import { listView } from '../core/listView.js?v=8a021c8';
-import { api, ctx } from '../core/client.js?v=8a021c8';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=8a021c8';
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=c92c0ee';
+import { listView } from '../core/listView.js?v=c92c0ee';
+import { api, ctx } from '../core/client.js?v=c92c0ee';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=c92c0ee';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=8a021c8');
+const wystaw = () => import('./fakturaWystaw.js?v=c92c0ee');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
@@ -40,7 +40,9 @@ export function showInvoices(host, on) {
   V.box.hidden = !on; V.visible = !!on;
   if (!on) { if (V.scan) V.scan.stop = true; if (V.lv) V.lv.stop(); return V.box; }
   if (!V.built) build();
-  V.lv.mount(new URLSearchParams((location.hash.split('?')[1] || '').split('#')[0]));
+  const q = new URLSearchParams((location.hash.split('?')[1] || '').split('#')[0]);
+  V.lv.mount(q);
+  if (q.get('todo') === '1' && V.todo && !V.todo.box.open) V.todo.box.open = true;   // z pulpitu („Bez faktury”): od razu rozwinięta lista do wystawienia
   return V.box;
 }
 

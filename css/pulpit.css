@@ -74,3 +74,25 @@ a.pl-tile:hover::before { background: var(--accent); }
 /* Odświeżanie w wierszu tytułu strony (bez osobnego pustego rzędu) */
 @media (min-width: 641px) { .pl-top { margin-top: calc(-1 * (var(--s3) + 36px)); min-height: 36px; margin-bottom: var(--s3); align-items: center; } }
 .pl-none { font-size: 13px; }
+/* Sezon — co czeka: kafle-linki z gotowym filtrem (telefon: 2 w rzędzie, 44 px celu dotyku z zapasem) */
+#plSeason { margin-top: var(--s3); }
+.pl-stiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--s2); }
+@media (max-width: 640px) { .pl-stiles { grid-template-columns: 1fr 1fr; } }
+.pl-stile { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 88px; padding: var(--s3) var(--s3) var(--s3) calc(var(--s3) + 4px);
+  border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); color: var(--text); text-decoration: none; transition: border-color .12s, background-color .12s; }
+.pl-stile::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 3px 3px 0; background: var(--border-strong); }
+.pl-stile.warn::before { background: var(--warn); } .pl-stile.bad::before { background: var(--no); } .pl-stile.ok::before { background: var(--ok); }
+.pl-stile:hover, .pl-stile:focus-visible { border-color: var(--accent); background: var(--hover); }
+.pl-stile-label { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.pl-stile-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.pl-stile-n { font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pl-stile.ok .pl-stile-n { color: var(--muted); }
+.pl-stile.bad .pl-stile-n { color: var(--no); }
+.pl-stile-sub { margin-top: auto; font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pl-stile.ok .pl-stile-sub { color: var(--ok); }
+/* Ustawienia „Dziś do zrobienia”: pole + opis */
+.pl-set-intro { font-size: var(--fs-sm); margin: var(--s2) 0 0; }
+.pl-sets { flex-direction: column; gap: var(--s3); }
+.pl-set-row { display: grid; gap: 4px; max-width: 640px; }
+.pl-set-hint { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
+@media (max-width: 640px) { .pl-set input[type=number] { min-height: 44px; } .pl-set.check { min-height: 44px; } }

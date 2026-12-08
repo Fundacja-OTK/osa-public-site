@@ -2,10 +2,10 @@
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Zakładka „Gotowość zapisów”: sucha próba zapisu każdego ekranu z zapisem (formularz Selly kontra definicja ekranu; same nazwy pól).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=8a021c8';
-import { api } from '../core/client.js?v=8a021c8';
-import { listView } from '../core/listView.js?v=8a021c8';
-import { confirmDialog } from '../core/confirm.js?v=8a021c8';
+import { el, dateStr } from '../core/ui.js?v=c92c0ee';
+import { api } from '../core/client.js?v=c92c0ee';
+import { listView } from '../core/listView.js?v=c92c0ee';
+import { confirmDialog } from '../core/confirm.js?v=c92c0ee';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
