@@ -3,10 +3,10 @@
 // Tabela stanu i historia to listy z core/listView.js (sortowanie, filtr „Do uwagi”, wyszukiwanie, karty na telefonie).
 // Dosyłki i korekty (zwrot od klienta, uszkodzenie, inwentaryzacja) — formularz w zwijanym panelu; import dosyłki z pliku dostawcy
 // (speedmailImport.js); historia z sm:list.
-import { el, statusPill, store } from '../core/ui.js?v=20641ff';
-import { listView } from '../core/listView.js?v=20641ff';
-import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=20641ff';
-import { deliveryCard } from './speedmailImport.js?v=20641ff';
+import { el, statusPill, store } from '../core/ui.js?v=b437c65';
+import { listView } from '../core/listView.js?v=b437c65';
+import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=b437c65';
+import { deliveryCard } from './speedmailImport.js?v=b437c65';
 
 const LEVEL_ORDER = { stop: 0, red: 1, yellow: 2, green: 3, none: 4 };
 const form = { key: '', kind: 'dosylka', qty: '', note: '' };
@@ -26,7 +26,7 @@ function cached(name, deps, make) {
 function stockList(v, all, parts) {
   const t = v.cfg.thresholds;
   const lv = cached('stock', [S.d, parts], () => listView({
-    id: 'smStock', route: '/speedmail/stan', noun: NOUN, search: { placeholder: 'Szukaj produktu…', label: 'Szukaj produktu', tip: 'Szuka w nazwie produktu SpeedMail' },
+    id: 'smStock', route: '/speedmail/stan', noun: NOUN, search: { fields: [{ key: 'name', label: 'nazwa', tip: 'Nazwa produktu SpeedMail', value: r => r.name }, { key: 'key', label: 'kod wewnętrzny', tip: 'Wewnętrzny klucz produktu SpeedMail (z ustawień)', value: r => r.key }], placeholder: 'Szukaj produktu…', label: 'Szukaj produktu', tip: 'Szuka w nazwie produktu SpeedMail' },
     sizes: [100, 200], defaultSize: 100, fresh: false, keys: { screen: 'speedmail' },
     columns: [
       { key: 'name', label: 'Produkt', sort: true, tip: 'Produkt z listy SpeedMail', value: r => r.name,

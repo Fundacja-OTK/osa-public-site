@@ -5,18 +5,18 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=20641ff';
-import { showWhenDirty } from '../core/dirty.js?v=20641ff';
-import { T } from './cenyTeksty.js?v=20641ff';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=20641ff';
-import { confirmDialog } from '../core/confirm.js?v=20641ff';
-import { api, ctx } from '../core/client.js?v=20641ff';
-import { addLeaveGuard } from '../core/router.js?v=20641ff';
-import { createHistory } from './cenyHistoria.js?v=20641ff';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=20641ff';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=20641ff';
-import { autoSwitchBlock, AUTO_STATE, autoKey } from './cenyAuto.js?v=20641ff';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=20641ff';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=b437c65';
+import { showWhenDirty } from '../core/dirty.js?v=b437c65';
+import { T } from './cenyTeksty.js?v=b437c65';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=b437c65';
+import { confirmDialog } from '../core/confirm.js?v=b437c65';
+import { api, ctx } from '../core/client.js?v=b437c65';
+import { addLeaveGuard } from '../core/router.js?v=b437c65';
+import { createHistory } from './cenyHistoria.js?v=b437c65';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=b437c65';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=b437c65';
+import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=b437c65';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=b437c65';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -151,8 +151,11 @@ export function mountPriceView(host, id, o = {}) {
     const L = PS.FIELD_LABEL[f], base = { field: f, cur, target, basis: basisOf(f) };
     const brak = tip => ({ ...base, label: 'brak w Selly', unknown: true, tip });
     if (f !== 'price') {
-      // poziomy hurtowe: automatyzacja Selly ich nie zmienia — w okresie zostaje to, co jest w Selly teraz
-      const why = 'Automatyzacja Selly zmienia tylko cenę detaliczną; poziomy hurtowe w okresie „' + ml + '” nie zmienią się same — w Selly zostanie ' + L + ' ' + (cur ? zl(cur) : 'bez ceny') + ' (obecna). Aby ją zmienić, zapisz ceny z kalkulatora, gdy ten okres się zacznie.';
+      // poziomy hurtowe: automatyzacja Selly ich nie zmienia — przełącza je panel o północy początku okresu (modules/priceHurt.js), gdy administrator to włączył
+      if (hurtAuto()) return { ...base, label: '✓ ustawi panel', same: true, tip: 'Na początku okresu „' + ml + '” (o północy) panel sam wpisze w Selly ' + L + ' ' + zl(target) + ' z planu zatwierdzonego przy „Zapisz ceny w Selly”. Nic nie trzeba zapisywać ponownie.' };
+      const why = 'Automatyzacja Selly zmienia tylko cenę detaliczną; poziomy hurtowe w okresie „' + ml + '” przełącza panel — '
+        + (S.autoOn === false ? 'zmiana cen wg kalendarza jest wyłączona dla tego produktu, więc w Selly zostanie ' : String((S.data.hurt && S.data.hurt.why) || 'przełączanie jest wyłączone.').replace(/\.$/, '') + '. Do tego czasu w Selly zostaje ')
+        + L + ' ' + (cur ? zl(cur) : 'bez ceny') + ' (obecna).';
       return cur != null && cur === target ? { ...base, same: true, tip: 'W Selly jest już ta cena (' + L + ') i w okresie „' + ml + '” się nie zmieni. ' + why } : { ...base, same: false, tip: why };
     }
     const sch = S.data.schedule;
@@ -464,10 +467,11 @@ export function mountPriceView(host, id, o = {}) {
         body: () => [' — ', tipSpan('Selly ma cenę sklepową i 3 poziomy cen', 'Przypisanie pól Selly do rodzajów klientów zmienisz w „Więcej ▾ → Ustawienia cennika” → Rodzaje klientów.'), ', więc ' + (noField.length === 1 ? 'ta cena zostaje' : 'te ceny zostają') + ' w kalkulacji.'] } : null,
       others.length && !(S.data.schedule && S.data.schedule.mode === 'selly') ? { id: 'cwNotMonths', short: 'inne okresy', plain: 'ceny innych okresów (' + others.join(', ') + ') — nie są zaplanowane w Selly', head: 'Ceny innych okresów',
         body: () => ' (' + others.join(', ') + ') — nie są zaplanowane w Selly („Automatyzacje zmian cen”); po zmianie okresu zapisz ceny ponownie.' } : null,
-      // harmonogram Selly zmienia tylko cenę detaliczną (PROMO_DECL.fields) — poziomy hurtowe w kolejnych okresach zostają takie, jak zapisane teraz
-      others.length && S.data.schedule && S.data.schedule.mode === 'selly' && ['discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'].some(f => Object.values(S.data.mapping.customers).includes(f))
-        ? { id: 'cwNotLevels', short: 'hurt w innych okresach', plain: 'poziomy hurtowe 1–3 w innych okresach (' + others.join(', ') + ') — harmonogram Selly zmienia tylko cenę detaliczną', head: 'Poziomy hurtowe w innych okresach',
-          body: () => [' (' + others.join(', ') + ') — ', tipSpan('harmonogram Selly zmienia tylko cenę detaliczną', 'Automatyzacje zmian cen w Selly zmieniają cenę sklepową; poziomy hurtowe 1–3 zostają takie, jak zapisane teraz, także po zmianie okresu. Aby je zmienić, zapisz ceny z kalkulatora na początku okresu.'), '; po zmianie okresu zapisz ceny ponownie.'] } : null,
+      // poziomy hurtowe w kolejnych okresach przełącza panel (modules/priceHurt.js) — tu tylko, gdy przełączanie jest wyłączone (administrator / przełącznik produktu)
+      others.length && !hurtAuto() && S.data.schedule && S.data.schedule.mode === 'selly' && ['discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'].some(f => Object.values(S.data.mapping.customers).includes(f))
+        ? { id: 'cwNotLevels', short: 'hurt w innych okresach', plain: 'poziomy hurtowe 1–3 w innych okresach (' + others.join(', ') + ') — automatyczne przełączanie jest wyłączone', head: 'Poziomy hurtowe w innych okresach',
+          body: () => [' (' + others.join(', ') + ') — ', tipSpan('przełączanie przez panel jest wyłączone', S.autoOn === false ? 'Zmiana cen wg kalendarza jest wyłączona dla tego produktu.'
+            : String((S.data.hurt && S.data.hurt.why) || 'Panel przełącza poziomy 1–3 o północy początku okresu, gdy administrator włączy tę funkcję (Więcej ▾ → Ustawienia cennika).')), '; w Selly zostają poziomy zapisane teraz.'] } : null,
       { id: 'cwNotOmni', short: 'Omnibus', plain: 'oznaczenie wyprzedaży i cena poprzednia (Omnibus)', head: 'Oznaczenie wyprzedaży i cena poprzednia',
         body: () => [' (', tipSpan('Omnibus', 'Cena poprzednia i oznaczenie „wyprzedaż” mają skutki prawne (najniższa cena z 30 dni) — zmieniasz je świadomie w polach produktu.'), ') — bez zmian.'] },
       S.data.product.hasVariants ? { id: 'cwVariants', short: 'warianty', plain: 'ceny wariantów', head: 'Ceny wariantów', body: () => ' (zakładka „Warianty”) — bez zmian.' } : null,
@@ -854,10 +858,16 @@ export function mountPriceView(host, id, o = {}) {
     const text = !S.autoOn ? 'wyłączona' : attention ? AUTO_STATE[key][0] : a.state === 'on' ? 'włączona' : 'włączy się po zapisie';
     return { a, key, next, attention, text: text + (S.autoOn && next ? ' (następna ' + shortDate(next.ms) + ' → ' + next.label + ')' : ''), tip: !S.autoOn ? AUTO_STATE.off[1] : AUTO_STATE[attention ? key : 'on'][1] };
   }
+  /** Przełączanie hurtu przez panel (price:get → hurt, modules/priceHurt.js) z nazwami okresów; null = serwer nie podał. */
+  function hurtInfo() {
+    const h = S.data.hurt, cfg = S.data.config;
+    return h ? { ...h, nextLabel: h.nextMonth ? monthLabel(cfg, h.nextMonth) : '', monthLabel: h.month ? monthLabel(cfg, h.month) : '' } : null;
+  }
+  const hurtAuto = () => !!(S.data.hurt && S.data.hurt.active) && S.autoOn !== false;
   /** „Automatyczne zmiany cen” (cenyAuto.js): w kroku 4 przełącznik przy zatwierdzonych cenach działa od razu (price:autoSet), w oknie zapisu (sfx „D”) — trafia do zapisu. */
   function autoBlock(sfx, after) {
     const ai = autoInfo(), live = !sfx && ai.a.state !== 'none';
-    return autoSwitchBlock({ on: S.autoOn, state: ai.a.state, code: ai.a.code, review: ai.a.review, next: ai.next, schedule: S.data.schedule || null, sched: S.schedRes || null }, { id: 'cwAuto' + sfx,   // uprawnienia sprawdza serwer (price:autoSet → prawo zmian w Produktach)
+    return autoSwitchBlock({ on: S.autoOn, state: ai.a.state, code: ai.a.code, review: ai.a.review, next: ai.next, schedule: S.data.schedule || null, sched: S.schedRes || null, hurt: hurtInfo() }, { id: 'cwAuto' + sfx,   // uprawnienia sprawdza serwer (price:autoSet → prawo zmian w Produktach)
       // kolizje z automatyzacjami właściciela: zapis harmonogramu bez kolidujących okresów (serwer ponownie sprawdza listę i ich nie zapisuje)
       onSkipConflicts: () => confirmDialog({ id: 'cwSchedSkipDlg', title: 'Zapisać harmonogram bez kolidujących okresów?', write: 'produkty', confirmLabel: 'Zapisz bez nich',
         body: 'Panel zapisze w Selly zmiany cen pozostałych okresów. W okresach kolidujących cenę ustala Twoja automatyzacja — panel jej nie zmienia i nie sprawdza tam cen.',
@@ -940,6 +950,11 @@ export function mountPriceView(host, id, o = {}) {
     const saveParts = [changed.length ? nCen(changed.length) : '', groupWill ? 'rabaty za ilość' : '', schedWill ? 'harmonogram okresów' : ''].filter(Boolean);
     if (!schedWill && tg.unsaved && tg.unsaved.months && tg.unsaved.months.length) body.insertBefore(alertLine('cwDlgNoSched', 'info', [el('strong', null, 'Ceny innych okresów: '), S.autoOn === false ? 'zmiana cen wg kalendarza jest wyłączona.' : 'harmonogram w Selly („Automatyzacje zmian cen”) czeka jeszcze na sprawdzenie zapisu przez administratora — teraz zapiszą się ceny okresu „' + monthLabel(cfg, curMonth()) + '”.'],
       'Gdy harmonogram zostanie odblokowany (Ustawienia cennika → Sprawdzenie zapisu w Selly), ten sam zapis ustawi w Selly od razu ceny wszystkich okresów wg kalendarza.'), body.children[2] || null);
+    // poziomy 1–3 w kolejnych okresach: przełącza panel (modules/priceHurt.js) — zdanie z najbliższą datą zmiany
+    const hi = hurtInfo();
+    if (hurtAuto() && tg.unsaved && tg.unsaved.months && tg.unsaved.months.length && tg.items.some(i => i.field !== 'price')) body.insertBefore(alertLine('cwDlgHurt', 'info',
+      [el('strong', null, 'Hurt (poziomy 1–3) '), 'przełącza panel automatycznie na początku każdego okresu — najbliższe: ', hi.nextMs ? plDate(hi.nextMs) + (hi.nextLabel ? ' → ' + hi.nextLabel : '') : 'brak zmian w kalendarzu', '.'],
+      'Selly zmienia w okresach tylko cenę sklepową. Poziomy 1–3 z planu, który zatwierdzasz tym zapisem, panel wpisze do Selly o północy dnia, w którym zaczyna się okres. Nic nie trzeba zapisywać ponownie.'), body.children[2] || null);
     const payload = { id, inputs: jsonInputs(), month: curMonth(), cfgVersion: S.data.version, ...profArg(), expect: Object.fromEntries(tg.items.map(i => [i.field, i.valueGr])), seen: Object.fromEntries(diff.map(d => [d.field, d.current])) };
     const key = JSON.stringify(payload);
     if (!S.op || S.op.key !== key) S.op = { key, id: newOp() };   // ponowienie tego samego zapisu = ten sam opId (bez duplikatu)
@@ -1083,7 +1098,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=20641ff').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=b437c65').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

@@ -2,10 +2,10 @@
 // Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
 // 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
 // Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=20641ff';
-import { confirmDialog } from '../core/confirm.js?v=20641ff';
-import { api, ctx } from '../core/client.js?v=20641ff';
-import { shortcuts } from '../core/shortcuts.js?v=20641ff';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=b437c65';
+import { confirmDialog } from '../core/confirm.js?v=b437c65';
+import { api, ctx } from '../core/client.js?v=b437c65';
+import { shortcuts } from '../core/shortcuts.js?v=b437c65';
 
 const BULK_W = ['zmiana-cen', 'zmiana-danych', 'zmiana-kategorii'];   // jak reguła serwera (bulk:*): dowolna z trzech sekcji
 const zl = v => money(v) + ' zł';
@@ -16,9 +16,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MODES = {
   cen: { id: 'zmiana-cen', title: 'Masowa zmiana cen', sub: 'Podnieś lub obniż ceny wybranych produktów — najpierw zobaczysz podgląd każdej zmiany', a: 'produkty.zmianaCen' },
   dane: { id: 'zmiana-danych', title: 'Masowa zmiana danych', sub: 'Dostępność, widoczność w sklepie, oznaczenie „Nowość”, wyróżnienia (hit dnia, promocje) i lokalizacja w magazynie dla wielu produktów naraz', a: 'scripts.produktyZmianaDanych' },
+  ozn: { id: 'oznaczenia', title: 'Masowe oznaczenia', sub: 'Hit dnia, Nowość, promocje i widoczność w sklepie dla wielu produktów naraz — np. wyprzedaż albo ukrycie wyprzedanych; z podglądem „przed → po” i cofaniem', a: 'scripts.produktyZmianaDanych' },
   kat: { id: 'zmiana-kategorii', title: 'Masowa zmiana kategorii', sub: 'Przenieś wybrane produkty do innej kategorii albo ustaw im producenta', a: 'scripts.produktyZmianaKategorii' },
 };
 const FIELD_LABEL = { price: 'Cena', previous_price: 'Cena poprzednia', visible: 'Widoczność w sklepie', availability_id: 'Dostępność', warehouse_localisation: 'Lokalizacja', promotion_new: 'Nowość', ads_compare_export: 'Eksport do porównywarek (Ceneo)', promotion: 'Wyróżnienia', category_id: 'Kategoria', producer_id: 'Producent' };
+const FLAG_ROWS = [['visible', 'Widoczność w sklepie', 'Czy produkt jest widoczny dla klientów', 'pokaż', 'ukryj'], ['promotion_new', 'Nowość', 'Etykieta „Nowość”', 'włącz', 'wyłącz'],
+  ['promo_hit', 'Hit dnia', 'Wyróżnienie „Hit dnia”', 'włącz', 'wyłącz'], ['promo_glowna', 'Promocja na głównej', 'Wyróżnienie „Promocja na stronie głównej”', 'włącz', 'wyłącz'],
+  ['promo_wyprzedaz', 'Wyprzedaż', 'Wyróżnienie „Wyprzedaż”', 'włącz', 'wyłącz'], ['promo_cena', 'Najlepsza cena', 'Wyróżnienie „Najlepsza cena”', 'włącz', 'wyłącz']];
 const isFlag = f => f === 'visible' || f === 'promotion_new' || f === 'ads_compare_export' || /^promo_/.test(f);
 const PRICE_MODES = [['percent', 'Zmień o procent', 'Np. −10 obniża o 10%, 5 podnosi o 5%'], ['amount', 'Zmień o kwotę', 'Np. −2,50 obniża o 2,50 zł, 3 podnosi o 3 zł'], ['set', 'Ustaw jedną cenę', 'Wszystkie wybrane produkty dostaną tę samą cenę'], ['fromPrevious', 'Przywróć cenę poprzednią', 'Cena aktualna = cena poprzednia (sprzed obniżki); produkty bez ceny poprzedniej są pomijane'], ['keep', 'Nie zmieniaj ceny (tylko cena poprzednia)', 'Zmienia wyłącznie cenę poprzednią — wybierz niżej, co z nią zrobić']];
 const ROUNDS = [['none', 'bez zaokrąglania (do groszy)'], ['zl', 'do pełnych złotych (x,00)'], ['dec1', 'do 10 groszy (x,x0)'], ['half', 'do 50 groszy (x,00 / x,50)'], ['x99', 'na końcówkę ,99 (najbliższa)'], ['x99up', 'na końcówkę ,99 (w górę)']];
@@ -30,7 +34,7 @@ export function createMode(modeKey) {
   const M = MODES[modeKey];
   const S = { root: null, meta: null, sel: null, sheet: [], selected: new Set(), shown: PAGE, preview: null, previewSig: '', batch: null, running: false, runSeq: 0, seq: 0, err: '', pvShown: PAGE, pvFilter: 'changed', history: null, busy: false };
   const F = { q: '', categoryId: '', producerId: '', stock: '', visible: '', priceFrom: '', priceTo: '', whId: '' };
-  const O = { priceMode: 'percent', value: '', round: 'none', previous: 'leave', field: 'availability_id', fieldValue: '', target: 'category', catId: '', prodId: '' };
+  const O = { priceMode: 'percent', value: '', round: 'none', previous: 'leave', field: 'availability_id', fieldValue: '', target: 'category', catId: '', prodId: '', flags: {} };
   const $ = id => document.getElementById(id);
 
   const catName = id => ((S.meta && S.meta.categories.find(c => String(c.id) === String(id))) || {}).name || (id ? 'ID ' + id : '—');
@@ -40,6 +44,11 @@ export function createMode(modeKey) {
   /** Operacja z formularza (albo komunikat, czego brakuje). */
   function buildOp() {
     if (modeKey === 'cen') return { kind: 'price', mode: O.priceMode, value: O.value, round: O.round, previous: O.previous };
+    if (modeKey === 'ozn') {
+      const set = {};
+      for (const [k] of FLAG_ROWS) if (O.flags[k] === '1' || O.flags[k] === '0') set[k] = O.flags[k] === '1';
+      return { kind: 'flags', set };
+    }
     if (modeKey === 'dane') {
       const v = isFlag(O.field) ? O.fieldValue === '1' : O.fieldValue;
       return { kind: 'field', field: O.field, value: O.field === 'availability_id' ? Number(O.fieldValue) : v };
@@ -50,6 +59,8 @@ export function createMode(modeKey) {
     if (modeKey === 'cen') {
       if (['percent', 'amount', 'set'].includes(O.priceMode) && String(O.value).trim() === '') return 'Wpisz wartość zmiany ceny.';
       if (O.priceMode === 'keep' && O.previous === 'leave') return 'Wybierz, co zrobić z ceną poprzednią.';
+    } else if (modeKey === 'ozn') {
+      if (!Object.keys(buildOp().set).length) return 'Wybierz co najmniej jedno oznaczenie do zmiany.';
     } else if (modeKey === 'dane') {
       if (O.field === 'availability_id' && !O.fieldValue) return 'Wybierz dostępność.';
       if (isFlag(O.field) && O.fieldValue === '') return 'Wybierz wartość.';
@@ -134,6 +145,17 @@ export function createMode(modeKey) {
             el('div', { class: 'bm-row' },
               el('label', { class: 'field-inline', title: 'Nowa cena jest zaokrąglana po przeliczeniu' }, 'Zaokrąglij', el('select', { id: 'bmRound', class: 'bm-in', onchange: ev => { O.round = ev.target.value; invalidate(); } }, ROUNDS.map(([v, l]) => el('option', { value: v, selected: O.round === v }, l)))),
               el('label', { class: 'field-inline', title: 'Cena poprzednia to przekreślona cena „przed obniżką” widoczna w sklepie' }, 'Cena poprzednia', el('select', { id: 'bmPrevious', class: 'bm-in', onchange: ev => { O.previous = ev.target.value; invalidate(); } }, PREVIOUS.map(([v, l, t]) => el('option', { value: v, selected: O.previous === v, title: t }, l)))))));
+      } else if (modeKey === 'ozn') {
+        const preset = (id, label, tip, fn) => el('button', { type: 'button', class: 'secondary', id, title: tip, onclick: () => { fn(); if ($('bmStock')) $('bmStock').value = F.stock; if ($('bmVis')) $('bmVis').value = F.visible; draw(); invalidate(); search(); } }, label);
+        body.replaceChildren(
+          el('p', { class: 'muted bm-hint' }, 'Zmieniane są tylko oznaczenia ustawione na „włącz” lub „wyłącz/ukryj”; reszta zostaje bez zmian (także inne wyróżnienia produktu).'),
+          el('div', { class: 'bm-flags', id: 'bmFlags' }, FLAG_ROWS.map(([k, l, t, on, off]) => el('label', { class: 'field-inline', title: t }, el('span', { class: 'tip' }, l),
+            el('select', { id: 'bmFlag_' + k, class: 'bm-in', onchange: ev => { O.flags[k] = ev.target.value; invalidate(); } },
+              [['', 'nie zmieniaj'], ['1', on], ['0', off]].map(([x, lab]) => el('option', { value: x, selected: (O.flags[k] || '') === x }, lab)))))),
+          el('details', { class: 'bm-opts' }, el('summary', { title: 'Gotowe ustawienia filtrów i oznaczeń na częste przypadki' }, 'Szybkie scenariusze'),
+            el('div', { class: 'bm-row' },
+              preset('bmPresetSoldout', 'Ukryj wyprzedane', 'Filtr: widoczne produkty ze stanem 0; oznaczenie: ukryj w sklepie', () => { F.stock = 'zero'; F.visible = '1'; O.flags = { visible: '0' }; }),
+              preset('bmPresetBack', 'Pokaż ponownie dostępne', 'Filtr: ukryte produkty ze stanem większym od 0; oznaczenie: pokaż w sklepie', () => { F.stock = 'in'; F.visible = '0'; O.flags = { visible: '1' }; }))));
       } else if (modeKey === 'dane') {
         const v = O.field;
         body.replaceChildren(el('div', { class: 'bm-row' },
@@ -357,5 +379,5 @@ export function createMode(modeKey) {
   };
 }
 
-export const modes = { cen: createMode('cen'), dane: createMode('dane'), kat: createMode('kat') };
+export const modes = { cen: createMode('cen'), dane: createMode('dane'), ozn: createMode('ozn'), kat: createMode('kat') };
 export default modes.cen;

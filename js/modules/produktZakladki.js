@@ -4,11 +4,11 @@
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=20641ff';
-import { confirmDialog } from '../core/confirm.js?v=20641ff';
-import { ctx } from '../core/client.js?v=20641ff';
-import { sellyCall } from './sellyNative.js?v=20641ff';
-import { showWhenDirty } from '../core/dirty.js?v=20641ff';
+import { el, sellyLink, flash } from '../core/ui.js?v=b437c65';
+import { confirmDialog } from '../core/confirm.js?v=b437c65';
+import { ctx } from '../core/client.js?v=b437c65';
+import { sellyCall } from './sellyNative.js?v=b437c65';
+import { showWhenDirty } from '../core/dirty.js?v=b437c65';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };

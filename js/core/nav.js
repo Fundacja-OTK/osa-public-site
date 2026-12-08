@@ -114,6 +114,7 @@ export const SECTIONS = [
     { id: 'ceny-auto', title: 'Automatyzacje zmian cen', a: 'promotionalPrices', kind: 'osa', tip: 'Przegląd automatycznych zmian cen (tylko podgląd; zmiany w Selly)' },
     { id: 'zmiana-cen', title: 'Masowa zmiana cen', a: 'produkty.zmianaCen', kind: 'osa', tip: 'Zmiana cen wielu produktów naraz: ±%, ±kwota, zaokrąglanie, podgląd przed zapisem i cofanie' },
     { id: 'zmiana-danych', title: 'Masowa zmiana danych', a: 'scripts.produktyZmianaDanych', kind: 'osa', tip: 'Dostępność, widoczność, „Nowość” i lokalizacja wielu produktów naraz — z podglądem przed zapisem i cofaniem' },
+    { id: 'oznaczenia', title: 'Masowe oznaczenia', a: 'scripts.produktyZmianaDanych', kind: 'osa', perm: 'zmiana-danych', tip: 'Hit dnia, Nowość, promocje i widoczność wielu produktów naraz (np. ukrycie wyprzedanych) — z podglądem przed zapisem i cofaniem' },
     { id: 'zmiana-kategorii', title: 'Masowa zmiana kategorii', a: 'scripts.produktyZmianaKategorii', kind: 'osa', tip: 'Przenoszenie wybranych produktów do innej kategorii lub ustawianie producenta — z podglądem i cofaniem' },
     { id: 'usuwanie', title: 'Masowe usuwanie', a: 'scripts.produktyUsun', kind: 'selly' },
     '-',
@@ -239,7 +240,7 @@ export const GROUPS = [
 
 /** Wyjątki: pozycja w innej grupie niż jej sekcja w Selly (dopisywane na końcu grupy). */
 export const GROUP_OF = {
-  'zmiana-cen': 'katalog', 'zmiana-danych': 'katalog', 'zmiana-kategorii': 'katalog', usuwanie: 'katalog', ai: 'katalog',
+  'zmiana-cen': 'katalog', 'zmiana-danych': 'katalog', oznaczenia: 'katalog', 'zmiana-kategorii': 'katalog', usuwanie: 'katalog', ai: 'katalog',
   'ceny-auto': 'marketing',
   pliki: 'tresci', przekierowania: 'tresci', indeksacja: 'tresci',
   automatyzacje: 'konfiguracja', cache: 'konfiguracja', ip: 'konfiguracja',
@@ -256,7 +257,7 @@ export const SYNONYMS = {
   sms: 'kampania SMS wiadomości', partnerzy: 'afiliacja lojalność punkty', opinie: 'recenzje oceny komentarze', powiadomienia: 'dostępność powiadom mnie', ankieta: 'sondy',
   wyszukiwarka: 'frazy szukane statystyki', wizyty: 'odwiedziny ruch statystyki', 'ceny-auto': 'promocje ceny promocyjne',
   kategorie: 'drzewo kategorii', atrybuty: 'atrybuty rozmiary kolory opcje', opisy: 'cechy parametry wzorce cech', gpsr: 'bezpieczeństwo produktu producent odpowiedzialny',
-  dostepnosc: 'dostępny niedostępny', tagi: 'etykiety', gwarancje: 'rękojmia', 'zmiana-cen': 'ceny podwyżka obniżka masowo', 'zmiana-danych': 'masowo widoczność dostępność',
+  dostepnosc: 'dostępny niedostępny', tagi: 'etykiety', gwarancje: 'rękojmia', 'zmiana-cen': 'ceny podwyżka obniżka masowo', 'zmiana-danych': 'masowo widoczność dostępność', oznaczenia: 'masowo hit nowość promocja wyprzedaż ukryj widoczność wyprzedane',
   'zmiana-kategorii': 'masowo przenieś kategorie', usuwanie: 'masowo usuń produkty', ai: 'sztuczna inteligencja opisy generowanie',
   allegro: 'aukcje', 'allegro-aukcje': 'aukcje', 'allegro-aukcje-lista': 'aukcje oferty allegro', 'ceneo-mapa': 'kategorie porównywarka', 'ceneo-opinie': 'opinie zaufane',
   'wyglad-konf': 'cookies zgody RODO wygląd', szablon: 'szata graficzna motyw', cms: 'strony regulamin polityka prywatności', blog: 'artykuły wpisy', aktualnosci: 'news wiadomości',

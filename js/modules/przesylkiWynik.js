@@ -1,9 +1,9 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=20641ff';
-import { api } from '../core/client.js?v=20641ff';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=20641ff';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=20641ff';
+import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=b437c65';
+import { api } from '../core/client.js?v=b437c65';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=b437c65';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=b437c65';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
@@ -83,7 +83,7 @@ export function startCreate(given) {
     const bar = el('progress', { max: String(ids.length), value: '0', id: 'shipProgress', 'aria-label': 'Postęp tworzenia listów' });
     const label = el('div', { class: 'muted small', role: 'status' }, 'Tworzę: 0 z ' + ids.length);
     box.replaceChildren(el('h3', null, 'Tworzę listy przewozowe…'), bar, label);
-    const failed = []; let handled = 0;
+    const failed = []; let handled = 0, existing = 0;
     for (const chunk of chunks) {
       const p = { courier: key, orderIds: chunk, params };
       if (key === 'inpost') {
@@ -95,6 +95,7 @@ export function startCreate(given) {
       try {
         const r = await api('shipping:create', p);
         const seen = new Set(), ok = [];
+        existing += (r.done || []).filter(d => d && d.existing).length;
         for (const d of r.done || []) { doneAll.set(String(d.id), d.tracking || ''); seen.add(String(d.id)); ok.push(String(d.id)); S.sel.delete(String(d.id)); S.lockers.delete(String(d.id)); }
         for (const f of r.failed || []) { failed.push({ id: String(f.id), error: String(f.error || 'błąd') }); seen.add(String(f.id)); }
         for (const id of chunk) if (!seen.has(id)) failed.push({ id, error: 'brak potwierdzenia z serwera — sprawdź w Selly, czy list nie powstał' });
@@ -103,6 +104,8 @@ export function startCreate(given) {
       handled += chunk.length;
       bar.value = handled; label.textContent = 'Tworzę: ' + handled + ' z ' + ids.length;
     }
+    // serwer nie tworzy drugiego listu, gdy zamówienie ma już numer przesyłki (np. poprzednia próba przerwana po utworzeniu listu)
+    if (existing) flash('', cnt(existing, 'zamówienie miało', 'zamówienia miały', 'zamówień miało') + ' już list przewozowy — nie utworzono drugiego (pokazujemy istniejący numer).');
     resultView(box, { key, title: failed.length ? 'Listy utworzone z błędami' : 'Listy przewozowe utworzone', okWord: 'Nadane', done: [...doneAll].map(([id, tracking]) => ({ id, tracking })), failed,
       retry: run, retryTip: 'Spróbuj ponownie tylko dla zamówień, którym nie udało się utworzyć listu (popraw je najpierw, np. paczkomat)', labels: true, close });
     S.lv.reload();

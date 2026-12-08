@@ -2,7 +2,8 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, toggleSwitch } from '../core/ui.js?v=20641ff';
+import { el, toggleSwitch } from '../core/ui.js?v=b437c65';
+import { badge } from './cenyFormat.js?v=b437c65';
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */
@@ -66,8 +67,36 @@ export function autoSwitchBlock(st, opts = {}) {
       : res && res.planned !== undefined ? (res.ok ? 'Zmiany cen zaplanowane w Selly („Automatyzacje zmian cen”): ' + res.planned + ' okresów' + (res.skippedPeriods ? ' (pominięto ' + res.skippedPeriods + ' — kolidują z Twoimi automatyzacjami)' : '') + '.'
         : 'Harmonogram w Selly zapisany niepełnie — sprawdź „Automatyzacje zmian cen” w Selly.')
         : sc.mode === 'selly' ? 'Przy zapisie panel zaplanuje zmiany cen okresów w Selly („Automatyzacje zmian cen”).' : sc.why,
-    sc.levels !== true ? ' Ceny hurtowe (poziomy 1–3) w kolejnych okresach Selly nie zmienia automatycznie — ustaw je ręcznie w Selly albo zapisz ceny z kalkulatora na początku okresu.' : '') : null;
-  return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), how, conflictBox(res, id, opts.onSkipConflicts), warn);
+    '') : null;
+  const hurt = sc && sc.levels === true ? null : hurtNote(st && st.hurt, { on: !!(st && st.on), id });
+  return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), how, hurt, conflictBox(res, id, opts.onSkipConflicts), warn);
+}
+
+/** Przyczyny ostatniego przełączenia hurtu (kod z serwera, modules/priceHurt.js). */
+export const HURT_CODE = {
+  read: 'nie udało się odczytać produktu z Selly', write: 'błąd zapisu w Selly', verify: 'odczyt kontrolny po zapisie pokazał inne ceny', missing: 'brak produktu w Selly',
+  vat: 'stawka VAT produktu w Selly zmieniła się — zapisz ceny z kalkulatora, żeby przeliczyć plan', below: 'cena poniżej minimum bez zatwierdzenia administratora',
+  data: 'uszkodzony plan okresów — zapisz ceny z kalkulatora',
+};
+/**
+ * Ceny hurtowe (poziomy 1–3) w kolejnych okresach: przełącza je panel (Worker: modules/priceHurt.js) o północy początku okresu.
+ * h: { active, why, state: none|off|ok|wait|error|hold, code, month, monthLabel?, ms, nextMs, nextLabel? } (price:get / price:save → hurt) albo null.
+ * opts: { on (przełącznik zmian cen wg kalendarza produktu), id }.
+ */
+export function hurtNote(h, opts = {}) {
+  if (!h) return null;
+  const id = (opts.id || 'cwAuto') + 'Hurt';
+  const TIP = 'Selly („Automatyzacje zmian cen”) zmienia tylko cenę sklepową. Ceny hurtowe (poziomy 1–3) z planu okresu wpisuje do Selly panel — o północy dnia, w którym zaczyna się okres '
+    + '(zwykle w ciągu kilkunastu minut, przy wielu produktach do kilku godzin). Nie trzeba niczego zapisywać ponownie.';
+  if (!h.active) return el('p', { class: 'cw-hint', id, title: h.why || TIP }, el('span', { class: 'tip' }, 'Hurt (poziomy 1–3)'), ' w kolejnych okresach: ' + String(h.why || '').replace(/^Panel /, 'panel '));
+  if (opts.on === false) return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, 'Hurt (poziomy 1–3)'), ' — zmiana cen wg kalendarza jest wyłączona dla tego produktu, więc panel nie przełączy też poziomów hurtowych.');
+  const next = h.nextMs ? ['najbliższe: ', el('strong', null, plDate(h.nextMs) + (h.nextLabel ? ' → ' + h.nextLabel : '')), '.'] : 'kalendarz ma cały rok jeden okres — zmian nie będzie.';
+  const when = h.ms ? ' (' + plDate(h.ms) + ')' : '';
+  const status = h.state === 'wait' ? badge('czeka: ' + (HURT_CODE[h.code] || h.code || 'ponowienie'), 'warn', 'Panel ponowi przełączenie za ok. 2 godziny (przez 3 dni od początku okresu).', id + 'St')
+    : h.state === 'error' ? badge('błąd: ' + (HURT_CODE[h.code] || h.code || 'nieznany'), 'error', 'Przez 3 dni nie udało się przełączyć — panel spróbuje na początku następnego okresu (wysłano e-mail). Możesz też zapisać ceny z kalkulatora.', id + 'St')
+    : h.state === 'hold' ? badge('wstrzymane: ' + (HURT_CODE[h.code] || h.code || ''), 'warn', 'Panel nie zmienił poziomów w tym okresie — przyczyna obok.', id + 'St')
+    : h.state === 'ok' && h.month ? badge('ok: ' + (h.monthLabel || h.month), '', 'W Selly są poziomy hurtowe z planu tego okresu' + when + '.', id + 'St') : null;
+  return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, 'Hurt (poziomy 1–3)'), ' przełącza panel automatycznie na początku każdego okresu — ', next, status ? [' Ostatnie przełączenie: ', status] : null);
 }
 
 /**

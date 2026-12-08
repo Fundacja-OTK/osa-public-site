@@ -3,14 +3,14 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=20641ff';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=20641ff';
-import { api, ctx } from '../core/client.js?v=20641ff';
-import { freshStamp } from '../core/liveRefresh.js?v=20641ff';
-import { sellyUrl } from './_placeholder.js?v=20641ff';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=20641ff';
-import { addLeaveGuard } from '../core/router.js?v=20641ff';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=20641ff';
+import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=b437c65';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=b437c65';
+import { api, ctx } from '../core/client.js?v=b437c65';
+import { freshStamp } from '../core/liveRefresh.js?v=b437c65';
+import { sellyUrl } from './_placeholder.js?v=b437c65';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=b437c65';
+import { addLeaveGuard } from '../core/router.js?v=b437c65';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=b437c65';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 export function sellyCall(req) {
@@ -44,7 +44,14 @@ export function safePreview(html) {
 const CAMEL_OK = /^(PayPal|PayU|InPost|BaseLinker|WooCommerce|PrestaShop|FedEx|YouTube|TikTok|LinkedIn|WhatsApp|SpeedMail|OpenAI|ChatGPT|GitHub|iPhone|eBay|AliExpress|PocztexKurier|DHLParcel)$/;
 export const cleanHead = h => String(h == null ? '' : h).replace(/\p{L}+/gu, w => (CAMEL_OK.test(w) ? w : w.replace(/(\p{Ll}{2})(?=\p{Lu})/gu, '$1 / '))).replace(/\s+/g, ' ').trim();
 /** Etykieta z technicznej nazwy pola (gdy Selly nie podało podpisu): „rabat_typ” → „Rabat typ”, „pola[3][x]” → „Pola 3 x”. */
-export const prettyName = n => { const s = String(n || '').replace(/[_[\]]+/g, ' ').replace(/\s+/g, ' ').trim(); return s.length <= 3 ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1); };
+// słownik polskich znaków dla nazw pól Selly (pisanych bez diakrytyków)
+const PL_WORDS = {"stala":"stała","kuponow":"kuponów","uzycie":"użycie","uzyc":"użyć","wartosc":"wartość","ilosc":"ilość","zamowien":"zamówień","zamowienie":"zamówienie","zamowienia":"zamówienia","platnosc":"płatność","platnosci":"płatności","wysylka":"wysyłka","wysylki":"wysyłki","waznosc":"ważność","wazny":"ważny","wazne":"ważne","zakonczenia":"zakończenia","rozpoczecia":"rozpoczęcia","tresc":"treść","produktow":"produktów","uzytkownik":"użytkownik","uzytkownika":"użytkownika","wieksza":"większa","wiecej":"więcej","jednorazowy":"jednorazowy","wlaczony":"włączony","wylaczony":"wyłączony","widocznosc":"widoczność","domyslny":"domyślny","domyslna":"domyślna","jezyk":"język","panstwo":"państwo","moze":"może","mozna":"można"};
+export const prettyName = n => {
+  const s = String(n || '').replace(/[_[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length <= 3) return s.toUpperCase();
+  const t = s.split(' ').map(w => PL_WORDS[w.toLowerCase()] || w).join(' ');
+  return t[0].toUpperCase() + t.slice(1);
+};
 export const isRawName = (label, name) => !label || (label === name && /^[\w[\]]+$/.test(name));
 
 /** Podpis filtra listy, gdy Selly go nie podało (pola formularza wyszukiwania bez etykiet): rozpoznanie po opcjach i nazwie pola. */
@@ -108,10 +115,10 @@ export function createNative(cfg) {
   const RO_TIP = 'Ten ekran w panelu OSA służy tylko do podglądu — niczego tu nie zmienisz. ' + RO_WHY + ' Kliknij, aby otworzyć go w Selly (nowa karta) i tam wprowadzić zmiany.';
   const isRO = () => !!(S.data && S.data.readOnly);
   // h2 jest ukryty (tytuł strony pokazuje nagłówek panelu) — plakietka „tylko podgląd” stoi w linii opisu, pierwsza
-  const toolbar = (sub, extra, primary) => el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, cfg.title),
+  const toolbar = (sub, extra, primary, selly) => el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, cfg.title),
     sub || isRO() ? el('div', { class: 'sub' }, isRO() ? el('a', { class: 'nat-ro', id: 'natRo', href: sellyList(), target: '_blank', rel: 'noopener', title: RO_TIP }, 'tylko podgląd — zmiany w Selly ↗') : null, sub || null) : null),
     el('div', { class: 'pt-actions' }, extra, navLinks(),
-      el('a', { href: sellyList(), target: '_blank', rel: 'noopener', class: 'btn-secondary', title: isRO() ? RO_TIP : 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, isRO() ? 'Zmień w Selly ↗' : 'Otwórz w Selly ↗'), primary || null));   // akcja główna ostatnia (docs/ui-system.md)
+      el('a', { href: selly || sellyList(), target: '_blank', rel: 'noopener', class: 'btn-secondary', title: isRO() ? RO_TIP : 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, isRO() ? 'Zmień w Selly ↗' : 'Otwórz w Selly ↗'), primary || null));   // akcja główna ostatnia (docs/ui-system.md)
   /** Komunikat wyniku (zapis, dodanie, usunięcie): czytniki ekranu go ogłaszają (błąd — od razu), fokus przechodzi na niego (przerysowanie usuwa przycisk, który otworzył okno). */
   const note = (cls, ...kids) => el('div', { class: 'card ' + cls, id: 'natMsg', tabindex: '-1', role: /nat-err/.test(cls) ? 'alert' : 'status', 'aria-live': /nat-err/.test(cls) ? 'assertive' : 'polite' }, ...kids);
   const focusMsg = () => { const m = root && root.querySelector('#natMsg'); if (m && typeof m.focus === 'function') m.focus({ preventScroll: false }); };
@@ -216,14 +223,14 @@ export function createNative(cfg) {
       const l = cfg.cellLink && cfg.cellLink(href);
       return l ? el('a', { href: l.href, title: l.tip }, text || '→') : el('a', { href, target: '_blank', rel: 'noopener', title: 'Otwiera w Selly' }, text || '↗');
     };
-    const cellBody = c => c.links ? [el('span', null, c.text), el('div', { class: 'nat-links' }, c.links.map(l => [anchor(l.href, l.text), ' ']))] : c.href ? anchor(c.href, c.text) : c.text;
+    const cellBody = (c, hasCard) => c.links && !hasCard ? [el('span', null, c.text), el('div', { class: 'nat-links' }, c.links.map(l => [anchor(l.href, l.text), ' ']))] : c.href ? anchor(c.href, c.text) : c.text;
     const roEmpty = d.readOnly && !(d.extra || []).length && !(d.settings || []).length;
     const filtered = Object.keys(S.q).length > 0;
     // tabela = na telefonie karty „etykieta – wartość” (te same klasy co core/listView.js: lv-table lv-cards, td[data-label]; pierwsza kolumna = nagłówek karty)
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'natTable', class: 'lv-table lv-cards' },
       el('thead', null, el('tr', null, d.headers.map(th), cards ? el('th', { title: 'Otwiera kartę w panelu OSA' }, 'Karta') : null, modCol ? el('th', { title: 'Zatwierdza albo odrzuca wpis w Selly (przyciski pokazane przez Selly w tym wierszu)' }, 'Moderacja') : null, delCol ? el('th', { title: 'Usuwa wpis z Selly (tylko administrator, po potwierdzeniu)' }, 'Usuń') : null)),
       el('tbody', null, rows.map(r => el('tr', { class: cards && r.id ? 'pick' : null, 'data-id': r.id || null, onclick: tapOpen(() => open(r)) },
-        r.cells.map((c, i) => el('td', { 'data-label': i ? heads[i] || null : null }, cellBody(c))),
+        r.cells.map((c, i) => el('td', { 'data-label': i ? heads[i] || null : null }, cellBody(c, cards && !!r.id))),
         cards ? el('td', { class: 'nat-open' }, r.id ? el('button', { type: 'button', class: 'secondary small', 'data-open': r.id, title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA', onclick: ev => { ev.stopPropagation(); open(r); } }, 'Otwórz') : '') : null,
         modCol ? el('td', { class: 'nat-mod', 'data-label': 'Moderacja' }, (r.acts || []).map(k => modButton(r.actId, k, r.pg))) : null,
         delCol ? el('td', { class: 'nat-open' }, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null))))) :
@@ -407,12 +414,12 @@ export function createNative(cfg) {
     };
     const editable = (edit.length || cEdit.length) && d.canSave;
     root.replaceChildren(
-      toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id)),
+      toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id), null, null, !isNew && cfg.recordRoute ? sellyRecord(id) : null),
       message || null,
       el('p', null, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
         !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [' ', delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         isNew || !cfg.copy || !d.canCreate ? null : [' ', el('button', { type: 'button', class: 'secondary', id: 'natCopy', title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label)],
-        isNew || !cfg.recordRoute ? null : [' ', el('a', { href: sellyRecord(id), target: '_blank', rel: 'noopener', class: 'btn-link', title: 'Pełna karta w Selly (wszystkie pola, załączniki, wysyłka e-maila)' }, 'Pełna karta w Selly ↗')]),
+        null),
       d.canSave || d.readOnly ? null : el('div', { class: 'card nat-err', id: 'natNoSave' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ' + (isNew ? 'dodawanie' : 'edycja') + ' wyłączona. Użyj Selly.')),
       info.length ? el('div', { class: 'card' }, el('h3', null, 'Dane'), el('dl', { class: 'ord-dl', id: 'natInfo' }, info.flatMap(f => [el('dt', null, lab(f)), el('dd', { class: f.type === 'secret' ? 'tip' : null, title: f.type === 'secret' ? 'Wartość poufna — ukryta przez serwer panelu; zobaczysz ją tylko w Selly' : null }, shown(f))]))) : null,
       ...htmlCards,

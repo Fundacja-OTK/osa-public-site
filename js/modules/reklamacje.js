@@ -1,9 +1,9 @@
 // Reklamacje (Selly ?a=reklamacje) — lista (core/listView.js) i karta (sprawyKarta.js) na sesji Selly użytkownika (sprawy.js, docs/selly-embed.md):
 // status, pracownik, RMA, uwagi, komentarz i list od reklamującego do historii, załączniki (pobranie), dodawanie i usuwanie (administrator).
 // Zdarzenia wszystkich reklamacji (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=20641ff';
-import { createSettings } from './sellyNativeSettings.js?v=20641ff';
-import { createCases } from './sprawy.js?v=20641ff';
+import { createNative } from './sellyNative.js?v=b437c65';
+import { createSettings } from './sellyNativeSettings.js?v=b437c65';
+import { createCases } from './sprawy.js?v=b437c65';
 
 const LINKS = [
   { href: '#/reklamacje', label: 'Reklamacje', tip: 'Lista reklamacji' },

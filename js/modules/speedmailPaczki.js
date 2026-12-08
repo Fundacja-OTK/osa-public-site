@@ -5,14 +5,14 @@
 // Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
 // zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite } from '../core/ui.js?v=20641ff';
-import { listView } from '../core/listView.js?v=20641ff';
-import { askConfirm } from '../core/confirm.js?v=20641ff';
-import { api } from '../core/client.js?v=20641ff';
-import { go } from '../core/router.js?v=20641ff';
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=b437c65';
+import { listView } from '../core/listView.js?v=b437c65';
+import { askConfirm } from '../core/confirm.js?v=b437c65';
+import { api } from '../core/client.js?v=b437c65';
+import { go } from '../core/router.js?v=b437c65';
 import { S, SM, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=20641ff';
-import { shipCard } from './speedmailImport.js?v=20641ff';
+  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=b437c65';
+import { shipCard } from './speedmailImport.js?v=b437c65';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
@@ -232,7 +232,7 @@ function dialog() {
       el('button', { type: 'button', class: 'secondary', id: 'smDlgCancel', onclick: close }, 'Nie, zostaw'),
       el('button', { type: 'button', class: 'danger', id: 'smDlgOk', disabled: jobBusy(), onclick: async () => {
         const text = noteIn.value.trim(), target = stOn.checked ? stSel.value : '';
-        const p = d.batchNos ? { batchNos: d.batchNos, note: text } : d.orderIds.length === 1 ? { orderId: d.orderIds[0], note: text } : { orderIds: d.orderIds, note: text };
+        const p = d.batchNos ? { batchNos: d.batchNos, note: text, confirm: true } : d.orderIds.length === 1 ? { orderId: d.orderIds[0], note: text } : { orderIds: d.orderIds, note: text, confirm: true };
         const r = await save('sm:cancel', p, x => 'Anulowano: ' + cnt(x.cancelled || 1, 'zlecenie', 'zlecenia', 'zleceń') + ' — towar wrócił na stan');
         S.dlg = null;
         if (!r) { S.rerender(); return; }

@@ -3,7 +3,7 @@
 // Wpisujesz „dd.mm.rrrr” (albo RRRR-MM-DD) lub wybierasz z kalendarza (pon. pierwszy; klawiatura: strzałki, PgUp/PgDn, Home/End, Enter, Esc).
 // Zmiana użytkownika wywołuje zdarzenia input i change na elemencie; ustawienie .value z kodu jest ciche (jak w natywnym polu).
 // Na telefonie (≤ 640 px) zwraca natywne <input type=date> — systemowy wybór daty jest tam wygodniejszy.
-import { el, menuButton } from './ui.js?v=20641ff';
+import { el, menuButton } from './ui.js?v=b437c65';
 
 const MONTHS_PL = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 const DAYS_PL = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
@@ -32,7 +32,7 @@ export function dateInput({ id, value, label, title, min, max, onChange, require
     if (onChange) n.addEventListener('change', () => onChange(n.value));
     return n;
   }
-  const txt = el('input', { type: 'text', class: 'dp-in', id, inputmode: 'numeric', autocomplete: 'off', placeholder: 'dd.mm.rrrr', 'aria-label': label, 'aria-haspopup': 'dialog', maxlength: 10 });
+  const txt = el('input', { type: 'text', class: 'dp-in', id, inputmode: 'numeric', autocomplete: 'off', placeholder: 'dd.mm.rrrr', 'aria-label': label, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', maxlength: 10 });
   const calBtn = el('button', { type: 'button', class: 'dp-btn', tabindex: '-1', title: 'Otwórz kalendarz', 'aria-label': (label || 'Data') + ': otwórz kalendarz' }, '▦');
   const clrBtn = el('button', { type: 'button', class: 'dp-clear', tabindex: '-1', title: 'Wyczyść datę', 'aria-label': (label || 'Data') + ': wyczyść', hidden: true }, '×');
   const wrap = el('span', { class: 'dp', title: title || null }, txt, clrBtn, calBtn);
@@ -82,7 +82,8 @@ export function dateInput({ id, value, label, title, min, max, onChange, require
     const base = parseIso(val) || new Date();
     view = new Date(base.getFullYear(), base.getMonth(), 1);
     focusDay = isoDate(base);
-    pop = el('div', { class: 'dp-pop', role: 'dialog', 'aria-label': 'Kalendarz' });
+    pop = el('div', { class: 'dp-pop', role: 'dialog', id: (txt.id || 'dp') + 'Pop', 'aria-label': (label || 'Data') + ': kalendarz' });
+    txt.setAttribute('aria-controls', pop.id);
     render();
     document.body.append(pop);
     place();
@@ -111,7 +112,7 @@ export function dateInput({ id, value, label, title, min, max, onChange, require
       el('div', { class: 'dp-head' }, nav('«', 'Poprzedni rok', () => shift(-12)), nav('‹', 'Poprzedni miesiąc', () => shift(-1)),
         el('strong', { class: 'dp-title', 'aria-live': 'polite' }, MONTHS_PL[m] + ' ' + y), nav('›', 'Następny miesiąc', () => shift(1)), nav('»', 'Następny rok', () => shift(12))),
       el('div', { class: 'dp-grid dp-dow', 'aria-hidden': 'true' }, DAYS_PL.map(d => el('span', {}, d))),
-      el('div', { class: 'dp-grid', role: 'grid' }, cells),
+      el('div', { class: 'dp-grid', role: 'group', 'aria-label': MONTHS_PL[m] + ' ' + y }, cells),
       el('div', { class: 'dp-foot' },
         el('button', { type: 'button', class: 'ghost small', title: 'Wybierz dzisiejszą datę', onclick: () => { if (inRange(todayIso)) { commit(todayIso); close(true); } } }, 'Dziś'),
         required ? null : el('button', { type: 'button', class: 'ghost small', title: 'Usuń wybraną datę', onclick: () => { commit(''); close(true); } }, 'Wyczyść')));

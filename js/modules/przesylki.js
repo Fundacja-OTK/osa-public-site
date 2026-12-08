@@ -6,15 +6,15 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=20641ff';
-import { listView } from '../core/listView.js?v=20641ff';
-import { api, ctx, canWriteSection } from '../core/client.js?v=20641ff';
-import { registerListKeys } from '../core/listKeys.js?v=20641ff';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=20641ff';
-import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=20641ff';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=20641ff';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=20641ff';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=20641ff';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=b437c65';
+import { listView } from '../core/listView.js?v=b437c65';
+import { api, ctx, canWriteSection } from '../core/client.js?v=b437c65';
+import { registerListKeys } from '../core/listKeys.js?v=b437c65';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=b437c65';
+import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=b437c65';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=b437c65';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=b437c65';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=b437c65';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -132,7 +132,7 @@ function lvFor(key) {
     intro: [m ? el('div', { class: 'notice info', id: 'shipManualNote', role: 'note' }, manualNote(key, name),
       m.native ? [' ', el('a', { href: '#/' + m.native, title: 'Podgląd listy przesyłek ' + name + ' z Selly w panelu' }, 'Podgląd przesyłek ' + name + ' →')] : null) : null].filter(Boolean),
     columns: columns(key), defaultSort: { key: 'date', dir: 'asc' }, sizes: SIZES, defaultSize: DEF_SIZE,
-    search: { placeholder: 'Szukaj: numer, nazwisko, miasto, paczkomat, nr przesyłki', label: 'Szukaj w kolejce',
+    search: { fields: SHIP_SEARCH_IN, placeholder: 'Szukaj: numer, nazwisko, miasto, paczkomat, nr przesyłki', label: 'Szukaj w kolejce',
       tip: 'Szuka w numerze zamówienia, imieniu i nazwisku odbiorcy, firmie, mieście, kodzie pocztowym, paczkomacie, numerze przesyłki i sposobie dostawy' },
     extra: EXTRA, panelActive: activeFilters, panelNodes: nodes, filterSheet: true,
     filtersTip: 'Pokaż lub ukryj filtry: etykieta, status, data, wartość, sposób dostawy' + (key === 'inpost' ? ', nieprawidłowy paczkomat' : '') + '. Liczba w nawiasie = aktywne filtry. Wybór jest zapamiętywany.',
@@ -144,11 +144,11 @@ function lvFor(key) {
     errorBox: (e, retry) => el('div', { class: 'empty error' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.message || 'Nie udało się pobrać kolejki.'),
       el('div', null, el('button', { type: 'button', class: 'secondary', id: 'shipRetry', onclick: retry }, 'Spróbuj ponownie'))),
     load: async st => {
-      const r = await api('shipping:queue', queueParams(st, key));
+      const r = await api('shipping:queue', queueParams(st, key, st.q ? lv.searchIn() : null));
       S.note = r.note || ''; S.scope = r.scope || ''; S.mapped = r.mapped;
       let rows, total;
       if (r.total == null) {   // zapas / starszy backend: cała kolejka naraz
-        const v = localPage(r.rows || [], st);
+        const v = localPage(r.rows || [], st, lv.searchIn());
         rows = v.rows; total = v.total; S.counts[key] = v.waiting;
       } else {
         rows = r.rows || []; total = Number(r.total) || 0;

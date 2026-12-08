@@ -5,12 +5,12 @@
 // (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
 // Faktura zbiorcza: przycisk pojawia się, gdy zaznaczone ≥ 2 zamówienia tego samego nabywcy (buyerKey z serwera) i Strażnik włączył formularz zbiorczy.
 // Usuwanie faktury: tylko administrator (przycisk „Usuń…” w wierszu; serwer: invoices:delete z numerem do potwierdzenia).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=20641ff';
-import { listView } from '../core/listView.js?v=20641ff';
-import { api, ctx } from '../core/client.js?v=20641ff';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=20641ff';
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=b437c65';
+import { listView } from '../core/listView.js?v=b437c65';
+import { api, ctx } from '../core/client.js?v=b437c65';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=b437c65';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=20641ff');
+const wystaw = () => import('./fakturaWystaw.js?v=b437c65');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
@@ -30,7 +30,7 @@ const Q = () => {
   const s = V.lv && V.lv.state, f = (s && s.filters) || {};
   return { q: (s && s.q) || '', from: f.from || '', to: f.to || '', state: f.state || '', scope: f.scope || 'faktura', sort: (s && s.sort) || 'date', dir: (s && s.dir) || 'desc' };
 };
-const params = () => Q();
+const params = () => { const p = Q(); const sin = V.lv && p.q ? V.lv.searchIn() : null; return sin ? { ...p, searchIn: sin } : p; };
 const reload = () => { V.exportTable = null; if (V.lv) V.lv.reload(); };
 
 /** Pokazuje / chowa listę faktur w kontenerze modułu Zamówienia (jak showNewOrder). */
@@ -80,7 +80,8 @@ function build() {
     ],
     defaultSort: { key: 'date', dir: 'desc' }, sizes: [25, 50, 100, 200], defaultSize: 50, sizeStore: 'osa-inv-size',
     rowId: r => String(r.invoiceId), rowAttrs: r => ({ 'data-inv': r.invoiceId, 'data-order': r.orderId }),
-    search: { placeholder: 'Szukaj: numer faktury, nr zamówienia, nabywca…', label: 'Szukaj faktur',
+    search: { fields: [{ key: 'number', label: 'numer faktury', tip: 'Numer faktury (prefiks + numer + sufiks)' }, { key: 'order', label: 'numer zamówienia', tip: 'Numer zamówienia, z którego jest faktura' }, { key: 'buyer', label: 'nabywca', tip: 'Firma albo imię i nazwisko z danych do faktury' }],
+      placeholder: 'Szukaj: numer faktury, nr zamówienia, nabywca…', label: 'Szukaj faktur',
       tip: 'Szuka w numerze faktury, numerze zamówienia i nazwie nabywcy (firma albo imię i nazwisko)' },
     filtersTip: 'Pokaż lub ukryj panel filtrów: stan rozliczenia, okres wystawienia i zakres uzupełniania listy z Selly',
     filters: [

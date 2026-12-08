@@ -1,9 +1,9 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi } from './api.js?v=20641ff';
-import { freshToken } from './auth.js?v=20641ff';
-import { reportApiFailure } from './errorHook.js?v=20641ff';
-import { bindWriteState } from './ui.js?v=20641ff';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=20641ff';
+import { createApi } from './api.js?v=b437c65';
+import { freshToken } from './auth.js?v=b437c65';
+import { reportApiFailure } from './errorHook.js?v=b437c65';
+import { bindWriteState, flash } from './ui.js?v=b437c65';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=b437c65';
 
 export const ENV = window.OSA_CONFIG || {}; // { backendUrl, version, backends } — config.js
 // Jeden klient i jeden kontekst na kartę (globalThis): gdy w karcie miesza się kod dwóch wdrożeń (client.js pod innym ?v= — core/router.js),
@@ -21,8 +21,12 @@ export function api(action, params, retried) {
     const msg = denyReason({ perms: b.perms || [], write: b.write, admin: !!b.isAdmin }, action, params || {});
     if (msg) return Promise.reject(Object.assign(new Error(msg), { code: 403 }));
   }
-  const p = client.api(action, params, retried);
-  if (write) busyWhile(p);
+  let p = client.api(action, params, retried);
+  if (write) {
+    busyWhile(p);
+    // warn: Selly przyjęło zapis, ale kopia panelu / audyt nie zostały zaktualizowane (awaria bazy po zapisie) — widoczny komunikat dla każdego modułu
+    p = p.then(d => { if (d && typeof d.warn === 'string' && d.warn) flash('', d.warn.slice(0, 200), 'error'); return d; });
+  }
   return p;
 }
 

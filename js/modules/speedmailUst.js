@@ -5,8 +5,8 @@
 // Zmiana pola nie przerysowuje widoku — przerysowuje się tylko zmieniona część (dodanie / usunięcie produktu, rozbicia, wybór lat szczytów).
 // Wspólne dla wszystkich (D1); zapis tylko administrator panelu (sm:configSave z wersją — dwie osoby nie nadpiszą sobie zmian). Walidacja: shared/speedmail.js.
 // W „Prognoza sprzedaży”: propozycje szczytów sprzedaży z poprzednich sezonów (sm:history, SM.peaks) — „Użyj” wstawia punkty prognozy do szkicu.
-import { el, dateInput, flash, toggleSwitch } from '../core/ui.js?v=20641ff';
-import { S, SM, nf, dmy, notice, statusName, fold, save, reload, jobBusy, loadError } from './speedmailKit.js?v=20641ff';
+import { el, dateInput, flash, toggleSwitch } from '../core/ui.js?v=b437c65';
+import { S, SM, nf, dmy, notice, statusName, fold, save, reload, jobBusy, loadError } from './speedmailKit.js?v=b437c65';
 
 let draft = null;   // { of: wersja, cfg: kopia robocza, info: '' }
 let peakYears = null;   // lata wybrane do propozycji szczytów (null = wszystkie z danymi)

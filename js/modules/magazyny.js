@@ -5,10 +5,10 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=20641ff';
-import { api } from '../core/client.js?v=20641ff';
-import { listView } from '../core/listView.js?v=20641ff';
-import { go } from '../core/router.js?v=20641ff';
+import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=b437c65';
+import { api } from '../core/client.js?v=b437c65';
+import { listView } from '../core/listView.js?v=b437c65';
+import { go } from '../core/router.js?v=b437c65';
 
 const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -184,7 +184,7 @@ function magLv(view, make) {
   return lv;
 }
 const PRODUCTS_NOUN = ['produkt', 'produkty', 'produktów'];
-const PRODUCT_SEARCH = { placeholder: 'Szukaj po nazwie lub kodzie…', label: 'Szukaj produktu', tip: 'Szuka w nazwie i kodzie produktu' };
+const PRODUCT_SEARCH = { fields: [{ key: 'name', label: 'nazwa', tip: 'Nazwa produktu', value: p => p.name }, { key: 'code', label: 'kod', tip: 'Kod producenta produktu', value: p => p.code }], placeholder: 'Szukaj po nazwie lub kodzie…', label: 'Szukaj produktu', tip: 'Szuka w nazwie i kodzie produktu' };
 const SIZES = [50, 100, 200, 500];
 
 function magStany() {
@@ -447,7 +447,7 @@ function magRozliczenie() {
     await magSave(moves, msg, null);
   };
   const lv = magLv('rozliczenie', () => listView({
-    id: 'magRoz', route: '/magazyny/rozliczenie', noun: ['pozycja', 'pozycje', 'pozycji'], search: { placeholder: 'Szukaj zamówienia lub produktu…', label: 'Szukaj pozycji', tip: 'Szuka w numerze zamówienia, nazwie i kodzie produktu' },
+    id: 'magRoz', route: '/magazyny/rozliczenie', noun: ['pozycja', 'pozycje', 'pozycji'], search: { fields: [{ key: 'order', label: 'numer zamówienia', tip: 'Numer zamówienia', value: it => it.orderNumber }, { key: 'name', label: 'nazwa produktu', tip: 'Nazwa produktu', value: it => it.name }, { key: 'code', label: 'kod produktu', tip: 'Kod producenta produktu', value: it => it.code }], placeholder: 'Szukaj zamówienia lub produktu…', label: 'Szukaj pozycji', tip: 'Szuka w numerze zamówienia, nazwie i kodzie produktu' },
     sizes: SIZES, defaultSize: 100, sizeStore: 'osa-mag-size', fresh: false,
     title: 'Do rozliczenia', intro: [el('div', { class: 'muted small' }, 'Wysłane zamówienia od ' + magDate(d.startMs) + ', z których nie zapisano jeszcze wydania towaru.')],
     columns: [

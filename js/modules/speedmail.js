@@ -3,18 +3,18 @@
 // paczki — przekazane paczki zleceń (plik .xlsx, statusy, anulowanie); tempo — sprzedaż wobec prognozy; ustawienia — lista produktów SM,
 // rozbicia, terminy, progi. Dane i zapisy: akcje sm:* (Worker + D1), zmiana statusu: orders:setStatus porcjami (lib/statusBatch.js).
 // Logika bez DOM: shared/speedmail.js → lib/speedmailLogic.js (ta sama na serwerze). Bez danych osobowych.
-import { $, el } from '../core/ui.js?v=20641ff';
-import { go, addLeaveGuard } from '../core/router.js?v=20641ff';
-import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=20641ff';
-import { importRetry } from '../core/preload.js?v=20641ff';
-import { viewOrders } from './speedmailZam.js?v=20641ff';
+import { $, el } from '../core/ui.js?v=b437c65';
+import { go, addLeaveGuard } from '../core/router.js?v=b437c65';
+import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=b437c65';
+import { importRetry } from '../core/preload.js?v=b437c65';
+import { viewOrders } from './speedmailZam.js?v=b437c65';
 // Zakładki poza domyślną (Zamówienia) ładują się dopiero po otwarciu — mniej plików przy pierwszym wejściu.
 // [() => import('…') (dosłownie — scripts/bust-cache.js), moduł → widok]; nieudane pobranie: jedno ponowienie z ominięciem pamięci (importRetry).
 const LAZY = {
-  stan: [() => import('./speedmailStan.js?v=20641ff'), m => m.viewStock],
-  paczki: [() => import('./speedmailPaczki.js?v=20641ff'), m => m.viewBatches],
-  tempo: [() => import('./speedmailTempo.js?v=20641ff'), m => m.viewPace],
-  ustawienia: [() => import('./speedmailUst.js?v=20641ff'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
+  stan: [() => import('./speedmailStan.js?v=b437c65'), m => m.viewStock],
+  paczki: [() => import('./speedmailPaczki.js?v=b437c65'), m => m.viewBatches],
+  tempo: [() => import('./speedmailTempo.js?v=b437c65'), m => m.viewPace],
+  ustawienia: [() => import('./speedmailUst.js?v=b437c65'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
 };
 const tabLoading = {};
 const VIEWS = { zamowienia: viewOrders };

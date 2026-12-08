@@ -1,14 +1,14 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox } from '../core/ui.js?v=20641ff';
-import { dirtyTracker } from '../core/dirty.js?v=20641ff';
-import { listView } from '../core/listView.js?v=20641ff';
-import { api, ctx } from '../core/client.js?v=20641ff';
-import { cachedRead } from '../core/cache.js?v=20641ff';
-import { go, addLeaveGuard } from '../core/router.js?v=20641ff';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=20641ff';
-import { warehousesScreen } from './produktMagazyny.js?v=20641ff';
-import { registerListKeys } from '../core/listKeys.js?v=20641ff';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox } from '../core/ui.js?v=b437c65';
+import { dirtyTracker } from '../core/dirty.js?v=b437c65';
+import { listView } from '../core/listView.js?v=b437c65';
+import { api, ctx } from '../core/client.js?v=b437c65';
+import { cachedRead } from '../core/cache.js?v=b437c65';
+import { go, addLeaveGuard } from '../core/router.js?v=b437c65';
+import { renderProductCard, closeProductCard } from './produktKarta.js?v=b437c65';
+import { warehousesScreen } from './produktMagazyny.js?v=b437c65';
+import { registerListKeys } from '../core/listKeys.js?v=b437c65';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -47,10 +47,19 @@ const EXTRA = {
   active: st => (st.seg ? 1 : 0),
 };
 const numOf = v => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s !== '' && isFinite(Number(s)) ? Number(s) : null; };
+// Pola „Szukaj w ▾” (klucze = allowlista PRODUCT_SEARCH w worker/modules/catalog.js); null = wszystkie
+const PROD_SEARCH_IN = [
+  { key: 'name', label: 'nazwa', tip: 'Nazwa produktu' },
+  { key: 'code', label: 'kod', tip: 'Kod producenta' },
+  { key: 'symbol', label: 'symbol', tip: 'Symbol produktu' },
+  { key: 'ean', label: 'EAN', tip: 'Kod EAN' },
+  { key: 'id', label: 'numer ID', tip: 'Numer ID produktu w Selly' },
+];
 function listParams(st, extra) {
   const f = st.filters || {};
   const p = { sort: st.sort, dir: st.dir, pageSize: st.size, page: st.page };
   if (st.q) p.q = st.q;
+  if (st.q && S.lv && S.lv.searchIn()) p.searchIn = S.lv.searchIn();
   if (st.seg === 'zero') p.stock = 'zero';
   if (st.seg === 'low') { p.stock = 'low'; p.lowBelow = st.low; }
   if (st.seg === 'hidden' || f.vis === 'off') p.visible = false;
@@ -214,7 +223,7 @@ function buildList() {
     headActions: [el('a', { class: 'btn-secondary', id: 'prodWhSettings', href: '#/produkty/magazyny', title: 'Magazyny Selly z ustawieniami: domyślny, sprzedaż mimo braku, ukrywanie przy braku, czas dostawy' }, 'Ustawienia magazynów'),
       el('a', { class: 'btn-primary', id: 'prodAdd', href: '#/produkty/nowy',
         title: 'Otwiera formularz nowego produktu (powstaje jako ukryty, dopóki go nie włączysz). Pełny formularz Selly jest dostępny z jego poziomu.' }, '+ Dodaj produkt')],
-    search: { placeholder: 'Szukaj: nazwa, kod, symbol, EAN, ID', label: 'Szukaj produktów', tip: 'Szuka w nazwie, kodzie producenta, symbolu, kodzie EAN i numerze ID produktu' },
+    search: { fields: PROD_SEARCH_IN, placeholder: 'Szukaj: nazwa, kod, symbol, EAN, ID', label: 'Szukaj produktów', tip: 'Szuka w nazwie, kodzie producenta, symbolu, kodzie EAN i numerze ID produktu' },
     filtersTip: 'Pokaż lub ukryj panel filtrów (kategoria, producent, magazyn, lokalizacja, waga, stan, braki, porównanie z odpowiednikiem). Wybór jest zapamiętywany.',
     actions: [...viewsMenu(), exportBtn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
     sizes: SIZES, defaultSize: 50, sizeStore: 'osa-prod-size', extra: EXTRA,
@@ -378,8 +387,8 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=20641ff'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=20641ff'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=b437c65'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=b437c65'),
 };
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],

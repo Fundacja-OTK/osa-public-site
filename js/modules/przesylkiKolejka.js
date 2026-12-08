@@ -1,10 +1,10 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=20641ff';
-import { ctx } from '../core/client.js?v=20641ff';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=20641ff';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=20641ff';
-import { startManual, startInspect } from './przesylkiReczne.js?v=20641ff';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=b437c65';
+import { ctx } from '../core/client.js?v=b437c65';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=b437c65';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=b437c65';
+import { startManual, startInspect } from './przesylkiReczne.js?v=b437c65';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -44,10 +44,20 @@ export const tabQs = () => {
 
 // ─── Kolejka: dane ──────────────────────────────────────────────────────────
 
-export function queueParams(Q, key) {
+// Pola „Szukaj w ▾” kolejki (klucze = allowlista SHIP_SEARCH w worker/modules/shipping.js); null = wszystkie
+export const SHIP_SEARCH_IN = [
+  { key: 'number', label: 'numer zamówienia', tip: 'Numer zamówienia' },
+  { key: 'name', label: 'odbiorca', tip: 'Imię, nazwisko i firma odbiorcy' },
+  { key: 'city', label: 'miasto i kod', tip: 'Miasto i kod pocztowy z adresu wysyłki' },
+  { key: 'locker', label: 'paczkomat', tip: 'Paczkomat / punkt odbioru' },
+  { key: 'tracking', label: 'nr przesyłki', tip: 'Numer listu przewozowego' },
+  { key: 'delivery', label: 'sposób dostawy', tip: 'Nazwa sposobu dostawy' },
+];
+export function queueParams(Q, key, searchIn) {
   const p = { courier: key, page: Q.page, pageSize: Q.size, sort: Q.sort, dir: Q.dir, label: Q.label };
   if (Q.scope) p.scope = Q.scope;
   if (Q.q) p.q = Q.q;
+  if (Q.q && searchIn) p.searchIn = searchIn;
   if (Q.status) p.statusIds = Q.status.split(',');
   if (Q.from) p.dateFrom = Q.from;
   if (Q.to) p.dateTo = Q.to;
@@ -62,15 +72,17 @@ const SORT_VAL = {
   number: r => Number(r.id), date: r => r.date, age: r => r.date, client: r => norm(fullName(r.lastName, r.firstName) || r.company), city: r => r.city, locker: r => lockerOf(r),
   status: r => statusName(r.statusId), total: r => (r.total == null || r.total === '' ? null : Number(r.total)), tracking: r => r.tracking, delivery: r => r.delivery,
 };
+const SHIP_OF = { number: r => [r.number], name: r => [r.firstName, r.lastName, r.company], city: r => [r.city, r.postcode], locker: r => [r.locker], tracking: r => [r.tracking], delivery: r => [r.delivery] };
+const shipSearchText = (r, keys) => (keys && keys.length ? keys.filter(k => SHIP_OF[k]) : Object.keys(SHIP_OF)).flatMap(k => SHIP_OF[k](r));
 /** Zapasowy backend zwraca całą kolejkę bez `total` — wtedy filtrujemy, sortujemy i dzielimy na strony tutaj (te same reguły co Worker). */
-export function localPage(all, Q) {
+export function localPage(all, Q, searchIn) {
   const st = Q.status ? Q.status.split(',') : [], dv = Q.deliv ? Q.deliv.split(',') : [], q = String(Q.q || '').trim();
   const rows = all.filter(r => (!st.length || st.includes(String(r.statusId))) && (!dv.length || dv.includes(String(r.deliveryId)))
     && (Q.label === 'all' || (Q.label === 'with' ? !!r.tracking : !r.tracking))
     && (!Q.from || String(r.date).slice(0, 10) >= Q.from) && (!Q.to || String(r.date).slice(0, 10) <= Q.to)
     && (!Q.vmin || Number(r.total) >= Number(Q.vmin)) && (!Q.vmax || Number(r.total) <= Number(Q.vmax))
     && (Q.locker !== 'bad' || (lockerOf(r) && !LOCKER_RE.test(lockerOf(r)))) && (Q.locker !== 'missing' || !lockerOf(r))
-    && (!q || matchSearch([r.number, r.firstName, r.lastName, r.company, r.city, r.postcode, r.tracking, r.locker, r.delivery], q)));
+    && (!q || matchSearch(shipSearchText(r, searchIn), q)));
   const f = SORT_VAL[Q.sort] || SORT_VAL.date, k = (Q.dir === 'asc' ? 1 : -1) * (Q.sort === 'age' ? -1 : 1);
   rows.sort((a, b) => {
     const x = f(a), y = f(b), ex = x == null || x === '', ey = y == null || y === '';

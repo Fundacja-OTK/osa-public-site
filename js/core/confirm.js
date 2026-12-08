@@ -2,7 +2,7 @@
 //   const ok = await confirmDialog({ title: 'Usunąć?', body: 'Tego nie można cofnąć.', confirmLabel: 'Usuń', danger: true });
 // Dostępność: role=dialog (przy danger — alertdialog), aria-modal, aria-labelledby/-describedby, pułapka Tab, Esc = anuluj,
 // kliknięcie tła = anuluj, fokus wraca do elementu, który otworzył okno. Treść wyłącznie przez el()/textContent.
-import { el } from './ui.js?v=20641ff';
+import { el } from './ui.js?v=b437c65';
 
 let cur = null;   // { finish } — jedno okno naraz (nowe anuluje poprzednie)
 let seq = 0;
@@ -32,6 +32,7 @@ export function confirmDialog(o) {
     if (done) return;
     done = true;
     document.removeEventListener('keydown', onKey, true);
+    for (const n of inerted) n.removeAttribute('inert');
     wrap.remove();
     if (cur && cur.finish === finish) cur = null;
     if (prev && prev.focus && document.contains(prev)) prev.focus();
@@ -76,6 +77,9 @@ export function confirmDialog(o) {
     else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
   };
   document.addEventListener('keydown', onKey, true);
+  // tło poza oknem jest nieaktywne (Tab i czytnik nie wychodzą poza okno); toasty zostają dostępne
+  const inerted = [...document.body.children].filter(n => n.id !== 'toasts' && !n.hasAttribute('inert') && !/^(SCRIPT|STYLE|LINK)$/.test(n.tagName));
+  for (const n of inerted) n.setAttribute('inert', '');
   document.body.append(wrap);
   cur = { finish };
   (typed || (o.danger || o.focus === 'cancel' ? cancel : ok)).focus();
