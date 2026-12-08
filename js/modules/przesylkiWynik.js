@@ -1,9 +1,9 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=b9fdda8';
-import { api } from '../core/client.js?v=b9fdda8';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=b9fdda8';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=b9fdda8';
+import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=4c8f74b';
+import { api } from '../core/client.js?v=4c8f74b';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=4c8f74b';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=4c8f74b';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));

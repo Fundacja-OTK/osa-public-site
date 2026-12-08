@@ -5,9 +5,9 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=b9fdda8';
-import { confirmDialog } from '../core/confirm.js?v=b9fdda8';
-import { api, ctx } from '../core/client.js?v=b9fdda8';
+import { el, flash, syncedLabel } from '../core/ui.js?v=4c8f74b';
+import { confirmDialog } from '../core/confirm.js?v=4c8f74b';
+import { api, ctx } from '../core/client.js?v=4c8f74b';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');

@@ -2,13 +2,13 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=b9fdda8';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=b9fdda8';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=b9fdda8';
-import { showWhenDirty } from '../core/dirty.js?v=b9fdda8';
-import { confirmDialog } from '../core/confirm.js?v=b9fdda8';
-import { api, ctx } from '../core/client.js?v=b9fdda8';
-import { writeCheckSection } from './cenySprawdzenie.js?v=b9fdda8';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=4c8f74b';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=4c8f74b';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=4c8f74b';
+import { showWhenDirty } from '../core/dirty.js?v=4c8f74b';
+import { confirmDialog } from '../core/confirm.js?v=4c8f74b';
+import { api, ctx } from '../core/client.js?v=4c8f74b';
+import { writeCheckSection } from './cenySprawdzenie.js?v=4c8f74b';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
