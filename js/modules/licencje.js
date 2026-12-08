@@ -1,9 +1,9 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw), #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js).
-import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=be7cb49';
-import { api, ctx } from '../core/client.js?v=be7cb49';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=be7cb49';
-import { loadingBox } from '../core/ui.js?v=be7cb49';
+import { $, el, plural, debounce, store, flash, pageError, norm, menuButton, copyMenuButton, downloadMenuButton, downloadXlsx, downloadCsv, tableMatrix, cellText, uniqNonEmpty, htmlEsc, today, tableTsv, tableHtml, copyToClipboard, saveBlob, sortMark } from '../core/ui.js?v=2bcfd1e';
+import { api, ctx } from '../core/client.js?v=2bcfd1e';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=2bcfd1e';
+import { loadingBox } from '../core/ui.js?v=2bcfd1e';
 
 let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 
@@ -446,7 +446,7 @@ function visibleRows() {
   let rows = listSource(r).filter(row =>
     state.list === 'all' || state.list === 'first' || (state.list === 'bought') === row.licenses[2]);
   if (state.woj) rows = rows.filter(row => (row.woj || '') === state.woj);
-  if (q) rows = rows.filter(row => matchSearch([row.email, row.firstName, row.lastName, row.phone, wojText(row), row.town], q));
+  if (q) rows = rows.filter(row => matchSearch([row.email, row.firstName, row.lastName, row.phone, wojText(row), row.town, (row.emails || []).join(' ')], q));
   const { key, dir } = state.sort;
   const val = row => key === 'name' ? norm(row.lastName + ' ' + row.firstName + ' ' + row.email)
     : key === 'date' ? row.purchaseDate || '9999'
@@ -474,8 +474,8 @@ function render() {
   const tabs = el('div', { class: 'tabs' },
     tab('notBought', c.notBought, 'nie przedłużyło jeszcze na ' + y + ' (mieli ' + (packsActive([y2, y1, y]) ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (packsActive([y2, y1, y]) ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ', a licencji ' + y + ' jeszcze nie kupili — do przypomnienia'),
     tab('bought', c.bought, 'przedłużyło na ' + y + ' (mieli ' + (packsActive([y2, y1, y]) ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (packsActive([y2, y1, y]) ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ' i kupili już licencję ' + y + ' — bez nowych (ci są w kafelku „nowych w ' + y + '”)'),
-    tab('first', c.newcomers, 'nowych w ' + y + ' (bez licencji ' + y2 + ' i ' + y1 + ')', 'Kupili licencję ' + y + ', a nie mieli licencji' + (packsActive([y2, y1, y]) ? ' ani pakietu startowego ' : ' ') + y2 + ' ani ' + y1 + ' — nowi względem listy przedłużeń (wcześniejsze lata nie są sprawdzane). Osoby po e-mailu; wliczeni też w „wszyscy”.'),
-    tab('all', c.everyone, 'wszyscy z licencją ' + (packsActive([y2, y1, y]) ? 'lub pakietem ' : '') + y2 + ', ' + y1 + ' lub ' + y, 'Wszyscy: osoby (po e-mailu) z licencją' + (packsActive([y2, y1, y]) ? ' lub pakietem startowym ' : ' ') + y2 + ', ' + y1 + ' lub ' + y + ' — czyli lista przedłużeń (' + y2 + ' lub ' + y1 + ') oraz osoby z licencją tylko w ' + y + '. Liczby „nie kupiło” i „kupiło już” dotyczą tylko osób z ' + y2 + ' lub ' + y1 + '.'));
+    tab('first', c.newcomers, 'nowych w ' + y + ' (bez licencji ' + y2 + ' i ' + y1 + ')', 'Kupili licencję ' + y + ', a nie mieli licencji' + (packsActive([y2, y1, y]) ? ' ani pakietu startowego ' : ' ') + y2 + ' ani ' + y1 + ' — nowi względem listy przedłużeń (wcześniejsze lata nie są sprawdzane). Orszaki (zakupy z różnych lat łączone po koncie, e-mailu, danych kontaktowych i kodzie pocztowym); wliczeni też w „wszyscy”.'),
+    tab('all', c.everyone, 'wszyscy z licencją ' + (packsActive([y2, y1, y]) ? 'lub pakietem ' : '') + y2 + ', ' + y1 + ' lub ' + y, 'Wszyscy: orszaki z licencją' + (packsActive([y2, y1, y]) ? ' lub pakietem startowym ' : ' ') + y2 + ', ' + y1 + ' lub ' + y + ' — czyli lista przedłużeń (' + y2 + ' lub ' + y1 + ') oraz osoby z licencją tylko w ' + y + '. Liczby „nie kupiło” i „kupiło już” dotyczą tylko osób z ' + y2 + ' lub ' + y1 + '.'));
 
   if (c.base === 0 && state.list !== 'first' && state.list !== 'all') {
     const missing = r.years.slice(0, 2).filter((_, i) => !r.names[i].length);
@@ -527,6 +527,7 @@ function render() {
 
   wrap.replaceChildren(tabs, toolbar,
     el('div', { class: 'table-wrap' }, el('table', { id: 'table' })),
+    state.list === 'notBought' || state.list === 'all' ? dupesBox(r) : null,
     el('p', { class: 'muted small', style: 'margin-top:8px' }, notes.join(' ')));
   renderTable(rows);
 }
@@ -851,11 +852,24 @@ function contactLines(email, phone) {
   ];
 }
 
+/** Reguły łączenia zakupów w jeden orszak między latami (shared/licences.js: licIdentity → wiersz.match). */
+const MATCH_LABEL = { a: 'to samo konto w sklepie', e: 'ten sam e-mail', ep: 'e-mail i telefon + ten sam kod pocztowy', en: 'e-mail oraz imię i nazwisko + ten sam kod pocztowy',
+  pn: 'telefon oraz imię i nazwisko + ten sam kod pocztowy', o: 'ten sam podmiot (np. parafia) + ten sam kod pocztowy' };
+const DUP_BY = { e: 'ten sam e-mail', p: 'ten sam telefon', n: 'to samo imię i nazwisko (ten sam rejon pocztowy)' };
+/** Znacznik „połączono”: zakupy z różnych lat z innymi danymi kontaktowymi uznane za ten sam orszak — w tooltipie, po czym. */
+function matchTag(r) {
+  if (!r.match && !(r.emails && r.emails.length > 1)) return null;
+  const why = (r.match || []).map(m => MATCH_LABEL[m] || m);
+  const tip = 'Zakupy z różnych lat połączone w jeden orszak — dopasowano po: ' + (why.length ? why.join('; ') : MATCH_LABEL.e) +
+    (r.emails && r.emails.length > 1 ? '.\nE-maile tego orszaku (' + r.emails.length + '): ' + r.emails.join(', ') : '') + '.\nKontakt z najnowszego zamówienia.';
+  return el('span', { class: 'tag tip', title: tip }, 'połączono');
+}
+
 function columns() {
   const [y2, y1, y] = state.report.years;
   return [
-    { key: 'name', label: 'Osoba', render: r => el('div', null,
-      el('div', { class: 'cell-name' }, [r.lastName, r.firstName].filter(Boolean).join(' ') || el('span', { class: 'muted' }, '—')),
+    { key: 'name', label: 'Osoba', tip: 'Osoba z najnowszego zamówienia orszaku. Zakupy z różnych lat to ten sam orszak, gdy zgadza się konto w sklepie, e-mail, dwie z trzech danych (e-mail, telefon, imię i nazwisko) z tym samym kodem pocztowym albo podmiot z kodem pocztowym — wtedy znacznik „połączono” (najedź).', render: r => el('div', null,
+      el('div', { class: 'cell-name' }, [r.lastName, r.firstName].filter(Boolean).join(' ') || el('span', { class: 'muted' }, '—'), ' ', matchTag(r)),
       contactLines(r.email, r.phone)) },
     { key: 'woj', label: 'Województwo', tip: 'Województwo z komentarza zamówienia licencji (a bez niego — wg kodu pocztowego); pod spodem miejscowość, podmiot i rodzaj podmiotu. Znacznik „kom.” / „adres” — skąd dane (najedź).', render: r => wojCell(r) },
     { key: 'lic', label: packsActive([y2, y1, y]) ? 'Licencja lub pakiet' : 'Licencje', tip: (packsActive([y2, y1, y]) ? 'Licencja lub pakiet startowy ' : 'Licencje ') + y2 + ', ' + y1 + ' i ' + y + ': ✓ kupiona, — brak' +
@@ -906,6 +920,32 @@ function renderTable(rows) {
     body.append(tr);
   }
   table.replaceChildren(el('thead', null, head), body);
+}
+
+/**
+ * „Możliwe duplikaty do sprawdzenia”: orszak bez licencji w roku i orszak z licencją w roku, które mają wspólną tylko jedną daną
+ * (telefon, e-mail albo imię i nazwisko) — za mało, by połączyć automatycznie. Zwinięte; do ręcznego sprawdzenia.
+ */
+function dupesBox(r) {
+  const list = r.dupes || [];
+  if (!list.length) return null;
+  const y = r.years[2];
+  const who = x => el('div', null, el('div', { class: 'cell-name' }, [x.lastName, x.firstName].filter(Boolean).join(' ') || '—'),
+    contactLines(x.email, x.phone), x.org || x.town ? el('div', { class: 'cell-sub' }, [x.org, x.town].filter(Boolean).join(', ')) : null);
+  const th = (t, tip) => el('th', null, el('span', { class: tip ? 'tip' : null, title: tip || t }, t));
+  const body = el('tbody', null, list.map(d => el('tr', null,
+    el('td', null, who(d.a)),
+    el('td', null, who(d.b), d.b.orders ? el('div', { class: 'cell-sub' }, 'zam. ' + d.b.orders) : null),
+    el('td', null, d.by.map(k => DUP_BY[k] || k).join(', ')))));
+  const more = (r.dupesTotal || list.length) > list.length ? ' (pokazano ' + list.length + ' z ' + (r.dupesTotal || list.length) + ')' : '';
+  return el('details', { class: 'fold', style: 'margin-top:10px' },
+    el('summary', { title: 'Pary orszaków, które mogą być tym samym orszakiem: jeden nie ma jeszcze licencji ' + y + ', drugi ją kupił, a wspólna jest tylko jedna dana kontaktowa. Sprawdź ręcznie — może orszak zmienił e-mail lub telefon.' },
+      'Możliwe duplikaty do sprawdzenia (' + (r.dupesTotal || list.length) + ')' + more),
+    el('div', { class: 'table-wrap' }, el('table', null,
+      el('thead', null, el('tr', null, th('Bez licencji ' + y, 'Orszak z licencją w poprzednich latach, bez licencji ' + y),
+        th('Z licencją ' + y, 'Orszak, który kupił licencję ' + y + ' — może to ten sam orszak z nowymi danymi'),
+        th('Wspólne', 'Która dana kontaktowa się zgadza'))),
+      body)));
 }
 
 /** Tabela eksportu listy przedłużeń (ten sam układ dla CSV, Excela i schowka). */
@@ -2019,7 +2059,7 @@ export default {
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=be7cb49').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=2bcfd1e').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }

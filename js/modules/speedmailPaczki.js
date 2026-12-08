@@ -2,13 +2,13 @@
 // plik .xlsx w stałym układzie kolumn do pobrania w każdej chwili, statusy w Selly („Złożone SpeedMail” → „Przyjęte SpeedMail”) z ponowieniem,
 // anulowanie zlecenia (towar wraca na stan) i świadome ponowne przekazanie (z powodem — blokada duplikatów); raport wysyłek SpeedMail (speedmailImport.js).
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, karty na telefonie); otwarta paczka = ?paczka=N w adresie.
-import { el, cnt, flash } from '../core/ui.js?v=be7cb49';
-import { listView } from '../core/listView.js?v=be7cb49';
-import { askConfirm } from '../core/confirm.js?v=be7cb49';
-import { api } from '../core/client.js?v=be7cb49';
-import { go } from '../core/router.js?v=be7cb49';
-import { S, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch } from './speedmailKit.js?v=be7cb49';
-import { shipCard } from './speedmailImport.js?v=be7cb49';
+import { el, cnt, flash } from '../core/ui.js?v=2bcfd1e';
+import { listView } from '../core/listView.js?v=2bcfd1e';
+import { askConfirm } from '../core/confirm.js?v=2bcfd1e';
+import { api } from '../core/client.js?v=2bcfd1e';
+import { go } from '../core/router.js?v=2bcfd1e';
+import { S, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch } from './speedmailKit.js?v=2bcfd1e';
+import { shipCard } from './speedmailImport.js?v=2bcfd1e';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
