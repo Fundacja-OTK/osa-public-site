@@ -2,10 +2,10 @@
 // Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
 // 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
 // Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=c92c0ee';
-import { confirmDialog } from '../core/confirm.js?v=c92c0ee';
-import { api, ctx } from '../core/client.js?v=c92c0ee';
-import { shortcuts } from '../core/shortcuts.js?v=c92c0ee';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=be7cb49';
+import { confirmDialog } from '../core/confirm.js?v=be7cb49';
+import { api, ctx } from '../core/client.js?v=be7cb49';
+import { shortcuts } from '../core/shortcuts.js?v=be7cb49';
 
 const BULK_W = ['zmiana-cen', 'zmiana-danych', 'zmiana-kategorii'];   // jak reguła serwera (bulk:*): dowolna z trzech sekcji
 const zl = v => money(v) + ' zł';

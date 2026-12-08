@@ -2,13 +2,13 @@
 // Trasa #/dostawa/<id>; wejście z listy „Formy dostawy” (zasob.js → listView) i karty formy dostawy. Edycja: nazwa, aktywność, sposób liczenia,
 // progi kosztów (w tym darmowa dostawa = koszt 0), limity wagi / wartości, płatności z dopłatą, kraje. Zapis: tylko zmienione pola → podgląd (dryRun)
 // z różnicą → okno potwierdzenia (koszty = okno „niebezpieczne”) → zapis → ponowny odczyt. Usuwanie: tylko administrator (native:delete) z wpisaniem numeru.
-import { el, loadingBox } from '../core/ui.js?v=c92c0ee';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=c92c0ee';
-import { ctx } from '../core/client.js?v=c92c0ee';
-import { addLeaveGuard } from '../core/router.js?v=c92c0ee';
-import { invalidate } from '../core/cache.js?v=c92c0ee';
-import { sellyCall } from './sellyNative.js?v=c92c0ee';
-import { sellyUrl } from './_placeholder.js?v=c92c0ee';
+import { el, loadingBox } from '../core/ui.js?v=be7cb49';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=be7cb49';
+import { ctx } from '../core/client.js?v=be7cb49';
+import { addLeaveGuard } from '../core/router.js?v=be7cb49';
+import { invalidate } from '../core/cache.js?v=be7cb49';
+import { sellyCall } from './sellyNative.js?v=be7cb49';
+import { sellyUrl } from './_placeholder.js?v=be7cb49';
 
 const SCREEN = 'dostawa';
 const LABELS = { delivery: 'Nazwa w sklepie', paramters_active: 'Aktywna w sklepie', cost_by: 'Koszt liczony według', min_weight: 'Waga minimalna (kg)', max_weight: 'Waga maksymalna (kg)',

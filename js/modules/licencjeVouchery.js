@@ -2,11 +2,11 @@
 // Dane: akcja vouchers:report (lista kuponów Selly z kopii ≤ 15 min + użycia kuponów z kopii zamówień). Które kupony są voucherami sezonu,
 // wskazuje administrator (vouchers:configSave, domyślnie żaden). Podsumowanie i rozbicie liczone w przeglądarce (lib/voucherStats.js),
 // więc filtry (okres, statusy, kupon, województwo) działają bez nowych zapytań. Kody kuponów to dane sklepu — widzi je każdy z dostępem do raportu.
-import { el, plural, flash, money, downloadMenuButton } from '../core/ui.js?v=c92c0ee';
-import { api } from '../core/client.js?v=c92c0ee';
-import { listView } from '../core/listView.js?v=c92c0ee';
-import { wojLabel } from '../core/osa.js?v=c92c0ee';
-import { filterRows, voucherStats } from '../lib/voucherStats.js?v=c92c0ee';
+import { el, plural, flash, money, downloadMenuButton } from '../core/ui.js?v=be7cb49';
+import { api } from '../core/client.js?v=be7cb49';
+import { listView } from '../core/listView.js?v=be7cb49';
+import { wojLabel } from '../core/osa.js?v=be7cb49';
+import { filterRows, voucherStats } from '../lib/voucherStats.js?v=be7cb49';
 
 const ROUTE = '/licencje/vouchery';
 const S = { data: null, refresh: false, open: false, saving: false };
