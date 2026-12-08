@@ -1760,6 +1760,86 @@
         return vx === vy && (vx === 0 || cx.typ === cy.typ); });
     });
   }
+  /**
+   * Progi grupy rabatowej Selly → pakiety kalkulatora („Wczytaj gotową grupę…”): pakiet = { qty, discountBp } — rabat % od ceny 1 szt., JEDEN dla wszystkich
+   * rodzajów klientów. Rabat wyznacza kolumna detalu (price): procent → wprost (setne %), kwota → % od ceny 1 szt. detalu (unitGr, grosze; do 0,01 %).
+   * Kalkulator nie wyrazi 1:1 grupy z innymi rabatami poziomów 1–3 niż detal ani kwot niebędących dokładnym % — dokładną zgodność sprawdza
+   * tiersEqual(planu po wczytaniu, progi grupy); notes tylko tłumaczą rozbieżność:
+   *   levels — poziomy 1–3 mają inny rodzaj / wartość rabatu niż detal; mixed — procent i kwota naraz; approx — kwota przeliczona na %;
+   *   nonint — próg nie jest liczbą całkowitą ≥ 2 (pominięty); nodetal — próg bez rabatu detalu (0 %); nounit — brak ceny 1 szt. do przeliczenia kwoty; empty — brak progów.
+   * → { packages (rosnąco), mode: 'kwota' | 'procent' (rodzaj rabatu detalu), notes: [kody] }
+   */
+  function packagesFromGroup(tiers, unitGr) {
+    const n = v => Math.round(Number(String(v == null ? '' : v).replace(',', '.')) * 100) || 0;   // grosze / setne %
+    const notes = new Set(), packages = [], typs = new Set();
+    let mode = '';
+    for (const t of (Array.isArray(tiers) ? tiers : []).slice().sort((a, b) => n(a.min) - n(b.min))) {
+      const q = n(t && t.min), cells = (t && t.cells) || {};
+      if (q % 100 || q < 200) { notes.add('nonint'); continue; }
+      for (const c of Object.values(cells)) if (c && n(c.val)) typs.add(c.typ);
+      const d = cells.price, dv = d ? n(d.val) : 0;
+      let bp = 0;
+      if (!dv) notes.add('nodetal');
+      else if (d.typ === 'kwota') {
+        if (!(Number(unitGr) > 0)) { notes.add('nounit'); continue; }
+        bp = Math.round(dv * 10000 / Number(unitGr));
+        if (dv * 10000 !== bp * Number(unitGr)) notes.add('approx');
+      } else bp = dv;
+      if (dv && !mode) mode = d.typ === 'procent' ? 'procent' : 'kwota';
+      for (const k of FIELDS.filter(f => f !== 'price')) {
+        const c = cells[k], v = c ? n(c.val) : 0;
+        if (!v) continue;
+        if (!dv || c.typ !== d.typ || (d.typ === 'procent' && Math.abs(v - dv) > 50)) notes.add('levels');   // ±0,5 pkt % — zaokrąglenia cen poziomów, nie inny rabat
+      }
+      packages.push({ qty: q / 100, discountBp: Math.max(0, Math.min(10000, bp)) });
+    }
+    if (typs.size > 1) notes.add('mixed');
+    if (!packages.length) notes.add('empty');
+    return { packages, mode: mode || 'kwota', notes: [...notes] };
+  }
+  /**
+   * Dopasowanie pakietów do progów grupy: rabat z packagesFromGroup to przybliżenie (grupę panel liczył od ZAOKRĄGLONYCH cen kalkulatora, a rabaty
+   * pakietów są ze sobą powiązane — zmiana jednego przesuwa ceny poziomów w innych progach). Najpierw „okrągłe” warianty całego zestawu (rabaty
+   * zaokrąglone do 1 / 0,5 / 0,25 / 0,1 / 0,05 %), potem poprawki pojedynczych rabatów (±SPAN setnych %, 2 przejścia), dopóki rośnie liczba progów
+   * identycznych z grupą (groupPlan / groupTiers w tym samym rodzaju rabatu, tiersEqual). Reguły pakietów (packageIssues) muszą przejść.
+   * ctx: { config, vatBp, mapping, month, input, options } (jak recalc() kalkulatora, bez ręcznych zmian cen). → { packages, matched, total }
+   */
+  function fitGroupPackages(tiers, start, mode, ctx, SPAN = 15) {
+    const n = v => Math.round(Number(String(v == null ? '' : v).replace(',', '.')) * 100) || 0;
+    const want = (tiers || []).slice().sort((x, y) => n(x.min) - n(y.min));
+    const qtys = start.map(p => p.qty);
+    const score = pk => {
+      const cfg = effectiveConfig(ctx.config, ctx.vatBp, pk);
+      if (packageIssues(cfg).length) return -1;
+      let res; try { res = P.calculate(ctx.input, cfg, { rows: {} }, ctx.options || {}); } catch (e) { return -1; }
+      if (!res || !res.ok) return -1;
+      let t; try { t = groupTiers(groupPlan(res.list, cfg, ctx.mapping, ctx.month, qtys), mode); } catch (e) { return -1; }
+      return t.filter(x => { const w = want.find(y => n(y.min) === n(x.min)); return w && tiersEqual([x], [w]); }).length;
+    };
+    let best = start.map(p => ({ ...p })), bs = score(best);
+    for (const step of [100, 50, 25, 10, 5]) {
+      if (bs === start.length) break;
+      const pk = start.map(p => ({ ...p, discountBp: Math.min(10000, Math.round(p.discountBp / step) * step) })), sc = score(pk);
+      if (sc > bs) { best = pk; bs = sc; }
+    }
+    for (let pass = 0; pass < 2 && bs < start.length && bs >= 0; pass++) {
+      let improved = false;
+      for (let i = 0; i < best.length && bs < start.length; i++) {
+        const b0 = best[i].discountBp;
+        for (let d = 1; d <= SPAN; d++) {
+          let hit = false;
+          for (const bp of [b0 + d, b0 - d]) {
+            if (bp < 0 || bp > 10000) continue;
+            const pk = best.map((p, k) => (k === i ? { ...p, discountBp: bp } : p)), sc = score(pk);
+            if (sc > bs) { best = pk; bs = sc; hit = improved = true; break; }
+          }
+          if (hit) break;
+        }
+      }
+      if (!improved) break;
+    }
+    return { packages: best, matched: Math.max(0, bs), total: start.length };
+  }
   /** Czytelna nazwa nowej grupy (≤ 60 znaków): „OSA: ” + z planu; w trybie kwotowym z dopiskiem „zł”. */
   function groupName(plan, mode) {
     if (!plan || !plan.rows || !plan.rows.length) return '';
@@ -1777,7 +1857,7 @@
   };
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
-    currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName };
+    currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName, packagesFromGroup, fitGroupPackages };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

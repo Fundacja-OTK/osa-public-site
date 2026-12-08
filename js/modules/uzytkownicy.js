@@ -1,8 +1,8 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark } from '../core/ui.js?v=4c8f74b';
-import { api, ctx } from '../core/client.js?v=4c8f74b';
-import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=4c8f74b';
+import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark } from '../core/ui.js?v=8a021c8';
+import { api, ctx } from '../core/client.js?v=8a021c8';
+import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=8a021c8';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';

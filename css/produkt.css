@@ -896,3 +896,9 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .pk-thumb-none { color: var(--muted); display: block; }
 .pk-thumb:hover .pk-thumb-none { color: var(--text); }
 @media (max-width: 640px) { .pk-title-edit { opacity: 1; min-width: 44px; min-height: 44px; } .pk-title-in { min-height: 44px; } }
+
+/* Grupy rabatowe (modules/grupyRabatowe.js): edytor progów; „Wczytaj gotową grupę…” w kalkulatorze (cenyWidok.js) */
+.gr-ed .gr-cell { white-space: nowrap; }
+.gr-ed .gr-cell select { width: auto; margin-right: 2px; }
+.gr-ed .gr-cell input { width: 5.5em; }
+.cw-group-pick { max-width: 100%; min-width: 0; }

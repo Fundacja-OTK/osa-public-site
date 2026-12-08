@@ -2,10 +2,10 @@
 // (natywne ekrany `int-<slug>`, tylko do odczytu; sekrety maskuje serwer — tu trafia wyłącznie „••• (ustawione)” / „(puste)”).
 // Stan to wyłącznie wartość logiczna wyliczona z już zamaskowanej odpowiedzi; sprawdzany na żądanie (przycisk), po jednej stronie naraz.
 // Także: Sprzedaż hurtowa (grupy rabatowe) i Edytor tłumaczeń.
-import { el, loadingBox } from '../core/ui.js?v=4c8f74b';
-import { sellyCall, createNative } from './sellyNative.js?v=4c8f74b';
-import { createSettings } from './sellyNativeSettings.js?v=4c8f74b';
-import { sellyUrl } from './_placeholder.js?v=4c8f74b';
+import { el, loadingBox } from '../core/ui.js?v=8a021c8';
+import { sellyCall, createNative } from './sellyNative.js?v=8a021c8';
+import { createSettings } from './sellyNativeSettings.js?v=8a021c8';
+import { sellyUrl } from './_placeholder.js?v=8a021c8';
 
 /** Katalog: [slug, nazwa, grupa, strona w Selly]. Musi się zgadzać z shared/native/integracje.js (test integracje.test.js). */
 export const CATALOG = [
@@ -137,6 +137,7 @@ export const hurt = createNative({
     rabat_typ2: 'Klient hurtowy 2 — rodzaj rabatu', rabat_wartosc2: 'Klient hurtowy 2 — rabat', rabat_typ3: 'Klient hurtowy 3 — rodzaj rabatu', rabat_wartosc3: 'Klient hurtowy 3 — rabat',
     zamowienia_min_liczba: 'Min. liczba zamówień', zamowienia_min_wartosc: 'Min. wartość zamówień', zamowienia_status_id: 'Status zamówień liczonych do progu', zamowienia_liczba_dni: 'Z ilu ostatnich dni' },
   headerTips: { 'ID': 'Numer grupy rabatowej w Selly', 'Nazwa grupyTyp rabatu': 'Nazwa grupy i sposób naliczania rabatu', 'Działanie': 'Dostępne działania w Selly' },
+  links: [{ href: '#/grupy-rabatowe', label: 'Grupy rabatowe (panel)', tip: 'Widok panelu: progi w skrócie, liczba produktów w każdej grupie, produkty grupy, przenoszenie produktów i porządki (nieużywane / zdublowane grupy)' }],
 });
 
 export const tlumaczenia = createSettings({ id: 'tlumaczenia', title: 'Edytor tłumaczeń', screen: 'tlumaczenia', a: 'translations',
