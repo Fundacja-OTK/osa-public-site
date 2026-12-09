@@ -10,12 +10,12 @@
 //  • Stany: wczytywanie / błąd z ponowieniem / brak zestawów (podpowiedź, co zrobić) / limit 30. Telefon: linia filtrów przewija się w poziomie,
 //    wiersze zarządzania układają się w kolumnę, cele dotyku 44 px (css/zamowienie-nowe.css).
 //  • Zestawy są na koncie (D1, orders:presets) — te same na każdym urządzeniu; stare „widoki” z pamięci przeglądarki przenoszą się same.
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=8b31f2c';
-import { api } from '../core/client.js?v=8b31f2c';
-import { askConfirm } from '../core/confirm.js?v=8b31f2c';
-import { productPicker } from './zamowieniaKarta.js?v=8b31f2c';
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=1042982';
+import { api } from '../core/client.js?v=1042982';
+import { askConfirm } from '../core/confirm.js?v=1042982';
+import { productPicker } from './zamowieniaKarta.js?v=1042982';
 import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=8b31f2c';
+  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=1042982';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));

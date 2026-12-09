@@ -1,14 +1,14 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=8b31f2c';
-import { dirtyTracker } from '../core/dirty.js?v=8b31f2c';
-import { listView } from '../core/listView.js?v=8b31f2c';
-import { api, ctx } from '../core/client.js?v=8b31f2c';
-import { cachedRead } from '../core/cache.js?v=8b31f2c';
-import { go, addLeaveGuard } from '../core/router.js?v=8b31f2c';
-import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=8b31f2c';
-import { warehousesScreen } from './produktMagazyny.js?v=8b31f2c';
-import { registerListKeys } from '../core/listKeys.js?v=8b31f2c';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=1042982';
+import { dirtyTracker } from '../core/dirty.js?v=1042982';
+import { listView } from '../core/listView.js?v=1042982';
+import { api, ctx } from '../core/client.js?v=1042982';
+import { cachedRead } from '../core/cache.js?v=1042982';
+import { go, addLeaveGuard } from '../core/router.js?v=1042982';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=1042982';
+import { warehousesScreen } from './produktMagazyny.js?v=1042982';
+import { registerListKeys } from '../core/listKeys.js?v=1042982';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -28,12 +28,12 @@ const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits:
 // (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
 const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=8b31f2c').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=1042982').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
     render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
     clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
     dirty: productCardDirty,
-    confirmLeave: () => import('../core/confirm.js?v=8b31f2c').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    confirmLeave: () => import('../core/confirm.js?v=1042982').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 /** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
@@ -436,8 +436,8 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=8b31f2c'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=8b31f2c'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=1042982'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=1042982'),
 };
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],

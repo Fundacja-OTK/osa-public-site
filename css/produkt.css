@@ -315,6 +315,9 @@ p.cw-acc-b { display: block; }
 .cw-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .cw-edit-wrap { display: inline-flex; align-items: center; gap: var(--s2); }
 .cw-chk { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 600; }
+.cw-warn-text { margin: 0; }
+.cw-warn-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin-top: var(--s2); }
+.cw-warn-foot .cw-chk { font-weight: 400; }
 .cw-steps { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 .cw-steps td { padding: 3px var(--s2); border-bottom: 1px solid var(--border); }
 .cw-steps td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

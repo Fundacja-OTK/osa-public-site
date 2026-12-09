@@ -3,14 +3,15 @@
 // 2) panel dopasowuje wpłaty do nieopłaconych zamówień (numer w tytule, kwota, nazwisko/e-mail; punktacja i powody),
 // 3) przeglądasz tabelę (pewne / prawdopodobne / brak) i zaznaczasz, co oznaczyć jako opłacone,
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=8b31f2c';
-import { confirmDialog } from '../core/confirm.js?v=8b31f2c';
-import { listView } from '../core/listView.js?v=8b31f2c';
-import { sortRows } from '../core/listLogic.js?v=8b31f2c';
-import { api } from '../core/client.js?v=8b31f2c';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=8b31f2c';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=8b31f2c';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=8b31f2c';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=1042982';
+import { confirmDialog } from '../core/confirm.js?v=1042982';
+import { listView } from '../core/listView.js?v=1042982';
+import { sortRows } from '../core/listLogic.js?v=1042982';
+import { api } from '../core/client.js?v=1042982';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=1042982';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=1042982';
+import { orderDue } from '../lib/payState.js?v=1042982';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=1042982';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';
@@ -114,7 +115,7 @@ function mappingForm(p) {
   const sample = el('div', { class: 'table-wrap', id: 'wpSample', title: 'Podgląd pierwszych wierszy po zamaskowaniu: imiona, nazwy i numery są ukryte (zostają pierwsze litery), daty i kwoty widać.' },
     el('table', null, el('thead', null, el('tr', null, Array.from({ length: width }, (_, i) => el('th', { title: p.headers[i] || 'kolumna ' + (i + 1) }, (p.headers[i] || 'kolumna ' + (i + 1)).slice(0, 30))))),
       el('tbody', null, p.sample.map(r => el('tr', null, Array.from({ length: width }, (_, i) => el('td', null, r[i] || '')))))));
-  return el('div', { id: 'wpMapBox' }, el('p', { class: 'muted' }, 'Poniżej podgląd kilku wierszy (dane osobowe zamaskowane). Dopasowaliśmy kolumny na podstawie zawartości — sprawdź i popraw.'), sample,
+  return el('div', { id: 'wpMapBox' }, p.blockReason ? el('p', { class: 'bm-warn', id: 'wpBlock', role: 'alert' }, p.blockReason) : null, el('p', { class: 'muted' }, 'Poniżej podgląd kilku wierszy (dane osobowe zamaskowane). Dopasowaliśmy kolumny na podstawie zawartości — sprawdź i popraw.'), sample,
     el('div', { class: 'bm-row', id: 'wpMapping' }, sels, el('button', { type: 'button', class: 'primary', id: 'wpMapOk', title: 'Wczytaj wpłaty według wskazanych kolumn i zapamiętaj ten układ w tej przeglądarce',
       onclick: () => {
         if (m.date < 0 || (m.amount < 0 && m.credit < 0)) { flash(null, 'Wskaż co najmniej kolumnę z datą i z kwotą.'); return; }
@@ -247,34 +248,38 @@ function plan() {
     if (!isChecked(r)) continue;
     const o = orderOf(r.sel); if (!o) continue;
     if (seen.has(o.id)) dup.add(o.number); seen.add(o.id);
-    items.push({ row: r, order: o, orderId: o.id, from: o.paid, to: newPaid(o, r.tx.amount, S.rules.tolerance) });
+    items.push({ row: r, order: o, orderId: o.id, from: o.paid, to: newPaid(o, r.tx.amount, S.rules.tolerance), due: o.total });
   }
   return { items, dup: [...dup] };
 }
+/** Zamówienia, których „do zapłaty” z kopii (pozycje + dostawa) różni się o > 1 gr od sumy z dopłatą za płatność i rabatem — liczone lokalnie, bez żądań do Selly. */
+const dueGap = o => (o.payPrice != null || o.discount != null) && Math.abs(Math.round(orderDue(o.total, o.payPrice, o.discount) * 100) - Math.round(o.total * 100)) > 1;
 function confirmApply() {
   const { items, dup } = plan();
   if (dup.length) { flash(null, 'To samo zamówienie wybrano dla kilku wpłat: ' + dup.slice(0, 3).join(', ') + '. Zostaw jedną.'); return; }
   if (!items.length) return;
+  const gap = items.filter(x => dueGap(x.order)).length;
   const partial = items.filter(x => x.to < x.order.total - 0.005).length, sum = items.reduce((a, x) => a + x.row.tx.amount, 0);
   const batches = Math.ceil(items.length / (S.maxBatch || 12));
   dialog({ id: 'wpConfirm', title: 'Oznaczysz ' + items.length + ' ' + plural(items.length, 'zamówienie', 'zamówienia', 'zamówień') + ' jako opłacone',
     body: el('div', null, el('p', null, 'Suma wpłat: ', el('b', null, zl(sum)), '. W Selly zmieni się kwota „zapłacono” (' + (batches > 1 ? 'zapis w ' + batches + ' porcjach' : 'jeden zapis') + ').'),
       partial ? el('p', { class: 'bm-warn' }, partial + ' z nich to wpłaty częściowe — zamówienie zostanie z niedopłatą.') : null,
+      gap ? el('p', { class: 'bm-warn', id: 'wpDueGap', title: 'Kwota do zapłaty w tych zamówieniach różni się o więcej niż 1 gr od sumy z dopłatą za płatność (np. pobranie) i rabatem kwotowym. Sprawdź, czy wpłata pokrywa właściwą kwotę.' }, gap + ' ' + plural(gap, 'zamówienie ma', 'zamówienia mają', 'zamówień ma') + ' inną kwotę do zapłaty niż w tabeli (dopłata za płatność lub rabat) — sprawdź przed zapisem.') : null,
       el('p', { class: 'muted' }, 'Do serwera trafią tylko numery zamówień i kwoty. Po zapisie możesz cofnąć zmianę przyciskiem „Cofnij oznaczenie” (przywraca poprzednią kwotę zapłaconą).')),
     ok: 'Oznacz ' + items.length, onOk: () => runApply(items) });
 }
 const opId = () => 'wp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 async function runChunks(items, action, onProgress) {
-  const size = S.maxBatch || 12, done = [], skipped = [], failed = [];
+  const size = S.maxBatch || 12, done = [], skipped = [], failed = [], mismatch = [];
   for (let i = 0; i < items.length; i += size) {
     const part = items.slice(i, i + size), id = opId();
     let r;
-    try { r = await api(action, { items: part.map(x => ({ orderId: x.orderId, from: x.from, to: x.to })), opId: id }); }
+    try { r = await api(action, { items: part.map(x => ({ orderId: x.orderId, from: x.from, to: x.to, due: x.due })), opId: id }); }
     catch (e) { part.forEach(x => failed.push({ id: x.orderId, error: e.message })); onProgress(i + part.length); continue; }
-    done.push(...r.done); skipped.push(...r.skipped); failed.push(...r.failed);
+    done.push(...r.done); skipped.push(...r.skipped); failed.push(...r.failed); mismatch.push(...(r.mismatch || []));
     onProgress(i + part.length);
   }
-  return { done, skipped, failed };
+  return { done, skipped, failed, mismatch };
 }
 async function runApply(items) {
   if (S.running) return;
@@ -299,6 +304,8 @@ function paintResult() {
   box.replaceChildren(el('section', { class: 'card bm-card', id: 'wpSummary' }, el('h2', null, 'Podsumowanie'),
     el('p', { id: 'wpSummaryText' }, r.undone ? `Cofnięto ${r.undone.done.length} z ${r.done.length}.` : `Oznaczono ${r.done.length} ${plural(r.done.length, 'zamówienie', 'zamówienia', 'zamówień')} jako opłacone`
       + (r.skipped.length ? `, pominięto ${r.skipped.length}` : '') + (r.failed.length ? `, błędów: ${r.failed.length}` : '') + '.'),
+    (r.mismatch || []).length ? el('p', { class: 'bm-warn', id: 'wpMismatch', title: 'Kwota do zapłaty z tabeli różni się o > 1 gr od sumy odczytanej z zamówienia w Selly (pozycje + dostawa + dopłata za płatność − rabat).' },
+      'W ' + r.mismatch.length + ' ' + plural(r.mismatch.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' kwota do zapłaty w Selly jest inna niż w tabeli: ' + r.mismatch.slice(0, 5).map(x => num(x.id) + ' (' + zl(x.panel) + ' → ' + zl(x.selly) + ')').join(', ') + (r.mismatch.length > 5 ? '…' : '') + '. Sprawdź, czy zamówienie jest naprawdę opłacone.') : null,
     lines.length ? el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'wpProblems' }, el('thead', null, el('tr', null, el('th', null, 'Zamówienie'), el('th', null, 'Co się stało'))),
       el('tbody', null, ...lines.map(([a, b]) => el('tr', null, el('td', null, a), el('td', null, b)))))) : null,
     r.undone && (r.undone.skipped.length || r.undone.failed.length) ? el('p', { class: 'bm-warn', id: 'wpUndoWarn' }, `Nie cofnięto ${r.undone.skipped.length + r.undone.failed.length} (kwota zmieniona w międzyczasie albo błąd) — sprawdź w Selly.`) : null,

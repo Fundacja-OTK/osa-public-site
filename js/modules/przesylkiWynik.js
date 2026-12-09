@@ -1,9 +1,9 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=8b31f2c';
-import { api } from '../core/client.js?v=8b31f2c';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=8b31f2c';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=8b31f2c';
+import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=1042982';
+import { api } from '../core/client.js?v=1042982';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=1042982';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=1042982';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
@@ -21,14 +21,22 @@ function statusSelect(id, label, tip) {
  * o: { key, title, okWord, done: [{ id, tracking }], failed: [{ id, error }], retry(ids), retryTip, labels: bool, pendingNote, close }
  */
 export function resultView(box, o) {
-  const { done, failed } = o;
+  // „niepewne”: list utworzony bez numeru / etykiety w odczycie zwrotnym albo błąd po wysłaniu żądania — nie ponawiamy tworzenia, tylko „Sprawdź ponownie” (GET)
+  const allFailed = o.failed, uncFail = allFailed.filter(f => f.uncertain), failed = allFailed.filter(f => !f.uncertain);
+  const uncDone = o.done.filter(d => d.state === 'uncertain'), done = o.done;
+  const unc = [...uncFail.map(f => ({ id: f.id, why: f.error })), ...uncDone.map(d => ({ id: d.id, why: d.tracking ? 'jest numer przesyłki, ale Selly nie zwraca etykiety' : 'brak numeru przesyłki w zamówieniu' }))];
   const stSel = statusSelect('shipNewStatus', 'Nowy status', 'Status, który ustawimy zamówieniom z udaną akcją (podpowiadamy „Nadane”)');
   const okTxt = o.okWord + ': ', badTxt = 'nieudane: ';
   box.replaceChildren(
     el('h3', null, o.title),
     el('p', { id: 'shipSummary', class: 'ship-res-sum', role: 'status' },
       el('span', { class: 'ship-res ok', title: 'Zamówienia, dla których akcja się udała' }, okTxt, el('strong', null, String(done.length))), ' · ',
-      el('span', { class: 'ship-res' + (failed.length ? ' bad' : ''), title: 'Zamówienia odrzucone przez przewoźnika lub Selly — powody poniżej' }, badTxt, el('strong', null, String(failed.length)))),
+      el('span', { class: 'ship-res' + (failed.length ? ' bad' : ''), title: 'Zamówienia odrzucone przez przewoźnika lub Selly — powody poniżej' }, badTxt, el('strong', null, String(failed.length))),
+      unc.length ? [' · ', el('span', { class: 'ship-res warn', id: 'shipUncertain', title: 'Nie wiemy, czy list powstał (brak numeru lub etykiety w odczycie z Selly) — „Sprawdź ponownie” tylko odczytuje, nie tworzy drugiego listu' }, 'niepewne: ', el('strong', null, String(unc.length)))] : null),
+    unc.length ? el('div', { class: 'notice warn ship-unc', id: 'shipUncList' },
+      el('strong', null, 'Niepewne — sprawdź, zanim ponowisz:'),
+      el('ul', { class: 'ord-fails' }, unc.slice(0, 30).map(u => el('li', null, orderLink(u.id), el('span', { class: 'ship-why' }, ' — ' + u.why))),
+        unc.length > 30 ? el('li', { class: 'muted' }, '… i ' + (unc.length - 30) + ' więcej') : null)) : null,
     failed.length ? el('div', { class: 'notice error ship-fails', id: 'shipFails' },
       el('strong', null, 'Odrzucone — popraw zamówienie i ponów:'),
       el('ul', { class: 'ord-fails' }, failed.slice(0, 30).map(f => el('li', null, orderLink(f.id), el('span', { class: 'ship-why' }, ' — ' + f.error))),
@@ -36,13 +44,15 @@ export function resultView(box, o) {
     done.length ? el('details', { class: 'ship-done-box', open: done.length <= 5 ? true : null },
       el('summary', { title: 'Zamówienia z utworzonym listem / przesyłką i numerem przesyłki' }, 'Utworzone (' + done.length + ')'),
       el('ul', { class: 'ship-done' }, done.slice(0, 50).map(d => el('li', null, el('strong', null, String(numOf(d.id))), ' — ',
-        d.tracking ? 'nr przesyłki ' + d.tracking : el('span', { class: 'muted', title: 'Selly zapisuje numer przesyłki w zamówieniu — pojawi się w kolejce po synchronizacji' }, o.pendingNote || 'bez numeru'),
+        d.tracking ? 'nr przesyłki ' + d.tracking + (d.state === 'uncertain' ? ' (etykieta niedostępna)' : d.state === 'ok' ? ' (etykieta jest)' : '') : el('span', { class: 'muted', title: 'Selly zapisuje numer przesyłki w zamówieniu — pojawi się w kolejce po synchronizacji' }, o.pendingNote || 'bez numeru'),
         o.labels ? [' ', el('button', { type: 'button', class: 'ghost small-btn ship-lbl', title: 'Pobierz etykietę PDF tej przesyłki', onclick: ev => downloadLabels([d], ev.target) }, 'Etykieta')] : null)),
         done.length > 50 ? el('li', { class: 'muted' }, '… i ' + (done.length - 50) + ' więcej') : null)) : null,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: o.close }, 'Zamknij'),
       o.labels && done.length ? el('button', { type: 'button', class: failed.length ? 'secondary' : 'primary', id: 'shipLabels', title: 'Pobierz etykiety PDF wszystkich utworzonych (jedna etykieta — plik PDF, kilka — archiwum ZIP)',
         onclick: ev => downloadLabels(done, ev.target) }, 'Pobierz etykiety (' + done.length + ')') : null,
+      unc.length && o.recheck ? el('button', { type: 'button', class: 'secondary', write: 'przesylki', id: 'shipRecheck', title: 'Tylko odczyt z Selly: czy zamówienie ma numer przesyłki i etykietę. Nie tworzy drugiego listu.',
+        onclick: () => o.recheck(unc.map(u => String(u.id))) }, 'Sprawdź ponownie (' + unc.length + ')') : null,
       failed.length ? el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipRetry', title: o.retryTip, onclick: () => o.retry(failed.map(f => f.id)) }, 'Ponów nieudane (' + failed.length + ')') : null),
     done.length && statuses().length ? el('div', { class: 'ship-status-row' },
       el('label', { class: 'field-inline', title: 'Ustaw wybrany status dla zamówień, którym akcja się udała (podpowiadamy status z „Nadane” w nazwie)' }, 'Status udanych', stSel),
@@ -61,7 +71,8 @@ export function startCreate(given) {
   const noLocker = key === 'inpost' && !isCourierService(key) ? rows.filter(r => !lockerOf(r)) : [];
   const box = el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Tworzenie listów przewozowych' });
   host.replaceChildren(box);
-  const doneAll = new Map();   // id → numer przesyłki
+  const doneAll = new Map();   // id → { tracking, state }
+  const failedAll = new Map(); // id → { id, error, uncertain }
   const close = () => host.replaceChildren();
 
   box.replaceChildren(
@@ -83,7 +94,9 @@ export function startCreate(given) {
     const bar = el('progress', { max: String(ids.length), value: '0', id: 'shipProgress', 'aria-label': 'Postęp tworzenia listów' });
     const label = el('div', { class: 'muted small', role: 'status' }, 'Tworzę: 0 z ' + ids.length);
     box.replaceChildren(el('h3', null, 'Tworzę listy przewozowe…'), bar, label);
-    const failed = []; let handled = 0, existing = 0;
+    let handled = 0, existing = 0;
+    for (const id of ids) failedAll.delete(id);
+    const failed = { push: f => failedAll.set(f.id, f) };
     for (const chunk of chunks) {
       const p = { courier: key, orderIds: chunk, params };
       if (key === 'inpost') {
@@ -96,18 +109,40 @@ export function startCreate(given) {
         const r = await api('shipping:create', p);
         const seen = new Set(), ok = [];
         existing += (r.done || []).filter(d => d && d.existing).length;
-        for (const d of r.done || []) { doneAll.set(String(d.id), d.tracking || ''); seen.add(String(d.id)); ok.push(String(d.id)); S.sel.delete(String(d.id)); S.lockers.delete(String(d.id)); }
-        for (const f of r.failed || []) { failed.push({ id: String(f.id), error: String(f.error || 'błąd') }); seen.add(String(f.id)); }
-        for (const id of chunk) if (!seen.has(id)) failed.push({ id, error: 'brak potwierdzenia z serwera — sprawdź w Selly, czy list nie powstał' });
+        for (const d of r.done || []) { doneAll.set(String(d.id), { tracking: d.tracking || '', state: d.state }); seen.add(String(d.id)); ok.push(String(d.id)); S.sel.delete(String(d.id)); S.lockers.delete(String(d.id)); }
+        for (const f of r.failed || []) { failed.push({ id: String(f.id), error: String(f.error || 'błąd'), uncertain: !!f.uncertain }); seen.add(String(f.id)); }
+        for (const id of chunk) if (!seen.has(id)) failed.push({ id, error: 'brak potwierdzenia z serwera — sprawdź w Selly, czy list nie powstał', uncertain: true });
         noteMade(key, ok);
-      } catch (e) { for (const id of chunk) failed.push({ id, error: (e.message || 'błąd połączenia') + ' — sprawdź w Selly, czy list nie powstał' }); }
+      } catch (e) { for (const id of chunk) failed.push({ id, error: (e.message || 'błąd połączenia') + ' — sprawdź w Selly, czy list nie powstał', uncertain: true }); }
       handled += chunk.length;
       bar.value = handled; label.textContent = 'Tworzę: ' + handled + ' z ' + ids.length;
     }
     // serwer nie tworzy drugiego listu, gdy zamówienie ma już numer przesyłki (np. poprzednia próba przerwana po utworzeniu listu)
     if (existing) flash('', cnt(existing, 'zamówienie miało', 'zamówienia miały', 'zamówień miało') + ' już list przewozowy — nie utworzono drugiego (pokazujemy istniejący numer).');
-    resultView(box, { key, title: failed.length ? 'Listy utworzone z błędami' : 'Listy przewozowe utworzone', okWord: 'Nadane', done: [...doneAll].map(([id, tracking]) => ({ id, tracking })), failed,
-      retry: run, retryTip: 'Spróbuj ponownie tylko dla zamówień, którym nie udało się utworzyć listu (popraw je najpierw, np. paczkomat)', labels: true, close });
+    showResult();
+    S.lv.reload();
+  }
+
+  function showResult() {
+    const failed = [...failedAll.values()], done = [...doneAll].map(([id, v]) => ({ id, tracking: v.tracking, state: v.state }));
+    const bad = done.some(d => d.state === 'uncertain') || failed.length;
+    resultView(box, { key, title: bad ? 'Listy utworzone z uwagami' : 'Listy przewozowe utworzone', okWord: 'Utworzone', done, failed,
+      retry: ids => run(ids.filter(id => !(failedAll.get(id) || {}).uncertain)), recheck,
+      retryTip: 'Spróbuj ponownie tylko dla zamówień odrzuconych (popraw je najpierw, np. paczkomat); niepewnych nie ponawiamy — użyj „Sprawdź ponownie”', labels: true, close });
+  }
+
+  /** „Sprawdź ponownie”: odczyt z Selly (numer przesyłki + etykieta) bez tworzenia listu — serwer przy recheck nic nie zapisuje. */
+  async function recheck(ids) {
+    const btn = document.getElementById('shipRecheck'); if (btn) btn.disabled = true;
+    for (let i = 0; i < ids.length; i += maxBatch()) {
+      const chunk = ids.slice(i, i + maxBatch());
+      try {
+        const r = await api('shipping:create', { courier: key, orderIds: chunk, recheck: true });
+        for (const d of r.done || []) { doneAll.set(String(d.id), { tracking: d.tracking || '', state: d.state }); failedAll.delete(String(d.id)); }
+        for (const f of r.failed || []) failedAll.set(String(f.id), { id: String(f.id), error: String(f.error || 'błąd'), uncertain: true });
+      } catch (e) { flash('', 'Nie udało się sprawdzić: ' + (e.message || 'błąd połączenia')); }
+    }
+    showResult();
     S.lv.reload();
   }
 }

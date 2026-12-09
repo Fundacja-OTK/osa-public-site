@@ -4,11 +4,11 @@
 // Karta wpisu (#/weryfikacja/<id>): sprawdzenie automatyczne na rekordzie testowym (verify:preview → potwierdzenie → verify:run: zapis próbny,
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=8b31f2c';
-import { api, ctx } from '../core/client.js?v=8b31f2c';
-import { go } from '../core/router.js?v=8b31f2c';
-import { listView } from '../core/listView.js?v=8b31f2c';
-import { confirmDialog } from '../core/confirm.js?v=8b31f2c';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=1042982';
+import { api, ctx } from '../core/client.js?v=1042982';
+import { go } from '../core/router.js?v=1042982';
+import { listView } from '../core/listView.js?v=1042982';
+import { confirmDialog } from '../core/confirm.js?v=1042982';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
@@ -79,14 +79,14 @@ function seasonCard(d) {
 
 // ─── Rekordy testowe (nagłówek listy) ──────────────────────────────────────
 const REC = {
-  clientId: { id: 'verClient', label: 'Klient „Test Test” (nr)', tip: 'Numer klienta „Test Test” w Selly — serwer sprawdza nazwę klienta przed każdym zapisem', done: ['Zapisano klienta testowego', 'Usunięto klienta testowego'] },
-  orderId: { id: 'verOrder', label: 'Zamówienie (nr w Selly)', tip: 'Numer wewnętrzny (ID) zamówienia testowego w Selly — serwer sprawdza, że to zamówienie o numerze testowym. Puste = panel szuka go sam w kopii zamówień', done: ['Zapisano zamówienie testowe', 'Panel znów szuka zamówienia testowego sam'] },
-  couponId: { id: 'verCoupon', label: 'Kupon (nr w Selly)', tip: 'Numer (ID) kuponu testowego z listy kuponów Selly — serwer sprawdza kod kuponu przed każdym zapisem', done: ['Zapisano kupon testowy', 'Usunięto kupon testowy'] },
+  clientId: { id: 'verClient', label: 'Klient testowy (Test Test)', tip: 'Klient „Test Test” — panel znajduje go sam po nazwie; możesz też wpisać jego numer albo nazwę. Serwer sprawdza nazwę klienta przed każdym zapisem', done: ['Zapisano klienta testowego', 'Usunięto klienta testowego'] },
+  orderId: { id: 'verOrder', label: 'Zamówienie testowe (261/2022)', tip: 'Zamówienie testowe — panel znajduje je sam po numerze 261/2022 w kopii zamówień; możesz wpisać numer w tej formie. Serwer sprawdza numer zamówienia przed każdym zapisem', done: ['Zapisano zamówienie testowe', 'Panel znów szuka zamówienia testowego sam'] },
+  couponId: { id: 'verCoupon', label: 'Kupon testowy (TEST3)', tip: 'Kupon testowy — panel znajduje go sam na liście kuponów Selly po kodzie TEST3; możesz wpisać kod. Serwer sprawdza kod kuponu przed każdym zapisem', done: ['Zapisano kupon testowy', 'Usunięto kupon testowy'] },
 };
 function recField(key, value, extra) {
   const r = REC[key];
-  const input = el('input', { type: 'text', inputmode: 'numeric', id: r.id, value: value || '', maxlength: '10', size: '8', 'aria-label': r.label, title: r.tip });
-  const save = el('button', { type: 'button', class: 'secondary', id: r.id + 'Save', title: 'Zapisuje numer (serwer odrzuci rekord, który nie jest testowy)' }, 'Zapisz');
+  const input = el('input', { type: 'text', id: r.id, value: value || '', maxlength: '40', size: '12', 'aria-label': r.label, title: r.tip });
+  const save = el('button', { type: 'button', class: 'secondary', id: r.id + 'Save', title: 'Zapisuje rekord (serwer odrzuci taki, który nie jest testowy)' }, 'Zapisz');
   save.onclick = async () => {
     save.disabled = true;
     try { await api('verify:config', { [key]: input.value.trim(), opId: opId() }); flash('', r.done[input.value.trim() ? 0 : 1]); await load(true); renderHead(); }
@@ -97,14 +97,17 @@ function recField(key, value, extra) {
 }
 function testCard(d) {
   const t = d.test || {}, c = d.counts || {};
-  const cand = input => ((t.candidates || []).length && !t.clientId
-    ? el('span', { class: 'small muted', id: 'verCand' }, ' W kopii panelu ta nazwa ma nr: ', ...(t.candidates.map(id => el('button', { type: 'button', class: 'ghost', title: 'Wpisz ten numer', onclick: () => { input.value = id; } }, id))))
-    : null);
+  // „Znaleziono: opis (nr X) — Użyj”: wpisuje numer w pole i zapisuje (serwer i tak sprawdza rekord)
+  const found = (id, label, idAttr, key) => input => (id ? el('span', { class: 'small muted', id: idAttr }, ' Znaleziono: ' + label + ' (nr ' + id + ') — ',
+    el('button', { type: 'button', class: 'ghost', title: 'Użyj tego rekordu (serwer sprawdzi go jeszcze raz)', onclick: () => { input.value = id; document.getElementById(REC[key].id + 'Save').click(); } }, 'Użyj')) : null);
+  const cand = (t.candidates || []).length === 1 && !t.clientId ? found(t.candidates[0], 'klient Test Test', 'verCand', 'clientId')
+    : (t.candidates || []).length && !t.clientId ? input => el('span', { class: 'small muted', id: 'verCand' }, ' W kopii panelu ta nazwa ma nr: ', ...t.candidates.map(id => el('button', { type: 'button', class: 'ghost', title: 'Wpisz ten numer', onclick: () => { input.value = id; } }, id))) : null;
   const missing = [!t.clientId && 'klient', !t.orderId && 'zamówienie', !t.couponId && 'kupon'].filter(Boolean);
-  const orderHint = t.orderId && !t.orderSet ? el('span', { class: 'small muted', title: 'Numer znaleziony w kopii zamówień panelu (numer zamówienia ' + (t.order || '') + ')' }, ' znaleziony sam: ' + t.orderId) : null;
+  const orderHint = t.orderId && !t.orderSet ? found(t.orderId, 'zamówienie ' + (t.order || ''), 'verOrderFound', 'orderId') : null;
+  const couponHint = t.couponFound && !t.couponId ? found(t.couponFound.id, t.couponFound.label, 'verCouponFound', 'couponId') : null;
   const recs = el('details', { id: 'verRecs', open: missing.length ? true : null },
-    el('summary', { title: 'Numery rekordów, na których panel zapisuje próbnie — serwer odmawia każdego innego' }, 'Numery rekordów testowych' + (missing.length ? ' — brak: ' + missing.join(', ') : '')),
-    recField('clientId', t.clientId, cand), recField('orderId', t.orderSet ? t.orderId : '', orderHint), recField('couponId', t.couponId));
+    el('summary', { title: 'Rekordy, na których panel zapisuje próbnie — serwer odmawia każdego innego' }, 'Rekordy testowe — klient, zamówienie, kupon' + (missing.length ? ' — brak: ' + missing.join(', ') : '')),
+    recField('clientId', t.clientId, cand), recField('orderId', t.orderSet ? t.orderId : '', orderHint), recField('couponId', t.couponId, couponHint));
   return el('div', { class: 'card', id: 'verHead' },
     el('p', { class: 'sub' },
       statusPill('sprawdzone: ' + (c.ok || 0), 'ok', STATUS.ok[2]), ' ', statusPill('niezgodne: ' + (c.bad || 0), 'bad', STATUS.bad[2]), ' ',

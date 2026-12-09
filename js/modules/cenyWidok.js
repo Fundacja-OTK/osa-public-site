@@ -5,19 +5,19 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=8b31f2c';
-import { showWhenDirty } from '../core/dirty.js?v=8b31f2c';
-import { T } from './cenyTeksty.js?v=8b31f2c';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=8b31f2c';
-import { confirmDialog } from '../core/confirm.js?v=8b31f2c';
-import { api, ctx } from '../core/client.js?v=8b31f2c';
-import { addLeaveGuard } from '../core/router.js?v=8b31f2c';
-import { createHistory } from './cenyHistoria.js?v=8b31f2c';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=8b31f2c';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=8b31f2c';
-import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=8b31f2c';
-import { compatLine, compatSync } from './cenyZgodnosc.js?v=8b31f2c';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=8b31f2c';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=1042982';
+import { showWhenDirty } from '../core/dirty.js?v=1042982';
+import { T } from './cenyTeksty.js?v=1042982';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=1042982';
+import { confirmDialog } from '../core/confirm.js?v=1042982';
+import { api, ctx } from '../core/client.js?v=1042982';
+import { addLeaveGuard } from '../core/router.js?v=1042982';
+import { createHistory } from './cenyHistoria.js?v=1042982';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=1042982';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=1042982';
+import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=1042982';
+import { compatLine, compatSync } from './cenyZgodnosc.js?v=1042982';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=1042982';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -939,7 +939,7 @@ export function mountPriceView(host, id, o = {}) {
     try { await api('price:inputSave', { id, inputs: jsonInputs(), cfgVersion: S.data.version, ...profArg(), opId: newOp() }); S.saved = snapshotKey(); flash('', 'Zapamiętano kalkulację w panelu (ceny w Selly bez zmian)'); renderLive(); }
     catch (e) { flash('', 'Nie zapamiętano kalkulacji: ' + (e.message || 'błąd') + ' — spróbuj ponownie', 'error'); }
   }
-  function openSave() {
+  async function openSave() {
     const l = list();
     if (!l) return;
     const tg = targets(), diff = PS.compare(tg.items, sellyProduct()), cfg = S.data.config;
@@ -992,18 +992,24 @@ export function mountPriceView(host, id, o = {}) {
       'Przełączanie cen okresów: ceny z planu, który zatwierdzasz tym zapisem (cenę sklepową i hurt), panel wpisze do Selly o północy dnia, w którym zaczyna się okres. Nic nie trzeba zapisywać ponownie.'), body.children[2] || null);
     // ostrzeżenie: kolejne okresy przełączy automat panelu przez API Selly (w trybie zgodnym z Selly — tylko hurt 1–3); nie blokuje zapisu, „Nie pokazuj ponownie” per przeglądarka
     const compatSelly = !!(S.data.compat && S.data.compat.mode === 'selly');
+    // ostrzeżenie (osobne okno PO kliknięciu „Zapisz w Selly”, PRZED podglądem zapisu): kolejne okresy przełączy automat panelu przez API Selly
+    // (w trybie zgodnym z Selly — tylko hurt 1–3); „Nie pokazuj ponownie” per przeglądarka
     if (otherMonths && hurtAuto() && (compatSelly || !schedWill) && !apiWarnHidden()) {
       const dont = el('input', { type: 'checkbox', id: 'cwApiWarnHide' });
-      dont.addEventListener('change', () => apiWarnHidden(dont.checked));
       const next = hi && hi.nextMs ? ', najbliższy: ' + ddmm(hi.nextMs) : '';
       const what = compatSelly ? 'hurt 1–3' : 'cena sklepowa i hurt 1–3';
-      const alarm = ' Zmiany w API po stronie Selly mogą go zatrzymać — wtedy dostaniesz alarm (e-mail i czerwony kafel na Pulpicie), a ceny przełączysz przyciskiem „Przełącz teraz”.';
-      body.insertBefore(el('div', { class: 'notice warn cw-small', id: 'cwApiWarn', role: 'status' },
-        'Kolejne okresy przełączy automat panelu przez API Selly (' + what + next + ').' + alarm + ' ',
-        el('button', { type: 'button', class: 'link', id: 'cwApiWarnHow', title: 'Zamyka okno i otwiera w Ustawieniach cennika sekcję „Kto przełącza okresy cen”', onclick: () => {
-          const c = document.getElementById('cwSaveDlgCancel'); if (c) c.click();
-          setTab('settings'); let n = 0; const t = setInterval(() => { const x = document.getElementById('cuCompat'); if (x || ++n > 20) { clearInterval(t); if (x) x.scrollIntoView({ block: 'start' }); } }, 150); } }, 'Jak to działa'),
-        el('label', { class: 'cw-chk' }, dont, ' Nie pokazuj ponownie')), body.children[2] || null);
+      let how = false;
+      const warn = confirmDialog({ id: 'cwApiWarnDlg', title: 'Kolejne okresy przełączy automat panelu', confirmLabel: 'Dalej', cancelLabel: 'Anuluj',
+        body: el('div', { id: 'cwApiWarn' },
+          el('p', { class: 'cw-warn-text' }, 'Kolejne okresy przełączy automat panelu przez API Selly (' + what + next + ').'),
+          el('p', { class: 'cw-warn-text' }, 'Zmiany w API po stronie Selly mogą go zatrzymać — wtedy dostaniesz alarm (e-mail i czerwony kafel na Pulpicie), a ceny przełączysz przyciskiem „Przełącz teraz”.'),
+          el('div', { class: 'cw-warn-foot' },
+            el('label', { class: 'cw-chk' }, dont, ' Nie pokazuj ponownie'),
+            el('button', { type: 'button', class: 'link', id: 'cwApiWarnHow', title: 'Zamyka okno i otwiera w Ustawieniach cennika sekcję „Kto przełącza okresy cen”', onclick: () => { how = true; warn.close(); } }, 'Jak to działa?'))) });
+      const ok = await warn;
+      if (dont.checked) apiWarnHidden(true);
+      if (how) { setTab('settings'); let n = 0; const t = setInterval(() => { const x = document.getElementById('cuCompat'); if (x || ++n > 20) { clearInterval(t); if (x) x.scrollIntoView({ block: 'start' }); } }, 150); return; }
+      if (!ok) return;
     }
     const payload = { id, inputs: jsonInputs(), month: curMonth(), cfgVersion: S.data.version, ...profArg(), expect: Object.fromEntries(tg.items.map(i => [i.field, i.valueGr])), seen: Object.fromEntries(diff.map(d => [d.field, d.current])) };
     const key = JSON.stringify(payload);
@@ -1169,7 +1175,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=8b31f2c').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=1042982').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

@@ -1,19 +1,19 @@
 // Karta zamówienia z edycją (moduł Zamówienia) — nagłówek „w jednym spojrzeniu”, „Następny krok”, „Więcej ▾”, uwagi, zamówienia rozdzielone, historia zdarzeń, układ sekcji.
 // Pozycje i sumy: zamowieniaKartaPozycje.js; dostawa, płatność, adresy, faktury i wspólne pola formularza: zamowieniaKartaDostawa.js; pola z formularza Selly: zamowieniaKartaSelly.js.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural } from '../core/ui.js?v=8b31f2c';
-import { photoSrc } from '../core/photo.js?v=8b31f2c';
-import { neighborRecord } from '../core/shortcuts.js?v=8b31f2c';
-import { payState, orderSteps } from '../lib/payState.js?v=8b31f2c';
-import { PN } from '../lib/paymentNote.js?v=8b31f2c';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=8b31f2c';
-import { askConfirm } from '../core/confirm.js?v=8b31f2c';
-import { api, ctx, canWriteSection } from '../core/client.js?v=8b31f2c';
-import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=8b31f2c';
-import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=8b31f2c';
+import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural } from '../core/ui.js?v=1042982';
+import { photoSrc } from '../core/photo.js?v=1042982';
+import { neighborRecord } from '../core/shortcuts.js?v=1042982';
+import { payState, orderSteps } from '../lib/payState.js?v=1042982';
+import { PN } from '../lib/paymentNote.js?v=1042982';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=1042982';
+import { askConfirm } from '../core/confirm.js?v=1042982';
+import { api, ctx, canWriteSection } from '../core/client.js?v=1042982';
+import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=1042982';
+import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=1042982';
 // dotychczasowe eksporty karty (zamowienia.js, zamowieniaFakturyKit.js) — bez zmian adresów importu
-export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=8b31f2c';
-export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=8b31f2c';
+export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=1042982';
+export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=1042982';
 
 // ─── Nagłówek karty: najważniejsze w jednym spojrzeniu, oznaczenia, „Następny krok”, „Więcej ▾”, sąsiednie zamówienia ─────────
 
@@ -310,7 +310,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=8b31f2c').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=1042982').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

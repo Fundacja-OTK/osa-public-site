@@ -261,6 +261,18 @@ function guessHeader(rows) {
   return bi;
 }
 
+const ROLE_LABEL = { date: 'data', amount: 'kwota', title: 'tytuł przelewu' };
+/** Powód blokady, gdy rozpoznany układ banku nie ma kolumny wymaganej do dopasowania (data, kwota lub uznania, tytuł). '' = układ zgodny. */
+export function layoutProblem(bank, mapping) {
+  const miss = [];
+  if (mapping.date < 0) miss.push(ROLE_LABEL.date);
+  if (mapping.amount < 0 && mapping.credit < 0) miss.push(ROLE_LABEL.amount);
+  if (bank && mapping.title < 0) miss.push(ROLE_LABEL.title);
+  if (!miss.length) return '';
+  return (bank ? 'Nagłówki pasują do układu „' + (BANKS[bank] || bank) + '”, ale w pliku nie ma kolumny: ' : 'Nie znaleziono kolumny: ') + miss.join(', ')
+    + '. Układ eksportu mógł się zmienić — nie zgadujemy; wskaż kolumny ręcznie poniżej.';
+}
+
 const emptySkips = () => ({ debits: 0, invalid: 0, summary: 0, foreign: 0, status: 0, zero: 0 });
 
 /**
@@ -275,8 +287,8 @@ export function parseStatement(input, opts = {}) {
   const rows = parseCsv(dec.text, separator);
   let { index, bank } = opts.headerRow != null ? { index: opts.headerRow, bank: detectBank(rows[opts.headerRow] || []) } : findHeader(rows);
   const out = { format: 'csv', encoding: dec.encoding, separator, bank, confidence: bank ? 'preset' : 'none', headerRow: index, headers: [], signature: '', mapping: null, needsMapping: false, suggest: null, sample: [], txs: [], skipped: emptySkips(), total: 0, rows };
-  const needMap = hdrIdx => {
-    out.needsMapping = true; out.bank = out.bank || 'generic'; out.confidence = 'none';
+  const needMap = (hdrIdx, reason) => {
+    out.blockReason = reason || ''; out.needsMapping = true; out.bank = out.bank || 'generic'; out.confidence = 'none';
     out.suggest = suggestMapping(rows, hdrIdx); out.sample = rows.slice(hdrIdx + 1, hdrIdx + 4).map(r => r.map(maskCell));
   };
   if (index < 0) {
@@ -291,7 +303,9 @@ export function parseStatement(input, opts = {}) {
   out.mapping = mapping;
   if (opts.mapping) out.confidence = 'manual'; else if (!bank) out.confidence = 'auto';
   if (!out.bank) out.bank = 'generic';
-  if (mapping.date < 0 || (mapping.amount < 0 && mapping.credit < 0)) { needMap(index); return out; }
+  if (mapping.date < 0 || (mapping.amount < 0 && mapping.credit < 0)) { needMap(index, layoutProblem(bank, mapping)); return out; }
+  // układ rozpoznany po nagłówkach (presety są spisane z pamięci), ale brakuje kolumny potrzebnej do dopasowania → blokada zamiast cichego złego mapowania
+  if (bank && !opts.mapping) { const why = layoutProblem(bank, mapping); if (why) { needMap(index, why); return out; } }
   const dm = opts.decimal || 'auto', sk = out.skipped;
   let valid = 0, tried = 0;
   rows.slice(index + 1).forEach((r, k) => {

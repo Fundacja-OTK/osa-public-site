@@ -1,10 +1,10 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=8b31f2c';
-import { ctx } from '../core/client.js?v=8b31f2c';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=8b31f2c';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=8b31f2c';
-import { startManual, startInspect } from './przesylkiReczne.js?v=8b31f2c';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=1042982';
+import { ctx } from '../core/client.js?v=1042982';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=1042982';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=1042982';
+import { startManual, startInspect } from './przesylkiReczne.js?v=1042982';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -53,6 +53,7 @@ export const SHIP_SEARCH_IN = [
   { key: 'tracking', label: 'nr przesyłki', tip: 'Numer listu przewozowego' },
   { key: 'delivery', label: 'sposób dostawy', tip: 'Nazwa sposobu dostawy' },
 ];
+const COUNT_CHECKED = new Set();
 export function queueParams(Q, key, searchIn) {
   const p = { courier: key, page: Q.page, pageSize: Q.size, sort: Q.sort, dir: Q.dir, label: Q.label };
   if (Q.scope) p.scope = Q.scope;
@@ -65,6 +66,7 @@ export function queueParams(Q, key, searchIn) {
   if (Q.vmax) p.valueMax = Number(Q.vmax);
   if (Q.deliv) p.deliveryIds = Q.deliv.split(',');
   if (Q.locker) p.locker = Q.locker;
+  if (!COUNT_CHECKED.has(key)) { COUNT_CHECKED.add(key); p.checkCounts = true; }   // raz na przewoźnika w sesji: liczniki zakładek vs świeży odczyt kopii D1
   return p;
 }
 
