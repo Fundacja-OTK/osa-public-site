@@ -1,9 +1,9 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi } from './api.js?v=bc2759b';
-import { freshToken } from './auth.js?v=bc2759b';
-import { reportApiFailure } from './errorHook.js?v=bc2759b';
-import { bindWriteState, flash } from './ui.js?v=bc2759b';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=bc2759b';
+import { createApi } from './api.js?v=8b31f2c';
+import { freshToken } from './auth.js?v=8b31f2c';
+import { reportApiFailure } from './errorHook.js?v=8b31f2c';
+import { bindWriteState, flash } from './ui.js?v=8b31f2c';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=8b31f2c';
 
 export const ENV = window.OSA_CONFIG || {}; // { backendUrl, version, backends } — config.js
 // Jeden klient i jeden kontekst na kartę (globalThis): gdy w karcie miesza się kod dwóch wdrożeń (client.js pod innym ?v= — core/router.js),

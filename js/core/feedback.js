@@ -1,8 +1,8 @@
 // „Zgłoś uwagę / błąd”: okno z typem, opisem i opcjonalnymi informacjami technicznymi (trasa, wersja, przeglądarka,
 // ostatnie błędy — bez danych ze ekranów). Dostarczanie dwiema ścieżkami (delivery.js): A = Worker (D1 + mail),
 // B = Apps Script (mail + arkusz). Gdy obie zawiodą: „Kopiuj treść” i link mailto.
-import { el } from './ui.js?v=bc2759b';
-import { deliver } from './delivery.js?v=bc2759b';
+import { el } from './ui.js?v=8b31f2c';
+import { deliver } from './delivery.js?v=8b31f2c';
 
 export const FB_TYPES = [
   { v: 'blad', label: 'Błąd', tip: 'Coś nie działa albo działa inaczej, niż powinno' },

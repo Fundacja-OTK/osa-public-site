@@ -1,9 +1,9 @@
 // Zamówienia → Kolumny ▾ → „Ustawienia listy…”: kolory komentarzy (własne tej przeglądarki albo — administrator — dla całego sklepu)
 // i nazwy poziomów cen klientów (sklep, administrator), które nazwy statusów pokazywać (Selly: dla klienta / dla administratora). Zapis sklepu: orders:prefsSave (D1, tylko administrator — serwer sprawdza);
 // odczyt: orders:meta → prefs. Kolory działają też w Wysyłce SpeedMail i karcie zamówienia (lib/orderCells.js).
-import { el, store, flash } from '../core/ui.js?v=bc2759b';
-import { api, ctx } from '../core/client.js?v=bc2759b';
-import { COMMENT_TYPES, DEFAULT_COLORS, USER_COLORS_KEY, normColors, applyCommentColors, PRICE_LEVELS, commentNote, applyPrefs, shopPrefsNow } from '../lib/orderCells.js?v=bc2759b';
+import { el, store, flash } from '../core/ui.js?v=8b31f2c';
+import { api, ctx } from '../core/client.js?v=8b31f2c';
+import { COMMENT_TYPES, DEFAULT_COLORS, USER_COLORS_KEY, normColors, applyCommentColors, PRICE_LEVELS, commentNote, applyPrefs, shopPrefsNow } from '../lib/orderCells.js?v=8b31f2c';
 
 /** Okno ustawień w `host`. o: { prefs() → bieżące ustawienia sklepu, statusNames() → orders:meta.statusNames, onSaved(prefs, { namesChanged }) — po zapisie sklepu / zmianie własnych kolorów }. */
 export function openPrefs(host, o) {

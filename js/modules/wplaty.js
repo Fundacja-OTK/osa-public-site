@@ -3,14 +3,14 @@
 // 2) panel dopasowuje wpłaty do nieopłaconych zamówień (numer w tytule, kwota, nazwisko/e-mail; punktacja i powody),
 // 3) przeglądasz tabelę (pewne / prawdopodobne / brak) i zaznaczasz, co oznaczyć jako opłacone,
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=bc2759b';
-import { confirmDialog } from '../core/confirm.js?v=bc2759b';
-import { listView } from '../core/listView.js?v=bc2759b';
-import { sortRows } from '../core/listLogic.js?v=bc2759b';
-import { api } from '../core/client.js?v=bc2759b';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=bc2759b';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=bc2759b';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=bc2759b';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=8b31f2c';
+import { confirmDialog } from '../core/confirm.js?v=8b31f2c';
+import { listView } from '../core/listView.js?v=8b31f2c';
+import { sortRows } from '../core/listLogic.js?v=8b31f2c';
+import { api } from '../core/client.js?v=8b31f2c';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=8b31f2c';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=8b31f2c';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=8b31f2c';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';

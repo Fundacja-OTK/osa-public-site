@@ -1,10 +1,10 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=bc2759b';
-import { api, ctx } from '../core/client.js?v=bc2759b';
-import { orderLink } from './zamowieniaKarta.js?v=bc2759b';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=bc2759b';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=8b31f2c';
+import { api, ctx } from '../core/client.js?v=8b31f2c';
+import { orderLink } from './zamowieniaKarta.js?v=8b31f2c';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=8b31f2c';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=bc2759b');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=8b31f2c');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -16,7 +16,7 @@ function itemDeleteButton(C, p) {
 // ─── Wyszukiwarka produktów (karta: dodawanie pozycji; lista: filtr „Produkt”) ──
 
 /** { node, clear() }; onPick(wiersz z products:list: id, name, code, price, qty, hasVariants). */
-export function productPicker({ id, onPick, placeholder, tip }) {
+export function productPicker({ id, onPick, placeholder, tip, exclude }) {   // exclude?() → Set id już wybranych (nie pokazujemy ich w wynikach)
   let seq = 0;
   const list = el('div', { class: 'ord-pick-list', hidden: true, role: 'listbox', 'aria-label': 'Wyniki wyszukiwania produktów' });
   const input = el('input', { type: 'search', id, placeholder: placeholder || 'Szukaj produktu: nazwa, kod, EAN…', 'aria-label': 'Szukaj produktu', autocomplete: 'off',
@@ -26,9 +26,10 @@ export function productPicker({ id, onPick, placeholder, tip }) {
     if (q.length < 2) { list.hidden = true; list.replaceChildren(); return; }
     list.hidden = false; list.replaceChildren(el('div', { class: 'muted small ord-pick-msg' }, 'Szukam…'));
     try {
-      const r = await api('products:list', { q, pageSize: 10 });
+      const skip = exclude ? exclude() : null;
+      const r = await api('products:list', { q, pageSize: skip && skip.size ? 10 + Math.min(skip.size, 20) : 10 });
       if (my !== seq) return;
-      const rows = r.rows || [];
+      const rows = (r.rows || []).filter(p => !(skip && skip.has(String(p.id)))).slice(0, 10);
       list.replaceChildren(...(rows.length ? rows.map(p => el('button', { type: 'button', role: 'option', class: 'ord-pick-item', 'data-pid': p.id,
         title: 'Wybierz: ' + p.name + (p.code ? ' (' + p.code + ')' : ''), onclick: () => { list.hidden = true; input.value = ''; onPick(p); } },
       el('strong', null, p.name || ('Produkt ' + p.id)), el('span', { class: 'muted small' }, [p.code, p.price != null && p.price !== '' ? money(p.price) + ' zł' : '', p.qty != null ? 'stan: ' + p.qty : ''].filter(Boolean).join(' · ')))) :

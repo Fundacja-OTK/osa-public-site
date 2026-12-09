@@ -1,8 +1,8 @@
 // Subskrypcje — pozycje (Selly ?a=subskrypcje, karta subskrypcje.subskrypcja) — natywny ekran na sesji Selly użytkownika: lista subskrypcji z filtrami
 // i karta z pozycjami (ilość i komentarz każdej pozycji; podgląd → potwierdzenie → zapis, e-mail do klienta wyłączony). Dane klienta, status, płatność, dostawa
 // i cykl subskrypcji edytuje dotychczasowy widok „Subskrypcje” (API). Tworzenie subskrypcji: Selly nie ma formularza (powstaje z zamówienia produktu-subskrypcji).
-import { createNative } from './sellyNative.js?v=bc2759b';
-import { panelLink } from './koszyki.js?v=bc2759b';
+import { createNative } from './sellyNative.js?v=8b31f2c';
+import { panelLink } from './koszyki.js?v=8b31f2c';
 
 const ITEM = /^(ilosc|komentarz)(\d{1,9})$/;
 

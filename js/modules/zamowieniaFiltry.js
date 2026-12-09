@@ -10,12 +10,12 @@
 //  • Stany: wczytywanie / błąd z ponowieniem / brak zestawów (podpowiedź, co zrobić) / limit 30. Telefon: linia filtrów przewija się w poziomie,
 //    wiersze zarządzania układają się w kolumnę, cele dotyku 44 px (css/zamowienie-nowe.css).
 //  • Zestawy są na koncie (D1, orders:presets) — te same na każdym urządzeniu; stare „widoki” z pamięci przeglądarki przenoszą się same.
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=bc2759b';
-import { api } from '../core/client.js?v=bc2759b';
-import { askConfirm } from '../core/confirm.js?v=bc2759b';
-import { productPicker } from './zamowieniaKarta.js?v=bc2759b';
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=8b31f2c';
+import { api } from '../core/client.js?v=8b31f2c';
+import { askConfirm } from '../core/confirm.js?v=8b31f2c';
+import { productPicker } from './zamowieniaKarta.js?v=8b31f2c';
 import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=bc2759b';
+  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=8b31f2c';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -395,10 +395,12 @@ export function productFilter(h) {
       el('button', { type: 'button', class: 'fx-chip-x', title: 'Usuń produkt z filtra', 'aria-label': 'Usuń z filtra: ' + name, onclick: () => h.setQ(removeProduct(h.Q(), key, id)) }, '×'));
   });
 
+  // produkty już wybrane (w „Zawiera” albo „Nie zawiera”) nie pojawiają się ponownie w wynikach wyszukiwania
+  const chosen = () => { const Q = h.Q(); return new Set([...csvList(Q.prod), ...csvList(Q.xprod)].map(String)); };
   const inPick = productPicker({ id: 'ordProdSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN…',
-    tip: 'Pokaż tylko zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('prod', p) });
+    tip: 'Pokaż tylko zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('prod', p), exclude: chosen });
   const outPick = productPicker({ id: 'ordXprodSearch', placeholder: 'Szukaj produktu do wykluczenia…',
-    tip: 'Ukryj zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('xprod', p) });
+    tip: 'Ukryj zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('xprod', p), exclude: chosen });
   const inChips = el('div', { class: 'fx-chips fx-pchips', id: 'ordProdChips', role: 'group', 'aria-label': 'Zamówienie zawiera produkty' });
   const outChips = el('div', { class: 'fx-chips fx-pchips', id: 'ordXprodChips', role: 'group', 'aria-label': 'Zamówienie nie zawiera produktów' });
   const mode = (id, val, text, title) => el('button', { type: 'button', class: 'chip', id, 'aria-pressed': 'false', title, onclick: () => h.setQ({ pmode: val }) }, text);

@@ -136,6 +136,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'price:hurtSet',
     // „Przełącz teraz” (ceny bieżącego okresu z planu, podgląd → potwierdzenie; prawo zmian w Produktach) i próba przełączenia na produkcie testowym (administrator)
     'price:hurtNow', 'price:hurtProbe',
+    // „Sprawdź, czy automatyzacje Selly zmieniają ceny hurtowe” (modules/priceHurtLive.js): automatyzacje testowe na produkcie testowym + odczyt formularza zamówienia GET-em — administrator
+    'price:hurtLiveTest',
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
     'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
     'shipping:create', 'shipping:setMap', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
@@ -248,7 +250,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^price:configSave$/, ADMIN],   // wspólna konfiguracja cen (minimalny zysk, wyprzedaż) — tylko administrator: inaczej obejście progu „poniżej minimalnego zysku” (przegląd bezpieczeństwa 2026-12-01)
     [/^price:profile(Create|Rename|Default|Delete)$/, ADMIN],   // profile konfiguracji cen (jak price:configSave) — tylko administrator panelu
     [/^price:(groupProbe|autoProbe)$/, ADMIN],   // sprawdzenie zapisu grup / harmonogramu na sesji Selly administratora (produkt testowy, nazwy testowe — modules/priceGroupProbe.js, priceSched.js)
-    [/^price:(verifySet|hurtSet|hurtProbe|compatSet)$/, ADMIN],   // hurtProbe: zapis i przywrócenie cen okresu na produkcie testowym (modules/priceHurt.js); compatSet: okresy przez Selly (priceCompat.js)
+    [/^price:(verifySet|hurtSet|hurtProbe|hurtLiveTest|compatSet)$/, ADMIN],   // hurtProbe: zapis i przywrócenie cen okresu na produkcie testowym (modules/priceHurt.js); compatSet: okresy przez Selly (priceCompat.js)
     [/^price:groups(Delete|Merge)$/, ADMIN],   // usuwanie / scalanie grup rabatowych (modules/priceGroupsAdmin.js; dodatkowo potwierdzenie w Selly, że grupy nikt nie używa)
     [/^verify:(list|preview|run|mark|config)$/, ADMIN],   // Centrum weryfikacji (modules/verifyCenter.js): tylko rekordy testowe (serwer wymusza), administrator panelu   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
     [/^price:\w+$/, ['produkty']],

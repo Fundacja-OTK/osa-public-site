@@ -1,11 +1,11 @@
 // Karta zamówienia — wspólne pola formularza i podgląd zmian, sekcje kontaktu, adresów, dostawy i płatności, faktury, przesyłka (część zamowieniaKarta.js).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=bc2759b';
-import { sameValue } from '../core/dirty.js?v=bc2759b';
-import { askConfirm } from '../core/confirm.js?v=bc2759b';
-import { api, ctx } from '../core/client.js?v=bc2759b';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=bc2759b';
-import { loadSplit } from './zamowieniaKarta.js?v=bc2759b';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=bc2759b';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=8b31f2c';
+import { sameValue } from '../core/dirty.js?v=8b31f2c';
+import { askConfirm } from '../core/confirm.js?v=8b31f2c';
+import { api, ctx } from '../core/client.js?v=8b31f2c';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=8b31f2c';
+import { loadSplit } from './zamowieniaKarta.js?v=8b31f2c';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=8b31f2c';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
@@ -219,7 +219,7 @@ export function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=bc2759b');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=8b31f2c');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -379,7 +379,7 @@ export async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=bc2759b'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=8b31f2c'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });

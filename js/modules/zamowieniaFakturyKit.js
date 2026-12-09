@@ -1,10 +1,10 @@
 // Faktury zamówień — wspólne elementy karty zamówienia i listy „Faktury”: status, edycja rozliczenia (było → będzie), wydruk, link do wystawienia w Selly.
 // Backend: orders:invoices (faktury zamówienia z Selly), orders:invoiceUpdate (zapis rozliczenia — wspólna logika shared/failover.js).
 // Numer, daty, sprzedawca, nabywca i pozycje faktury NIE są tu edytowalne: zapis odsyła je do Selly bez zmian.
-import { gateWrite, el, flash, money, htmlEsc } from '../core/ui.js?v=bc2759b';
-import { dateInput } from '../core/datepicker.js?v=bc2759b';
-import { api } from '../core/client.js?v=bc2759b';
-import { previewBox } from './zamowieniaKarta.js?v=bc2759b';
+import { gateWrite, el, flash, money, htmlEsc } from '../core/ui.js?v=8b31f2c';
+import { dateInput } from '../core/datepicker.js?v=8b31f2c';
+import { api } from '../core/client.js?v=8b31f2c';
+import { previewBox } from './zamowieniaKarta.js?v=8b31f2c';
 
 /** Stany faktury w Selly (OrderInvoice.status_id): [nazwa, ton plakietki, wyjaśnienie]. */
 export const INV_STATUS = {
