@@ -1,17 +1,19 @@
 // Marketing (natywne ekrany Selly, definicje: shared/native/marketing.js): newsletter (zapisani), powiadomienia o dostępności, program partnerski
 // (partnerzy, prowizje, konfiguracja), ankieta do zamówień, statystyki wyszukiwarki, powiadomienia o koszykach, automatyczna wysyłka kuponów.
 // Listy z adresami e-mail / telefonami / IP maskuje serwer (maskPii) — pełne dane tylko w Selly. Wysyłka masowa (newsletter, kupony) zostaje w Selly.
-import { createNative } from './sellyNative.js?v=35970cb';
-import { createSettings } from './sellyNativeSettings.js?v=35970cb';
+// Newsletter: administrator może usunąć zaznaczone adresy (działanie zbiorcze — formularz Selly z wyłącznie zaznaczonymi; serwer: native:bulk).
+import { createNative } from './sellyNative.js?v=632f0b4';
+import { createSettings } from './sellyNativeSettings.js?v=632f0b4';
 
-const ro = (id, title, a, noun, headerTips) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {} });
+const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...(extra || {}) });
 const MASK_TIP = ' — adres i dane kontaktowe są częściowo ukryte; pełne zobaczysz w Selly';
 
 export const screens = {
   newsletter: ro('newsletter', 'Newsletter — zapisani', 'newsletter.recipients', 'zapisani', {
     'Adres e-mail': 'Zapisany adres' + MASK_TIP, 'Data wpisania': 'Kiedy adres zapisał się na newsletter', 'Adres IP': 'IP, z którego zapisano adres (zamaskowane)',
-    'Usuń': 'Usuwanie zapisanych zostaje w Selly',
-  }),
+    'Usuń': 'Pole zaznaczenia Selly — w panelu zaznaczasz w kolumnie „Zaznacz” (tylko administrator)',
+  }, { bulk: { title: 'Usunąć z newslettera', tip: 'Pokaże zaznaczone adresy (częściowo ukryte) i poprosi o potwierdzenie; Selly usunie je z listy zapisanych',
+    done: n => 'Usunięto z newslettera w Selly: ' + n + (n === 1 ? ' adres.' : ' adresów.') } }),
   powiadomienia: ro('powiadomienia', 'Powiadomienia o dostępności', 'scripts.productsNotifications', 'powiadomienia', {
     'Data wpisania': 'Kiedy klient poprosił o powiadomienie', 'Adres e-mail Telefon': 'Kontakt klienta' + MASK_TIP, 'Dane o kliencie': 'Klient, jeśli był zalogowany',
     'Produkt Sklep, język': 'Produkt, o którego dostępność pyta klient', 'Działanie': 'Czynności dostępne w Selly',

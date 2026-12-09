@@ -1,7 +1,7 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=35970cb';
+import { $, el, plural, store } from '../core/ui.js?v=632f0b4';
 
 export let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 export const setBoot = b => { BOOT = b; };

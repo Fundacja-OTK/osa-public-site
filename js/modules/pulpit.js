@@ -1,15 +1,19 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=35970cb';
-import { api, ctx } from '../core/client.js?v=35970cb';
-import { liveRefresh } from '../core/liveRefresh.js?v=35970cb';
-import { canSee } from '../lib/panelAuth.js?v=35970cb';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=35970cb';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=632f0b4';
+import { api, ctx } from '../core/client.js?v=632f0b4';
+import { liveRefresh } from '../core/liveRefresh.js?v=632f0b4';
+import { canSee } from '../lib/panelAuth.js?v=632f0b4';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=632f0b4';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
 const SEASON_KEY = 'osa-pulpit-season';   // { hide: true } = kafle sezonu schowane (ustawienie tej przeglądarki)
 const TODO_DEF = { unpaidDays: 3, lowStock: 5 };
+// Jedna sekcja zamiast dwóch: pozycja listy „Dziś do zrobienia”, którą pokazuje już kafel sezonu, nie powtarza się na liście (kafle = skróty).
+// Przełącznik: false = dawny układ (lista pełna obok kafli). Gdy kafli nie widać (schowane / brak uprawnień), pozycja zostaje na liście.
+const TODO_DEDUP = true;
+const TODO_TILE = { unpaid: 'plSUnpaid' };
 const zl = v => money(v) + ' zł';
 const zl0 = v => Math.round(Number(v) || 0).toLocaleString('pl-PL') + ' zł';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -170,7 +174,8 @@ export function todoItem(it, d) {
 }
 
 function todayCard(d) {
-  const items = ((d.todo && d.todo.items) || []).map(it => ({ it, v: todoItem(it, d) })).filter(x => x.v);
+  const onTiles = TODO_DEDUP && !seasonHidden() ? new Set(seasonTiles(d).filter(x => sees(x.section)).map(x => x.id)) : new Set();
+  const items = ((d.todo && d.todo.items) || []).filter(it => !onTiles.has(TODO_TILE[it.key])).map(it => ({ it, v: todoItem(it, d) })).filter(x => x.v);
   const cfg = todoSettings();
   // Każde ustawienie: pole + krótki opis pod spodem (co zmienia i gdzie to widać) — bez zgadywania z samego tooltipa
   const num = (id, label, tip, key, lo, hi, hint) => el('div', { class: 'pl-set-row' },
@@ -276,7 +281,7 @@ function seasonCard(d) {
   const form = (n, u) => (n === 1 ? u[0] : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? u[1] : u[2]);
   return el('section', { class: 'card pl-card pl-season', id: 'plSeason', 'aria-label': 'Sezon — co czeka' },
     el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Stan pracy w sezonie: ile zamówień i produktów czeka na reakcję. Liczby z ostatniej synchronizacji (bez zapytań do Selly), odświeżane razem z pulpitem. Kliknij kafel, by otworzyć listę z gotowym filtrem. Kafle schowasz w „Ustawieniach” niżej.' }, 'Sezon — co czeka')),
-    el('div', { class: 'pl-stiles' }, ...list.map(x => el('a', { class: 'pl-stile ' + (x.bad ? 'bad' : x.good || !x.count ? 'ok' : 'warn'), id: x.id, href: x.href, title: x.tip },
+    el('div', { class: 'pl-stiles' }, ...list.map(x => el('a', { class: 'pl-stile ' + (x.bad ? 'bad' : x.good || !x.count ? 'ok' : 'warn'), id: x.id, href: x.href, title: x.label + ' — ' + (x.sub || '') + '. ' + x.tip },
       el('span', { class: 'pl-stile-label' }, x.label),
       el('span', { class: 'pl-stile-main' }, el('span', { class: 'pl-stile-n' }, nf(x.count)), el('span', { class: 'pl-unit' }, form(x.count, x.unit))),
       el('span', { class: 'pl-stile-sub' }, x.count && !x.good ? x.sub : '✓ ' + x.sub)))));

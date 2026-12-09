@@ -1,12 +1,12 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw — licencjeOrszaki.js, wczytywany przy pierwszym wejściu),
 // #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js). Ten plik: szablon, ustawienia, pobieranie i kontrakt modułu.
-import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=35970cb';
-import { api } from '../core/client.js?v=35970cb';
-import { loadingBox } from '../core/ui.js?v=35970cb';
-import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=35970cb';
-import { render } from './licencjeLista.js?v=35970cb';
-import { initChanges } from './licencjeZmiany.js?v=35970cb';
+import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=632f0b4';
+import { api } from '../core/client.js?v=632f0b4';
+import { loadingBox } from '../core/ui.js?v=632f0b4';
+import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=632f0b4';
+import { render } from './licencjeLista.js?v=632f0b4';
+import { initChanges } from './licencjeZmiany.js?v=632f0b4';
 
 const TEMPLATE = `
 <div id="notices"></div>
@@ -333,7 +333,7 @@ function renderHealth(h, box) {
 
 const scheduleRun = debounce(run, 400);
 let orsP = null;
-const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=35970cb').catch(e => { orsP = null; throw e; }));
+const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=632f0b4').catch(e => { orsP = null; throw e; }));
 function run() {
   const view = state.view;
   const params = commonParams();
@@ -402,7 +402,7 @@ export default {
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=35970cb').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=632f0b4').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }

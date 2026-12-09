@@ -1,11 +1,11 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash } from '../core/ui.js?v=35970cb';
-import { confirmDialog } from '../core/confirm.js?v=35970cb';
-import { api, ctx } from '../core/client.js?v=35970cb';
-import { go } from '../core/router.js?v=35970cb';
-import { createNative, sellyCall } from './sellyNative.js?v=35970cb';
+import { el, sellyLink, flash } from '../core/ui.js?v=632f0b4';
+import { confirmDialog } from '../core/confirm.js?v=632f0b4';
+import { api, ctx } from '../core/client.js?v=632f0b4';
+import { go } from '../core/router.js?v=632f0b4';
+import { createNative, sellyCall } from './sellyNative.js?v=632f0b4';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
