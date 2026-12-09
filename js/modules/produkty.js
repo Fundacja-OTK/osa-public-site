@@ -1,14 +1,14 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox, store } from '../core/ui.js?v=aea2061';
-import { dirtyTracker } from '../core/dirty.js?v=aea2061';
-import { listView } from '../core/listView.js?v=aea2061';
-import { api, ctx } from '../core/client.js?v=aea2061';
-import { cachedRead } from '../core/cache.js?v=aea2061';
-import { go, addLeaveGuard } from '../core/router.js?v=aea2061';
-import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=aea2061';
-import { warehousesScreen } from './produktMagazyny.js?v=aea2061';
-import { registerListKeys } from '../core/listKeys.js?v=aea2061';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=bc2759b';
+import { dirtyTracker } from '../core/dirty.js?v=bc2759b';
+import { listView } from '../core/listView.js?v=bc2759b';
+import { api, ctx } from '../core/client.js?v=bc2759b';
+import { cachedRead } from '../core/cache.js?v=bc2759b';
+import { go, addLeaveGuard } from '../core/router.js?v=bc2759b';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=bc2759b';
+import { warehousesScreen } from './produktMagazyny.js?v=bc2759b';
+import { registerListKeys } from '../core/listKeys.js?v=bc2759b';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -28,12 +28,12 @@ const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits:
 // (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
 const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=aea2061').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=bc2759b').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
     render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
     clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
     dirty: productCardDirty,
-    confirmLeave: () => import('../core/confirm.js?v=aea2061').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    confirmLeave: () => import('../core/confirm.js?v=bc2759b').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 /** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
@@ -263,8 +263,8 @@ function buildList() {
       { key: 'act', label: 'Działanie', tip: 'Skróty: szczegóły produktu, podgląd w sklepie, zamówienia z tym produktem, otwarcie w Selly', tipHeader: true, cell: r => ctxOf(r).act },
     ],
     filters: [
-      sel('cat', 'Kategoria', 'Tylko produkty z wybranej kategorii głównej. Nazwy kategorii nie są dostępne w API sklepu — widzisz numer (i liczbę produktów).', 'Wszystkie kategorie'),
-      sel('prd', 'Producent', 'Tylko produkty wybranego producenta. API sklepu nie podaje nazw producentów — widzisz numer (i liczbę produktów).', 'Wszyscy producenci'),
+      sel('cat', 'Kategoria', 'Tylko produkty z wybranej kategorii głównej. Przy nazwie widać liczbę produktów.', 'Wszystkie kategorie'),
+      sel('prd', 'Producent', 'Tylko produkty wybranego producenta. Przy nazwie widać liczbę produktów.', 'Wszyscy producenci'),
       sel('wh', 'Magazyn', 'Tylko produkty, których magazynem domyślnym jest wybrany magazyn', 'Wszystkie magazyny'),
       { key: 'lok', id: ID.lok, label: 'Lokalizacja zaczyna się od', section: 'Magazyn', type: 'text', placeholder: 'np. H albo H-2',
         tip: 'Tylko produkty, których lokalizacja magazynowa (regał, półka) zaczyna się od wpisanego tekstu, np. „H” pokaże cały regał H, a „H-2” jego drugą półkę' },
@@ -329,7 +329,7 @@ function buildCtx(r) {
     i.addEventListener('input', refreshDirty);
     return i;
   };
-  const inName = inl('name', 'text', { value: r.name || '', cls: 'name', label: 'Nazwa produktu ' + r.id, tip: 'Nazwa produktu w sklepie — popraw i zapisz paskiem na dole', attrs: { maxlength: '500' } });
+  const inName = inl('name', 'text', { value: r.name || '', cls: 'name', label: 'Nazwa produktu ' + r.id, tip: (r.name ? r.name + ' — ' : '') + 'nazwa produktu w sklepie; popraw i zapisz paskiem na dole', attrs: { maxlength: '500' } });
   const inPrice = inl('price', 'num', { value: r.price == null ? '' : String(r.price), type: 'number', cls: 'num', label: 'Cena brutto produktu ' + r.id, tip: 'Cena brutto w złotych — popraw i zapisz paskiem na dole', attrs: { min: '0', step: '0.01', inputmode: 'decimal' } });
   const inLoc = inl('warehouse_localisation', 'text', { value: r.location || '', cls: 'loc', label: 'Lokalizacja magazynowa produktu ' + r.id, tip: 'Lokalizacja magazynowa (np. regał, półka) — popraw i zapisz paskiem na dole', attrs: { maxlength: '500', placeholder: 'brak' } });
   const w0 = Number(r.weight) > 0 ? String(Number(r.weight)) : '';
@@ -341,6 +341,7 @@ function buildCtx(r) {
   const visNode = el('label', { class: 'switch pl-vis' }, inVis, el('span', { class: 'sw-track', 'aria-hidden': 'true' }), visText);
   t.add('visible', { read: () => inVis.checked, write: v => { inVis.checked = !!v; }, kind: 'check', label: 'Widoczność' });
   const paint = () => {
+    inName.title = (inName.value ? inName.value + ' — ' : '') + 'nazwa produktu w sklepie; popraw i zapisz paskiem na dole';
     for (const i of [inName, inPrice, inLoc, inWeight]) i.classList.toggle('dirty', i.isDirty());
     visText.textContent = inVis.checked ? 'widoczny' : 'ukryty';
     visNode.classList.toggle('off', !inVis.checked); visNode.classList.toggle('dirty', t.isChanged('visible'));
@@ -367,14 +368,40 @@ function buildCtx(r) {
       hasDims ? el('span', { class: 'cell-sub pl-dims', title: 'Wymiary paczki: długość × szerokość × wysokość (cm)' }, dims.map(dec).join(' × ') + ' cm')
         : el('a', { href: detailHref + '?tab=wysylka', class: 'tag pl-miss', title: 'Produkt nie ma kompletu wymiarów paczki — kliknij, żeby uzupełnić w karcie (Wymiary i wysyłka)', onclick: keepList }, 'brak wymiarów'))),
     el('td', null, visNode),
-    el('td', null, rowActions([
+    el('td', null, actionsCell([
       { label: 'edytuj produkt', href: detailHref, icon: '✎', tip: 'Szczegóły produktu: stany w magazynach, warianty, ruchy magazynowe', onclick: () => openProduct(r.id) },
-      /^https?:\/\//i.test(r.uri || '') ? { label: 'podgląd', href: r.uri, icon: '👁', ext: true, tip: 'Strona produktu w sklepie (nowa karta)' } : null,
+      /^https?:\/\//i.test(r.uri || '') ? { label: 'podgląd w sklepie', href: r.uri, icon: '👁', ext: true, tip: 'Strona produktu w sklepie (nowa karta)' } : null,
       { label: ['zamówienia produktu ', el('span', { class: 'muted' }, '(' + (r.ordersCount || 0) + ')')], href: '#/zamowienia?product=' + encodeURIComponent(r.id) + '&pname=' + encodeURIComponent(r.name || ''), icon: '🧾', tip: 'Zamówienia zawierające ten produkt: ' + (r.ordersCount || 0) },
       { label: 'w panelu Selly', href: sellyProductUrl(r.id), icon: '↗', ext: true, tip: 'Otwiera produkt w panelu Selly (np. Allegro, wysyłanie plików)' }])));
   paint();
   S.edits.set(r.id, { id: r.id, el: inName, label, t, paint });
   const k = tr.cells; return { prod: k[0], price: k[1], qty: k[2], loc: k[3], ship: k[4], vis: k[5], act: k[6] };
+}
+/** Komórka „Działanie”: pierwszy skrót (szczegóły) jako ikona-link, reszta w menu „⋯” — same linki (środkowy przycisk, Ctrl+klik działają). */
+function actionsCell(items) {
+  const [main, ...rest] = items.filter(Boolean);
+  const link = (a, cls) => el('a', { href: a.href || '#', class: cls, title: a.tip || null, target: a.ext ? '_blank' : null, rel: a.ext ? 'noopener' : null,
+    onclick: a.onclick ? ev => { ev.preventDefault(); a.onclick(ev); } : null }, cls === 'pl-act-main' ? [el('span', { 'aria-hidden': 'true' }, a.icon), ' ', el('span', { class: 'pl-act-txt' }, 'szczegóły')] : [el('span', { class: 'ra-ico', 'aria-hidden': 'true' }, a.icon), a.label]);
+  const btn = el('button', { type: 'button', class: 'pl-more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Więcej działań', title: 'Więcej działań: podgląd w sklepie, zamówienia z tym produktem, otwarcie w Selly' }, '⋯');
+  const pop = el('div', { class: 'menu-pop pl-more-pop', role: 'menu', hidden: true }, rest.map(a => { const l = link(a, 'menu-item'); l.setAttribute('role', 'menuitem'); return l; }));
+  let unplace = () => {};
+  const close = refocus => {
+    if (pop.hidden) return;
+    pop.hidden = true; unplace(); unplace = () => {}; btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', onDoc, true); document.removeEventListener('keydown', onKey, true);
+    if (refocus) btn.focus();
+  };
+  const onDoc = ev => { if (!wrap.isConnected || !wrap.contains(ev.target)) close(false); };
+  const onKey = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(true); } };
+  const wrap = el('span', { class: 'menu pl-more' }, btn, pop);
+  btn.addEventListener('click', () => {
+    if (!pop.hidden) return close(true);
+    pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    unplace = placePop(btn, pop, () => close(false));
+    document.addEventListener('mousedown', onDoc, true); document.addEventListener('keydown', onKey, true);
+  });
+  pop.addEventListener('click', () => close(false));
+  return el('div', { class: 'pl-actc' }, link(main, 'pl-act-main'), rest.length ? wrap : null);
 }
 function openProduct(id) { S.listHash = location.hash; go('/produkty/' + encodeURIComponent(id)); }
 
@@ -409,8 +436,8 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=aea2061'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=aea2061'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=bc2759b'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=bc2759b'),
 };
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],

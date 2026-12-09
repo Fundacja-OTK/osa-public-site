@@ -5,10 +5,10 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=aea2061';
-import { api } from '../core/client.js?v=aea2061';
-import { listView } from '../core/listView.js?v=aea2061';
-import { go } from '../core/router.js?v=aea2061';
+import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=bc2759b';
+import { api } from '../core/client.js?v=bc2759b';
+import { listView } from '../core/listView.js?v=bc2759b';
+import { go } from '../core/router.js?v=bc2759b';
 
 export const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -197,7 +197,7 @@ export async function magRunRefresh(onDone) {
 const VIEW_MOD = { zmiana: 'Zmiana', porownanie: 'Ewidencja', rozliczenie: 'Ewidencja', ruch: 'Ewidencja', inwentaryzacja: 'Inwent', start: 'Inwent', historia: 'Inwent' };
 const VIEW_FN = { zmiana: 'magZmiana', porownanie: 'magPorownanie', rozliczenie: 'magRozliczenie', ruch: 'magRuch', inwentaryzacja: 'magInwent', start: 'magStart', historia: 'magHistoria' };
 const mods = {}, modPs = {};
-const LOADERS = { Zmiana: () => import('./magazynyZmiana.js?v=aea2061'), Ewidencja: () => import('./magazynyEwidencja.js?v=aea2061'), Inwent: () => import('./magazynyInwent.js?v=aea2061') };
+const LOADERS = { Zmiana: () => import('./magazynyZmiana.js?v=bc2759b'), Ewidencja: () => import('./magazynyEwidencja.js?v=bc2759b'), Inwent: () => import('./magazynyInwent.js?v=bc2759b') };
 const loadMod = name => modPs[name] || (modPs[name] = LOADERS[name]().then(m => (mods[name] = m)).catch(e => { modPs[name] = null; throw e; }));
 
 export function findProduct(text) {

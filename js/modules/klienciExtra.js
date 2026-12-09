@@ -1,9 +1,9 @@
 // Klienci — sekcje karty ładowane na żądanie (adresy dodatkowe, ceny indywidualne, program partnerski, subkonta, rozwiązania „tylko w Selly”)
 // (ekran „Grupy klientów”, zmiana grupy i limit zamówień: klienciGrupy.js). Sekcje pobierają dane dopiero po rozwinięciu (oszczędność limitu Selly).
-import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=aea2061';
-import { askConfirm } from '../core/confirm.js?v=aea2061';
-import { api } from '../core/client.js?v=aea2061';
-import { nipError, postcodeError } from './klienciForm.js?v=aea2061';
+import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=bc2759b';
+import { askConfirm } from '../core/confirm.js?v=bc2759b';
+import { api } from '../core/client.js?v=bc2759b';
+import { nipError, postcodeError } from './klienciForm.js?v=bc2759b';
 
 const errBox = (host, e) => host.replaceChildren(el('div', { class: 'notice error' }, (e && e.message) || 'Nie udało się pobrać danych.'));
 

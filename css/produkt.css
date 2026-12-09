@@ -422,7 +422,7 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .pl-codes .big-id { font-size: var(--fs-sm); }
 .pl-codes .big-id::before { content: '#'; color: var(--muted); font-weight: 400; }
 .pl-codes .tag { margin: 0; }
-.pl-table .inl.name { width: 100%; min-width: 200px; }
+.pl-table .inl.name { width: 100%; min-width: 200px; text-overflow: ellipsis; }
 /* nazwa wygląda jak tekst, dopóki się jej nie dotknie — mniej ramek w wierszu; pozostałe pola mają ramkę (widać, że są do poprawiania) */
 .pl-table .inl.name:not(:focus):not(:hover):not(.dirty) { border-color: transparent; background: transparent; }
 .pl-table .inl.loc { width: 112px; }
@@ -434,16 +434,22 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .pl-dims { white-space: nowrap; }
 .pl-miss { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); text-decoration: none; margin: 0; }
 .pl-miss:hover { text-decoration: underline; }
+.pl-actc { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.pl-actc-main { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.pl-actc-main:hover { text-decoration: underline; }
+.pl-more { position: relative; display: inline-block; }
+.pl-more-btn { min-width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: var(--r1); background: transparent; color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+.pl-more-btn:hover, .pl-more-btn[aria-expanded="true"] { background: var(--hover); }
+.pl-more-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pl-more-pop .menu-item { display: flex; align-items: center; gap: var(--s2); text-decoration: none; white-space: nowrap; }
+.pl-more-pop .ra-ico { width: 1.2em; text-align: center; }
+@media (pointer: coarse) { .pl-more-btn { min-width: 44px; height: 44px; } .pl-more-pop .menu-item { min-height: 44px; } }
 .pl-prev { text-decoration: line-through; }
 .pl-vis { white-space: nowrap; }
 .pl-vis.off .sw-text { color: var(--no); font-weight: 600; }
 .pl-vis.dirty .sw-text { background: var(--warn-soft); box-shadow: 0 0 0 3px var(--warn-soft); border-radius: var(--r1); }
-/* tablet i wąski laptop: działania jako rząd ikon (opisy w podpowiedziach), żeby tabela mieściła się bez przewijania w bok */
+/* tablet i wąski laptop: ciaśniejsze komórki, żeby tabela mieściła się bez przewijania w bok */
 @media (min-width: 641px) and (max-width: 1240px) {
-  .pl-table .row-actions { display: flex; gap: 2px; }
-  .pl-table .row-actions a { font-size: 0; gap: 0; width: 32px; height: 32px; justify-content: center; border-radius: var(--r1); }
-  .pl-table .row-actions a:hover { background: var(--hover); text-decoration: none; }
-  .pl-table .row-actions .ra-ico { font-size: 15px; width: auto; }
   .pl-table .inl.name { min-width: 150px; }
   .pl-table .inl.loc { width: 88px; }
   .pl-table td { padding-left: var(--s2); padding-right: var(--s2); }
@@ -457,8 +463,8 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pl-table td, .pl-table th { padding-left: 6px; padding-right: 6px; }
   .pl-table .pl-dims { white-space: normal; }
   .pl-table .pl-vis { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; }
-  .pl-table .row-actions { display: grid; grid-template-columns: repeat(2, 32px); }
   .pl-table .pl-thumb .thumb-l { width: 40px; height: 40px; }
+  .pl-actc-txt { display: none; }
   .pl-table .prow { gap: var(--s2); }
 }
 /* telefon: wiersz = karta (core/listView.js → .lv-cards); pola na całą szerokość, wygodne cele dotyku */
@@ -470,16 +476,12 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pl-table .pl-wl { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
   .pl-table .pl-ship { width: 100%; }
   .pl-table .pl-miss { min-height: 32px; display: inline-flex; align-items: center; }
-  .pl-table .row-actions { display: flex; flex-wrap: wrap; gap: 4px var(--s3); }
-  .pl-table .row-actions a { min-height: 40px; }
   /* karta zwarta: produkt na całą szerokość, pola w dwóch kolumnach (etykieta nad wartością), działania jednym rzędem na dole */
   table.lv-cards.pl-table > tbody > tr:not(.lv-empty) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s3); align-items: start; }
   table.lv-cards.pl-table.lv-table > tbody > tr:not(.lv-empty) > td { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 4px 0; }
   table.lv-cards.pl-table > tbody > tr > td:first-child, table.lv-cards.pl-table > tbody > tr > td:last-child, table.lv-cards.pl-table > tbody > tr > td.empty { grid-column: 1 / -1; }
   table.lv-cards.pl-table > tbody > tr > td:last-child { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
   table.lv-cards.pl-table > tbody > tr > td:last-child::before { content: none; }
-  .pl-table .row-actions { justify-content: space-between; gap: 4px; }
-  .pl-table .row-actions a { font-size: var(--fs-sm); }
   .pl-table .pl-dims { white-space: normal; font-size: var(--fs-xs); }
   .pl-table .pl-vis { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); }
   /* „W sklepie” w jednym rzędzie: etykieta po lewej, przełącznik obok (zamiast osobnej linii z pustą prawą kolumną) */

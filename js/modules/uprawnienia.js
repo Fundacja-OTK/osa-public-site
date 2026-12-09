@@ -3,11 +3,11 @@
 // Dane i zapis: formularze Selly na sesji Selly zalogowanego użytkownika (Worker: perms:groups / perms:cached / perms:read / perms:save → modules/permsEditor.js,
 // silnik shared/sellyNative.js). Selly sam egzekwuje swoje prawa. Nie zmienia członkostwa grup ani kont. Logika: modules/uprawnieniaLogika.js.
 // Trasy: #/uprawnienia (lista grup), #/uprawnienia/<id grupy> (edytor).
-import { el, flash, loadingBox, debounce, plural, menuButton } from '../core/ui.js?v=aea2061';
-import { api, ctx } from '../core/client.js?v=aea2061';
-import { addLeaveGuard } from '../core/router.js?v=aea2061';
-import { sellyUrl } from './_placeholder.js?v=aea2061';
-import * as L from './uprawnieniaLogika.js?v=aea2061';
+import { el, flash, loadingBox, debounce, plural, menuButton } from '../core/ui.js?v=bc2759b';
+import { api, ctx } from '../core/client.js?v=bc2759b';
+import { addLeaveGuard } from '../core/router.js?v=bc2759b';
+import { sellyUrl } from './_placeholder.js?v=bc2759b';
+import * as L from './uprawnieniaLogika.js?v=bc2759b';
 
 const CHUNK = 2;            // stron modułów na wywołanie (≤ PERM_MAX_MODULES w silniku; mało = lekkie wywołania Workera, szybkie pierwsze wyniki)
 const PARALLEL = 5;         // wywołań naraz (każde w swoim limicie zapytań i CPU Workera; budżet Selly P1 pilnuje serwer)
