@@ -1581,6 +1581,47 @@ td.empty.error::before, td.empty.nobadge::before { content: none; }
   table.lv-cards.lv-table > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
 }
 
+/* ═══ Raport licencji (modules/licencje*.js): tabele jako karty na telefonie (asCards → .lv-cards .lic-cards), cele dotyku na tablecie ═══ */
+@media (max-width: 640px) {
+  .table-wrap:has(> table.lic-cards) { max-height: none !important; }   /* „Co się zmieniło” ma własną wysokość w stylu — karty rosną ze stroną */
+  /* sortowanie: jeden rząd „Sortuj:” także przy dwóch wierszach nagłówka (tabela województw: grupa „Licencja” nad latami) */
+  table.lic-cards > thead { display: flex; align-items: center; gap: 6px; padding: 0 0 var(--s2); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  table.lic-cards > thead::-webkit-scrollbar { display: none; }
+  table.lic-cards > thead::before { content: "Sortuj:"; flex: 0 0 auto; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  table.lic-cards > thead > tr { display: contents; }
+  table.lic-cards > thead > tr::before { content: none; }
+  table.lic-cards > thead th button { white-space: nowrap; min-height: 44px; }
+  /* wiersze sum (tabela województw) — karta z wyróżnionym nagłówkiem */
+  table.lic-cards > tfoot, table.lic-cards > tbody.subtotal { display: block; }
+  table.lic-cards > tfoot > tr, table.lic-cards > tbody.subtotal > tr { display: block; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border-strong); border-radius: var(--r2); background: var(--surface-2); }
+  table.lic-cards > tfoot > tr > td, table.lic-cards > tbody.subtotal > tr > td { display: grid; grid-template-columns: minmax(88px, 36%) minmax(0, 1fr); gap: 2px var(--s3); padding: 5px 0; border: 0; text-align: left; background: transparent; font-weight: 600; }
+  table.lic-cards > tfoot > tr > td::before, table.lic-cards > tbody.subtotal > tr > td::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  table.lic-cards > tfoot > tr > td:first-child, table.lic-cards > tbody.subtotal > tr > td:first-child { grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  table.lic-cards > tfoot > tr > td:first-child::before, table.lic-cards > tbody.subtotal > tr > td:first-child::before { content: none; }
+  table.lic-cards td.tc, table.lic-cards td.bar-cell { min-width: 0; padding-left: 0; padding-right: 0; border-left: 0; }
+  /* komunikat na całą szerokość („Poza województwami…”, „Pokaż wszystkie”) — zwykły tekst między kartami, nie karta */
+  table.lic-cards > tbody > tr:has(> td[colspan]:not(.empty)) { border: 0; box-shadow: none; background: transparent; padding: 0; }
+  table.lic-cards .ell { max-width: 100%; }
+  /* tabela województw: zwarta karta — nazwa, pod nią liczby kolumn w jednym rzędzie („Licencja 2026 20 · W bazie 28”) */
+  table.woj.lic-cards :is(tbody, tfoot) > tr:has(> td[data-label]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s4); padding: var(--s2) var(--s3); }
+  table.woj.lic-cards :is(tbody, tfoot) > tr > td[data-label] { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+  table.woj.lic-cards :is(tbody, tfoot) > tr > td:first-child { flex: 1 1 100%; display: block; padding: 0 0 2px; margin: 0; border-bottom: 0; }
+  table.woj.lic-cards .bar { display: none; }
+  table.woj.lic-cards .sep { border-left: 0; }
+}
+/* tablet (641–1100 px): tabele raportu mieszczą się bez przewijania w poziomie — długie e-maile ucięte (pełny w podpowiedzi), nagłówki się zawijają */
+@media (min-width: 641px) and (max-width: 1100px) {
+  table.lic-cards .ell { max-width: 180px; }
+  table.lic-cards > thead th button { white-space: normal; text-align: left; }
+}
+/* tablet z dotykiem: kontrolki raportu ≥ 44 px (te same tokeny co system przycisków) */
+@media (min-width: 641px) and (pointer: coarse) {
+  #mod-licencje { --ctl-h: 44px; --ctl-h-sm: 44px; }
+  #mod-licencje :is(.chip, .seg button, .viewnav a, .year button, .year input, summary, .btn-quiet, .menu-check, .tab, thead th button) { min-height: 44px; }
+  #mod-licencje .year button { min-width: 44px; }
+  #mod-licencje :is(.chip, .btn-quiet) { display: inline-flex; align-items: center; }
+}
+
 /* Pływający pasek (I1, core/stickyBar.js): przełączniki widoków i narzędzia listy zostają pod górnym paskiem przy przewijaniu */
 .stick-bar { position: sticky; top: var(--top-h); z-index: 15; }
 .lv-toolbar.stick-bar { background: var(--surface); margin-top: 0; padding: var(--s2) 0; }

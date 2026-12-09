@@ -4,11 +4,12 @@
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=b437c65';
-import { confirmDialog } from '../core/confirm.js?v=b437c65';
-import { ctx } from '../core/client.js?v=b437c65';
-import { sellyCall } from './sellyNative.js?v=b437c65';
-import { showWhenDirty } from '../core/dirty.js?v=b437c65';
+import { el, sellyLink, flash } from '../core/ui.js?v=b232eb3';
+import { confirmDialog } from '../core/confirm.js?v=b232eb3';
+import { ctx } from '../core/client.js?v=b232eb3';
+import { sellyCall } from './sellyNative.js?v=b232eb3';
+import { showWhenDirty } from '../core/dirty.js?v=b232eb3';
+import { fileUploadBox } from './produktKartaPliki.js?v=b232eb3';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
@@ -120,7 +121,8 @@ function filesBlock(d, screen, id, reload) {
     ...tabs.map(tbl),
     tabs.length || files.length ? null : el('p', { class: 'muted', id: 'pzFilesNone' }, 'Produkt nie ma plików do pobrania.'),
     msg,
-    el('p', { class: 'muted small tip', title: 'Wgrywanie plików wymaga pola pliku — robisz to w Selly' }, 'Nowe pliki dodasz w Selly ↗ (panel pokazuje listę' + (admin ? ' i usuwa pliki' : '') + ').'));
+    fileUploadBox({ id, reload }),
+    admin ? null : el('p', { class: 'muted small' }, 'Usunąć plik z listy może administrator panelu.'));
 }
 
 /** Edytowalna zakładka z jednego ekranu osadzonego. */
@@ -357,7 +359,7 @@ const SECTIONS = {
     { screen: 'produkt-aukcje', route: 'produkty.produktAukcje', title: 'Aukcje', ed: true, group: 'Aukcja', confirmTitle: 'Zapisać ustawienia aukcji produktu?', saveLabel: 'Zapisz aukcje',
       intro: 'Ustawienia aukcji tego produktu (tytuł, cena, limity). Zdjęcie i opis aukcji zmieniasz w Selly.', tip: 'Zdjęcie i opis aukcji — w Selly (pole pliku i edytor treści).' },
     { screen: 'produkt-pliki', route: 'menadzer.produktPliki', title: 'Pliki do pobrania', ed: true, files: true, group: 'Znakowanie plików PDF', confirmTitle: 'Zapisać znakowanie plików produktu?', saveLabel: 'Zapisz znakowanie',
-      intro: 'Pliki wydawane klientom po zakupie i ich znakowanie. Lista plików to podgląd z linkami do pobrania; usuwa je administrator, nowe pliki wgrasz w Selly.', tip: 'Wysyłanie plików wymaga pola pliku — robisz to w Selly; usunięcie pliku z listy: tylko administrator.' },
+      intro: 'Pliki wydawane klientom po zakupie i ich znakowanie. Lista plików z linkami do pobrania; nowy plik dodasz poniżej, usuwa je administrator.', tip: 'Plik trafia do Selly przez panel (typ sprawdzany z zawartości); katalogi plików — w Selly; usunięcie pliku z listy: tylko administrator.' },
     { screen: 'produkt-tagi', route: 'produkty.produktTagi', title: 'Tagi', pick: true, list: 'tags_assigned', emptyList: 'Produkt nie ma tagów.', intro: 'Tagi przypisane do produktu (filtrowanie i grupowanie w sklepie). Zaznacz lub odznacz istniejące tagi.',
       tip: 'Przypisane tagi; nowe tagi dodajesz w Selly.', tipEdit: 'Zaznacz tagi, które ma mieć produkt. Zapis podmienia całą listę tagów produktu (po potwierdzeniu); nowe tagi dodasz w Selly.', edit: 'Zmień tagi w Selly ↗' },
   ],

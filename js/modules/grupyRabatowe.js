@@ -3,12 +3,12 @@
 // usuwanie) i „Porządki” (nieużywane grupy panelu, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
 // (zmiana grupy ręcznej albo używanej przez > 1 produkt, usuwanie i scalanie — tylko administrator; usunięcie tylko po potwierdzeniu w Selly,
 // że grupy nikt nie używa). Treść z Selly wyłącznie przez el() / textContent.
-import { el, flash, plural, statusPill } from '../core/ui.js?v=b437c65';
-import { listView } from '../core/listView.js?v=b437c65';
-import { confirmDialog } from '../core/confirm.js?v=b437c65';
-import { api, ctx } from '../core/client.js?v=b437c65';
-import { go } from '../core/router.js?v=b437c65';
-import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=b437c65';
+import { el, flash, plural, statusPill } from '../core/ui.js?v=b232eb3';
+import { listView } from '../core/listView.js?v=b232eb3';
+import { confirmDialog } from '../core/confirm.js?v=b232eb3';
+import { api, ctx } from '../core/client.js?v=b232eb3';
+import { go } from '../core/router.js?v=b232eb3';
+import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=b232eb3';
 
 const FIELDS = ['price', 'discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'];
 const COL = { price: 'Detal', discount_price_level_1: 'Poziom 1', discount_price_level_2: 'Poziom 2', discount_price_level_3: 'Poziom 3' };
@@ -230,16 +230,17 @@ function editTiers(g, host) {
     if (!valid()) { paintPreview(); return; }
     const next = read(), newName = name.value.trim();
     if (!newName || newName.length > 60) { flash('', 'Nazwa grupy: 1–60 znaków.', 'error'); return; }
-    const shared = g.productsN > 1 || !g.osa, chk = el('input', { type: 'checkbox', id: 'grSharedOk' });
+    const shared = g.productsN > 1 || !g.osa, chk = el('input', { type: 'checkbox', id: 'grSharedOk' }), belowChk = el('input', { type: 'checkbox', id: 'grBelowOk' });
     const op = newOp();
     const ok = await confirmDialog({ id: 'grSaveDlg', title: 'Zapisać progi grupy „' + g.name + '”?', write: 'produkty', confirmLabel: 'Zapisz w Selly',
       body: el('div', null, el('p', null, (tierDiff(g.tiers, next) || 'Progi bez zmian') + (newName !== g.name ? '; nowa nazwa: „' + newName + '”' : '') + '.'),
         el('p', null, g.productsN ? 'Zmiana dotyczy wszystkich ' + g.productsN + ' ' + noun(g.productsN) + ' w tej grupie — ich ceny w pakietach zmienią się od razu w sklepie.' : 'Grupa nie ma produktów.'),
+        g.admin ? el('label', { class: 'cw-chk' }, belowChk, ' Zatwierdzam, jeśli ceny któregoś produktu spadną poniżej progu minimalnego zysku (ceny z kalkulatora)') : null,
         shared ? el('label', { class: 'cw-chk' }, chk, ' Rozumiem, że zmieniam ' + (g.osa ? 'wspólną grupę' : 'grupę utworzoną ręcznie w Selly') + ' i ceny jej produktów') : null,
         el('p', { class: 'muted small' }, 'Po zapisie panel odczyta grupę z Selly i pokaże wynik.')),
       onConfirm: async ({ fail }) => {
         if (shared && !chk.checked) { fail('Zaznacz potwierdzenie.'); return; }
-        const res = await api('price:groupsSave', { groupId: g.id, tiers: next, ...(newName !== g.name ? { name: newName } : {}), confirm: true, expectProducts: g.productsN, opId: op });
+        const res = await api('price:groupsSave', { groupId: g.id, tiers: next, ...(newName !== g.name ? { name: newName } : {}), confirm: true, expectProducts: g.productsN, ...(g.admin && belowChk.checked ? { confirmBelow: true } : {}), opId: op });
         flash('', res.verified ? 'Zapisano progi grupy „' + res.name + '” (sprawdzono odczytem).' : 'Zapis niepełny — progi w Selly różnią się od zapisanych. Sprawdź grupę w Selly.', res.verified ? undefined : 'error');
       } });
     if (ok) renderDetail(g.id);
@@ -281,16 +282,17 @@ async function moveDialog(g, ids) {
   const target = el('select', { id: 'grMoveTo', 'aria-label': 'Grupa docelowa' },
     el('option', { value: '' }, 'Wybierz grupę…'), el('option', { value: '0' }, 'Bez grupy rabatowej (bez rabatów za ilość)'),
     list.filter(r => r.id !== g.id).map(r => el('option', { value: r.id }, r.name + ' (nr ' + r.id + ') — ' + (r.kind === 'qty' ? tierShort(r.tiers) : (KIND[r.kind] || KIND[''])[0]))));
-  const op = newOp();
+  const op = newOp(), belowChk = el('input', { type: 'checkbox', id: 'grBelowOk' });
   const ok = await confirmDialog({ id: 'grMoveDlg', title: 'Przenieść ' + ids.length + ' ' + noun(ids.length) + ' do innej grupy?', write: 'produkty', confirmLabel: 'Przenieś',
     body: el('div', null, el('p', null, 'Produkty dostaną rabaty za ilość z grupy docelowej (zmiana od razu w sklepie). Grupa „' + g.name + '” zostaje bez zmian.'), el('label', { class: 'cw-in-l' }, 'Do grupy ', target),
+      g.admin ? el('label', { class: 'cw-chk' }, belowChk, ' Zatwierdzam, jeśli ceny któregoś produktu spadną poniżej progu minimalnego zysku') : null,
       el('p', { class: 'muted small' }, 'Zapis po ' + MOVE_CHUNK + ' produktów naraz (limit zapytań Selly); po każdym zapisie panel odczytuje produkt z Selly.')),
     onConfirm: async ({ fail }) => {
       const to = target.value;
       if (to === '') { fail('Wybierz grupę docelową.'); return; }
       let moved = 0, skipped = 0, failed = [];
       for (let i = 0; i < ids.length; i += MOVE_CHUNK) {
-        const res = await api('price:groupsMove', { from: g.id, to, ids: ids.slice(i, i + MOVE_CHUNK), confirm: true, opId: op + ':' + i });
+        const res = await api('price:groupsMove', { from: g.id, to, ids: ids.slice(i, i + MOVE_CHUNK), confirm: true, ...(g.admin && belowChk.checked ? { confirmBelow: true } : {}), opId: op + ':' + i });
         moved += res.moved.length; skipped += res.skipped.length; failed = failed.concat(res.failed);
         if (res.failed.length) break;
       }

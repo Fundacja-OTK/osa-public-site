@@ -113,6 +113,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:create', 'products:update', 'products:duplicate', 'products:setCategories', 'products:setFeatures', 'products:setMeta', 'products:setStock',
     'products:variantUpdate', 'products:photoAdd', 'products:photoUpdate', 'products:photoDelete',
     'products:variantAdd', 'products:variantDelete', 'products:stockAdd', 'products:stockRemove', 'products:delete', 'products:warehouseSave',
+    // plik do pobrania / zdjęcie wariantu formularzem Selly (sesja użytkownika; walidacja lib/imageUpload.js — typ z zawartości, rozmiar, nazwa, limit wgrań; tylko Worker)
+    'products:fileAdd', 'products:variantPhoto',
     // „Ustalanie cen”: konfiguracja wspólna, wejścia kalkulacji produktu (D1) i zapis cen do Selly (z przeliczeniem po stronie serwera)
     'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet', 'price:groupSave',
     // moduł „Grupy rabatowe”: progi / nazwa grupy (ręczna lub > 1 produkt — administrator, w module), przeniesienie produktów, usuwanie i scalanie (administrator)
