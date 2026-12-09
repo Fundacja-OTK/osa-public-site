@@ -10,12 +10,12 @@
 //  • Stany: wczytywanie / błąd z ponowieniem / brak zestawów (podpowiedź, co zrobić) / limit 30. Telefon: linia filtrów przewija się w poziomie,
 //    wiersze zarządzania układają się w kolumnę, cele dotyku 44 px (css/zamowienie-nowe.css).
 //  • Zestawy są na koncie (D1, orders:presets) — te same na każdym urządzeniu; stare „widoki” z pamięci przeglądarki przenoszą się same.
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=632f0b4';
-import { api } from '../core/client.js?v=632f0b4';
-import { askConfirm } from '../core/confirm.js?v=632f0b4';
-import { productPicker } from './zamowieniaKarta.js?v=632f0b4';
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=aea2061';
+import { api } from '../core/client.js?v=aea2061';
+import { askConfirm } from '../core/confirm.js?v=aea2061';
+import { productPicker } from './zamowieniaKarta.js?v=aea2061';
 import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=632f0b4';
+  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=aea2061';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -98,9 +98,9 @@ export function createFilterUi(h) {
         run: async () => { await loadPresets(true); flash('', P.state === 'ok' ? 'Wczytano Twoje zestawy filtrów.' : 'Nadal nie udało się wczytać zestawów: ' + P.err, P.state === 'ok' ? undefined : 'error'); } });
       else if (!P.list) it.push({ label: 'Wczytuję zestawy…', disabled: true, title: 'Pobieram Twoje zapisane zestawy filtrów', run: () => {} });
       else if (!P.list.length) it.push({ label: 'Nie masz jeszcze zestawów', desc: 'ustaw filtry i wybierz „Zapisz obecne filtry…”', disabled: true, title: 'Zestaw to zapamiętane filtry pod Twoją nazwą, np. „Do wysyłki”', run: () => {} });
-      else for (const x of P.list) {
-        const active = !!cur && cur.id === x.id;
-        it.push({ label: x.name, id: 'ordPreset-' + x.id, active, title: active ? 'Ten zestaw jest teraz włączony. Kliknij, aby go wyłączyć (wyczyści filtry).' : 'Pokaż zamówienia według zestawu „' + x.name + '”', run: () => applySaved(x) });
+      else for (const [i, x] of P.list.entries()) {
+        const active = !!cur && cur.id === x.id, key = i < 9 ? ' (' + (i + 1) + ')' : '';   // klawisze 1–9 na liście włączają zestaw bez otwierania menu
+        it.push({ label: x.name, id: 'ordPreset-' + x.id, active, desc: key ? 'klawisz ' + (i + 1) : '', title: (active ? 'Ten zestaw jest teraz włączony. Kliknij, aby go wyłączyć (wyczyści filtry).' : 'Pokaż zamówienia według zestawu „' + x.name + '”') + key, run: () => applySaved(x) });
       }
       it.push({ label: 'Zapisz obecne filtry…', id: 'ordSaveView', disabled: !canSave(on, cur), title: saveTip(on, cur), run: () => openNaming() });
       if (last && !cur && on) it.push({ label: 'Zaktualizuj „' + last.name + '”', desc: 'zastąp zapisane filtry obecnymi', id: 'ordPresetUpdate',
@@ -370,6 +370,8 @@ export function createFilterUi(h) {
   };
   U.mode = () => mode;
   U.presets = () => P.list;
+  /** Skrót 1–9: włącz (albo wyłącz, gdy włączony) n-ty zapisany zestaw; false = brak takiego zestawu (lista jeszcze się wczytuje albo krótsza). */
+  U.applyNth = i => { const x = P.list && P.list[i]; if (!x) { if (P.state === 'idle') loadPresets(); return false; } applySaved(x); return true; };
   U.FKEYS = FKEYS;
   return U;
 }

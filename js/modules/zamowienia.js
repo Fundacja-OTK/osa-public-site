@@ -1,27 +1,27 @@
 // Moduł „Zamówienia”: lista z filtrami i akcjami masowymi (#/zamowienia?status=..&q=..&page=..), szczegóły (#/zamowienia/<id>) i lista faktur (#/zamowienia/faktury).
 // Lista = wspólny komponent core/listView.js (tabela, sortowanie, strony, zaznaczenie z dolnym paskiem, stan w adresie, świeżość).
 // Dane i zapisy: backend Cloudflare (akcje orders:meta, orders:list, orders:get, orders:setStatus).
-import { payState } from '../lib/payState.js?v=632f0b4';
-import { PN } from '../lib/paymentNote.js?v=632f0b4';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=632f0b4';
-import { applyPrefs, photoZoom } from '../lib/orderCells.js?v=632f0b4';
-import { photoSrc } from '../core/photo.js?v=632f0b4';
-import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=632f0b4';
-import { askConfirm } from '../core/confirm.js?v=632f0b4';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { go, setLeaveGuard } from '../core/router.js?v=632f0b4';
-import { noteVisit } from '../core/recents.js?v=632f0b4';
-import { registerListKeys, noteRow } from '../core/listKeys.js?v=632f0b4';
-import { changedIds } from '../core/liveRefresh.js?v=632f0b4';
-import { cachedRead, invalidate } from '../core/cache.js?v=632f0b4';
-import { listView } from '../core/listView.js?v=632f0b4';
-import { parseOrderQuery, yearNote } from '../core/recents.js?v=632f0b4';
-import * as LL from '../core/listLogic.js?v=632f0b4';
-import { buildOrderCard, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=632f0b4';
-import { createFilterUi, productFilter } from './zamowieniaFiltry.js?v=632f0b4';
-import { FKEYS, EMPTY_F, EMPTY_P, readFilters, writeFilters, readProducts, writeProducts, productParams, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=632f0b4';
-import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=632f0b4';
+import { payState } from '../lib/payState.js?v=aea2061';
+import { PN } from '../lib/paymentNote.js?v=aea2061';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=aea2061';
+import { applyPrefs, photoZoom } from '../lib/orderCells.js?v=aea2061';
+import { photoSrc } from '../core/photo.js?v=aea2061';
+import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=aea2061';
+import { askConfirm } from '../core/confirm.js?v=aea2061';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { go, setLeaveGuard } from '../core/router.js?v=aea2061';
+import { noteVisit } from '../core/recents.js?v=aea2061';
+import { registerListKeys, noteRow } from '../core/listKeys.js?v=aea2061';
+import { changedIds } from '../core/liveRefresh.js?v=aea2061';
+import { cachedRead, invalidate } from '../core/cache.js?v=aea2061';
+import { listView } from '../core/listView.js?v=aea2061';
+import { parseOrderQuery, yearNote } from '../core/recents.js?v=aea2061';
+import * as LL from '../core/listLogic.js?v=aea2061';
+import { buildOrderCard, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=aea2061';
+import { createFilterUi, productFilter } from './zamowieniaFiltry.js?v=aea2061';
+import { FKEYS, EMPTY_F, EMPTY_P, readFilters, writeFilters, readProducts, writeProducts, productParams, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=aea2061';
+import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=aea2061';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SIZES = [25, 50, 100, 200];
@@ -55,13 +55,40 @@ const S = {
   meta: null, metaErr: null, metaLoading: false,
   loading: false, pre: null,
   listHash: '#/zamowienia',  // ostatni adres listy (powrót ze szczegółów)
-  routeSeq: 0, guard: null,
+  routeSeq: 0, prevSeq: 0, guard: null,   // prevSeq: podgląd obok listy (widok „lista + podgląd”) — osobny licznik, żeby odświeżenie listy nie porzucało karty
   touchedAt: 0, metaAt: 0, flashIds: null,   // świeżość: ostatnia interakcja z listą, ostatnie liczniki, wiersze do podświetlenia
 };
 const META_BG_MS = 5 * 60 * 1000;   // liczniki statusów w tle najwyżej co 5 min (skan tabeli); kliknięcie „Odśwież” — zawsze
 window.addEventListener('beforeunload', ev => { if (S.guard && S.guard()) { ev.preventDefault(); ev.returnValue = ''; } });
 // Ta sama ochrona przy przejściu w panelu (menu modułów, linki, Wstecz)
 setLeaveGuard(() => (S.guard && S.guard() ? 'W karcie zamówienia są niezapisane zmiany. Opuścić ją i je odrzucić?' : null));
+
+// Widok „lista + podgląd” (opt-in, szeroki ekran / tablet poziomo): przycisk w pasku listy; core/splitView.js wczytywany dopiero po włączeniu
+// (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/zamowienia/<id> (renderDetail z { preview }), wybór w adresie ?sel=<id>.
+const SPLIT = { key: 'osa-split-zamowienia', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
+const splitActive = () => !!(SPLIT.ctl && SPLIT.ctl.active());
+function splitLoad() {
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=aea2061').then(m => (SPLIT.ctl = m.splitView({
+    key: SPLIT.key, route: '/zamowienia', table: 'ordTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'zamówienie',
+    render: id => renderDetail(id, { preview: true }), clear: () => { S.prevSeq++; S.guard = null; },
+    dirty: () => !!(S.guard && S.guard()), confirmLeave: () => askConfirm('W podglądzie zamówienia są niezapisane zmiany — odrzucić je i pokazać inne zamówienie?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' }),
+    onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
+}
+/** Skróty Z / B: filtr produktów (zawiera / nie zawiera) — otwiera panel filtrów i zwinięte sekcje nad polem, ustawia fokus. */
+function focusProd(out) {
+  if (!S.lv || S.route.id) return false;
+  const inp = () => document.getElementById(out ? 'ordXprodSearch' : 'ordProdSearch');
+  if (!inp() || inp().disabled) return false;
+  S.lv.openFilters(true, false);
+  for (let d = inp().closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  setTimeout(() => { const x = inp(); if (x) { x.focus(); x.scrollIntoView({ block: 'nearest' }); } }, 0);
+  return true;
+}
+/** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
+function splitSync() {
+  if (SPLIT.ctl) { SPLIT.ctl.sync(); return; }
+  if (store(SPLIT.key) && typeof matchMedia === 'function' && matchMedia(SPLIT.mq).matches) splitLoad().then(c => { if (!S.route.id) c.sync(); }, () => {});
+}
 
 // ─── Pomocnicze ─────────────────────────────────────────────────────────────
 
@@ -245,6 +272,10 @@ function buildList() {
   u.info = el('div', { class: 'muted small ord-info' });
   u.foot = el('div', { class: 'ord-foot muted', id: 'ordFoot' });
   u.dlg = el('div', { id: 'ordDlg' });
+  // „Widok: lista / lista + podgląd” — widoczny tylko na szerokim ekranie i tablecie poziomo (CSS .split-btn); tekst i podpowiedź ustawia core/splitView.js
+  SPLIT.btn = el('button', { type: 'button', class: 'secondary split-btn', id: 'ordSplitBtn', 'aria-pressed': store(SPLIT.key) ? 'true' : 'false',
+    title: 'Przełącz widok: sama lista albo lista i obok podgląd wybranego zamówienia (szeroki ekran, tablet poziomo). Wybór jest zapamiętywany.',
+    onclick: () => splitLoad().then(c => c.toggle(), () => {}) }, store(SPLIT.key) ? 'Widok: lista + podgląd' : 'Widok: lista');
   S.lv = listView({
     id: 'ord', route: '/zamowienia', storeKey: 'zamowienia', title: 'Zamówienia', noun: NOUN, tableClass: 'rich', filterSheet: true,
     intro: [el('div', { class: 'sub' }, 'Lista zamówień ze sklepu — zmiany z Selly pojawiają się same (zwykle w ciągu minuty, od razu po „Odśwież”). Kliknij numer zamówienia, aby zobaczyć szczegóły.'), u.segs],
@@ -257,7 +288,7 @@ function buildList() {
     columns: COLS, columnsStore: 'osa-ord-cols2', columnsId: 'ordColsBtn', columnsExtra: [
       viewControls({ id: 'ordCols', view: () => S.view, set: patch => { S.view = { ...S.view, ...patch }; store(VIEW_KEY, S.view); if (S.lv.data) S.lv.render(); } }),
       el('div', { class: 'menu-sec' }, el('button', { type: 'button', class: 'link', id: 'ordPrefsBtn', title: 'Kolory komentarzy (dla siebie albo — administrator — dla całego sklepu) i nazwy poziomów cen',
-        onclick: () => import('./zamowieniaUst.js?v=632f0b4').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, statusNames: () => S.meta && S.meta.statusNames, onSaved: (pr, how) => {
+        onclick: () => import('./zamowieniaUst.js?v=aea2061').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, statusNames: () => S.meta && S.meta.statusNames, onSaved: (pr, how) => {
           if (pr && S.meta) S.meta.prefs = pr;
           // inne nazwy statusów → świeże orders:meta (nazwy przychodzą z serwera) i bez starej kopii w pamięci odczytów
           if (how && how.namesChanged) { invalidate('orders:meta'); api('orders:meta').then(mm => { S.meta = mm; renderSegs(); if (S.lv.data) S.lv.render(); S.ui.fx.sync(); }).catch(() => {}); }
@@ -267,10 +298,10 @@ function buildList() {
       tip: 'Szuka w numerze zamówienia, e-mailu, telefonie, imieniu i nazwisku (faktura i wysyłka), firmie, mieście, numerze przesyłki i komentarzach (klienta, uwagach wewnętrznych, notatkach dla grup). Pola wybierzesz w „Szukaj w ▾”.',
       fields: SEARCH_IN },
     filtersTip: 'Pokaż lub ukryj panel filtrów po lewej: status, płatność, dostawa, produkty w zamówieniu (zawiera / nie zawiera), zakres dat, dane z notatek klientów. Wybór jest zapamiętywany.',
-    actions: [u.fx.viewsMenu, u.exportBtn], info: u.info, panelNodes: [u.filtersInner], top: [u.fx.sum, u.fx.manage, u.dlg], above: expandBar,
+    actions: [u.fx.viewsMenu, u.exportBtn, SPLIT.btn], info: u.info, panelNodes: [u.filtersInner], top: [u.fx.sum, u.fx.manage, u.dlg], above: expandBar,
     loadingText: 'Pobieram zamówienia…', load: loadOrders, onData, onSync: syncList,
     rowClass: r => (S.flashIds && S.flashIds.has(String(r.id)) ? 'live-chg' : ''),
-    open: r => openOrder(r.id),
+    open: r => { if (!splitActive()) openOrder(r.id); },   // widok „lista + podgląd”: klik w wiersz pokazuje kartę obok (core/splitView.js), numer zamówienia nadal otwiera pełną kartę
     emptyBox,
     errorBox: (e, retry) => el('div', { class: 'empty error' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.message || 'Nie udało się pobrać zamówień.'), ' ',
       sellyLink('Panel Selly ↗', adminUrl() + '?a=zamowienia', 'Otwiera listę zamówień w panelu Selly w nowej karcie'),
@@ -509,28 +540,30 @@ function exportItems() {
 
 const textVal = v => (v == null ? '' : typeof v === 'object' ? (Array.isArray(v) ? v.map(textVal).filter(Boolean).join(', ') : Object.entries(v).map(([k, x]) => k + ': ' + textVal(x)).join(', ')) : String(v));
 
-async function renderDetail(id) {
-  const my = ++S.routeSeq, box = S.detailBox;
+async function renderDetail(id, opts) {
+  // opts.preview: podgląd obok listy (widok „lista + podgląd”) — ta sama karta i te same zapytania; zamiast „Wróć do listy” i ‹ › link do pełnej karty, bez wpisu w „Ostatnio otwarte”
+  const pv = !!(opts && opts.preview), seqK = pv ? 'prevSeq' : 'routeSeq', my = ++S[seqK], alive = () => my === S[seqK], box = S.detailBox;
   // Szkielet w kształcie karty: nagłówek (z działającym „Wróć do listy”) i tabela pozycji — treść nie „wskakuje” w puste miejsce
-  const backLink = () => el('a', { href: S.listHash, class: 'btn-link', id: 'ordBack', title: 'Wróć do listy z zachowanymi filtrami, wyszukiwaniem i stroną' }, '← Wróć do listy');   // potwierdzenie przy niezapisanych zmianach — strażnik routera
+  const backLink = () => pv ? el('a', { href: '#/zamowienia/' + encodeURIComponent(id), class: 'btn-secondary', id: 'ordFull', title: 'Otwiera pełną kartę tego zamówienia (na liście: Enter; środkowy przycisk myszy albo Ctrl+klik — w nowej karcie)' }, 'Otwórz pełną kartę')
+    : el('a', { href: S.listHash, class: 'btn-link', id: 'ordBack', title: 'Wróć do listy z zachowanymi filtrami, wyszukiwaniem i stroną' }, '← Wróć do listy');   // potwierdzenie przy niezapisanych zmianach — strażnik routera
   box.replaceChildren(
     el('div', { class: 'card ord-hero' }, el('div', { class: 'ord-detail-top' }, backLink()), loadingBox('Pobieram zamówienie…')),
     el('div', { class: 'card ord-skel', 'aria-hidden': 'true' }, loadingBox('Pozycje', { variant: 'table', cols: ['Produkt', 'Ilość', 'Cena brutto (zł)', 'Wartość (zł)'], rows: 3 })));
   let r;
-  const pre = S.pre; S.pre = null;
+  const pre = pv ? null : S.pre; if (!pv) S.pre = null;
   try { r = await (pre && pre.k === 'get' && pre.id === String(id) ? pre.p : api('orders:get', { id })); } catch (e) {
-    if (my !== S.routeSeq) return;
+    if (!alive()) return;
     box.replaceChildren(isUnavailable(e) ? unavailableBox() : el('div', { class: 'card ord-hero' }, emptyState({ cls: 'error', id: 'ordLoadError', role: 'alert', text: 'Nie udało się pobrać zamówienia: ' + (e.message || 'błąd'),
       hint: 'Spróbuj ponownie za chwilę. Jeśli zamówienie zostało usunięte albo adres jest błędny — wróć do listy.',
-      action: [backLink(), el('button', { type: 'button', class: 'secondary', id: 'ordLoadRetry', title: 'Pobiera zamówienie jeszcze raz', onclick: () => renderDetail(id) }, '↻ Spróbuj ponownie')] })));
+      action: [backLink(), el('button', { type: 'button', class: 'secondary', id: 'ordLoadRetry', title: 'Pobiera zamówienie jeszcze raz', onclick: () => renderDetail(id, opts) }, '↻ Spróbuj ponownie')] })));
     return;
   }
-  if (my !== S.routeSeq) return;
+  if (!alive()) return;
   const o = r.order || {}, products = o.products || [];
   const number = o.number || o.order_number || ('#' + id);
-  noteVisit({ t: 'order', id, label: String(number) });
+  if (!pv) noteVisit({ t: 'order', id, label: String(number) });
   const dlg = el('div', { id: 'ordDetailDlg' });
-  const reload = () => { api('orders:meta').then(m => { S.meta = m; }).catch(() => {}).then(() => { if (my === S.routeSeq) renderDetail(id); }); };
+  const reload = () => { api('orders:meta').then(m => { S.meta = m; }).catch(() => {}).then(() => { if (alive()) renderDetail(id, opts); }); if (pv && S.lv) S.lv.reload({ background: true }); };   // podgląd: wiersz listy od razu z nowym statusem
   let card = null;
   const stId = String(o.status_id != null ? o.status_id : '');
   const order1 = [{ id: String(id), number, statusId: stId }];
@@ -567,16 +600,16 @@ async function renderDetail(id) {
   S.guard = () => card.C.dirty();
   noteRow('ordTable', id);   // po powrocie (także po przejściu ‹ ›) lista podświetla ostatnio oglądane zamówienie
   const osaHost = el('div', { id: 'ordOsaCard' });
-  fillOsa(osaHost, rowP, my);
+  fillOsa(osaHost, rowP, alive);
   const ago = daysAgo(o.date);
   box.replaceChildren(
     el('div', { class: 'card ord-hero' },
       el('div', { class: 'ord-detail-top' },
-        backLink(), neighborLinks(id),
+        backLink(), pv ? null : neighborLinks(id),
         el('span', { class: 'spacer' }),
         freshLabel(r),
         el('button', { type: 'button', class: 'ghost live-btn', id: 'ordDetailRefresh', title: 'Pobierz to zamówienie z Selly jeszcze raz',
-          onclick: async () => { if (card && card.C.dirty() && !await askConfirm('W karcie są niezapisane zmiany — odświeżenie je odrzuci. Kontynuować?', { title: 'Niezapisane zmiany', confirmLabel: 'Kontynuuj' })) return; renderDetail(id); } }, '↻ Odśwież'),
+          onclick: async () => { if (card && card.C.dirty() && !await askConfirm('W karcie są niezapisane zmiany — odświeżenie je odrzuci. Kontynuować?', { title: 'Niezapisane zmiany', confirmLabel: 'Kontynuuj' })) return; renderDetail(id, opts); } }, '↻ Odśwież'),
         card.menu),
       el('div', { class: 'card-head ord-hero-head' }, el('h2', { id: 'ordTitle' }, 'Zamówienie ' + number),
         el('div', { class: 'sub', id: 'ordDate', title: 'Data złożenia zamówienia' }, dateStr(o.date) + (ago ? ' · ' + ago : '')), card.marks),
@@ -609,9 +642,9 @@ function freshLabel(r) {
 }
 
 /** Sekcja „Orszak (z notatki)”: dane klienta przypisanego do zamówienia (wiersz z listy zamówień ma dołączone pola notatki). */
-async function fillOsa(host, rowP, my) {
+async function fillOsa(host, rowP, alive) {
   const row = await rowP;
-  if (my !== S.routeSeq) return;
+  if (!alive()) return;
   const head = el('div', { class: 'card-head' }, el('h2', null, 'Orszak (z notatki)'), el('div', { class: 'sub' }, 'Dane z notatki klienta przypisanego do zamówienia'));
   if (!row || !row.clientId) { host.replaceChildren(el('div', { class: 'card' }, head, el('p', { class: 'muted', id: 'ordOsaNone' }, 'To zamówienie nie jest powiązane z klientem z notatką (np. zakup bez konta), więc nie ma danych orszaku.'))); return; }
   const pairs = osaDetailPairs(row);
@@ -656,19 +689,27 @@ async function mountRoute() {
       { keys: ['o'], label: 'O', desc: 'Karta: oznacz jako opłacone (z podglądem)', id: 'ordMarkPaid' },
       { keys: ['p'], label: 'P', desc: 'Karta: utwórz list przewozowy (otwiera Przesyłki z tym zamówieniem)', id: 'ordShipGo' },
       { keys: ['c'], label: 'C', desc: 'Karta: kopiuj numer zamówienia', id: 'ordNumCopy' },
-      { keys: ['r'], label: 'R', desc: 'Karta: odśwież dane zamówienia', id: 'ordDetailRefresh' }] });
-  S.guard = null;
-  if (route.id) { S.lv.stop(); show('detail'); renderDetail(route.id); return; }
+      { keys: ['r'], label: 'R', desc: 'Karta: odśwież dane zamówienia', id: 'ordDetailRefresh' },
+      // lista: rozwijanie produktów, filtr produktów, zapisane filtry, widok „lista + podgląd” (podpowiedzi „(W)”, „(Z)”… dopisuje rejestr skrótów)
+      { keys: ['w'], label: 'W', desc: 'Lista: rozwiń / zwiń wszystkie produkty w zamówieniach', id: 'ordExpandAll' },
+      { keys: ['z'], label: 'Z', desc: 'Lista: filtr „zawiera produkt” — otwiera filtry i przechodzi do pola wyszukiwania produktu', id: 'ordProdSearch', run: () => focusProd(false) },
+      { keys: ['b'], label: 'B', desc: 'Lista: filtr „nie zawiera produktu” (wykluczenie) — otwiera filtry i przechodzi do pola', id: 'ordXprodSearch', run: () => focusProd(true) },
+      { keys: ['m'], label: 'M', desc: 'Lista: otwórz menu „Zapisane filtry”', id: 'ordViewsMenu' },
+      { keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], label: '1–9', desc: 'Lista: włącz zapisany zestaw filtrów nr 1–9 (kolejność jak w „Zapisane filtry”; ponownie — wyłącz)', run: e => !S.route.id && !!S.ui.fx && S.ui.fx.applyNth(Number(e && e.key) - 1) },
+      { keys: ['v'], label: 'V', desc: 'Lista: przełącz widok „lista / lista + podgląd” (szeroki ekran; w podglądzie ↑ ↓ zmienia zamówienie, Enter otwiera pełną kartę)', id: 'ordSplitBtn' }] });
+  if (route.id || !(SPLIT.ctl && SPLIT.ctl.shown())) S.guard = null;   // podgląd obok listy zostaje przy zmianie filtrów — jego niezapisane zmiany nadal chronione
+  if (route.id) { if (SPLIT.ctl) SPLIT.ctl.leave(); S.lv.stop(); show('detail'); renderDetail(route.id); return; }
   show('list');
   S.listHash = location.hash || '#/zamowienia';
   S.lv.mount(route.query);
+  splitSync();   // widok „lista + podgląd” (opt-in): układ i karta z ?sel= — po wysłaniu zapytania listy
 }
 
 // #/zamowienia/kompletacja?ids=… → zamowieniaKompletacja.js, #/zamowienia/faktury → zamowieniaFaktury.js, #/zamowienia/nowe → zamowienieNowe.js
 const SUBS = {
-  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=632f0b4'), show: (m, host, on, q) => m.showPick(host, on, q) },
-  faktury: { load: () => import('./zamowieniaFaktury.js?v=632f0b4'), show: (m, host, on) => m.showInvoices(host, on) },
-  nowe: { load: () => import('./zamowienieNowe.js?v=632f0b4'), show: (m, host, on) => m.showNewOrder(host, on) },
+  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=aea2061'), show: (m, host, on, q) => m.showPick(host, on, q) },
+  faktury: { load: () => import('./zamowieniaFaktury.js?v=aea2061'), show: (m, host, on) => m.showInvoices(host, on) },
+  nowe: { load: () => import('./zamowienieNowe.js?v=aea2061'), show: (m, host, on) => m.showNewOrder(host, on) },
 };
 const SUB_MODS = {};
 S.subSeq = 0;
@@ -690,11 +731,11 @@ export default {
     const key = SUBS[S.route.id] ? S.route.id : '', seq = ++S.subSeq;
     for (const k of Object.keys(SUB_MODS)) if (k !== key) SUBS[k].show(SUB_MODS[k], el0, false);
     if (key) {
-      S.routeSeq++; S.guard = null; if (S.lv) S.lv.stop(); show('');
+      S.routeSeq++; S.guard = null; if (SPLIT.ctl) SPLIT.ctl.leave(); if (S.lv) S.lv.stop(); show('');
       loadSub(key).then(m => { if (seq === S.subSeq) SUBS[key].show(m, el0, true, params && params.query); }).catch(e => { if (seq === S.subSeq) flash('', 'Nie udało się wczytać widoku — odśwież stronę. ' + ((e && e.message) || ''), 'error'); });
       return;
     }
     mountRoute();
   },
-  unmount() { S.routeSeq++; S.subSeq++; S.guard = null; if (S.lv) S.lv.stop(); },
+  unmount() { S.routeSeq++; S.subSeq++; S.guard = null; if (SPLIT.ctl) SPLIT.ctl.leave(); if (S.lv) S.lv.stop(); },
 };

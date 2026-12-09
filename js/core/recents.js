@@ -18,6 +18,16 @@ export function hashOf(e) {
   return '#/' + TYPES[e.t].route + '/' + encodeURIComponent(e.id);
 }
 
+const REC_TYPE = { zamowienia: 'order', klienci: 'client', produkty: 'product' };
+/** Tytuł karty rekordu do nagłówka strony (okruszki „Zamówienia › Zamówienie 101/2026”): z „Ostatnich”, gdy karta już się wczytała; '' gdy to nie karta rekordu. */
+export function recordTitle(modId, parts, list) {
+  const t = REC_TYPE[modId], id = parts && parts[0];
+  if (!t || !id) return '';
+  const e = (list || []).find(x => x && x.t === t && String(x.id) === String(id));
+  if (!e || !e.label) return '';
+  return t === 'order' ? 'Zamówienie ' + e.label : e.label;
+}
+
 /** Nowa lista po wejściu w `entry` { t, id, label, path? } — bez duplikatów, najnowszy pierwszy, max `max`. */
 export function addRecent(list, entry, max, now) {
   if (!entry || !TYPES[entry.t] || entry.id == null || entry.id === '') return list || [];

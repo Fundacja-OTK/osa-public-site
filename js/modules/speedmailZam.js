@@ -1,15 +1,15 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=632f0b4';
-import { registerListKeys } from '../core/shortcuts.js?v=632f0b4';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=632f0b4';
-import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=632f0b4';
-import { PN } from '../lib/paymentNote.js?v=632f0b4';
-import { askConfirm } from '../core/confirm.js?v=632f0b4';
-import { go } from '../core/router.js?v=632f0b4';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=632f0b4';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=632f0b4';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=aea2061';
+import { registerListKeys } from '../core/shortcuts.js?v=aea2061';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=aea2061';
+import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=aea2061';
+import { PN } from '../lib/paymentNote.js?v=aea2061';
+import { askConfirm } from '../core/confirm.js?v=aea2061';
+import { go } from '../core/router.js?v=aea2061';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=aea2061';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=aea2061';
 
 const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason', 'client'];
@@ -291,7 +291,7 @@ function results(v, Q, all, shown) {
     // id + data-keep-scroll: przewinięcie tabeli przeżywa przerysowanie (zaznaczenie pola nie wraca na górę listy — speedmail.js draw);
     // nowe filtry / sortowanie (scrollReset) zaczynają od góry
     el('div', { class: 'table-wrap', id: 'smTableWrap', 'data-keep-scroll': resetNow ? null : '1' }, el('table', { id: 'smTable', class: 'sm-table rich sm-cards' }, el('thead', null, head), body)),
-    el('p', { class: 'muted small' }, 'Reguła 4 (wysyłka pilna, prośba o innego kuriera niż FedEx) nie ma jeszcze źródła danych w zamówieniu — takie zamówienia oznacz ręcznie: „Zmień” → „pakujemy sami”.'),
+    el('p', { class: 'muted small' }, 'Reguła 4 (wysyłka pilna, prośba o innego kuriera niż FedEx) nie jest jeszcze sprawdzana automatycznie — takie zamówienia oznacz ręcznie: „Zmień” → „pakujemy sami”.'),
     selBar(v, selRows, selSm, selMy, short, clearSel), modal(v)];
 }
 

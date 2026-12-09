@@ -1,11 +1,11 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash } from '../core/ui.js?v=632f0b4';
-import { confirmDialog } from '../core/confirm.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { go } from '../core/router.js?v=632f0b4';
-import { createNative, sellyCall } from './sellyNative.js?v=632f0b4';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=aea2061';
+import { confirmDialog } from '../core/confirm.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { go } from '../core/router.js?v=aea2061';
+import { createNative, sellyCall } from './sellyNative.js?v=aea2061';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -52,7 +52,7 @@ const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('th
   el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
 
 async function mountPart(host, kid, P) {
-  host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
+  host.replaceChildren(loadingBox('Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: P.screen, view: 'record', id: kid });
   const d = r && r.ok && r.data;
   const open = sellyLink('Otwórz w Selly ↗', sUrl(P.route, kid), 'Pełny ekran w Selly, w nowej karcie');

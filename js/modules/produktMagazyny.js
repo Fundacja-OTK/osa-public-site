@@ -5,9 +5,9 @@
 //    edycja i dodawanie (GET/POST/PUT /api/warehouses — products:warehouses / warehouseSave; zapis wymaga prawa do sekcji „Magazyny”),
 //  - usuwanie produktu (DELETE /api/products/{id} — products:delete, tylko administrator panelu).
 // Każdy zapis: walidacja → podgląd zmian → potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
-import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { previewModal } from './produktPodglad.js?v=632f0b4';
+import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { previewModal } from './produktPodglad.js?v=aea2061';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const sellyRoute = route => ((ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK) + '?a=' + route;
@@ -144,7 +144,7 @@ export function warehousesScreen(box, o) {
     el('div', { class: 'card-head' }, el('h2', { id: 'whTitle' }, 'Magazyny Selly — ustawienia'),
       el('div', { class: 'sub' }, 'Jak Selly traktuje produkty w każdym magazynie: który jest domyślny, czy wolno sprzedawać przy braku, czy ukrywać produkty i jaki jest czas dostawy. Fizyczne stany i ruchy prowadzisz w module Magazyny.')),
     formHost, listHost,
-    el('div', { class: 'pk-note' }, 'Usuwanie magazynu, opcje wariantów (wyświetlanie niedostępnych, sprzedaż wariantów mimo braku), e-mail magazynu i ustawienia Ceneo — tylko w Selly (API ich nie udostępnia): ',
+    el('div', { class: 'pk-note' }, 'Usuwanie magazynu, opcje wariantów (wyświetlanie niedostępnych, sprzedaż wariantów mimo braku), e-mail magazynu i ustawienia Ceneo — w panelu nie da się tego zmienić, zrób to w Selly: ',
       sellyLink('Magazyny w Selly ↗', sellyRoute('magazyny'), 'Otwiera listę magazynów w panelu Selly'))));
   load();
 

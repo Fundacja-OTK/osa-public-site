@@ -6,15 +6,15 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=632f0b4';
-import { listView } from '../core/listView.js?v=632f0b4';
-import { api, ctx, canWriteSection } from '../core/client.js?v=632f0b4';
-import { registerListKeys } from '../core/listKeys.js?v=632f0b4';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=632f0b4';
-import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=632f0b4';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=632f0b4';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=632f0b4';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=632f0b4';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=aea2061';
+import { listView } from '../core/listView.js?v=aea2061';
+import { api, ctx, canWriteSection } from '../core/client.js?v=aea2061';
+import { registerListKeys } from '../core/listKeys.js?v=aea2061';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=aea2061';
+import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=aea2061';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=aea2061';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=aea2061';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=aea2061';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -39,7 +39,7 @@ async function ensureMeta() {
 function build() {
   const u = S.ui;
   u.segs = el('nav', { class: 'seg ship-segs', id: 'shipSegs', 'aria-label': 'Przewoźnik' });
-  u.setLink = el('a', { class: 'btn-quiet ship-setlink', id: 'shipSeg-ustawienia', href: '#/przesylki/ustawienia', 'aria-label': 'Ustawienia przewoźników', title: 'Ustawienia przewoźników: przypisz sposoby dostawy ze sklepu do przewoźników — od tego zależy, co trafia do kolejki' }, el('span', { 'aria-hidden': 'true' }, '⚙'), el('span', { class: 'ship-setlink-l' }, ' Ustawienia przewoźników'));
+  u.setLink = el('a', { class: 'btn-quiet ship-setlink', id: 'shipSeg-ustawienia', href: '#/przesylki/ustawienia', 'aria-label': 'Ustawienia przewoźników', title: 'Ustawienia przewoźników: przypisz sposoby dostawy ze sklepu do przewoźników — od tego zależy, co trafia do kolejki' }, el('span', { 'aria-hidden': 'true' }, '⚙'), el('span', { class: 'ship-setlink-l' }, ' Ustawienia'));
   u.body = el('div', { class: 'ship-body' });
   S.root.append(el('div', { class: 'ship-wrap' }, el('div', { class: 'ship-navrow' }, u.segs, u.setLink), u.body));
 }
@@ -63,6 +63,12 @@ function renderStep() {
   const box = document.getElementById('shipStep'), key = S.view;
   if (!box || !isCarrier(key) || !S.lv) return;
   const m = manualOf(key), lv = S.lv, day = dayState(key, !!m), waiting = Number(S.counts[key]) || 0;
+  if (S.meta && !(S.meta.deliveries || []).some(d => d.courier === key)) {   // brak przypisanych dostaw: nie pokazujemy kroków ani „Wszystko nadane”
+    box.className = 'ship-next unconfigured';
+    box.replaceChildren(el('div', { class: 'ship-next-row' }, el('p', { class: 'ship-next-txt', id: 'shipUnconf' }, 'Nie skonfigurowano — przypisz sposoby dostawy do ' + courierName(key) + ', żeby zamówienia trafiły do kolejki. '),
+      el('div', { class: 'ship-next-act' }, el('a', { class: 'btn-secondary', href: '#/przesylki/ustawienia', title: 'Przypisz sposoby dostawy ze sklepu do przewoźników' }, 'Ustawienia przewoźników'))));
+    return;
+  }
   const cur = nextStep({ waiting, labels: day.labels, mark: day.mark });
   const selN = lv.selection.size, pageNoT = (lv.rows || []).filter(r => !r.tracking);
   const steps = [

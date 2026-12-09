@@ -5,9 +5,9 @@
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
 // Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Faktura zbiorcza (batchPanel) i usuwanie faktury
 // (deleteInvoice, tylko administrator) — na końcu pliku. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt } from '../core/ui.js?v=632f0b4';
-import { confirmDialog } from '../core/confirm.js?v=632f0b4';
-import { api } from '../core/client.js?v=632f0b4';
+import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=aea2061';
+import { confirmDialog } from '../core/confirm.js?v=aea2061';
+import { api } from '../core/client.js?v=aea2061';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -145,7 +145,7 @@ export function issuePanel(o) {
   const head = el('div', { class: 'card-head' }, el('h3', null, K.head),
     el('div', { class: 'sub' }, kind === 'correction' ? 'Podgląd korekty przygotowanej przez Selly. Zmniejsz ilość albo kwotę pozycji — numer korekty nadaje Selly.'
       : 'Podgląd dokumentu przygotowanego przez Selly. Numer i dane sprzedawcy nadaje Selly — sprawdź kwoty przed wystawieniem.'), close);
-  host.append(head, el('p', { class: 'muted small' }, 'Wczytuję formularz z Selly…'));
+  host.append(head, loadingBox('Wczytuję formularz z Selly…'));
   (async () => {
     let res;
     try { res = await loadForm(o.orderId, kind, o.invoiceId); } catch (e) { res = { ok: false, error: e.message || 'błąd' }; }
@@ -242,7 +242,7 @@ export function issuePanel(o) {
     const no = result.invoice && result.invoice.number;
     flash('ordToast', no ? K.done + ' nr ' + no + '.' : 'Selly przyjęło dokument — numer pojawi się po odświeżeniu.');
     host.replaceChildren(head, el('div', { class: 'notice ok', role: 'status', id: 'invIssueDone' },
-      no ? K.done + ' nr ' + no + ' (' + money(st ? st.after : d.totals.gross) + ' zł brutto).' : 'Selly przyjęło dokument, ale nie widać go jeszcze na liście faktur w API — sprawdź w Selly albo odśwież za chwilę.'));
+      no ? K.done + ' nr ' + no + ' (' + money(st ? st.after : d.totals.gross) + ' zł brutto).' : 'Selly przyjęło dokument, ale nie widać go jeszcze na liście faktur — sprawdź w Selly albo odśwież za chwilę.'));
     if (o.onDone) o.onDone(result);
   }
   return host;
@@ -320,7 +320,7 @@ export function batchPanel(o) {
   const close = el('button', { type: 'button', class: 'ghost small-btn', id: 'invZbClose', onclick: () => { host.remove(); if (o.onClose) o.onClose(); } }, 'Zamknij');
   const head = el('div', { class: 'card-head' }, el('h3', null, ZB_KIND.head),
     el('div', { class: 'sub' }, 'Jedna faktura dla ' + cnt(o.orderIds.length, 'zamówienia', 'zamówień', 'zamówień') + ' tego samego nabywcy. Numer i pozycje nadaje Selly — sprawdź kwotę przed wystawieniem.'), close);
-  host.append(head, el('p', { class: 'muted small' }, 'Wczytuję formularz faktury zbiorczej z Selly…'));
+  host.append(head, loadingBox('Wczytuję formularz faktury zbiorczej z Selly…'));
   (async () => {
     let r;
     try { r = await api('invoices:batchForm', { orderIds: o.orderIds.map(String) }); } catch (e) { r = { ok: false, error: e.message || 'błąd' }; }
@@ -382,7 +382,7 @@ export function batchPanel(o) {
     flash('ordToast', no ? 'Wystawiono fakturę zbiorczą nr ' + no + '.' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.');
     host.replaceChildren(head, el('div', { class: 'notice ' + (result.unconfirmed ? 'warn' : 'ok'), role: 'status', id: 'invZbDone' },
       no && !result.unconfirmed ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + money(gross) + ' zł brutto, ' + cnt(d.orders.length, 'zamówienie', 'zamówienia', 'zamówień') + ').'
-        : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach w API (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'));
+        : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'));
     if (o.onDone) o.onDone(result);
   }
   return host;

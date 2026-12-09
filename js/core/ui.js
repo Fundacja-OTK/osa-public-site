@@ -6,12 +6,37 @@ export const $ = id => document.getElementById(id);
 const seenErrors = new Set();
 export function pageError(msg) {
   msg = String(msg || 'nieznany błąd').slice(0, 300);
-  if (seenErrors.has(msg) || seenErrors.size > 3 || !$('pageErrors')) return;
+  if (handledErrors.has(msg) || seenErrors.has(msg) || seenErrors.size > 3 || !$('pageErrors')) return;
   seenErrors.add(msg);
-  const d = document.createElement('div');
-  d.className = 'notice error';
-  d.textContent = 'Błąd strony — część funkcji może nie działać. Przekaż ten opis administratorowi: ' + msg + ' (' + navigator.userAgent.replace(/.*(Chrome|Firefox|Edg)\/(\d+).*/, '$1 $2') + ')';
+  // zdanie po ludzku + „Odśwież stronę”; surowy komunikat (dla administratora) dopiero w „Pokaż szczegóły”
+  const d = el('div', { class: 'notice error page-err', role: 'alert' },
+    el('span', null, 'Coś poszło nie tak na tej stronie — część funkcji może nie działać. Odśwież stronę; jeśli błąd wróci, zgłoś go (szczegóły poniżej).'), ' ',
+    el('button', { type: 'button', class: 'secondary', title: 'Wczytaj panel ponownie (niezapisane zmiany w formularzach przepadną)', onclick: () => location.reload() }, 'Odśwież stronę'),
+    errorDetails(msg));
   $('pageErrors').append(d);
+}
+/** Błędy obsłużone na miejscu (np. lista pokazała własny komunikat z „Spróbuj ponownie”) — bez drugiego, globalnego paska. */
+const handledErrors = new Set();
+/**
+ * Zgłasza wyjątek złapany i pokazany przez widok: trafia do raportu błędów (core/errors.js słucha zdarzenia „error”),
+ * ale nie dubluje się w globalnym pasku pageError.
+ */
+export function reportHandled(e) {
+  const msg = String((e && e.message) || e || 'nieznany błąd').slice(0, 300);
+  handledErrors.add(msg);
+  try { if (typeof ErrorEvent === 'function' && typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new ErrorEvent('error', { message: msg, error: e instanceof Error ? e : undefined })); } catch { /* bez raportu */ }
+  if (typeof console !== 'undefined' && console.error) console.error(e);
+}
+/** Szczegół techniczny do „Pokaż szczegóły”: komunikat (≤ 300 znaków) + przeglądarka i wersja z userAgent (bez reszty nagłówka). */
+export function techDetail(msg, ua) {
+  const m = String(msg || 'nieznany błąd').slice(0, 300);
+  const b = ['Edg', 'Firefox', 'Chrome', 'Safari'].map(n => new RegExp('(' + n + ')/(\\d+)').exec(String(ua || ''))).find(Boolean);
+  return m + (b ? ' (' + b[1] + ' ' + b[2] + ')' : '');
+}
+/** Zwinięte „Pokaż szczegóły” z komunikatem technicznym i wersją przeglądarki (do zgłoszenia administratorowi). */
+export function errorDetails(msg) {
+  return el('details', { class: 'err-more' }, el('summary', { title: 'Treść techniczna — przyda się administratorowi przy zgłoszeniu' }, 'Pokaż szczegóły'),
+    el('code', null, techDetail(msg, typeof navigator !== 'undefined' ? navigator.userAgent : '')));
 }
 
 // Zabezpieczenie: null / undefined / false przekazane do replaceChildren, append i prepend nie mogą wyciec na stronę jako tekst „null”
@@ -980,7 +1005,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=632f0b4';   // pole daty i zakres dat
+export * from './datepicker.js?v=aea2061';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

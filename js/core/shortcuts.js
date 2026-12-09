@@ -239,8 +239,8 @@ const autoIds = new Map(), ownIds = new Map();   // ekran → kontrolki listy z 
  * Skróty ekranu „lista → karta”. Rejestracja z modułu albo automatyczna z listView (`auto: true`); oba źródła się łączą — moduł dopisuje to,
  * czego lista nie zna (back, export, extra), a lista daje resztę (tabela, filtry, kolumny, szukanie, R = odśwież, N = nowy).
  * ids: { screen, table, filters, export, cols, search, refresh, add, back, bar, select? (true = X zaznacza pole wyboru),
- *        extra: [{ keys, label, desc, id | sel, focus? }] } — id / węzeł istniejących kontrolek; `sel` = selektor (pierwszy widoczny),
- *        `focus: true` = sam fokus. Dopisuje też klawisze do podpowiedzi przycisków.
+ *        extra: [{ keys, label, desc, id | sel, focus?, run? }] } — id / węzeł istniejących kontrolek; `sel` = selektor (pierwszy widoczny),
+ *        `focus: true` = sam fokus, `run(e)` = własna akcja (false = nie obsłużono; id / sel wtedy tylko do podpowiedzi). Dopisuje też klawisze do podpowiedzi przycisków.
  */
 export function registerListKeys(ids) {
   (ids.auto ? autoIds : ownIds).set(ids.screen, ids);
@@ -254,6 +254,7 @@ function applyListKeys(ids) {
   const add = (keys, label, desc, run, tip) => entries.push({ keys, label, desc, run, tip: tip || null });
   // skróty modułu pierwsze: gdy ich kontrolki nie widać (np. karta zamknięta), litera przechodzi do skrótu listy
   for (const x of ids.extra || []) {
+    if (x.run) { add(x.keys, x.label, x.desc, x.run, x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null); continue; }   // własna akcja modułu (false = nie obsłużono → litera idzie dalej)
     add(x.keys, x.label, x.desc, () => { const n = target(x); if (!shown(n)) return false; if (x.focus) n.focus(); else { n.focus({ preventScroll: true }); n.click(); } return true; },
       x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null);   // `sel`: podpowiedź na pierwszej pasującej (ta, którą skrót kliknie)
   }

@@ -148,7 +148,7 @@ td.ship-old { color: var(--no); font-weight: 700; }
   .ship-next-act > * { flex: 1 1 auto; }
 }
 @media (max-width: 640px) {
-  .ship-setlink-l { display: none; }   /* sama ikona ⚙ (nazwa w aria-label i tooltipie) */
+  .ship-segs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }   /* sygnał, że zakładki się przewijają */
   /* kroki w jednym rzędzie: pełna nazwa tylko bieżącego (pozostałe — numer / ✓, nazwa w tooltipie) */
   .ship-steps { flex-wrap: nowrap; }
   .ship-step:not(.cur) :is(.ship-step-l, .ship-step-c) { display: none; }
@@ -189,3 +189,5 @@ td.ship-old { color: var(--no); font-weight: 700; }
 }
 /* Ekran dotykowy (także tablet poziomo, 1024 px): przewoźnik i zakres 44 px */
 @media (pointer: coarse) { .ship-wrap .seg button, .ship-segs > a { min-height: 44px; } }
+
+.ship-next.unconfigured { border-style: dashed; }

@@ -2,12 +2,12 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP } from './ui.js?v=632f0b4';
-import { go } from './router.js?v=632f0b4';
-import { cachedRead } from './cache.js?v=632f0b4';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=632f0b4';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=632f0b4';
-import * as LL from './listLogic.js?v=632f0b4';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails } from './ui.js?v=aea2061';
+import { go } from './router.js?v=aea2061';
+import { cachedRead } from './cache.js?v=aea2061';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=aea2061';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=aea2061';
+import * as LL from './listLogic.js?v=aea2061';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -76,11 +76,13 @@ export function listView(o) {
       oninput: debounce(() => { const v = u.search.value.trim(); if (v !== S.st.q) set({ q: v }, { replace: true }); }, 350) });
     // „Szukaj w ▾”: lista deklaruje pola wyszukiwania (search.fields), użytkownik wyłącza zbędne — wybór per lista w localStorage (domyślnie wszystkie z def !== false)
     const sf = o.search && Array.isArray(o.search.fields) && o.search.fields.length > 1 ? o.search.fields : null;
+    // „Szukaj w” = ikona w polu wyszukiwania (bez osobnego przycisku w pasku); podpis dla czytników ekranu w aria-label, opis w title
     u.searchIn = sf && u.search ? columnMenu({ id: p + 'SearchIn', storeKey: 'osa-sin-' + (o.storeKey || p), label: [el('span', { class: 'lv-sin-i', 'aria-hidden': 'true' }, '⌕'), el('span', { class: 'lv-sin-l' }, 'Szukaj w')], cls: 'secondary lv-sin',
       title: 'Wybierz, w których polach szukać (wybór zapamiętany w tej przeglądarce, osobno dla każdej listy). Gdy nic nie zaznaczysz — szukamy we wszystkich.',
       cols: sf.map(x => ({ key: x.key, label: x.label, tip: x.tip, def: x.def })),
       onChange: () => { syncSearchIn(); if (S.st && S.st.q) load(); } }) : null;
     if (u.searchIn) u.searchIn.btn.setAttribute('aria-label', 'Szukaj w — wybór pól wyszukiwania');
+    u.searchBox = u.searchIn ? el('span', { class: 'lv-search' }, u.search, u.searchIn.node) : u.search;
     u.filters = (o.filters || []).map(filterControl);
     u.clearBtn = el('button', { type: 'button', class: 'ghost', id: p + 'Clear', title: 'Usuń wyszukiwanie i wszystkie filtry', onclick: clear }, 'Wyczyść wyszukiwanie i filtry');
     const groups = [];
@@ -97,7 +99,8 @@ export function listView(o) {
       title: o.filtersTip || 'Pokaż lub ukryj panel filtrów', onclick: () => setPanel(!u.layout.isOpen()) }, 'Filtry') : null;
     u.results = el('div', { id: p + 'Results' });
     u.bar = o.select ? el('div', { class: 'save-bar lv-bar', id: p + 'Bulk', role: 'region', 'aria-label': 'Akcje dla zaznaczonych', hidden: true }) : null;
-    const toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.search, u.searchIn && u.searchIn.node, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
+    u.toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.searchBox, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
+    buildMore();
     // `filterSheet`: na wąskim ekranie panel filtrów jest arkuszem nad listą (nagłówek z „×”, tło, „Pokaż wyniki”) — CSS .lv-sheet; na szerokim te węzły są ukryte
     u.sheetDone = o.filterSheet ? el('button', { type: 'button', class: 'primary', id: p + 'FiltersDone', title: 'Zamknij filtry i wróć do listy', onclick: () => { setPanel(false); if (u.filtersBtn) u.filtersBtn.focus({ preventScroll: true }); } }, 'Pokaż wyniki') : null;
     const sheetHead = o.filterSheet ? el('div', { class: 'fp-sheet-head' }, el('strong', null, 'Filtry'), el('button', { type: 'button', class: 'ghost', id: p + 'FiltersClose', 'aria-label': 'Zamknij filtry', title: 'Zamknij filtry', onclick: () => setPanel(false) }, '×')) : null;
@@ -110,7 +113,44 @@ export function listView(o) {
       if (sheetNow()) u.layout.setOpen(false, false);   // arkusz nigdy nie otwiera się sam (zapamiętane „otwarte” dotyczy panelu bocznego)
     }
     const head = o.title ? el('div', { class: 'toolbar head lv-head' }, el('h2', { id: o.titleId || null }, o.title), ...(o.headActions || [])) : null;
-    api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []).map(introNode), toolbar, u.layout.node);
+    api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []).map(introNode), u.toolbar, u.layout.node);
+  }
+  /**
+   * „Więcej ▾” (ekran < 1100 px): „Kolumny ▾” i „Eksport ▾” (albo akcje z `data-more="1"`) przenoszą się do jednego menu, żeby pasek
+   * nie łamał się na 2–3 linie. Na szerszym ekranie wracają na swoje miejsca. `more: false` wyłącza; `data-more="0"` zostawia akcję w pasku.
+   */
+  function buildMore() {
+    if (o.more === false || typeof matchMedia !== 'function') return;
+    const lbl = n => { const b = n.matches && n.matches('button') ? n : n.querySelector && n.querySelector(':scope > button'); return { id: b ? b.id : '', text: b ? b.textContent : n.textContent }; };
+    const items = [u.cols && u.cols.node, ...(o.actions || []).filter(n => n instanceof Element && (() => { const x = lbl(n); return LL.isMoreAction(x.id, x.text, n.dataset ? n.dataset.more : undefined); })())].filter(Boolean);
+    if (!LL.useMore(items.length)) return;
+    const slots = items.map(n => { const c = document.createComment('lv-more'); n.before(c); return c; });
+    const btn = el('button', { type: 'button', class: 'secondary lv-more-btn', id: p + 'LvMore', 'aria-haspopup': 'true', 'aria-expanded': 'false',
+      title: 'Więcej opcji listy: ' + items.map(n => lbl(n).text.replace(/[▾\s]+$/, '').trim()).join(', ') + '. Na szerszym ekranie są bezpośrednio w pasku.' },
+    // moduł ma już własne „Więcej ▾” (np. Klienci: grupy, import) — wtedy inna nazwa, żeby nie było dwóch takich samych przycisków
+    (o.actions || []).some(n => n instanceof Element && /^\s*Więcej\b/.test(lbl(n).text)) ? 'Opcje listy' : 'Więcej', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+    const pop = el('div', { class: 'menu-pop lv-more-pop', id: p + 'LvMorePop', hidden: true });
+    const node = el('span', { class: 'menu lv-more', hidden: true }, btn, pop);
+    let unplace = () => {};
+    const onDoc = ev => { if (!node.contains(ev.target)) close(); };
+    function close() { if (pop.hidden) return; pop.hidden = true; unplace(); unplace = () => {}; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', onDoc, true); }
+    btn.addEventListener('click', () => {
+      if (!pop.hidden) { close(); return; }
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); document.addEventListener('mousedown', onDoc, true);
+      unplace = placePop(btn, pop, close);
+    });
+    // Esc: najpierw zamyka otwarte podmenu (samo zatrzymuje zdarzenie), potem „Więcej”
+    node.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); close(); btn.focus(); } });
+    slots[slots.length - 1].after(node);
+    const mq = matchMedia('(max-width: 1099px)');
+    const place = () => {
+      close();
+      if (mq.matches) pop.append(...items); else items.forEach((n, i) => slots[i].after(n));
+      node.hidden = !mq.matches;
+    };
+    if (mq.addEventListener) mq.addEventListener('change', place); else if (mq.addListener) mq.addListener(place);
+    place();
+    u.more = { node, btn, pop, items, close };
   }
   /** Klucze pól wyszukiwania wybrane w „Szukaj w ▾” albo null = wszystkie domyślne (lista bez search.fields też null). */
   function searchIn() {
@@ -147,7 +187,7 @@ export function listView(o) {
 
   // ─── Dane ────────────────────────────────────────────────────────────────
   function fetchData(st, kind) {
-    if (o.source) return cachedRead(o.source.action, o.source.params(st), { ttl: o.source.ttl, personal: o.source.personal, onUpdate: d => { S.data = d; prepare(); if (o.onData) o.onData(d, S.st); render(); } });
+    if (o.source) return cachedRead(o.source.action, o.source.params(st), { ttl: o.source.ttl, personal: o.source.personal, onUpdate: d => { try { S.data = d; prepare(); if (o.onData) o.onData(d, S.st); render(true); } catch (e) { renderFailed(e); } } });
     return o.load(st, kind || {});
   }
   /** Lista w całości (o.local): wyszukiwanie, filtry, sortowanie i strona po stronie przeglądarki; zaznaczenie przycinane do pasujących. */
@@ -166,7 +206,7 @@ export function listView(o) {
   }
   async function load(kind) {
     const my = ++S.seq;
-    S.err = null;
+    S.err = null; S.renderErr = false;
     // pierwsze wczytanie: szkielet tabeli z prawdziwymi nagłówkami (na telefonie — karty), później stare dane przyciemnione
     if (!S.data) u.results.replaceChildren(loadingBox(o.loadingText || 'Wczytuję…', { variant: 'table', cols: visibleCols().map(c => c.label || ''), check: !!o.select, rows: Math.min(8, S.st.size || 8), cards: o.cards !== false }));
     else if (!(kind && kind.background)) u.results.classList.add('fade');
@@ -184,13 +224,29 @@ export function listView(o) {
       const pages = LL.pageCount(S.data.total, S.data.pageSize || S.st.size);
       if (S.st.page > pages && S.data.total > 0) { set({ page: pages }, { replace: true }); return; }
     }
-    prepare();
-    if (u.live) u.live.loaded(S.data.stamp);
-    if (u.fresh) u.fresh.set(S.data.syncedMs);
-    if (o.onData) o.onData(S.data, S.st);
-    // przejściowo: moduły wpisywały własne „dane z: …” do `info` — przy wspólnym znaczniku chowamy duplikat
-    if (u.fresh && u.fresh.shown && o.info instanceof Element) o.info.hidden = /^\s*dane z:/i.test(o.info.textContent || '');
-    if (kind && (kind.background || kind.manual)) keepScroll(render); else render();
+    // wyjątek przy przygotowaniu / rysowaniu (np. niepełna odpowiedź, błąd w komórce modułu) → komunikat w liście z „Spróbuj ponownie”,
+    // zamiast globalnego paska z surowym „Cannot read properties…” i pustej karty
+    try {
+      prepare();
+      if (u.live) u.live.loaded(S.data.stamp);
+      if (u.fresh) u.fresh.set(S.data.syncedMs);
+      if (o.onData) o.onData(S.data, S.st);
+      // przejściowo: moduły wpisywały własne „dane z: …” do `info` — przy wspólnym znaczniku (pokazanym albo nie: bez czasu
+      // synchronizacji moduł i tak pisze „dane z: —”) chowamy duplikat; zwalnia też miejsce przy strzałce zwijania paska
+      if (u.fresh && o.info instanceof Element) o.info.hidden = /^\s*dane z:/i.test(o.info.textContent || '');
+      const draw = () => render(true);
+      if (kind && (kind.background || kind.manual)) keepScroll(draw); else draw();
+    } catch (e) { renderFailed(e); }
+  }
+  /** Wyjątek przy rysowaniu: zgłoś (raport błędów, bez globalnego paska), porzuć dane i pokaż komunikat z ponowieniem. */
+  function renderFailed(e) {
+    reportHandled(e);
+    S.data = null; S.err = e; S.renderErr = true; S.viewKey = null;
+    u.results.classList.remove('fade');
+    u.results.replaceChildren(el('div', { class: 'empty error', role: 'alert', id: p + 'RenderErr' },
+      el('div', null, 'Nie udało się pokazać listy — dane przyszły w nieoczekiwanej postaci. Spróbuj ponownie; jeśli błąd wróci, odśwież stronę albo zgłoś go.'),
+      el('div', null, retryBtn()), errorDetails((e && e.message) || String(e))));
+    try { renderBar(); } catch { /* pasek zaznaczenia nie może zasłonić komunikatu */ }
   }
   /** Odświeżenie bez skoku: przewinięcie strony i poziome przewinięcie tabeli zostają. */
   function keepScroll(fn) {
@@ -215,8 +271,13 @@ export function listView(o) {
     const th = sortTh(col, S.st, (sort, dir) => set({ sort, dir }));
     return u.widths ? u.widths.decorate(th, c.key, c.label) : th;
   }
-  function render() {
-    if (!S.data) { if (S.err) renderError(S.err); return; }
+  /** Rysowanie; poza load (np. lv.render(), zmiana kolumn, odświeżenie z pamięci) z tym samym zabezpieczeniem przed wyjątkiem. */
+  function render(guarded) {
+    if (guarded === true) { renderView(); return; }
+    try { renderView(); } catch (e) { renderFailed(e); }
+  }
+  function renderView() {
+    if (!S.data) { if (S.err && !S.renderErr) renderError(S.err); return; }   // po wyjątku rysowania zostaje jego komunikat
     // ten sam widok (strona, sort, filtry, tryb „tylko zaznaczone”) → zachowaj przewinięcie tabeli (pionowe i poziome) i strony;
     // inny widok (nowa strona, filtr) zaczyna od góry tabeli, jak dotąd
     const key = LL.writeState(S.st, spec) + '|' + S.only, oldWrap = u.results.querySelector('.table-wrap');
@@ -365,7 +426,7 @@ export function listView(o) {
     /** Czy panel filtrów jest teraz arkuszem (wąski ekran + `filterSheet`) — moduł nie powinien go wtedy otwierać sam. */
     sheetMode: () => sheetNow(),
     /** Odświeżenie widoku bez pobierania (np. zwinięcie gałęzi drzewa, nowe nazwy w kolumnie). */
-    render: () => { prepare(); render(); },
+    render: () => { try { prepare(); render(true); } catch (e) { renderFailed(e); } },
     set, setFilter, clear,
     /** Opcje listy filtra (np. z meta po wczytaniu): [[wartość, etykieta]]. */
     setOptions(key, opts) { const c = u.filters && u.filters.find(x => x.f.key === key); if (c && JSON.stringify(S.filterOpts[key]) !== JSON.stringify(opts)) fillSelect(c, opts); },

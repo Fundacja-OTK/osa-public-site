@@ -1,10 +1,10 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { orderLink } from './zamowieniaKarta.js?v=632f0b4';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=632f0b4';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { orderLink } from './zamowieniaKarta.js?v=aea2061';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=aea2061';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=632f0b4');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=aea2061');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -103,7 +103,7 @@ export function itemsCard(C) {
     const sub = [p.producer_code || p.symbol, textFeat(p.variant_features)].filter(Boolean).join(' · ');
     const nm = el('div', { class: 'ord-it-name' }, ph, el('div', { class: 'ord-it-txt' }, el('div', { class: 'cell-name' }, p.name || '—'),
       sub ? el('div', { class: 'cell-sub' }, sub) : null, row.err,
-      editing ? null : itemDeleteButton(C, p)));   // usunięcie pozycji formularzem Selly — tylko administrator panelu (zamowieniaKartaSelly.js)
+      editing ? itemDeleteButton(C, p) : null));   // usunięcie pozycji formularzem Selly — tylko administrator, tylko w „Edytuj pozycje” (zamowieniaKartaSelly.js)
     row.tr = el('tr', { 'data-pid': pid },
       el('td', { class: 'n ord-it-nr' }, String(idx + 1)), el('td', { class: 'ord-it-prod' }, nm), el('td', { class: 'n', 'data-label': 'Ilość' }, str(p.quantity)),
       editing ? el('td', { 'data-label': 'Nowa ilość' }, row.qty) : null,
@@ -237,6 +237,7 @@ export function itemsCard(C) {
     const prods = C.o.products || [];
     // podgląd: kolumny „Rabat”, „Komentarz”, „Magazyn” tylko, gdy którakolwiek pozycja ma w nich dane; edycja — zawsze wszystkie
     host.classList.toggle('ord-sheet', editing && !C.editDefault);
+    if (editing) { const tile = host.closest('.ord-tile.folded'), fb = tile && tile.querySelector('.ord-fold'); if (fb) fb.click(); }   // edycja zwiniętej sekcji (telefon: domyślnie zwinięte) — rozwiń, inaczej arkusz bez formularza
     show = editing ? { disc: true, cmt: true, wh: true } : { disc: prods.some(p => discOf(p) > 0), cmt: prods.some(p => str(p.personel_comment)), wh: prods.some(p => (p.warehouses || []).length) };
     rows = prods.map(mkRow);
     const addBtn = gw(el('button', { type: 'button', class: 'secondary', id: 'ordAddToggle', disabled: sec.dirty(), title: 'Wyszukaj produkt i dodaj go jako nową pozycję zamówienia', onclick: () => { addOpen = !addOpen; render(); } }, addOpen ? 'Zwiń dodawanie' : 'Dodaj produkt'));
@@ -264,7 +265,7 @@ export function itemsCard(C) {
     host.replaceChildren(
       el('div', { class: 'card-head ord-sec-head' }, el('div', null, el('h2', null, 'Pozycje (' + prods.length + ')'),
         editing ? el('div', { class: 'sub' }, 'Zmień ilość, rabat, cenę, VAT lub komentarz — wartości przeliczają się na żywo. ',
-          ctx.boot && ctx.boot.isAdmin ? el('span', { class: 'muted' }, 'Usunięcie pozycji: przycisk „Usuń…” przy pozycji (poza trybem edycji).')
+          ctx.boot && ctx.boot.isAdmin ? el('span', { class: 'muted' }, 'Usunięcie pozycji: przycisk „Usuń…” przy pozycji poniżej.')
             : sellyLink('Usunięcie pozycji — w panelu Selly ↗', C.sellyUrl, 'API Selly nie pozwala usuwać pozycji zamówienia, a z panelu usuwa je tylko administrator — otwiera to zamówienie w panelu Selly w nowej karcie')) : null),
       el('div', { class: 'ord-head-actions' }, dirtyFlag, addBtn, editing ? null : gw(el('button', { type: 'button', class: 'secondary', id: 'ordEdit-items', title: 'Edytuj pozycje: ilość, cenę, rabat, VAT, komentarz', disabled: !prods.length, onclick: () => sec.setEditing(true) }, 'Edytuj pozycje')))),
       addOpen ? addPanel() : null, editing && prods.length > 1 ? bulkTools() : null, msg,

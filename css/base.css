@@ -1142,6 +1142,37 @@ input[type=number], input[type=text], input[type=search], input[type=date], inpu
 .ord-in, .inl, .fb-body textarea, #cliNoteInput, #modMag textarea, .ms-btn, .year, .seg { border-color: var(--field-border); }
 input[type=number]:hover, input[type=text]:hover, input[type=search]:hover, input[type=date]:hover, select:hover, textarea:hover { border-color: var(--accent); }
 
+
+/* ─── Pasek narzędzi listy (core/listView.js, E2) ──────────────────────────── */
+/* „Szukaj w”: ikona ⌕ ▾ w prawym rogu pola wyszukiwania (wrapper .lv-search zastępuje pole w pasku) */
+.lv-search { position: relative; display: inline-flex; align-items: stretch; flex: 1 1 260px; min-width: 0; max-width: 440px; }
+.lv-search > input[type=search] { flex: 1 1 auto; width: 100%; min-width: 0; max-width: none; padding-right: 3.4em; }
+.lv-search > .menu { position: absolute; top: 1px; right: 1px; bottom: 1px; }   /* ikona na pełną wysokość pola: cel dotyku ≥ 40 px na tablecie */
+.lv-search > .menu > .lv-sin { min-height: 0; height: 100%; min-width: 40px; padding: 0 7px; border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); }
+.lv-search > .menu > .lv-sin:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.lv-search .lv-sin-i { display: inline; }
+.lv-search .lv-sin-l { display: none; }
+.lv-search > .menu > button.secondary.lv-sin.on { border-color: transparent; box-shadow: none; background: var(--accent-soft); color: var(--accent-strong); }
+/* „Więcej ▾” (< 1100 px): Kolumny i Eksport w jednym menu — podmenu jako pełne wiersze */
+.lv-more-pop { min-width: 220px; padding: 6px; display: grid; gap: 6px; }
+.lv-more-pop > .menu { display: flex; }
+.lv-more-pop > .menu > button { width: 100%; justify-content: space-between; }
+.lv-more-pop > .menu > .menu-pop { right: 0; }
+/* Znacznik świeżości nie wchodzi pod strzałkę zwijania przyklejonego paska (.stick-toggle w prawym górnym rogu) */
+@media (min-width: 641px) { .lv-toolbar.stick-bar:not(.stick-collapsed) { padding-right: 2.4em; } }
+.lv-toolbar > .fresh-ctl, .lv-toolbar > .live-ctl { white-space: nowrap; }
+@media (max-width: 640px) {
+  .lv-toolbar > .lv-search { flex: 1 1 100%; max-width: none; }
+  .ord-list .lv-toolbar > .lv-search { order: 5; flex: 1 1 0; }   /* jak samo pole w 04-orders-mobile: szukanie i „Filtry” w jednym rzędzie */
+  .lv-search > .menu > .lv-sin { min-width: 40px; }
+}
+/* Błąd strony / listy: zdanie po ludzku, szczegół techniczny zwinięty */
+.page-err { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.page-err > span { flex: 1 1 320px; }
+.err-more { flex: 1 1 100%; font-size: var(--fs-sm); }
+.err-more > summary { cursor: pointer; color: inherit; width: max-content; }
+.err-more > code { display: block; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.empty.error .err-more { margin-top: var(--s2); text-align: left; }
 /* ═══ Polerowanie: spokój wizualny, typografia, daty ═══════════════════════════ */
 
 /* Typografia: czytelna miara, brak sierot, zawijanie tylko między słowami */
@@ -1367,6 +1398,23 @@ tr.live-chg > td { animation: live-chg 2.4s ease-out; }
   .lv-bar > .menu > button { width: 100%; }
 }
 
+
+/* Ekran dotykowy (tablet, telefon): jedne cele dotyku 44 px w całym panelu — niezależnie od szerokości okna i modułu */
+@media (pointer: coarse) {
+  :root { --ctl-h: 44px; --ctl-h-sm: 44px; }
+  .seg button { min-height: 44px; }
+  :is(input[type=text], input[type=number], input[type=date], input[type=search], input[type=email], input[type=password], input:not([type]), select) { min-height: 44px; }
+  .menu-item, .chip, .viewnav :is(button, a), #magnav :is(button, a), .pg-btn, .year button, summary, .menu-check { min-height: 44px; }
+  .pg-btn, .year button { min-width: 44px; }
+  button.icon, .pin, .sb-collapse { min-width: 44px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
+}
+/* Wyjątki modułów (reguły #mod-… i 40 px) przykrywamy tu — jedno miejsce; !important tylko na wysokości celu dotyku */
+@media (pointer: coarse) and (min-width: 641px) {   /* telefon zostaje wg mobile.css (zwarte karty) */
+  :is(button, summary, .live-btn, .stick-toggle, .th-sort, .rp-sumpart, .tip, .chip, .pg-btn, .ord-fold):not(.linkbtn):not(.link):not(.tb-close) { min-height: 44px !important; }
+  .th-sort, button.tip, .rp-sumpart { display: inline-flex; align-items: center; }
+  main.content summary { min-height: 44px !important; }
+}
 /* ─── Przepływ (UX): stabilny układ i czytelne komunikaty ─── */
 /* Strzałka sortowania ma stałe miejsce w każdym sortowalnym nagłówku — klik nie poszerza kolumny (tabela nie skacze) */
 .sort-ar { display: inline-block; width: 1.35em; white-space: pre; text-align: left; }
@@ -1634,3 +1682,22 @@ td.empty.error::before, td.empty.nobadge::before { content: none; }
 @media (max-width: 640px) { .stick-bar:not(.stick-collapsed) { max-height: 25vh; overflow-y: auto; } }
 /* telefon: „▴ zwiń” w rogu nachodził na pola i przyciski paska (szukanie, Eksport, zakładki) — rozwinięty pasek go nie pokazuje; zwinięty nadal ma „▾ Widoki i filtry” */
 @media (max-width: 640px) { .stick-bar:not(.stick-collapsed) > .stick-toggle { display: none; } .stick-bar:not(.stick-collapsed) { padding-right: 0; } }
+
+/* ─── Widok „lista + podgląd” (core/splitView.js; opt-in w Zamówieniach i Produktach) ─────────────────
+   Przycisk „Widok: …” tylko na szerokim ekranie (≥ 1100 px) i tablecie poziomo — ten sam warunek co SPLIT_MQ w JS. Telefon: bez zmian. */
+.lv-toolbar button.split-btn { display: none; }
+@media (min-width: 1100px) { .lv-toolbar button.split-btn { display: inline-flex; } }
+@media (min-width: 1000px) and (orientation: landscape) and (pointer: coarse) { .lv-toolbar button.split-btn { display: inline-flex; } }
+.lv-toolbar button.split-btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+/* Układ: lista po lewej, karta po prawej (przyklejona pod górnym paskiem, przewijana osobno); inne elementy modułu (np. zakładki Produktów) nad oboma */
+.split-on { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); column-gap: var(--s4); row-gap: 0; align-items: start; }
+.split-on > * { grid-column: 1 / -1; }
+.split-on > .split-list { grid-column: 1; grid-row: 2; min-width: 0; }
+.split-on > .split-pane { grid-column: 2; grid-row: 2; min-width: 0; position: sticky; top: calc(var(--top-h, 56px) + var(--s2)); max-height: calc(100vh - var(--top-h, 56px) - var(--s4));
+  overflow: auto; overscroll-behavior: contain; border-radius: var(--r2); }
+.split-pane .card:first-child { margin-top: 0; }
+.split-empty { color: var(--muted); }
+/* Karta produktu w wąskiej kolumnie: nawigacja sekcji poziomo (jak na tablecie pionowo) */
+.split-pane .pk-layout { display: block; }
+.split-pane .pk-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--s2); padding-bottom: var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--border); }
+.split-pane .pk-navi-s { display: none; }

@@ -1,7 +1,7 @@
 // Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
 // wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
 // wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=632f0b4';
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=aea2061';
 
 
 // ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
@@ -53,7 +53,7 @@ export function priceLevelName(level, custom, selly) {
 }
 
 // Opcje widoku listy (Kolumny ▾ → „Widok”): rozmiar zdjęć i dodatki w kolumnie „Zamówione produkty”. Zapis w localStorage modułu.
-export const PHOTO_SIZES = { off: 0, s: 40, m: 56, l: 88 };   // px; te same wartości w css/zamowienie-nowe.css (.ord-items.ph-s|m|l)
+export const PHOTO_SIZES = { off: 0, s: 48, m: 72, l: 112 };   // px; te same wartości w css/zamowienie-nowe.css (.ord-items.ph-s|m|l)
 export const VIEW_DEFAULTS = { photo: 's', symbol: false, price: false, value: false, disc: false };
 /** Opcje z pamięci przeglądarki → poprawny obiekt (nieznane / błędne wartości = domyślne). `thumbsOff` — stare ustawienie „bez zdjęć”. */
 export function normView(v, thumbsOff) {

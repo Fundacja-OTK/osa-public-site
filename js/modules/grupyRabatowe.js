@@ -3,12 +3,12 @@
 // usuwanie) i „Porządki” (nieużywane grupy panelu, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
 // (zmiana grupy ręcznej albo używanej przez > 1 produkt, usuwanie i scalanie — tylko administrator; usunięcie tylko po potwierdzeniu w Selly,
 // że grupy nikt nie używa). Treść z Selly wyłącznie przez el() / textContent.
-import { el, flash, plural, statusPill } from '../core/ui.js?v=632f0b4';
-import { listView } from '../core/listView.js?v=632f0b4';
-import { confirmDialog } from '../core/confirm.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { go } from '../core/router.js?v=632f0b4';
-import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=632f0b4';
+import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=aea2061';
+import { listView } from '../core/listView.js?v=aea2061';
+import { confirmDialog } from '../core/confirm.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { go } from '../core/router.js?v=aea2061';
+import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=aea2061';
 
 const FIELDS = ['price', 'discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'];
 const COL = { price: 'Detal', discount_price_level_1: 'Poziom 1', discount_price_level_2: 'Poziom 2', discount_price_level_3: 'Poziom 3' };
@@ -160,7 +160,7 @@ async function mergeGroups(keep, drop) {
 // ── Karta grupy ──
 async function renderDetail(id) {
   const seq = ++S.seq;
-  S.detailBox.replaceChildren(el('div', { class: 'card' }, el('p', { class: 'muted' }, 'Wczytuję grupę z Selly…')));
+  S.detailBox.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję grupę z Selly…')));
   let g;
   try { g = await api('price:groupsGet', { groupId: id }); }
   catch (e) {

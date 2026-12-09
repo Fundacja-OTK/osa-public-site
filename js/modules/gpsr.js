@@ -1,10 +1,10 @@
 // Dane GPSR (bezpieczeństwo produktu): lista / dodawanie / edycja wpisów (natywny ekran `gpsr`) oraz sekcja w karcie produktu
 // (osadzony ekran `produkt-gpsr`: przypisanie wpisu producenta i podmiotu odpowiedzialnego + opis). Sesja Selly zalogowanego użytkownika.
 // Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja. Usuwanie wpisów i import CSV zostają w Selly.
-import { el, sellyLink, flash } from '../core/ui.js?v=632f0b4';
-import { confirmDialog } from '../core/confirm.js?v=632f0b4';
-import { createNative, sellyCall } from './sellyNative.js?v=632f0b4';
-import { showWhenDirty } from '../core/dirty.js?v=632f0b4';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=aea2061';
+import { confirmDialog } from '../core/confirm.js?v=aea2061';
+import { createNative, sellyCall } from './sellyNative.js?v=aea2061';
+import { showWhenDirty } from '../core/dirty.js?v=aea2061';
 
 export const GPSR_TIP = 'GPSR to unijne rozporządzenie o bezpieczeństwie produktów: każdy produkt w sklepie musi mieć dane producenta oraz podmiotu odpowiedzialnego w UE (nazwa, adres, e-mail, telefon).';
 
@@ -25,7 +25,7 @@ const FIELDS = [['producent_odpowiedzialny', 'Producent', 'Firma, która wyprodu
 
 /** Sekcja zakładki „GPSR” w karcie produktu. host: element do wypełnienia. */
 export async function mountProductGpsr(host, id) {
-  host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję dane GPSR z Selly…'));
+  host.replaceChildren(loadingBox('Wczytuję dane GPSR z Selly…'));
   const r = await sellyCall({ op: 'read', screen: 'produkt-gpsr', view: 'record', id });
   const fields = r && r.ok && r.data ? r.data.fields || [] : [];
   const by = n => fields.find(f => f.name === n);

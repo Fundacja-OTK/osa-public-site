@@ -119,3 +119,8 @@ export function rangeBetween(a, b) {
   for (let i = lo; i <= hi; i++) out.push(i);
   return out;
 }
+
+/** Kontrolka paska trafiająca pod „Więcej ▾” na węższym ekranie: oznaczona `data-more` albo menu „Eksport” (id `…Export`). */
+export const isMoreAction = (id, label, flag) => flag === '1' || (flag !== '0' && (/Export$/.test(str(id)) || /^\s*Eksport\b/.test(str(label))));
+/** „Więcej ▾” ma sens dopiero od dwóch schowanych kontrolek (jedna zostaje w pasku). */
+export const useMore = n => n >= 2;

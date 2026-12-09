@@ -31,12 +31,13 @@
   .on-item-end { margin-left: auto; }
   .on-sec .ord-pick input { min-width: 0; }
 }
-/* E-mail i telefon jak pozostałe pola (type=email / tel nie obejmowała wspólna reguła pól — były niskie i szare, na telefonie 21 px) */
-.on-wrap :is(input[type=email], input[type=tel]) { width: 100%; min-width: 0; min-height: calc(var(--ctl-h) + 3px); font: inherit; font-size: var(--fs-sm); color: var(--text); background-color: var(--field-bg, var(--surface)); border: 1px solid var(--border-strong); border-radius: var(--r1); padding: 6px 10px; }
+/* Pola jednowierszowe i listy wyboru = wysokość kontrolki z tokenu (--ctl-h: 36 px, na telefonie 44 px), jak przyciski obok.
+   Stała line-height, żeby treść nie podbijała wysokości ponad token; e-mail i telefon bez osobnej, wyższej reguły. */
+.on-wrap :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select) { min-height: var(--ctl-h); line-height: 1.25; }
+.on-wrap :is(input[type=email], input[type=tel]) { width: 100%; min-width: 0; font: inherit; font-size: var(--fs-sm); color: var(--text); background-color: var(--field-bg, var(--surface)); border: 1px solid var(--border-strong); border-radius: var(--r1); padding: 6px 10px; }
 @media (max-width: 640px) {
-  .on-wrap :is(input[type=email], input[type=tel]) { min-height: 44px; font-size: 16px; }
+  .on-wrap :is(input[type=email], input[type=tel]) { font-size: 16px; }
   #onActions > * { flex: 1 1 auto; justify-content: center; text-align: center; }
-  #onActions > .primary { order: 2; }
 }
 @media (min-width: 641px) and (pointer: coarse) { .on-wrap .seg button { min-height: 44px; } }
 
@@ -46,15 +47,15 @@
    Kolory tylko z tokenów (base.css); przyciski — klasy systemu (docs/ui-system.md), tu wyłącznie plakietki i układ. */
 
 /* ─── Miniatury produktów w kolumnie „Zamówione produkty” (rozmiary = PHOTO_SIZES w js/lib/orderCells.js) ─── */
-.ord-items.ph-s .thumb-l { width: 40px; height: 40px; font-size: 15px; }
-.ord-items.ph-m .thumb-l { width: 56px; height: 56px; font-size: 20px; }
-.ord-items.ph-l .thumb-l { width: 88px; height: 88px; font-size: 28px; }
+.ord-items.ph-s .thumb-l { width: 48px; height: 48px; font-size: 17px; }
+.ord-items.ph-m .thumb-l { width: 72px; height: 72px; font-size: 24px; }
+.ord-items.ph-l .thumb-l { width: 112px; height: 112px; font-size: 34px; }
 img.ph-zoom { cursor: zoom-in; }
 img.ph-zoom:hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 img.ph-zoom:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* Powiększone zdjęcie (photoZoom w js/lib/orderCells.js) — jedno okienko na stronę, obok miniatury; nie przechwytuje kliknięć */
-.ph-pop { position: fixed; left: 0; top: 0; z-index: 60; width: min(320px, calc(100vw - 16px)); padding: 6px; pointer-events: none;
+.ph-pop { position: fixed; left: 0; top: 0; z-index: 60; width: min(480px, calc(100vw - 16px)); padding: 6px; pointer-events: none;
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r2); box-shadow: var(--shadow-pop); }
 .ph-pop[hidden] { display: none; }
 .ph-pop-box { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; background: var(--surface-2); border-radius: var(--r1); overflow: hidden; }

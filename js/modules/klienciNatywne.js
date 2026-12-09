@@ -3,11 +3,11 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=632f0b4';
-import { confirmDialog } from '../core/confirm.js?v=632f0b4';
-import { sellyCall, createNative } from './sellyNative.js?v=632f0b4';
-import { ctx } from '../core/client.js?v=632f0b4';
-import { lazyFold } from './klienciExtra.js?v=632f0b4';
+import { el, flash, sellyLink } from '../core/ui.js?v=aea2061';
+import { confirmDialog } from '../core/confirm.js?v=aea2061';
+import { sellyCall, createNative } from './sellyNative.js?v=aea2061';
+import { ctx } from '../core/client.js?v=aea2061';
+import { lazyFold } from './klienciExtra.js?v=aea2061';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -219,7 +219,7 @@ const clientLink = href => {
 
 function subView(box, back, title, sub, native) {
   const host = el('div', { id: 'cliNatHost' });
-  box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'ord-detail-top' }, el('a', { href: back, class: 'btn-link', id: 'cliNatBack' }, '← Wróć do listy klientów')),
+  box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'ord-detail-top' }, el('a', { href: back, class: 'btn-secondary', id: 'cliNatBack' }, '← Wróć do listy klientów')),
     el('div', { class: 'card-head' }, el('h2', null, title), el('div', { class: 'sub' }, sub))), host);
   native.mount(host);
   return native;

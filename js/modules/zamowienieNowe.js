@@ -2,11 +2,11 @@
 // klient (wyszukaj istniejącego albo wpisz dane) → produkty (wyszukiwarka, ilość, cena z katalogu, rabat %) → dostawa i płatność → podsumowanie → zapis.
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=632f0b4';
-import { askConfirm } from '../core/confirm.js?v=632f0b4';
-import { api } from '../core/client.js?v=632f0b4';
-import { go, addLeaveGuard } from '../core/router.js?v=632f0b4';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=632f0b4';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=aea2061';
+import { askConfirm } from '../core/confirm.js?v=aea2061';
+import { api } from '../core/client.js?v=aea2061';
+import { go, addLeaveGuard } from '../core/router.js?v=aea2061';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=aea2061';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 
@@ -35,7 +35,7 @@ async function start() {
   catch (e) {
     if (my !== V.seq) return;
     V.box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać słowników zamówień: ' + (e.message || 'błąd')),
-      el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', onclick: () => start() }, 'Spróbuj ponownie'), el('a', { href: '#/zamowienia', class: 'btn-link' }, '← Wróć do listy'))));
+      el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', onclick: () => start() }, 'Spróbuj ponownie'), el('a', { href: '#/zamowienia', class: 'btn-secondary' }, '← Wróć do listy'))));
     return;
   }
   if (my !== V.seq) return;
@@ -97,7 +97,7 @@ function buildForm(meta) {
       newAccount.checked = false; newAccountRow.hidden = true;
       cliChosen.replaceChildren(el('span', null, 'Klient: ', el('strong', null, S.client.name), S.client.name && c.email && S.client.name !== c.email ? ' (' + c.email + ')' : ''),
         S.clientDiscount ? el('span', { class: 'on-tag tip', title: 'Rabat procentowy z karty klienta w Selly — wpisuje się przy produktach dodawanych od teraz (możesz go zmienić przy pozycji)' }, 'rabat klienta ' + S.clientDiscount + '%') : null,
-        el('a', { href: '#/klienci/' + encodeURIComponent(S.client.id), class: 'btn-link', target: '_blank', rel: 'noopener', title: 'Otwiera kartę klienta w nowej karcie' }, 'Karta klienta ↗'),
+        el('a', { href: '#/klienci/' + encodeURIComponent(S.client.id), class: 'btn-secondary small-btn', target: '_blank', rel: 'noopener', title: 'Otwiera kartę klienta w nowej karcie' }, 'Karta klienta ↗'),
         el('button', { type: 'button', class: 'secondary small-btn', id: 'onCliClear', title: 'Odłącz klienta — dane w formularzu zostają, zamówienie nie będzie przypisane do konta', onclick: clearClient }, 'Odłącz'));
       syncInvoice(); touch();
     } catch (e) { cliChosen.replaceChildren(el('span', { class: 'notice error' }, 'Nie udało się wczytać klienta: ' + (e.message || 'błąd'))); }
@@ -246,8 +246,8 @@ function buildForm(meta) {
   function renderActions(t) {
     if (S.busy) return;
     if (!S.confirm) {
-      actBox.replaceChildren(gateWrite(el('button', { type: 'button', class: 'primary', id: 'onSubmit', title: 'Sprawdza formularz i prosi o potwierdzenie przed utworzeniem zamówienia w Selly', onclick: askConfirm }, 'Utwórz zamówienie'), W),
-        el('a', { href: '#/zamowienia', class: 'btn-link', id: 'onCancel' }, 'Anuluj'));
+      actBox.replaceChildren(el('a', { href: '#/zamowienia', class: 'btn-secondary', id: 'onCancel' }, 'Anuluj'),
+        gateWrite(el('button', { type: 'button', class: 'primary', id: 'onSubmit', title: 'Sprawdza formularz i prosi o potwierdzenie przed utworzeniem zamówienia w Selly', onclick: askConfirm }, 'Utwórz zamówienie'), W));
       return;
     }
     const f = collect();
@@ -255,8 +255,8 @@ function buildForm(meta) {
       el('p', null, el('strong', null, 'Utworzyć zamówienie w Selly na ' + money(t.total) + ' zł'), ' dla ' + [f.ship_first_name, f.ship_last_name].filter(Boolean).join(' ') + ' (' + f.email + ')?'),
       el('p', { class: 'small' }, 'Zamówienie od razu pojawi się w sklepie. Selly może wysłać klientowi e-mail z potwierdzeniem — zależnie od ustawień powiadomień sklepu.'),
       el('div', { class: 'ord-actions' },
-        gateWrite(el('button', { type: 'button', class: 'primary', id: 'onConfirmYes', onclick: submit }, 'Tak, utwórz zamówienie'), W),
-        el('button', { type: 'button', class: 'secondary', id: 'onConfirmNo', onclick: () => { S.confirm = false; renderSummary(); } }, 'Wróć do edycji'))));
+        el('button', { type: 'button', class: 'secondary', id: 'onConfirmNo', onclick: () => { S.confirm = false; renderSummary(); } }, 'Wróć do edycji'),
+        gateWrite(el('button', { type: 'button', class: 'primary', id: 'onConfirmYes', onclick: submit }, 'Tak, utwórz zamówienie'), W))));
   }
   function showErrors(list) {
     for (const x of V.root.querySelectorAll('.on-bad')) x.classList.remove('on-bad');
@@ -309,8 +309,7 @@ function buildForm(meta) {
 
   const root = el('div', { class: 'on-wrap' },
     el('div', { class: 'card' }, pageToolbar({ title: 'Nowe zamówienie', sub: 'Dodaj zamówienie ręcznie: klient, produkty, dostawa i płatność. Pola z * są wymagane.',
-      actions: [el('a', { href: '#/zamowienia', class: 'btn-link', id: 'onBack', title: 'Wróć do listy zamówień (niezapisany formularz — z pytaniem)' }, '← Lista zamówień'),
-        el('button', { type: 'button', class: 'secondary', id: 'onReset', title: 'Wyczyść formularz i zacznij od nowa', onclick: async () => { if (!V.dirty || await askConfirm('Wyczyścić formularz?')) reset(); } }, 'Wyczyść')] })),
+      actions: [el('button', { type: 'button', class: 'secondary', id: 'onReset', title: 'Wyczyść formularz i zacznij od nowa', onclick: async () => { if (!V.dirty || await askConfirm('Wyczyścić formularz?')) reset(); } }, 'Wyczyść')] })),
     secClient, secItems, secShip, adv,
     el('section', { class: 'card on-sec', id: 'onSecSum' }, el('h3', null, el('span', { class: 'on-step' }, '4'), 'Podsumowanie'), sumBox, errBox, actBox));
   syncInvoice(); renderItems();

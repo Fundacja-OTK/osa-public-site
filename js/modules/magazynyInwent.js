@@ -1,9 +1,9 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=632f0b4';
-import { api } from '../core/client.js?v=632f0b4';
-import { listView } from '../core/listView.js?v=632f0b4';
-import { go } from '../core/router.js?v=632f0b4';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=632f0b4';
+import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=aea2061';
+import { api } from '../core/client.js?v=aea2061';
+import { listView } from '../core/listView.js?v=aea2061';
+import { go } from '../core/router.js?v=aea2061';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=aea2061';
 
 export function magInwent() {
   const d = mag.data, iv = mag.inv, box = el('div'), msg = el('div'), info = el('div');

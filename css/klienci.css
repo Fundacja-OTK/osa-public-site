@@ -162,3 +162,7 @@
   .cli-split .cli-list .filter-panel:not([hidden]) { position: fixed; left: auto; right: 0; top: var(--top-h, 56px); bottom: 0; width: 340px; z-index: 46; overflow-y: auto; box-shadow: 0 0 0 100vmax var(--scrim), var(--shadow-pop); }
   .cli-split .cli-list .cli-fp-done { display: flex; justify-content: center; position: sticky; bottom: 0; width: 100%; }
 }
+
+/* Grupa „Więcej z Selly”: sekcje w środku bez własnej ramki karty (jedna ramka grupy) */
+.cli-selly-body { display: grid; gap: var(--s2); }
+.cli-selly-group details.card.fold { border: 0; box-shadow: none; background: transparent; padding-left: 0; padding-right: 0; margin: 0; border-top: 1px solid var(--border); border-radius: 0; }

@@ -1,8 +1,8 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark } from '../core/ui.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=632f0b4';
+import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=aea2061';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
@@ -15,9 +15,9 @@ const COLS = [
   { key: 'sessions', label: 'Aktywne sesje', tip: 'Na ilu urządzeniach / w ilu przeglądarkach to konto jest teraz zalogowane do panelu OSA', tipHeader: true, firstDir: 'desc' },
   { key: 'logins', label: 'Logowań', tip: 'Ile razy w sumie to konto zalogowało się do panelu OSA', tipHeader: true, firstDir: 'desc' },
   { key: 'perms', label: 'Dostępne części panelu', tip: PERMS_TIP, tipHeader: true, firstDir: 'desc' },
-  { key: 'grants', label: 'Może zmieniać', tip: 'Gdzie ta osoba może zmieniać dane w panelu. Podgląd wynika z uprawnień w Selly; zmiany (zapisy przez API sklepu) — tylko administrator panelu albo za Twoją zgodą tutaj. Reklamacje i Oferty zapisują się kontem Selly tej osoby (sprawdza Selly).', tipHeader: true, firstDir: 'desc' },
+  { key: 'grants', label: 'Może zmieniać', tip: 'Gdzie ta osoba może zmieniać dane w panelu. Podgląd wynika z uprawnień w Selly; zmiany (zapisywane w Selly) — tylko administrator panelu albo za Twoją zgodą tutaj. Reklamacje i Oferty zapisują się kontem Selly tej osoby (sprawdza Selly).', tipHeader: true, firstDir: 'desc' },
 ];
-const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisy przez API sklepu). Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku.';
+const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly). Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku.';
 
 const S = { root: null, rows: null, sort: 'lastMs', dir: 'desc', seq: 0, body: null };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
@@ -35,7 +35,7 @@ function grantsCell(r) {
       el('input', { type: 'checkbox', checked: on.has(sec), 'data-login': r.login, 'data-section': sec, onchange: async ev => {
         const cb = ev.target; cb.disabled = true;
         try { const g = await api('grants:set', { login: r.login, section: sec, allow: cb.checked }); r.grants = g.grants || []; }
-        catch (e) { cb.checked = !cb.checked; alert('Nie udało się zapisać zgody: ' + (e.message || 'błąd')); }
+        catch (e) { cb.checked = !cb.checked; flash('', 'Nie udało się zapisać zgody: ' + (e.message || 'błąd'), 'error'); }
         cb.disabled = false;
       } }), ' ' + (TITLES[sec] || sec))));
   return box;

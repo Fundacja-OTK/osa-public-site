@@ -1,14 +1,14 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox } from '../core/ui.js?v=632f0b4';
-import { dirtyTracker } from '../core/dirty.js?v=632f0b4';
-import { listView } from '../core/listView.js?v=632f0b4';
-import { api, ctx } from '../core/client.js?v=632f0b4';
-import { cachedRead } from '../core/cache.js?v=632f0b4';
-import { go, addLeaveGuard } from '../core/router.js?v=632f0b4';
-import { renderProductCard, closeProductCard } from './produktKarta.js?v=632f0b4';
-import { warehousesScreen } from './produktMagazyny.js?v=632f0b4';
-import { registerListKeys } from '../core/listKeys.js?v=632f0b4';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, rowActions, loadingBox, store } from '../core/ui.js?v=aea2061';
+import { dirtyTracker } from '../core/dirty.js?v=aea2061';
+import { listView } from '../core/listView.js?v=aea2061';
+import { api, ctx } from '../core/client.js?v=aea2061';
+import { cachedRead } from '../core/cache.js?v=aea2061';
+import { go, addLeaveGuard } from '../core/router.js?v=aea2061';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=aea2061';
+import { warehousesScreen } from './produktMagazyny.js?v=aea2061';
+import { registerListKeys } from '../core/listKeys.js?v=aea2061';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -23,6 +23,24 @@ const LOW_DEFAULT = 5;
 const MSG_UNAVAILABLE = 'Moduł Produkty wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 
 const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits: new Map(), ctx: new Map(), facets: null, facetsP: null, listHash: '#/produkty', routeSeq: 0, route: null, nav: null, sub: null, subId: '' };
+
+// Widok „lista + podgląd” (opt-in, szeroki ekran / tablet poziomo): przycisk w pasku listy; core/splitView.js wczytywany dopiero po włączeniu
+// (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
+const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
+function splitLoad() {
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=aea2061').then(m => (SPLIT.ctl = m.splitView({
+    key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
+    render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
+    clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
+    dirty: productCardDirty,
+    confirmLeave: () => import('../core/confirm.js?v=aea2061').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
+}
+/** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
+function splitSync() {
+  if (SPLIT.ctl) { SPLIT.ctl.sync(); return; }
+  if (store(SPLIT.key) && typeof matchMedia === 'function' && matchMedia(SPLIT.mq).matches) splitLoad().then(c => { if (!S.route.id) c.sync(); }, () => {});
+}
 
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
 const sellyProductUrl = id => adminUrl() + '?a=produkty.zmienProdukt&id=' + encodeURIComponent(id);
@@ -214,6 +232,10 @@ function buildList() {
     const tip = 'Wszystkie produkty pasujące do bieżących filtrów, nie tylko ta strona';
     return [{ label: 'Cały wynik filtra — Excel (.xlsx)', count: tot, title: tip, run: () => exportAll('xlsx') }, { label: 'Cały wynik filtra — CSV (.csv)', count: tot, title: tip, run: () => exportAll('csv') }];
   } });
+  // „Widok: lista / lista + podgląd” — widoczny tylko na szerokim ekranie i tablecie poziomo (CSS .split-btn); tekst i podpowiedź ustawia core/splitView.js
+  SPLIT.btn = el('button', { type: 'button', class: 'secondary split-btn', id: 'prodSplitBtn', 'aria-pressed': store(SPLIT.key) ? 'true' : 'false',
+    title: 'Przełącz widok: sama lista albo lista i obok podgląd wybranego produktu (szeroki ekran, tablet poziomo). Wybór jest zapamiętywany.',
+    onclick: () => splitLoad().then(c => c.toggle(), () => {}) }, store(SPLIT.key) ? 'Widok: lista + podgląd' : 'Widok: lista');
   const ID = { cat: 'prodCat', prd: 'prodPrd', wh: 'prodWh', lok: 'prodLok', vis: 'prodVis', zdj: 'prodZdj' };   // identyfikatory jak przed migracją
   const sel = (key, label, tip, all) => ({ key, id: ID[key], label, tip, all, section: 'Widok', type: 'select', options: () => facetsOf(key) });
   const numF = (key, id, label, tip, ph) => ({ key, id, label, tip, section: 'Magazyn', type: 'text', placeholder: ph });
@@ -225,7 +247,7 @@ function buildList() {
         title: 'Otwiera formularz nowego produktu (powstaje jako ukryty, dopóki go nie włączysz). Pełny formularz Selly jest dostępny z jego poziomu.' }, '+ Dodaj produkt')],
     search: { fields: PROD_SEARCH_IN, placeholder: 'Szukaj: nazwa, kod, symbol, EAN, ID', label: 'Szukaj produktów', tip: 'Szuka w nazwie, kodzie producenta, symbolu, kodzie EAN i numerze ID produktu' },
     filtersTip: 'Pokaż lub ukryj panel filtrów (kategoria, producent, magazyn, lokalizacja, waga, stan, braki, porównanie z odpowiednikiem). Wybór jest zapamiętywany.',
-    actions: [...viewsMenu(), exportBtn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
+    actions: [...viewsMenu(), exportBtn, SPLIT.btn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
     sizes: SIZES, defaultSize: 50, sizeStore: 'osa-prod-size', extra: EXTRA,
     defaultSort: { key: 'name', dir: 'asc' },
     columns: [
@@ -387,8 +409,8 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=632f0b4'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=632f0b4'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=aea2061'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=aea2061'),
 };
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],
@@ -425,14 +447,16 @@ function mountRoute() {
   if (!S.lv) buildList();
   registerListKeys({ screen: 'produkty', table: 'prodTable', filters: 'prodFiltersBtn', export: 'prodExport', cols: 'prodCols', search: 'prodSearch', back: 'prodBack',
     extra: [{ keys: ['d'], label: 'D', desc: 'Karta: duplikuj produkt', id: 'prodDup' }] });
+  if (route.id && SPLIT.ctl) SPLIT.ctl.leave();
   S.listBox.hidden = !!route.id; S.detailBox.hidden = !route.id;
   paintNav(route.id);
   if (route.id) { S.lv.stop(); renderDetail(route.id); return; }
   S.routeSeq++;
   stopSub();
-  closeProductCard();
+  if (!(SPLIT.ctl && SPLIT.ctl.shown())) closeProductCard();   // podgląd obok listy zostaje przy zmianie filtrów (z ochroną niezapisanych zmian)
   S.listHash = location.hash || '#/produkty';
   S.lv.mount(route.query);
+  splitSync();   // widok „lista + podgląd” (opt-in): układ i karta z ?sel=
 }
 
 export default {
@@ -444,5 +468,5 @@ export default {
     S.route = { id: (params && params.parts && params.parts[0]) || '', query: params && params.query };
     mountRoute();
   },
-  unmount() { if (S.lv) S.lv.stop(); S.routeSeq++; stopSub(); closeProductCard(); },
+  unmount() { if (SPLIT.ctl) SPLIT.ctl.leave(); if (S.lv) S.lv.stop(); S.routeSeq++; stopSub(); closeProductCard(); },
 };
