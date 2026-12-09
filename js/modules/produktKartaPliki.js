@@ -1,9 +1,9 @@
 // Karta produktu — wgrywanie: plik do pobrania (zakładka „Dodatkowe → Pliki do pobrania”) i zdjęcie wariantu (zakładka „Zdjęcia”).
 // Serwer (Worker, modules/productFiles.js + lib/imageUpload.js) rozpoznaje typ z zawartości, nadaje nazwę i pilnuje limitów — tu tylko wygoda:
 // wstępna kontrola rozmiaru, podgląd (dryRun: nazwa i typ z serwera, nic nie idzie do Selly) → potwierdzenie → wgranie → wynik odczytu kontrolnego.
-import { el, flash, money } from '../core/ui.js?v=b232eb3';
-import { confirmDialog } from '../core/confirm.js?v=b232eb3';
-import { api } from '../core/client.js?v=b232eb3';
+import { el, flash, money } from '../core/ui.js?v=af08858';
+import { confirmDialog } from '../core/confirm.js?v=af08858';
+import { api } from '../core/client.js?v=af08858';
 
 export const FILE_MAX_MB = 6, PHOTO_MAX_MB = 5;
 const FILE_ACCEPT = '.pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/zip,image/jpeg,image/png,image/webp,image/gif';

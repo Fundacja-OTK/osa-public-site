@@ -1,8 +1,8 @@
 // Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
 // poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton } from '../core/ui.js?v=b232eb3';
-import { api } from '../core/client.js?v=b232eb3';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, checkMenu, AN_LIMIT, statusName, asCards } from './licencjeWspolne.js?v=b232eb3';
+import { $, el, plural, store, norm, downloadMenuButton } from '../core/ui.js?v=af08858';
+import { api } from '../core/client.js?v=af08858';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, checkMenu, AN_LIMIT, statusName, asCards } from './licencjeWspolne.js?v=af08858';
 
 /**
  * „Licencje bez danych” — grupa w „Dane do poprawienia w Selly”: zamówienia licencji (liczone statusy), którym komentarze ani adres

@@ -3,13 +3,14 @@
 // Każdy zapis: podgląd (dryRun) → okno potwierdzenia → native:save z opId (ponowienie nie zdubluje wpisu w historii); usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, loadingBox, statusPill } from '../core/ui.js?v=b232eb3';
-import { confirmDialog } from '../core/confirm.js?v=b232eb3';
-import { api, ctx } from '../core/client.js?v=b232eb3';
-import { go, addLeaveGuard } from '../core/router.js?v=b232eb3';
-import { sellyCall } from './sellyNative.js?v=b232eb3';
-import { sellyUrl } from './_placeholder.js?v=b232eb3';
-import { caseTone, nextStep } from './sprawy.js?v=b232eb3';
+import { el, loadingBox, statusPill } from '../core/ui.js?v=af08858';
+import { confirmDialog } from '../core/confirm.js?v=af08858';
+import { api, ctx } from '../core/client.js?v=af08858';
+import { go, addLeaveGuard } from '../core/router.js?v=af08858';
+import { sellyCall } from './sellyNative.js?v=af08858';
+import { sellyUrl } from './_placeholder.js?v=af08858';
+import { caseTone, nextStep } from './sprawy.js?v=af08858';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=af08858';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));
@@ -88,6 +89,12 @@ export function showCaseCard(box, cfg, part, query, alive) {
         el('tbody', null, d.tables[posT].rows.map((row, ri) => el('tr', null, row.map((c, ci) => el('td', { 'data-label': d.tables[posT].headers[ci] || '' }, c)),
           admin && (d.rowDel || []).some(x => x.t === posT) ? el('td', null, delBtn(posT, ri, 'pozycję', row[1] || row[0])) : null)))))) : null;
 
+    // dodawanie pozycji (zwrot) i załącznika — Worker returns:itemAdd / returns:fileAdd (podgląd → potwierdzenie → zapis; bez e-maila do klienta)
+    const refresh = () => { if (cfg.invalidate) cfg.invalidate(); reload(); };
+    const addItem = C.addItem && canEdit ? itemAddBox({ P, screen: cfg.id, id: part, positions: d.fields.filter(f => /^produkt\[\d{1,3}\]$/.test(f.name)).length, write: C.write, done: refresh }) : null;
+    if (addItem && positions) positions.append(addItem);
+    const addItemCard = addItem && !positions ? el('div', { class: 'card', id: P + 'Items' }, el('h3', null, 'Pozycje'), addItem) : null;
+
     // edycja pól
     const editable = d.fields.filter(f => f.editable && !events.includes(f.name) && !(C.hide || []).includes(f.name));
     const posF = editable.filter(f => POS.test(f.name)), plain = editable.filter(f => !POS.test(f.name));
@@ -134,7 +141,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
 
     // historia (zwinięta), załączniki
     const evRows = evT >= 0 ? d.tables[evT].rows : [];
-    const history = evT >= 0 ? el('details', { class: 'card nat-opts', id: P + 'Hist' }, el('summary', { id: P + 'HistSum', title: 'Pokaż lub ukryj historię zdarzeń (skrót: H)' }, 'Historia zdarzeń (' + evRows.length + ')'),
+    const history = evT >= 0 ? el('details', { class: 'card nat-opts', id: P + 'Hist', open: C.histOpen || null }, el('summary', { id: P + 'HistSum', title: 'Pokaż lub ukryj historię zdarzeń (skrót: H)' }, 'Historia zdarzeń (' + evRows.length + ')'),
       el('div', { class: 'table-wrap' }, el('table', { class: 'lv-cards cs-table', id: P + 'HistTable' },
         el('thead', null, el('tr', null, d.tables[evT].headers.map(h => el('th', { title: h === 'Wysłano list' ? 'Czy Selly wysłało przy tym e-mail do klienta' : h, class: h === 'Wysłano list' ? 'tip' : null }, h)), admin && (d.rowDel || []).some(x => x.t === evT) ? el('th', { title: 'Usuwa wpis z historii w Selly (administrator)' }, '') : null)),
         el('tbody', null, evRows.slice().reverse().map((row, k) => { const ri = evRows.length - 1 - k; return el('tr', null, row.map((c, ci) => el('td', { 'data-label': d.tables[evT].headers[ci] || '' }, c)),
@@ -143,13 +150,14 @@ export function showCaseCard(box, cfg, part, query, alive) {
     const att = C.files ? el('div', { class: 'card', id: P + 'Files' }, el('h3', null, 'Załączniki' + (files.length ? ' (' + files.length + ')' : '')),
       files.length ? el('ul', { class: 'cs-files' }, files.filter(f => /^https:\/\//.test(f.href)).map(f => el('li', null, el('a', { href: f.href, target: '_blank', rel: 'noopener noreferrer', title: 'Otwiera plik z Selly w nowej karcie (wymaga zalogowania do Selly w tej przeglądarce)' }, f.text + ' ↗'))))
         : el('p', { class: 'muted' }, 'Selly nie pokazuje załączników na tej karcie.'),
-      C.upload ? el('p', { class: 'muted small' }, 'Dodawanie plików — w ', el('a', { href: sellyCard, target: '_blank', rel: 'noopener', title: 'Wgrywanie plików zostaje w Selly (panel ich nie wysyła)' }, 'pełnej karcie Selly ↗'), '.') : null) : null;
+      C.attach && canEdit ? fileAddBox({ P, screen: cfg.id, id: part, write: C.write, done: refresh }) : null,
+      C.upload && !C.attach ? el('p', { class: 'muted small' }, 'Dodawanie plików — w ', el('a', { href: sellyCard, target: '_blank', rel: 'noopener', title: 'Wgrywanie plików zostaje w Selly (panel ich nie wysyła)' }, 'pełnej karcie Selly ↗'), '.') : null) : null;
 
     const other = C.info ? C.info(F).filter(x => x && x[1]) : [];
     const infoBox = other.length ? el('details', { class: 'card nat-opts', id: P + 'Info' }, el('summary', { title: 'Pozostałe dane z karty Selly (tylko do odczytu)' }, 'Pozostałe dane'),
       el('dl', { class: 'ord-dl' }, other.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]))) : null;
 
-    box.replaceChildren(head, msgBox, summary, next, positions, editForm, evBox, history, att, infoBox,
+    box.replaceChildren(head, msgBox, summary, next, positions || addItemCard, editForm, evBox, history, att, infoBox,
       !canEdit ? el('div', { class: 'card nat-err', id: P + 'NoSave' }, 'Formularz w Selly wygląda inaczej niż oczekiwano albo nie masz prawa zmian — edycja wyłączona. Użyj Selly.') : null);
     if (message) say(message.text, message.ok);
     cur = { box, dirty: () => !!(editForm && Object.keys(collect(editForm)).length) || !!(evText && evText.value.trim()) };

@@ -206,3 +206,8 @@ tr.kt-blocked td { color: var(--muted); }
 .cs-pos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 #csDiff tr.cs-danger td { color: var(--no); }
 @media (max-width: 640px) { .cs-head .ord-dl { grid-template-columns: max-content 1fr; } }
+
+/* Karta zwrotu / reklamacji: dodawanie pozycji i załącznika (sprawyDodaj.js); układ pól jak „Dodaj plik” w produkcie (.pk-upload z produkt.css) */
+.cs-add { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--border, currentColor); }
+.cs-add h4 { margin: 0; }
+.cs-add input[type=text] { min-height: var(--ctl-h); }

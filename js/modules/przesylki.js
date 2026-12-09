@@ -6,15 +6,15 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=b232eb3';
-import { listView } from '../core/listView.js?v=b232eb3';
-import { api, ctx, canWriteSection } from '../core/client.js?v=b232eb3';
-import { registerListKeys } from '../core/listKeys.js?v=b232eb3';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=b232eb3';
-import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=b232eb3';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=b232eb3';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=b232eb3';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=b232eb3';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=af08858';
+import { listView } from '../core/listView.js?v=af08858';
+import { api, ctx, canWriteSection } from '../core/client.js?v=af08858';
+import { registerListKeys } from '../core/listKeys.js?v=af08858';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=af08858';
+import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=af08858';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=af08858';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=af08858';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=af08858';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },

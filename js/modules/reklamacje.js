@@ -1,9 +1,9 @@
 // Reklamacje (Selly ?a=reklamacje) — lista (core/listView.js) i karta (sprawyKarta.js) na sesji Selly użytkownika (sprawy.js, docs/selly-embed.md):
 // status, pracownik, RMA, uwagi, komentarz i list od reklamującego do historii, załączniki (pobranie), dodawanie i usuwanie (administrator).
 // Zdarzenia wszystkich reklamacji (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=b232eb3';
-import { createSettings } from './sellyNativeSettings.js?v=b232eb3';
-import { createCases } from './sprawy.js?v=b232eb3';
+import { createNative } from './sellyNative.js?v=af08858';
+import { createSettings } from './sellyNativeSettings.js?v=af08858';
+import { createCases } from './sprawy.js?v=af08858';
 
 const LINKS = [
   { href: '#/reklamacje', label: 'Reklamacje', tip: 'Lista reklamacji' },
@@ -43,7 +43,7 @@ export default createCases({
     removeTitle: 'Usunąć reklamację?',
     events: ['komentarz_mail', 'list_od_reklamujacego', 'list_data_otrzymania', 'list_tresc'],
     letter: { check: 'list_od_reklamujacego', date: 'list_data_otrzymania', body: 'list_tresc' },
-    files: true, upload: true,
+    files: true, upload: true, attach: true,
     labels: {
       user_id: 'ID klienta', produkt: 'Produkt', numer_seryjny: 'Numer seryjny', producent_id: 'Producent', zamowienie_numer: 'Numer zamówienia',
       status_id: 'Status reklamacji', odbior_id: 'Sposób odbioru po reklamacji', numer_rma: 'RMA serwisu', pracownik_id: 'Przypisany pracownik',

@@ -1,10 +1,10 @@
 // Zwroty (Selly ?a=zwroty) — lista (core/listView.js) i karta (sprawyKarta.js) na sesji Selly użytkownika (sprawy.js): status, uwagi, kwota, pozycje,
-// komentarz do historii (podgląd → potwierdzenie → zapis; e-mail, etykieta i formularz zwrotu nie są wysyłane), usuwanie (administrator).
+// komentarz do historii (podgląd → potwierdzenie → zapis; e-mail, etykieta i formularz zwrotu nie są wysyłane), dodawanie pozycji i załączników, usuwanie (administrator).
 // API Selly podaje zwroty tylko do odczytu (bez pozycji i nazw statusów) — dawny widok z API zostaje pod #/zwroty (bez pozycji menu).
 // Zdarzenia wszystkich zwrotów (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=b232eb3';
-import { createSettings } from './sellyNativeSettings.js?v=b232eb3';
-import { createCases } from './sprawy.js?v=b232eb3';
+import { createNative } from './sellyNative.js?v=af08858';
+import { createSettings } from './sellyNativeSettings.js?v=af08858';
+import { createCases } from './sprawy.js?v=af08858';
 
 const LINKS = [
   { href: '#/zwroty-obsluga', label: 'Zwroty', tip: 'Lista zwrotów' },
@@ -45,6 +45,8 @@ export default createCases({
     removeTitle: 'Usunąć zwrot?',
     events: ['komentarz_mail'],
     files: true,
+    // dodawanie pozycji i załączników (Worker returns:itemAdd / returns:fileAdd, sprawyDodaj.js); historia zdarzeń rozwinięta na karcie (osobny ekran „Zdarzenia” zostaje jako widok wszystkich zwrotów)
+    addItem: true, attach: true, histOpen: true, write: 'zwroty',
     mailNote: 'etykieta i formularz zwrotu też nie',
     labels: { status_id: 'Status zwrotu', uwagi: 'Uwagi wewnętrzne', kwota_zwrotu: 'Kwota zwrotu' },
     tips: {

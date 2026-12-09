@@ -4,11 +4,11 @@
 // Karta wpisu (#/weryfikacja/<id>): sprawdzenie automatyczne na rekordzie testowym (verify:preview → potwierdzenie → verify:run: zapis próbny,
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=b232eb3';
-import { api, ctx } from '../core/client.js?v=b232eb3';
-import { go } from '../core/router.js?v=b232eb3';
-import { listView } from '../core/listView.js?v=b232eb3';
-import { confirmDialog } from '../core/confirm.js?v=b232eb3';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=af08858';
+import { api, ctx } from '../core/client.js?v=af08858';
+import { go } from '../core/router.js?v=af08858';
+import { listView } from '../core/listView.js?v=af08858';
+import { confirmDialog } from '../core/confirm.js?v=af08858';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],

@@ -2,20 +2,20 @@
 // (brak kalkulacji / zgodne / rozjazd Selly vs kalkulacja / poniżej progu / do przeliczenia) oraz wejście do widoku „Ceny” produktu.
 // Lista: core/listView.js (dane z kopii panelu — price:list, bez zapytań do Selly). #/ustalanie-cen/<id> = ten sam komponent co zakładka „Ceny”
 // karty produktu (modules/cenyWidok.js), ładowany dopiero po wejściu w produkt.
-import { el, statusPill, syncedLabel } from '../core/ui.js?v=b232eb3';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
-import { listView } from '../core/listView.js?v=b232eb3';
-import { api } from '../core/client.js?v=b232eb3';
-import { go } from '../core/router.js?v=b232eb3';
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=b232eb3';
-import { AUTO_STATE, AUTO_CODE, autoKey, plDate } from './cenyAuto.js?v=b232eb3';
+import { el, statusPill, syncedLabel } from '../core/ui.js?v=af08858';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
+import { listView } from '../core/listView.js?v=af08858';
+import { api } from '../core/client.js?v=af08858';
+import { go } from '../core/router.js?v=af08858';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=af08858';
+import { AUTO_STATE, AUTO_CODE, autoKey, plDate } from './cenyAuto.js?v=af08858';
 
 const zl = gr => (gr == null ? '—' : P.formatMoney(BigInt(gr), 'pl'));
 const TONE = { none: 'neutral', stale: 'warn', below: 'bad', match: 'ok', diff: 'warn' };
 const S = { root: null, listBox: null, detailBox: null, lv: null, view: null, listHash: '#/ustalanie-cen', month: '', alertBox: null, logBox: null, logOpen: false };
 const RESULT = { ok: ['zmieniono', 'ok'], manual: ['zmiana ręczna — wstrzymano', 'warn'], error: ['błąd', 'bad'], hold: ['wstrzymano', 'warn'], on: ['włączono', 'neutral'], off: ['wyłączono', 'neutral'],
   resume: ['wznowiono', 'neutral'], approve: ['zatwierdzono ceny', 'neutral'],
-  // przełączanie hurtu (poziomy 1–3) przez panel na początku okresu (Worker: modules/priceHurt.js)
-  'hurt-ok': ['hurt przełączony', 'ok'], 'hurt-wait': ['hurt: ponowienie', 'warn'], 'hurt-error': ['hurt: błąd', 'bad'], 'hurt-hold': ['hurt: wstrzymano', 'warn'] };
+  // „Przełączanie cen okresów” (cena sklepowa + poziomy 1–3) przez panel na początku okresu (Worker: modules/priceHurt.js)
+  'hurt-ok': ['ceny okresu ustawione', 'ok'], 'hurt-wait': ['ceny okresu: ponowienie', 'warn'], 'hurt-error': ['ceny okresu: błąd', 'bad'], 'hurt-hold': ['ceny okresu: wstrzymano', 'warn'] };
 const msText = ms => new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Alert nad listą: produkty, przy których automat cen czeka na decyzję (zmiana ręczna, błąd, wstrzymanie, do zatwierdzenia). */
@@ -121,7 +121,7 @@ function renderDetail(id) {
       el('a', { href: '#/produkty/' + encodeURIComponent(id) + '?tab=ceny', class: 'btn-secondary', id: 'ucCard', title: 'Pełna karta produktu, zakładka „Ceny”: te same ceny oraz pozostałe pola cen (VAT, cena poprzednia, zakupu…)' }, 'Karta produktu')),
       el('div', { class: 'card-head' }, el('h2', { id: 'ucTitle' }, 'Kalkulator cen produktu ' + id))),
     el('div', { class: 'card' }, host));
-  import('./cenyWidok.js?v=b232eb3').then(m => {
+  import('./cenyWidok.js?v=af08858').then(m => {
     if (S.view) S.view.stop();
     S.view = m.mountPriceView(host, id, { standalone: true, onName: name => { const t = document.getElementById('ucTitle'); if (t && name) t.textContent = 'Kalkulator cen: ' + name; } });
   }).catch(() => host.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — odśwież stronę.')));

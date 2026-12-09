@@ -115,6 +115,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'products:variantAdd', 'products:variantDelete', 'products:stockAdd', 'products:stockRemove', 'products:delete', 'products:warehouseSave',
     // plik do pobrania / zdjęcie wariantu formularzem Selly (sesja użytkownika; walidacja lib/imageUpload.js — typ z zawartości, rozmiar, nazwa, limit wgrań; tylko Worker)
     'products:fileAdd', 'products:variantPhoto',
+    // zwrot / reklamacja: dodanie pozycji zwrotu i załącznika formularzem karty Selly (sesja użytkownika; plik: lib/imageUpload.js; bez e-maila do klienta; tylko Worker)
+    'returns:itemAdd', 'returns:fileAdd',
     // „Ustalanie cen”: konfiguracja wspólna, wejścia kalkulacji produktu (D1) i zapis cen do Selly (z przeliczeniem po stronie serwera)
     'price:configSave', 'price:inputSave', 'price:save', 'price:verifySet', 'price:groupSave',
     // moduł „Grupy rabatowe”: progi / nazwa grupy (ręczna lub > 1 produkt — administrator, w module), przeniesienie produktów, usuwanie i scalanie (administrator)
@@ -270,6 +272,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // wysyłka do klienta (ekran z `send`, np. oferta): osobna akcja zapisu — jak zapis, ale tylko ekran, który deklaruje `send`; wiadomość i adresata rozstrzyga silnik + Selly
     [/^native:act$/, p => { const id = String((p && p.screen) || ''); return NATIVE_SCREENS.includes(id) && NATIVE_ACCESS[id].act === true ? NATIVE : []; }],   // także ekran „read” (moderacja nie jest edycją pól)
     [/^native:send$/, p => { const id = String((p && p.screen) || ''); return NATIVE_SCREENS.includes(id) && !NATIVE_READ_ONLY.includes(id) && NATIVE_ACCESS[id].send === true ? NATIVE : []; }],
+    [/^returns:(itemAdd|fileAdd)$/, p => ['zwroty-obsluga', 'reklamacje'].includes(String((p && p.screen) || '')) ? NATIVE : []],   // jak zapis natywnego ekranu: kompletna sesja + dostęp do ekranu (zwroty: sekcja „zwroty”)
     [/^native:(read|save|create)$/, p => NATIVE_SCREENS.includes(String((p && p.screen) || '')) ? NATIVE : []],
     [/^native:\w+$/, () => []],
     // ekrany Selly budowane skryptem (aplikacje Vue, API JSON — panel/worker/src/lib/sellyApps.js APPS): odczyt jak ekran natywny (kompletna sesja,

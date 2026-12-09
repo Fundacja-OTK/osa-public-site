@@ -5,9 +5,9 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=b232eb3';
-import { confirmDialog } from '../core/confirm.js?v=b232eb3';
-import { api, ctx } from '../core/client.js?v=b232eb3';
+import { el, flash, syncedLabel } from '../core/ui.js?v=af08858';
+import { confirmDialog } from '../core/confirm.js?v=af08858';
+import { api, ctx } from '../core/client.js?v=af08858';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
@@ -115,35 +115,39 @@ export function writeCheckSection(o = {}) {
         : 'Panel utworzy w Selly testową automatyzację zmiany cen dla produktu testowego ' + testId + ' (z jego bieżącymi cenami — sklep się nie zmieni). Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'),
       lastLine, el('div', { class: 'cu-row cu-files' }, preview, runBtn, cleanBtn, unlockBtn), out);
   };
-  // przełączanie cen hurtowych (poziomy 1–3) na początku okresu przez panel (Worker: modules/priceHurt.js, price:hurtSet) — wyłącznik dla wszystkich produktów
+  // „Przełączanie cen okresów”: panel wpisuje ceny okresu (sklepową i poziomy 1–3) na początku okresu (Worker: modules/priceHurt.js, price:hurtSet) — wyłącznik
+  // dla wszystkich produktów; domyślnie włączony po potwierdzeniu formatu poziomów, administrator może wyłączyć
   const hurtCard = () => {
     const h = { ...(gate.hurt || {}) };
     const out = el('div', { class: 'cu-check-out', id: 'cuChkHurtOut', 'aria-live': 'polite' });
     const btn = el('button', { type: 'button', class: 'secondary', id: 'cuChkHurtSw', write: 'produkty' });
     const state = el('span', { id: 'cuChkHurtState' });
     const paint = () => {
-      btn.textContent = h.on ? 'Wyłącz przełączanie hurtu' : 'Włącz przełączanie hurtu';
+      const active = h.on && gate.levelsVerified;
+      btn.textContent = h.on ? 'Wyłącz przełączanie cen okresów' : 'Włącz przełączanie cen okresów';
       btn.disabled = !h.on && !gate.levelsVerified;
       btn.title = btn.disabled ? 'Najpierw potwierdź format cen poziomów (zapis cen na produkcie testowym ' + testId + ' i potwierdzenie w widoku „Ceny”)'
-        : h.on ? 'Panel przestanie zmieniać poziomy 1–3 na początku okresów — zostaną takie, jak ostatnio zapisane' : 'Panel zacznie sam wpisywać poziomy 1–3 z zapisanych planów o północy początku każdego okresu';
-      state.replaceChildren(h.on ? el('span', { class: 'badge ok', title: 'Panel przełącza poziomy 1–3 na początku okresów' }, ' włączone') : el('span', { class: 'badge warn', title: 'Poziomy 1–3 zostają takie, jak zapisane z kalkulatora' }, ' wyłączone'));
+        : h.on ? 'Panel przestanie zmieniać ceny na początku okresów — zostaną takie, jak ostatnio zapisane' : 'Panel zacznie sam wpisywać ceny okresów (sklepową i hurt) z zapisanych planów o północy początku każdego okresu';
+      state.replaceChildren(active ? el('span', { class: 'badge ok', title: 'Panel wpisuje ceny okresu (sklepową i poziomy 1–3) na początku każdego okresu' }, ' włączone')
+        : h.on ? el('span', { class: 'badge warn', title: 'Włączy się samo po potwierdzeniu formatu cen poziomów' }, ' czeka na potwierdzenie formatu')
+        : el('span', { class: 'badge warn', title: 'Ceny zostają takie, jak zapisane z kalkulatora' }, ' wyłączone'));
     };
     paint();
-    btn.onclick = () => confirmDialog({ id: 'cuChkHurtDlg', title: h.on ? 'Wyłączyć przełączanie hurtu?' : 'Włączyć przełączanie hurtu?', write: 'produkty', confirmLabel: h.on ? 'Wyłącz' : 'Potwierdzam — włącz',
-      body: h.on ? 'Panel przestanie zmieniać ceny hurtowe (poziomy 1–3) na początku okresów. Ceny sklepowe nadal zmienia Selly.'
-        : 'Od najbliższej północy, w której zaczyna się okres, panel sam wpisze w Selly poziomy 1–3 z planu zapisanego przy „Zapisz ceny w Selly” — dla wszystkich produktów z włączoną zmianą cen wg kalendarza. '
+    btn.onclick = () => confirmDialog({ id: 'cuChkHurtDlg', title: h.on ? 'Wyłączyć przełączanie cen okresów?' : 'Włączyć przełączanie cen okresów?', write: 'produkty', confirmLabel: h.on ? 'Wyłącz' : 'Potwierdzam — włącz',
+      body: h.on ? 'Panel przestanie zmieniać ceny (sklepowe i hurtowe) na początku okresów — w Selly zostaną ceny ostatnio zapisane. Po zmianie okresu trzeba będzie zapisać ceny ręcznie.'
+        : 'Od najbliższej północy, w której zaczyna się okres, panel sam wpisze w Selly ceny (sklepową i poziomy 1–3) z planu zapisanego przy „Zapisz ceny w Selly” — dla wszystkich produktów z włączoną zmianą cen wg kalendarza. '
           + 'Produkty, w których okres zmienił się od ostatniego zapisu, przełączy od razu. Podgląd na sucho: scripts/panel-admin.ps1 -Run hurtswitch.',
       onConfirm: async () => {
         const on = !h.on;
         try { await api('price:hurtSet', { on, confirm: true, opId: opId() }); }
         catch (e) { out.replaceChildren(el('div', { class: 'notice error' }, 'Nie zmieniono: ' + ((e && e.message) || 'błąd'))); return; }
         h.on = on; gate.hurt = h; paint();
-        flash('', on ? 'Przełączanie hurtu włączone' : 'Przełączanie hurtu wyłączone');
+        flash('', on ? 'Przełączanie cen okresów włączone' : 'Przełączanie cen okresów wyłączone');
       } });
     return el('div', { class: 'cu-check', id: 'cuChkhurt' },
-      el('h4', null, 'Ceny hurtowe w kolejnych okresach', state),
-      el('p', { class: 'muted small' }, 'Selly zmienia w okresach tylko cenę sklepową. Gdy to włączysz, panel o północy początku każdego okresu wpisze w Selly ceny poziomów 1–3 z zapisanego planu '
-        + '(ta sama droga zapisu co „Zapisz ceny w Selly”, z odczytem kontrolnym). Nie trzeba co okres zapisywać cen ponownie.'),
+      el('h4', null, 'Przełączanie cen okresów', state),
+      el('p', { class: 'muted small' }, 'Panel o północy początku każdego okresu wpisuje w Selly ceny z zapisanego planu — cenę sklepową i poziomy 1–3 '
+        + '(ta sama droga zapisu co „Zapisz ceny w Selly”, z odczytem kontrolnym). Nie trzeba co okres zapisywać cen ponownie. Włączone domyślnie po potwierdzeniu formatu cen poziomów.'),
       el('div', { class: 'cu-row cu-files' }, btn), out);
   };
   return el('details', { class: 'cu-sec card cu-fold', id: 'cuSecCheck' },
