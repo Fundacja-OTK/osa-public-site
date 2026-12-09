@@ -1,7 +1,7 @@
 // Raport licencji — sekcja 2 widoku orszaków: lista orszaków wybranego województwa (liczone / pozostałe), filtry, eksport.
-import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=0fc7190';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=0fc7190';
-import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards } from './licencjeWspolne.js?v=0fc7190';
+import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=35970cb';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=35970cb';
+import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards } from './licencjeWspolne.js?v=35970cb';
 
 // Filtry listy orszaków (menu „Filtry”) — zapamiętywane
 const DETAIL_FILTERS = [

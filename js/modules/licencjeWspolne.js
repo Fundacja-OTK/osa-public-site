@@ -1,7 +1,7 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=0fc7190';
+import { $, el, plural, store } from '../core/ui.js?v=35970cb';
 
 export let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 export const setBoot = b => { BOOT = b; };
@@ -56,6 +56,7 @@ export function commonParams() {
   if (BOOT.statuses.length && !statusIds.length) return { error: 'Zaznacz co najmniej jeden status zamówienia w ustawieniach zaawansowanych.' };
   const out = { statusIds, products: selectedProducts() };
   if (BOOT.packs && BOOT.packs.length && !$('packsOn').checked) out.packs = false; // domyślnie pakiety się liczą
+  if ($('placeSource') && $('placeSource').value === 'note') out.placeSource = 'note';
   return out;
 }
 
@@ -86,19 +87,21 @@ export function orderLinksCell(r) {
 }
 
 /** Skąd dane orszaku (r.src): 'p' — komentarz do pozycji licencji w zamówieniu („~” — podmiot przybliżony), 'n' — rodzaj rozpoznany z nazwy podmiotu, 'o' — komentarz innej pozycji zamówienia, 'k' — komentarz klienta, 'h<rok>' — licencja z innego roku tego samego klienta, 'a' — adres zamówienia (zapas). */
+export const placeNote = () => !!($('placeSource') && $('placeSource').value === 'note');
 export const SRC_FIELD = { town: 'miejscowość', woj: 'województwo', org: 'podmiot', kind: 'rodzaj podmiotu' };
 export function srcText(r) {
   const s = (r && r.src) || {}, of = v => Object.keys(SRC_FIELD).filter(f => s[f] === v).map(f => SRC_FIELD[f]).join(', ');
   return [of('p') ? 'z komentarza do licencji w zamówieniu: ' + of('p') : '', of('p~') ? 'z komentarza do licencji, nazwa może zawierać początek adresu (brak separatora przed adresem): ' + of('p~') : '', of('n') ? 'rozpoznany z nazwy podmiotu: ' + of('n') : '', of('k~') ? 'z komentarza klienta, nazwa może zawierać początek adresu: ' + of('k~') : '', of('o') ? 'z komentarza innej pozycji tego zamówienia: ' + of('o') : '', of('k') ? 'z komentarza klienta: ' + of('k') : '',
     ...[...new Set(Object.values(s).filter(v => /^h\d+$/.test(v)))].map(v => 'z licencji z roku ' + v.slice(1) + ' tego samego klienta (to zamówienie nie ma danych): ' + of(v)),
+    of('N') ? 'z notatki klienta w Selly: ' + of('N') : '', 
     of('a') ? 'z adresu zamówienia: ' + of('a') : ''].filter(Boolean).join('; ');
 }
 /** Dyskretny znacznik źródła przy wierszu: „kom.” (wszystko z komentarzy zamówienia — obsługi / klienta, szczegóły w tooltipie) albo „adres” (część z adresu). */
 export function srcTag(r) {
   const vals = Object.values((r && r.src) || {});
   if (!vals.length) return null;
-  const allK = vals.every(v => v !== 'a');
-  return el('span', { class: 'tag', style: 'margin-left:6px', title: 'Dane orszaku ' + srcText(r) + (allK ? '.' : '. Adres to zapas, gdy komentarz zamówienia nie podaje pola.') }, allK ? 'kom.' : 'adres');
+  const allK = vals.every(v => v !== 'a' && v !== 'N'), anyN = vals.indexOf('N') >= 0;
+  return el('span', { class: 'tag', style: 'margin-left:6px', title: 'Dane orszaku ' + srcText(r) + (allK ? '.' : anyN ? '. Adres to zapas, gdy notatka klienta nie ma pola.' : '. Adres to zapas, gdy komentarz zamówienia nie podaje pola.') }, allK ? 'kom.' : anyN ? 'notatka' : 'adres');
 }
 export const fix = { key: '', Y: 0, data: null, error: '', loading: false };
 export const yesNo = (v, yes, no) => el('span', { class: 'pill ' + (v ? 'yes' : 'no'), title: v ? yes : no }, v ? '✓' : '—');

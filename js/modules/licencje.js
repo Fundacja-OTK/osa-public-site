@@ -1,12 +1,12 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw — licencjeOrszaki.js, wczytywany przy pierwszym wejściu),
 // #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js). Ten plik: szablon, ustawienia, pobieranie i kontrakt modułu.
-import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=0fc7190';
-import { api } from '../core/client.js?v=0fc7190';
-import { loadingBox } from '../core/ui.js?v=0fc7190';
-import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs } from './licencjeWspolne.js?v=0fc7190';
-import { render } from './licencjeLista.js?v=0fc7190';
-import { initChanges } from './licencjeZmiany.js?v=0fc7190';
+import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=35970cb';
+import { api } from '../core/client.js?v=35970cb';
+import { loadingBox } from '../core/ui.js?v=35970cb';
+import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=35970cb';
+import { render } from './licencjeLista.js?v=35970cb';
+import { initChanges } from './licencjeZmiany.js?v=35970cb';
 
 const TEMPLATE = `
 <div id="notices"></div>
@@ -77,6 +77,12 @@ const TEMPLATE = `
           <span class="label">Pakiety startowe</span>
           <label title="Przed licencjami organizatorzy kupowali pakiet startowy (zestaw: śpiewniki + korony). Po włączeniu pakiet z roku R liczy się tak samo jak licencja na rok R — w tabelach ma znacznik „pakiet”. Dotyczy tylko lat do 2024: od 2025 jako licencja liczy się wyłącznie licencja."><input type="checkbox" id="packsOn" checked> Licz pakiet startowy jak licencję z tego roku (dawna forma, lata do 2024)</label>
           <p class="muted small" id="packsHint"></p>
+        </div>
+        <div class="field">
+          <span class="label">Źródło danych orszaku</span>
+          <label class="tip" for="placeSource" title="Skąd bierzemy województwo, miejscowość i rodzaj podmiotu orszaku. Komentarz do zamówienia (domyślnie): komentarz do licencji w zamówieniu, potem komentarz klienta, a gdy brak — adres zamówienia. Notatka klienta w Selly: dane z notatki na karcie klienta; gdy notatka nie ma pola — tylko adres zamówienia (komentarz jest pomijany). Podmiotu notatka nie zawiera, więc zawsze pochodzi z zamówienia. Uwaga: notatki bywają nieaktualne.">Źródło:
+            <select id="placeSource"><option value="comment">Komentarz do zamówienia (domyślnie)</option><option value="note">Notatka klienta w Selly</option></select></label>
+          <p class="muted small">Zmienia województwa, miejscowości i rodzaje podmiotów w liczbach i tabelach. Notatki klientów bywają nieaktualne — zwykle trafniejszy jest komentarz do zamówienia.</p>
         </div>
         <div class="field">
           <span class="label">Które zamówienia liczą się jako zakup</span>
@@ -193,6 +199,9 @@ function init() {
   initChanges();
 }
 function renderPacksField() {
+  const ps = $('placeSource');
+  if (store('otk-place-src') === 'note') ps.value = 'note';
+  ps.addEventListener('change', () => { store('otk-place-src', ps.value); updateTexts(); settingsChanged(); });
   if (!BOOT.packs || !BOOT.packs.length) return;
   $('packsField').hidden = false;
   $('packsOn').addEventListener('change', settingsChanged);
@@ -259,7 +268,7 @@ function updateTexts() {
     ? 'Lista osób, które miały licencję w ' + (y - 2) + ' lub ' + (y - 1) +
       ' — z informacją, czy kupiły już licencję na ' + y + '. Osoby rozpoznajemy po adresie e-mail z zamówienia w sklepie.'
     : 'Ile orszaków w każdym województwie ma licencję z wybranych lat — zakres „od–do” ustawiasz powyżej, każdy rok to osobna kolumna. ' +
-      'Województwo, miejscowość, podmiot i rodzaj podmiotu pochodzą z komentarza do licencji w zamówieniu (pozycja licencji), potem z komentarza klienta, a gdy ich brak — z adresu zamówienia (nie z notatki klienta). Licencje bez tych danych — w „Dane do poprawienia w Selly”.';
+      (placeNote() ? 'Województwo, miejscowość i rodzaj podmiotu pochodzą z notatki klienta w Selly (ustawienie „Źródło danych orszaku”), a gdy notatka nie ma pola — z adresu zamówienia; podmiot — z komentarza zamówienia. Notatki bywają nieaktualne. Licencje bez tych danych — w „Dane do poprawienia w Selly”.' : 'Województwo, miejscowość, podmiot i rodzaj podmiotu pochodzą z komentarza do licencji w zamówieniu (pozycja licencji), potem z komentarza klienta, a gdy ich brak — z adresu zamówienia (nie z notatki klienta). Licencje bez tych danych — w „Dane do poprawienia w Selly”.');
   $('yearFrom').value = y - ors.span;
   $('fromNext').disabled = ors.span === 0;
   $('seasonHint').textContent = state.view === 'list'
@@ -324,7 +333,7 @@ function renderHealth(h, box) {
 
 const scheduleRun = debounce(run, 400);
 let orsP = null;
-const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=0fc7190').catch(e => { orsP = null; throw e; }));
+const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=35970cb').catch(e => { orsP = null; throw e; }));
 function run() {
   const view = state.view;
   const params = commonParams();
@@ -393,7 +402,7 @@ export default {
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=0fc7190').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=35970cb').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }

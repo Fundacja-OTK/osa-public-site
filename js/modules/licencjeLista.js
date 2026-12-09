@@ -1,7 +1,7 @@
 // Raport licencji — widok „Przedłużenia licencji” (#/licencje): kafelki, wyszukiwarka, tabela osób (telefon: karty), duplikaty, eksport.
-import { $, el, plural, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=0fc7190';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=0fc7190';
-import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ, asCards } from './licencjeWspolne.js?v=0fc7190';
+import { $, el, plural, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=35970cb';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=35970cb';
+import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, licPills, contactLines, WOJ, asCards } from './licencjeWspolne.js?v=35970cb';
 
 // ─── Widok: przedłużenia licencji ──────────────────────────────────────────
 
@@ -86,7 +86,7 @@ export function render() {
     copyMenu, dlMenu);
 
   const notes = [];
-  notes.push('Miejscowość, województwo, podmiot i rodzaj podmiotu — z komentarza do licencji w zamówieniu, potem z komentarza klienta (znacznik „kom.”), a gdy komentarze pola nie podają — z adresu zamówienia (znacznik „adres”; województwo wg kodu pocztowego), z najnowszego zamówienia, które je ma. Notatka klienta w Selly — tylko tagi. Licencje bez tych danych — w widoku orszaków, „Dane do poprawienia w Selly”.');
+  notes.push((placeNote() ? 'Miejscowość, województwo i rodzaj podmiotu — z notatki klienta w Selly (znacznik „notatka”), a gdy notatka nie ma pola — z adresu zamówienia (znacznik „adres”); podmiot — z komentarza zamówienia. Notatki bywają nieaktualne — zmienisz to w ustawieniach zaawansowanych („Źródło danych orszaku”).' : 'Miejscowość, województwo, podmiot i rodzaj podmiotu — z komentarza do licencji w zamówieniu, potem z komentarza klienta (znacznik „kom.”), a gdy komentarze pola nie podają — z adresu zamówienia (znacznik „adres”; województwo wg kodu pocztowego), z najnowszego zamówienia, które je ma. Notatka klienta w Selly — tylko tagi. Licencje bez tych danych — w widoku orszaków, „Dane do poprawienia w Selly”.'));
   if (c.skippedNoEmail) notes.push('Pominięto ' + c.skippedNoEmail + ' ' + plural(c.skippedNoEmail, 'zakup', 'zakupy', 'zakupów') + ' bez adresu e-mail.');
   notes.push('Dane: ' + (r.sync.dataUntil ? 'stan sklepu z ' + r.sync.dataUntil : 'w trakcie pobierania') + '.');
 
