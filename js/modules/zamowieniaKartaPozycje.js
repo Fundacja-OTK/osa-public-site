@@ -1,10 +1,10 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
-import { orderLink } from './zamowieniaKarta.js?v=af08858';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=af08858';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
+import { orderLink } from './zamowieniaKarta.js?v=0fc7190';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=0fc7190';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=af08858');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=0fc7190');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,

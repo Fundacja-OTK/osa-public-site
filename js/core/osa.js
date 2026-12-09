@@ -1,6 +1,6 @@
 // Dane orszaków („OSA”) z notatki klienta: pasek filtrów, oznaczenia (badge) i helpery wspólne dla modułów Zamówienia i Klienci.
-import { el, store, multiSelect } from './ui.js?v=af08858';
-import { postcodeWojewodztwo } from '../lib/noteParser.js?v=af08858';
+import { el, store, multiSelect } from './ui.js?v=0fc7190';
+import { postcodeWojewodztwo } from '../lib/noteParser.js?v=0fc7190';
 
 export const NONE = '__none';
 const WOJ_NAMES = {
@@ -14,21 +14,23 @@ export const wojLabel = key => WOJ_NAMES[key] || key || '';
 // ─── Adres ↔ parametry listy ────────────────────────────────────────────────
 
 export const OSA_KEYS = ['woj', 'kind', 'title', 'tag'];
-export function readOsa(g) { return { woj: g('woj'), kind: g('kind'), title: g('title'), tag: g('tag'), nodata: g('nodata') === '1', lic: g('lic') === '1' }; }
+export function readOsa(g) { return { woj: g('woj'), kind: g('kind'), title: g('title'), tag: g('tag'), tagAll: g('tagall') === '1', nodata: g('nodata') === '1', lic: g('lic') === '1' }; }
 export function writeOsa(Q, p) {
   for (const k of OSA_KEYS) if (Q[k]) p.set(k, Q[k]);
+  if (Q.tag && Q.tagAll) p.set('tagall', '1');
   if (Q.nodata) p.set('nodata', '1');
   if (Q.lic) p.set('lic', '1');
 }
 export function osaParams(Q) {
   const p = {};
   for (const k of OSA_KEYS) if (Q[k]) p[k] = Q[k];
+  if (Q.tag && Q.tagAll) p.tagAll = true;
   if (Q.nodata) p.includeNoData = true;
   if (Q.lic) p.license = true;
   return p;
 }
 export const osaActive = Q => OSA_KEYS.some(k => Q[k]) || !!Q.lic;
-export const OSA_CLEAR = { woj: '', kind: '', title: '', tag: '', nodata: false, lic: false };
+export const OSA_CLEAR = { woj: '', kind: '', title: '', tag: '', tagAll: false, nodata: false, lic: false };
 
 // ─── Widoczność oznaczeń („Pokaż:”) ─────────────────────────────────────────
 
@@ -103,10 +105,13 @@ export function osaBar(o) {
   const mkMs = (suffix, field, all, short, noun, tip) => multiSelect({ id: id(suffix), all, short, noun, tip, onChange: csv => o.apply({ [field]: csv }) });
   const woj = mkMs('Woj', 'woj', 'Wszystkie województwa', 'Woj.', 'Województwo', 'Tylko klienci z wybranych województw (z notatki klienta) — można zaznaczyć kilka. Liczby to liczba klientów.');
   const kind = mkMs('Kind', 'kind', 'Wszystkie podmioty', 'Rodzaj', 'Rodzaj podmiotu', 'Tylko klienci wybranych rodzajów podmiotu (szkoła, parafia…) — można zaznaczyć kilka. Liczby to liczba klientów.');
-  const tag = mkMs('Tag', 'tag', 'Wszystkie tagi', 'Tagi', 'Tag', 'Tylko klienci z którymkolwiek z wybranych tagów w notatce (#tag) — można zaznaczyć kilka. Liczby to liczba klientów.');
+  const tag = mkMs('Tag', 'tag', 'Wszystkie tagi', 'Tagi', 'Tag', 'Tagi to słowa z # w notatce klienta w Selly (np. #nieaktywny); z kopii klientów, bez zapytań do Selly. Domyślnie klienci z którymkolwiek z wybranych tagów; „wszystkie tagi” wymaga każdego. Liczby to liczba klientów.');
   const title = mkMs('Title', 'title', 'Wszystkie tytuły orszaku', 'Tytuł', 'Tytuł orszaku', 'Tylko klienci z wybranymi tytułami orszaku — można zaznaczyć kilka; wyszukiwarka na liście pomaga znaleźć tytuł. „— bez danych —” pokazuje klientów bez tytułu.');
   const nodata = el('input', { type: 'checkbox', id: id('NoData'), onchange: ev => o.apply({ nodata: ev.target.checked }) });
   const nodataL = el('label', { class: 'osa-chk', id: id('NoDataL') }, nodata, ' pokaż bez danych');
+  // tryb „wszystkie wybrane tagi” — tylko tam, gdzie lista go obsługuje (Klienci: o.tagMode)
+  const tagAll = el('input', { type: 'checkbox', id: id('TagAll'), onchange: ev => o.apply({ tagAll: ev.target.checked }) });
+  const tagAllL = o.tagMode ? el('label', { class: 'osa-chk', id: id('TagAllL'), title: 'Gdy zaznaczysz kilka tagów: pokaż tylko klientów, którzy mają je WSZYSTKIE (domyślnie — któregokolwiek z nich)' }, tagAll, ' wszystkie tagi') : null;
   const lic = el('input', { type: 'checkbox', id: id('Lic'), onchange: ev => o.apply({ lic: ev.target.checked }) });
   const licL = o.withLicense ? el('label', { class: 'osa-chk', title: 'Tylko zamówienia zawierające licencję (produkt z kodem LCN…)' }, lic, ' tylko z licencją') : null;
   const clear = el('button', { type: 'button', class: 'ghost', id: id('Clear'), onclick: () => o.apply(OSA_CLEAR) }, 'Wyczyść');
@@ -120,7 +125,7 @@ export function osaBar(o) {
   // plain: wiersz w zwykłym panelu „Filtry” (Zamówienia) — bez wyróżnionego paska i napisu „★ OSA”
   const star = o.plain ? el('span', { class: 'label tip', title: 'Dane z notatki klienta w sklepie: województwo, rodzaj podmiotu, tytuł orszaku i tagi. Liczby to liczba klientów.' }, 'Orszak') : el('span', { class: 'osa-star tip', title: 'Filtry z notatki klienta w sklepie: województwo, rodzaj podmiotu, tytuł orszaku i tagi. Liczby to liczba klientów.' }, '★ OSA');
   const node = el('div', { class: o.plain ? 'osa-inline' : 'osa-bar', id: id('Bar') },
-    el('div', { class: 'osa-row' }, star, woj.node, kind.node, title.node, tag.node, nodataL, licL, clear, viewBtn), view);
+    el('div', { class: 'osa-row' }, star, woj.node, kind.node, title.node, tag.node, tagAllL, nodataL, licL, clear, viewBtn), view);
 
   function sync() {
     const Q = o.getQ(), F = o.facets() || {};
@@ -132,6 +137,7 @@ export function osaBar(o) {
     nodata.checked = !!Q.nodata; nodata.disabled = !filt;
     nodataL.title = filt ? 'Oprócz pasujących pokazuje też rekordy, które w wybranym polu nie mają żadnych danych (np. klienci bez województwa w notatce)'
       : 'Najpierw wybierz województwo, rodzaj, tytuł lub tag — ta opcja dołącza do wyniku rekordy bez danych w wybranym polu';
+    if (tagAllL) { tagAll.checked = !!Q.tagAll; tagAll.disabled = !Q.tag || String(Q.tag).split(',').filter(Boolean).length < 2; }
     lic.checked = !!Q.lic;
     clear.disabled = !(filt || Q.lic || Q.nodata);
     clear.title = clear.disabled ? 'Brak aktywnych filtrów z notatek klientów' : 'Usuń filtry województwa, rodzaju, tytułu, tagu i licencji (wyszukiwanie i statusy zostają)';

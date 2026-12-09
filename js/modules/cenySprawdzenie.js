@@ -5,12 +5,14 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=af08858';
-import { confirmDialog } from '../core/confirm.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
+import { el, flash, syncedLabel } from '../core/ui.js?v=0fc7190';
+import { confirmDialog } from '../core/confirm.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
+const gr = v => (Number.isSafeInteger(v) ? (v / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
+const FIELD_LABELS = { price: 'Cena sklepowa', discount_price_level_1: 'Cena – poziom 1', discount_price_level_2: 'Cena – poziom 2', discount_price_level_3: 'Cena – poziom 3' };
 
 /** Opis ostatniego przebiegu (gate.probes.group / .auto): { ms, by, ok, valid } → zdanie albo ''. */
 export function probeLine(p, days = 7) {
@@ -144,11 +146,55 @@ export function writeCheckSection(o = {}) {
         h.on = on; gate.hurt = h; paint();
         flash('', on ? 'Przełączanie cen okresów włączone' : 'Przełączanie cen okresów wyłączone');
       } });
+    // „Próba przełączenia” (price:hurtProbe): ceny następnego okresu na produkcie testowym tą samą drogą co automat → odczyt kontrolny → przywrócenie → odczyt
+    const probeOut = el('div', { class: 'cu-check-out', id: 'cuChkProbeOut', 'aria-live': 'polite' });
+    const probeLast = el('p', { class: 'muted small', id: 'cuChkProbeLast', title: 'Wynik zapamiętany przez serwer' });
+    const paintProbe = r => {
+      if (!r || !r.fields) { probeOut.replaceChildren(); return; }
+      const lab = f => FIELD_LABELS[f] || f, tick = v => el('span', { class: 'badge ' + (v ? 'ok' : 'bad') }, v ? 'tak' : 'NIE');
+      const head = ['Pole', 'Przed', 'Plan okresu', 'Po zapisie', 'Po przywróceniu', 'Zapis zgodny', 'Przywrócone'];
+      const tips = ['Pole ceny produktu testowego', 'Wartość w Selly przed próbą', 'Cena z planu okresu, którą wpisał panel', 'Odczyt kontrolny z Selly po zapisie', 'Odczyt z Selly po przywróceniu',
+        'Czy odczyt po zapisie = plan', 'Czy odczyt końcowy = wartość przed próbą'];
+      probeOut.replaceChildren(el('div', { class: 'notice ' + (r.ok ? 'ok' : 'error') },
+        el('strong', null, r.ok ? 'Zgodne: zapis cen okresu „' + r.label + '” i przywrócenie poprzednich cen przeszły z odczytem kontrolnym.'
+          : 'Niezgodne — ' + (r.restoreOk ? 'poprzednie ceny przywrócone, ale zapis nie był zgodny.' : 'SPRAWDŹ produkt ' + r.product + ' w Selly: przywrócenie nie potwierdzone.')),
+        el('div', { class: 'small' }, 'Produkt testowy ' + r.product + ' · start ' + syncedLabel(r.startedMs || r.ms) + (r.writtenMs ? ' · zapis ' + syncedLabel(r.writtenMs) : '') + (r.restoredMs ? ' · przywrócenie ' + syncedLabel(r.restoredMs) : '')
+          + (r.retried ? ' · zapis ponowiony raz (pierwszy odczyt kontrolny niezgodny)' : '') + (r.writeErr ? ' · błąd zapisu: ' + r.writeErr : '') + (r.restoreErr ? ' · błąd przywrócenia: ' + r.restoreErr : '')),
+        el('table', { class: 'cu-table small', id: 'cuChkProbeTable' },
+          el('thead', null, el('tr', null, head.map((h0, i) => el('th', { title: tips[i] }, h0)))),
+          el('tbody', null, r.fields.map(f => el('tr', null, el('td', null, lab(f.field)), el('td', null, gr(f.before)), el('td', null, gr(f.target)), el('td', null, gr(f.got)), el('td', null, gr(f.now)),
+            el('td', null, tick(f.applied)), el('td', null, tick(f.restored))))))));
+    };
+    const lastProbe = h.probe || null;
+    probeLast.textContent = lastProbe && lastProbe.ms ? 'Ostatnia próba: ' + syncedLabel(lastProbe.ms) + (lastProbe.by ? ' (' + lastProbe.by + ')' : '') + ', ' + (lastProbe.ok ? 'zgodna' : 'NIEZGODNA') + '.' : 'Próby jeszcze nie uruchamiano.';
+    if (lastProbe && lastProbe.fields && lastProbe.fields.length) paintProbe(lastProbe);
+    const probeRun = el('button', { type: 'button', class: 'secondary', id: 'cuChkProbeRun', write: 'produkty', disabled: true, title: 'Najpierw „Podgląd próby” — pokaże, co zostanie zapisane' }, 'Próba przełączenia');
+    const probeDry = el('button', { type: 'button', class: 'secondary', id: 'cuChkProbeDry', title: 'Odczytuje produkt testowy z Selly i pokazuje, jakie ceny zostaną na chwilę wpisane — niczego nie zapisuje' }, 'Podgląd próby');
+    probeDry.onclick = async () => {
+      let r;
+      try { r = await api('price:hurtProbe', { mode: 'dry' }); } catch (e) { probeOut.replaceChildren(el('div', { class: 'notice error' }, 'Podgląd: ' + ((e && e.message) || 'błąd'))); return; }
+      probeOut.replaceChildren(el('div', { class: 'notice info' }, el('strong', null, 'Podgląd (nic nie zapisano): produkt testowy ' + r.product + ', ceny okresu „' + r.label + '”' + (r.next ? ' (następny okres)' : '') + '.'),
+        ...r.plan.map(x => el('div', { class: 'small' }, (FIELD_LABELS[x.field] || x.field) + ': ' + gr(x.before) + ' → ' + gr(x.target) + ' → z powrotem ' + gr(x.before)))));
+      probeRun.disabled = false; probeRun.title = 'Wpisuje ceny okresu „' + r.label + '” do produktu testowego ' + r.product + ', sprawdza odczytem i przywraca poprzednie';
+    };
+    probeRun.onclick = () => confirmDialog({ id: 'cuChkProbeDlg', title: 'Uruchomić próbę przełączenia cen?', write: 'produkty', confirmLabel: 'Uruchom próbę',
+      body: 'Panel wpisze do produktu testowego ' + testId + ' (ukrytego w sklepie) ceny następnego okresu z jego planu — tą samą drogą, którą automat przełącza ceny o północy — sprawdzi je odczytem z Selly, '
+        + 'a potem przywróci dokładnie poprzednie ceny i sprawdzi je ponownie. Przywrócenie jest próbowane zawsze, także po błędzie.',
+      onConfirm: async () => {
+        let r;
+        try { r = await api('price:hurtProbe', { mode: 'run', confirm: true, opId: opId() }); }
+        catch (e) { probeOut.replaceChildren(el('div', { class: 'notice error' }, 'Próba: ' + ((e && e.message) || 'błąd'))); return; }
+        paintProbe(r); probeRun.disabled = true;
+        probeLast.textContent = 'Ostatnia próba: ' + syncedLabel(r.startedMs || Date.now()) + ', ' + (r.ok ? 'zgodna' : 'NIEZGODNA') + '.';
+      } });
     return el('div', { class: 'cu-check', id: 'cuChkhurt' },
       el('h4', null, 'Przełączanie cen okresów', state),
       el('p', { class: 'muted small' }, 'Panel o północy początku każdego okresu wpisuje w Selly ceny z zapisanego planu — cenę sklepową i poziomy 1–3 '
         + '(ta sama droga zapisu co „Zapisz ceny w Selly”, z odczytem kontrolnym). Nie trzeba co okres zapisywać cen ponownie. Włączone domyślnie po potwierdzeniu formatu cen poziomów.'),
-      el('div', { class: 'cu-row cu-files' }, btn), out);
+      el('div', { class: 'cu-row cu-files' }, btn), out,
+      el('p', { class: 'muted small' }, 'Próba przełączenia: na produkcie testowym ' + testId + ' panel wpisze ceny następnego okresu dokładnie tak, jak zrobi to automat, sprawdzi je i przywróci poprzednie. '
+        + 'Dzień przed przełączeniem i po nim panel wysyła e-mail i pokazuje kafel na Pulpicie.'),
+      probeLast, el('div', { class: 'cu-row cu-files' }, probeDry, probeRun), probeOut);
   };
   return el('details', { class: 'cu-sec card cu-fold', id: 'cuSecCheck' },
     el('summary', { title: 'Tylko administrator: próbny zapis na produkcie testowym, odczyt kontrolny i odblokowanie zapisu dla wszystkich' }, 'Sprawdzenie zapisu w Selly'),

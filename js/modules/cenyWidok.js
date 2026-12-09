@@ -5,18 +5,19 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=af08858';
-import { showWhenDirty } from '../core/dirty.js?v=af08858';
-import { T } from './cenyTeksty.js?v=af08858';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=af08858';
-import { confirmDialog } from '../core/confirm.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
-import { addLeaveGuard } from '../core/router.js?v=af08858';
-import { createHistory } from './cenyHistoria.js?v=af08858';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=af08858';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=af08858';
-import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=af08858';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=af08858';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0fc7190';
+import { showWhenDirty } from '../core/dirty.js?v=0fc7190';
+import { T } from './cenyTeksty.js?v=0fc7190';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=0fc7190';
+import { confirmDialog } from '../core/confirm.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
+import { addLeaveGuard } from '../core/router.js?v=0fc7190';
+import { createHistory } from './cenyHistoria.js?v=0fc7190';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=0fc7190';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=0fc7190';
+import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=0fc7190';
+import { compatLine, compatSync } from './cenyZgodnosc.js?v=0fc7190';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=0fc7190';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -176,6 +177,9 @@ export function mountPriceView(host, id, o = {}) {
     // tryb domyślny: ceny okresów (sklepową i hurt) wpisuje panel w dniu startu okresu
     if (!(sch && sch.mode === 'selly') || f !== 'price') { const pp = panelPlanned(row.month, f, target, base, ml, L, cur); if (pp) return pp; }
     const brak = tip => ({ ...base, label: 'brak w Selly', unknown: true, tip });
+    // okresy tego produktu przełącza Selly własną automatyzacją procentową (modules/priceCompat.js): cena sklepowa = procent od ceny szczytowej (± kilka groszy)
+    if (f === 'price' && S.data.compat && S.data.compat.mode === 'selly' && S.data.hurt && (S.data.hurt.sellyFields || []).includes(f)) return { ...base, label: '✓ ustawi Selly', same: true,
+      tip: 'Cenę sklepową w okresie „' + ml + '” ustawi samo Selly („Automatyzacje zmian cen”, rekord „OSA okresy: …”) jako procent od ceny szczytowej — wynik może różnić się od kalkulacji o 1–3 grosze (Selly liczy procent od ceny brutto).' };
     if (!(sch && sch.mode === 'selly') && S.data.hurt && (S.data.hurt.sellyFields || []).includes(f)) return { ...base, label: 'dawna automatyzacja Selly', unknown: true,
       tip: 'Cenę sklepową w okresie „' + ml + '” ustawia jeszcze automatyzacja Selly założona przy wcześniejszym zapisie. Po następnym „Zapisz ceny w Selly” panel ją usunie i sam wpisze cenę na początku okresu.' };
     if (f !== 'price') return { ...base, same: cur === target, tip: 'Automatyzacja Selly zmienia tylko cenę detaliczną; poziomy hurtowe w okresie „' + ml + '” przełącza panel — '
@@ -1002,6 +1006,8 @@ export function mountPriceView(host, id, o = {}) {
           try { S.groupRes = await api('price:groupSave', { id, inputs: payload.inputs, month: curMonth(), qtys, mode: S.groupMode || 'kwota', cfgVersion: S.data.version, ...profArg(), target: 'auto', ...(S.loadedGroup ? { preferGroupId: S.loadedGroup.id } : {}), opId: opBase + ':grp' }); }
           catch (e) { S.groupRes = { error: (e && e.message) || 'błąd' }; }
         }
+        // okresy przełączane przez Selly (modules/priceCompat.js): po zapisie cen uzgodnienie własnych automatyzacji w tle (serwer i tak pilnuje znacznika produktu)
+        if (res.compat && res.compat.on) { S.data.compat = res.compat; compatSync().catch(() => {}); }
         // harmonogram w Selly („Automatyzacje zmian cen”) — tylko gdy serwer mówi „selly” (formularz znany i sprawdzony); inaczej nocny automat panelu
         if (res.schedule && res.schedule.mode === 'selly' && res.auto && res.auto.on) {
           try { S.schedRes = await schedSaveAll({ id }, opBase + ':sched'); } catch (e) { S.schedRes = { error: (e && e.message) || 'błąd' }; }
@@ -1088,6 +1094,7 @@ export function mountPriceView(host, id, o = {}) {
         S.cleared ? el('div', { class: 'notice info cw-row', id: 'cwNotice' }, el('span', null, t('details.overridesCleared', { count: S.cleared })), el('span', { class: 'spacer' }), el('button', { type: 'button', class: 'ghost small', title: 'Ukrywa ten komunikat', 'aria-label': 'Zamknij', onclick: () => { S.cleared = 0; renderLive(); } }, '×')) : null,
         !l && !blocked ? el('div', { class: 'cw-empty-state', id: 'cwHint' }, el('h3', null, T.empty.title), el('p', null, T.empty.text),
           el('p', { class: 'cw-small', id: 'cwNowLine' }, 'Teraz w Selly: ', PS.FIELDS.filter(f => Object.values(S.data.mapping.customers).includes(f)).map((f, i) => [i ? ' · ' : '', el('span', { class: 'cw-now' }, PS.FIELD_LABEL[f] + ' — w Selly: ' + (S.data.product.prices[f] ? zl(S.data.product.prices[f]) : 'brak'))]))) : null,
+        compatLine(S.data.compat, { onSettings: () => setTab('settings') }),
         blocked ? issueList(S.res.issues.filter(i => !(i.path || '').startsWith('input.')), T.issues.fixSettings) : null,
         l ? el('section', { class: 'cw-sec', id: 'cwStep2' }, stepHeader(2, T.steps.result, T.steps.resultHint), summary(), issueList(all)) : null,
         // „Elastyczny cennik” ma sens dopiero przy cenie maksymalnej albo ręcznie zmienionej cenie bazowej — wcześniej go nie pokazujemy
@@ -1141,7 +1148,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=af08858').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=0fc7190').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

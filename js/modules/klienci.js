@@ -1,22 +1,22 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=af08858';
-import { freshStamp } from '../core/liveRefresh.js?v=af08858';
-import { showWhenDirty } from '../core/dirty.js?v=af08858';
-import { listView } from '../core/listView.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
-import { go, setLeaveGuard } from '../core/router.js?v=af08858';
-import { noteVisit } from '../core/recents.js?v=af08858';
-import { registerListKeys } from '../core/listKeys.js?v=af08858';
-import { clientForm } from './klienciForm.js?v=af08858';
-import { mountBlockToggle } from './klienciBlokada.js?v=af08858';
-import { askConfirm } from '../core/confirm.js?v=af08858';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=af08858';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=af08858';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms } from './klienciNatywne.js?v=af08858';
-import { renderImport } from './klienciImport.js?v=af08858';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=af08858';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=0fc7190';
+import { freshStamp } from '../core/liveRefresh.js?v=0fc7190';
+import { showWhenDirty } from '../core/dirty.js?v=0fc7190';
+import { listView } from '../core/listView.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
+import { go, setLeaveGuard } from '../core/router.js?v=0fc7190';
+import { noteVisit } from '../core/recents.js?v=0fc7190';
+import { registerListKeys } from '../core/listKeys.js?v=0fc7190';
+import { clientForm } from './klienciForm.js?v=0fc7190';
+import { mountBlockToggle } from './klienciBlokada.js?v=0fc7190';
+import { askConfirm } from '../core/confirm.js?v=0fc7190';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=0fc7190';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=0fc7190';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=0fc7190';
+import { renderImport } from './klienciImport.js?v=0fc7190';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=0fc7190';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -66,14 +66,13 @@ const listParams = (st, extra) => Object.assign({ sort: st.sort, dir: st.dir, pa
   Object.fromEntries(FILTERS.filter(k => st.filters[k]).map(k => [k, st.filters[k]])), extra);
 
 const COLS = [
-  { key: 'name', label: 'Nazwa', sort: true, locked: true, tip: 'Imię i nazwisko klienta oraz firma. Najedź na nazwę, aby zobaczyć notatkę klienta.', tipHeader: false, cell: r => el('td', { title: r.notes ? 'Notatka: ' + r.notes : null },
+  { key: 'name', label: 'Nazwa', sort: true, locked: true, tip: 'Imię i nazwisko klienta oraz firma. Znaczniki #tag pochodzą z notatki klienta w Selly.', tipHeader: false, cell: r => el('td', null,
     el('a', { href: '#/klienci/' + encodeURIComponent(r.id), class: 'cell-name', onclick: noteListHash }, r.name || r.email || ('Klient ' + r.id)),
     r.company ? el('div', { class: 'cell-sub' }, r.company) : null,
     rowSummary(r),
     r.clientType === 'SUBACCOUNT_CLIENT' ? el('span', { class: 'tag', title: 'Subkonto — konto podrzędne innego klienta' }, 'subkonto') : null,
     isOn(r.blocked) ? el('span', { class: 'tag tip cli-blk', title: 'Klient ma blokadę składania zamówień w sklepie (zdejmiesz ją na karcie klienta)' }, 'zablokowany') : null,
-    osaBadges(r, patch => S.lv.set(patch), false, S.facets),
-    r.notes ? el('div', { class: 'cell-sub cli-note' }, String(r.notes).length > 60 ? String(r.notes).slice(0, 60) + '…' : String(r.notes)) : null) },
+    osaBadges(r, patch => S.lv.set(patch), false, S.facets)) },
   { key: 'id', label: 'ID', sort: true, def: false, num: true, cls: 'nw', tip: 'Numer klienta w Selly', tipHeader: false },
   { key: 'email', label: 'E-mail', sort: true, tip: 'Adres e-mail klienta (login w sklepie)', tipHeader: false },
   { key: 'phone', label: 'Telefon', cls: 'nw', tip: 'Numer telefonu klienta', tipHeader: false },
@@ -180,11 +179,14 @@ function buildList() {
     { label: 'Grupy klientów', title: 'Grupy z Selly: nazwy, liczba klientów, dodawanie nowej grupy', run: () => go('/klienci/grupy') },
     { label: 'Notatki klientów', title: 'Klienci z wpisaną notatką — filtr otwarte / zamknięte (z Selly)', run: () => go('/klienci/notatki') },
     { label: 'Uprawnienia subkont', title: 'Co mogą subkonta na poziomie pełnym, średnim i niskim (z Selly, zmiana po potwierdzeniu)', run: () => go('/klienci/subkonta-uprawnienia') },
+    { label: 'Adresy klientów', title: 'Adresy zapisane w Selly (tylko podgląd)', run: () => go('/klienci/adresy') },
+    { label: 'Faktury ERP', title: 'Faktury ERP klientów: filtr po numerze, datach i płatności (tylko podgląd)', run: () => go('/klienci/faktury-erp') },
+    { label: 'Ceny produktów klientów', title: 'Indywidualne ceny produktów dla klientów (tylko podgląd)', run: () => go('/klienci/ceny-produktow') },
     { label: 'Importuj klientów z pliku CSV', title: 'Plik czytany w przeglądarce → sprawdzenie bez zapisu (błędy, duplikaty) → dodanie po potwierdzeniu', run: () => go('/klienci/import') },
     { label: 'Import CSV w Selly ↗', title: 'Oryginalny import Selly (inny układ pliku, bez podglądu przed zapisem)', run: () => window.open(adminUrl() + '?a=klienci', '_blank', 'noopener') },
     { label: 'Eksport CSV w Selly ↗', title: 'Oryginalny eksport Selly (z polami, których panel nie pokazuje)', run: () => window.open(adminUrl() + '?a=klienci', '_blank', 'noopener') }] });
   u.addBtn = el('a', { write: 'klienci', href: '#/klienci/nowy', class: 'btn primary', id: 'cliAdd', title: 'Dodaj nowego klienta (konto w sklepie)' }, '+ Dodaj klienta');
-  u.osa = osaBar({ prefix: 'cliOsa', withLicense: false, getQ: () => S.lv.state, apply: patch => S.lv.set(patch), facets: () => S.facets });
+  u.osa = osaBar({ prefix: 'cliOsa', withLicense: false, tagMode: true, getQ: () => S.lv.state, apply: patch => S.lv.set(patch), facets: () => S.facets });
   // Pasek OSA zwijany: domyślnie jedna linia z podsumowaniem; wybór pamiętany w tej przeglądarce (localStorage w try/catch w store())
   const OSA_OPEN_KEY = 'osa-cli-osabar';
   const osaOpen = () => store(OSA_OPEN_KEY) === true;
@@ -508,7 +510,7 @@ function mountRoute() {
   registerListKeys({ screen: 'klienci', table: 'cliTable', filters: 'cliFiltersBtn', export: 'cliExport', search: 'cliSearch', cols: 'cliCols', back: 'cliBack',
     extra: [{ keys: ['n'], label: 'N', desc: 'Dodaj klienta', id: 'cliAdd' }, { keys: ['e'], label: 'E', desc: 'Karta: edytuj dane klienta', id: 'cliEdit' }, { keys: ['t'], label: 'T', desc: 'Karta: edytuj notatkę', id: 'cliNoteEdit' }, { keys: ['b'], label: 'B', desc: 'Zablokuj lub odblokuj konto (na karcie)', id: 'cliBlockBtn' }] });
   // Tablet poziomo (dotyk): karta klienta jako podgląd obok listy, gdy lista jest już wczytana (klik w inny wiersz = inny klient)
-  const isCard = !!route.id && !route.sub && !['nowy', 'grupy', 'import', 'notatki', 'subkonta-uprawnienia'].includes(route.id);
+  const isCard = !!route.id && !route.sub && !['nowy', 'grupy', 'import', 'notatki', 'subkonta-uprawnienia', ...READ_VIEW_IDS].includes(route.id);
   const wasSplit = S.split;
   S.split = isCard && canSplit() && !!S.lv.data;
   S.root.classList.toggle('cli-split', S.split);
@@ -517,6 +519,7 @@ function mountRoute() {
   dropGuard();
   if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash }); return; }
   if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; renderSubPerms(S.detailBox, { back: S.listHash }); return; }
+  if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; renderReadView(S.detailBox, { back: S.listHash, id: route.id }); return; }
   if (route.id === 'grupy') { const my = ++S.routeSeq; renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, isCurrent: () => my === S.routeSeq }); return; }
   if (route.id === 'import') {
     const my = ++S.routeSeq;
@@ -535,7 +538,7 @@ function mountRoute() {
 export default {
   id: 'klienci',
   title: 'Klienci',
-  routes: ['', '<id>', '<id>/edytuj', 'nowy', 'grupy', 'import', 'notatki', 'subkonta-uprawnienia'],
+  routes: ['', '<id>', '<id>/edytuj', 'nowy', 'grupy', 'import', 'notatki', 'subkonta-uprawnienia', 'adresy', 'faktury-erp', 'ceny-produktow'],
   mount(el0, params) {
     applyBadgePrefs();
     if (!S.root) { S.root = el0; el0.classList.add('cli-root'); S.detailBox = el('div', { class: 'cli-detail', id: 'cliDetail' }); S.detailBox.hidden = true; el0.append(S.detailBox); }

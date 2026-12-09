@@ -50,6 +50,8 @@ export const SECTIONS = [
     { id: 'allegro-zdarzenia', title: 'Allegro — zdarzenia', a: 'allegro.events', kind: 'osa', tip: 'Dziennik zdarzeń aukcji Allegro: wystawienia, zakończenia, błędy synchronizacji (tylko podgląd)' },
     { id: 'allegro-wysylka', title: 'Allegro — czas wysyłki', a: 'allegro.shippingTime', kind: 'osa', tip: 'Mapowanie czasów wysyłki sklepu na czasy w ofertach Allegro — z podglądem zmian przed zapisem' },
     { id: 'allegro-operatorzy', title: 'Allegro — operatorzy przesyłek', a: 'allegro.packageOperators', kind: 'osa', tip: 'Któremu operatorowi Allegro odpowiada każda forma dostawy — z podglądem zmian przed zapisem' },
+    { id: 'allegro-statusy', title: 'Allegro — mapowanie statusów', a: 'allegro.ordersMapping', kind: 'osa', tip: 'Który status zamówienia Allegro odpowiada statusom sklepu (tylko podgląd; zmiany w Selly)' },
+    { id: 'allegro-dostawy', title: 'Allegro — mapowanie form dostawy', a: 'allegro.shippingMapping', kind: 'osa', tip: 'Która metoda dostawy Allegro odpowiada formom dostawy sklepu (tylko podgląd; zmiany w Selly)' },
     { id: 'allegro-szablony', title: 'Allegro — szablony aukcji', a: 'allegro.templates', kind: 'osa', tip: 'Podgląd szablonów aukcji Allegro (tylko podgląd; zmiany w Selly)' },
     { id: 'empik', title: 'Empik', a: 'marketplace', kind: 'osa', tip: 'Podgląd konta Empik (klucz API ukryty); zmiany w Selly' },
     { id: 'erli', title: 'Erli', a: 'marketplace', kind: 'selly' },
@@ -76,6 +78,9 @@ export const SECTIONS = [
     { id: 'opisy', title: 'Opisy zaawansowane', a: 'wzorceCech', kind: 'osa', tip: 'Wzorce cech produktów: lista i edycja nazwy, opisu, jednostki, grupy' },
     { id: 'tagi', title: 'Tagi', a: 'tags', kind: 'resource' },
     { id: 'ksztalty', title: 'Kształty produktów', a: 'configuration.shapes', kind: 'osa', tip: 'Kolejność kształtów produktów i włączenie wymiarów — z podglądem zmian przed zapisem (na Twojej sesji Selly)' },
+    { id: 'atrybuty-grupy', title: 'Grupy atrybutów', a: 'produkty.atrybutyGrupy', kind: 'osa', tip: 'Warianty i opcje: lista grup atrybutów i dodawanie grupy (na Twojej sesji Selly)' },
+    { id: 'atrybuty-nazwy', title: 'Nazwy atrybutów', a: 'produkty.atrybuty', kind: 'osa', tip: 'Warianty i opcje: zmiana nazw atrybutów (z podglądem zmian; edycja włącza się po potwierdzeniu budowy formularza w Selly)' },
+    { id: 'producenci-prowizje', title: 'Prowizje producentów (partnerzy)', a: 'producenci.ppProwizje', kind: 'osa', tip: 'Procent prowizji w programie partnerskim wg producenta (z podglądem zmian; edycja włącza się po potwierdzeniu budowy formularza w Selly)' },
     { id: 'slowniki', title: 'Słowniki cech', a: 'slowniki', kind: 'osa', tip: 'Słowniki wartości cech produktów: lista, edycja wartości, dodawanie (na Twojej sesji Selly)' },
     { id: 'grupy-cech', title: 'Grupy cech', a: 'grupyCech', kind: 'osa', tip: 'Grupy porządkujące wzorce cech: lista, edycja, dodawanie (na Twojej sesji Selly)' },
     { id: 'kategorie-ust', title: 'Kategoria: dodatki', a: 'kategorie.promowaniProducenci', kind: 'osa', tip: 'Promowani producenci, tagi i cechy produktów wybranej kategorii (na Twojej sesji Selly)' },
@@ -165,6 +170,8 @@ export const SECTIONS = [
     { id: 'integracje-przeglad', title: 'Integracje — przegląd', a: 'configuration.integracje', kind: 'osa', tip: 'Wszystkie integracje Selly na jednej liście: stan (włączona / skonfigurowana / brak danych) i podgląd bez danych dostępowych' },
     { id: 'int-porownywarki', title: 'Integracje — porównywarki', a: 'configuration.integracje', kind: 'osa', tip: 'Eksporty do porównywarek: zakres i ceny w podglądzie, włączanie opisów w eksporcie do zmiany' },
     { id: 'int-przesylki', title: 'Integracje — przesyłki', a: 'configuration.shipping', kind: 'osa', tip: 'Podgląd integracji z Apaczką (dane nadawcy ukryte); zmiany w Selly' },
+    { id: 'int-eksporty', title: 'Integracje — historia eksportów', a: 'configuration.integracjeEksporty', kind: 'osa', tip: 'Kiedy i jak długo trwały eksporty do porównywarek oraz ile produktów zawierały (tylko podgląd)' },
+    { id: 'int-opcje-eksportow', title: 'Integracje — opcje eksportu Google', a: 'configuration.integracjeOpcjeEksportow', kind: 'osa', tip: 'Podgląd opcji eksportu do Google Zakupy; zmiany w Selly' },
     { id: 'int-fk', title: 'Integracje — programy F/K', a: 'configuration.programsFK', kind: 'osa', tip: 'Podgląd integracji z wFirma (dane dostępowe ukryte); zmiany w Selly' },
     { id: 'int-dodatkowe', title: 'Integracje — dodatkowe', a: 'scripts.integracjaOpcje', kind: 'osa', tip: 'Włączanie narzędzi Google w sklepie (GA4, GTM, remarketing); identyfikatory ukryte' },
     '-',
@@ -244,7 +251,7 @@ export const GROUP_OF = {
   'ceny-auto': 'marketing',
   pliki: 'tresci', przekierowania: 'tresci', indeksacja: 'tresci',
   automatyzacje: 'konfiguracja', cache: 'konfiguracja', ip: 'konfiguracja',
-  'int-porownywarki': 'integracje', 'int-przesylki': 'integracje', 'int-fk': 'integracje', 'int-dodatkowe': 'integracje', 'integracje-przeglad': 'integracje', api: 'integracje', frontapi: 'integracje',
+  'int-porownywarki': 'integracje', 'int-przesylki': 'integracje', 'int-fk': 'integracje', 'int-eksporty': 'integracje', 'int-opcje-eksportow': 'integracje', 'int-dodatkowe': 'integracje', 'integracje-przeglad': 'integracje', api: 'integracje', frontapi: 'integracje',
 };
 
 /** Synonimy do wyszukiwania w menu: słowa, których ktoś może szukać, i nazwy z panelu Selly (bez polskich znaków też zadziała). */

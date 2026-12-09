@@ -1,7 +1,7 @@
 // Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
 // wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
 // wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=af08858';
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=0fc7190';
 
 
 // ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
@@ -53,7 +53,7 @@ export function priceLevelName(level, custom, selly) {
 }
 
 // Opcje widoku listy (Kolumny ▾ → „Widok”): rozmiar zdjęć i dodatki w kolumnie „Zamówione produkty”. Zapis w localStorage modułu.
-export const PHOTO_SIZES = { off: 0, s: 32, m: 48, l: 72 };
+export const PHOTO_SIZES = { off: 0, s: 40, m: 56, l: 88 };   // px; te same wartości w css/zamowienie-nowe.css (.ord-items.ph-s|m|l)
 export const VIEW_DEFAULTS = { photo: 's', symbol: false, price: false, value: false, disc: false };
 /** Opcje z pamięci przeglądarki → poprawny obiekt (nieznane / błędne wartości = domyślne). `thumbsOff` — stare ustawienie „bez zdjęć”. */
 export function normView(v, thumbsOff) {
@@ -176,13 +176,22 @@ export function paymentTag(name) {
 }
 
 /**
- * Zamówione produkty: po trzech pozycjach reszta zwinięta („+ N więcej”).
- * o: { view (lib/orderCells.js normView), photo(x) → adres zdjęcia, onMore(r) — gdy brak reszty w wierszu (np. otwórz kartę), title? }
+ * Zamówione produkty: po trzech pozycjach reszta zwinięta („+ N więcej” rozwija WSZYSTKIE pozycje, „Zwiń” wraca do trzech).
+ * o: { view (lib/orderCells.js normView), photo(x) → adres zdjęcia, onMore(r) — gdy wiersz nie ma reszty pozycji (np. otwórz kartę), title?,
+ *      open?(r) → czy rozwinięte na starcie (np. „Rozwiń wszystkie” listy), onToggle?(r, open) — zapamiętanie wyboru przez moduł,
+ *      zoom? — miniatury ze zdjęciem można powiększyć (photoZoom niżej: najechanie / dotknięcie) }
  */
 export function itemsCell(r, o) {
   const v = o.view, items = r.items || parseItems(r), total = Number(r.itemCount) || items.length;
   const px = PHOTO_SIZES[v.photo] || 0;
-  const pic = x => { const t = thumb(o.photo ? o.photo(x) : '', x.n, px); t.classList.add('thumb-s'); return t; };   // rozmiar: .ord-items.ph-s|m|l
+  const pic = x => {
+    const t = thumb(o.photo ? o.photo(x) : '', x.n, px); t.classList.add('thumb-s');   // rozmiar: .ord-items.ph-s|m|l
+    if (o.zoom && t.tagName === 'IMG') {
+      // title pusty: podpowiedź całej listy (tekst produktów) nie zasłania powiększenia
+      t.classList.add('ph-zoom'); t.tabIndex = 0; t.title = ''; t.setAttribute('role', 'button'); t.setAttribute('aria-label', 'Powiększ zdjęcie: ' + (x.n || 'produkt')); t.dataset.zoomName = x.n || '';
+    }
+    return t;
+  };
   const extras = x => {
     const out = [];
     if (v.symbol && x.s) out.push(el('span', { class: 'it-sym', title: 'Symbol produktu' }, x.s));
@@ -194,14 +203,25 @@ export function itemsCell(r, o) {
   };
   const li = x => el('li', null, px ? pic(x) : null,
     el('span', { class: 'it-main' }, el('span', { class: 'nm' }, x.n), ' ', x.q != null ? el('span', { class: 'q' }, '× ' + x.q) : null, extras(x)));
-  const shown = items.slice(0, 3), rest = items.slice(3);
-  const ul = el('ul', { class: 'ord-items ph-' + v.photo, title: o.title || r.productsText || null }, shown.map(li));
-  const hidden = Math.max(0, total - 3);
-  if (hidden > 0) {
-    const more = el('button', { type: 'button', class: 'more', title: rest.length ? 'Pokaż pozostałe pozycje zamówienia' : 'Pozostałe pozycje zobaczysz w szczegółach zamówienia',
-      onclick: ev => { ev.stopPropagation(); if (!rest.length) { if (o.onMore) o.onMore(r); return; } more.remove(); ul.append(...rest.map(li)); } }, '+ ' + cnt(hidden, 'pozycja', 'pozycje', 'pozycji') + ' więcej');
-    ul.append(el('li', null, more));
+  const hidden = Math.max(0, total - 3), inRow = items.length > 3;   // inRow: wiersz niesie pozycje ponad trzy (da się rozwinąć na miejscu)
+  const missing = Math.max(0, total - items.length);                  // pozycje, których wiersz nie ma (starszy backend / bezpiecznik rozmiaru)
+  let open = hidden > 0 && inRow && !!(o.open && o.open(r));
+  const ul = el('ul', { class: 'ord-items ph-' + v.photo, title: o.title || r.productsText || null });
+  const btn = (cls, text, title, fn) => el('li', { class: 'it-ctl' }, el('button', { type: 'button', class: cls, title, 'aria-expanded': inRow ? String(open) : null, onclick: ev => { ev.stopPropagation(); fn(); } }, text));
+  const toggle = on => { open = on; paint(); if (o.onToggle) o.onToggle(r, on); };
+  function paint() {
+    const kids = (open ? items : items.slice(0, 3)).map(li);
+    if (hidden > 0 && !open) {
+      kids.push(btn('more', '+ ' + cnt(hidden, 'pozycja', 'pozycje', 'pozycji') + ' więcej', inRow ? 'Pokaż wszystkie pozycje tego zamówienia' : 'Pozostałe pozycje zobaczysz w szczegółach zamówienia',
+        () => { if (inRow) toggle(true); else if (o.onMore) o.onMore(r); }));
+    } else if (open) {
+      if (missing > 0) kids.push(btn('more', '+ ' + cnt(missing, 'pozycja', 'pozycje', 'pozycji') + ' w szczegółach', 'To zamówienie ma bardzo dużo pozycji — pozostałe zobaczysz w szczegółach zamówienia', () => { if (o.onMore) o.onMore(r); }));
+      kids.push(btn('more less', 'Zwiń', 'Pokaż tylko trzy pierwsze pozycje', () => toggle(false)));
+    }
+    ul.replaceChildren(...kids);
+    ul.classList.toggle('is-open', open);
   }
+  paint();
   return ul;
 }
 
@@ -231,4 +251,89 @@ export const shopPrefsNow = () => shopPrefs;
 export function applyPrefs(prefs) {
   if (prefs) shopPrefs = prefs;
   applyCommentColors(effectiveColors(shopPrefs.colors, store(USER_COLORS_KEY)));
+}
+
+// ─── Powiększenie miniatury produktu ───
+// Powiększenie miniatury produktu (jak w Selly): najechanie myszą pokazuje większe zdjęcie obok miniatury, dotknięcie / klik / Enter
+// przypina je (kolejne dotknięcie gdziekolwiek, Esc albo przewinięcie zamyka). Jedno okienko na całą stronę.
+// Bez nowych żądań przy wejściu na ekran: duże zdjęcie to ten sam adres co miniatura (już w pamięci przeglądarki) i jest wstawiane
+// dopiero w chwili pokazania. Bez innerHTML; adres tylko https / http (sprawdza go już thumb()).
+
+const SEL = 'img.ph-zoom';
+let pop = null, img = null, cap = null, note = null, anchor = null, pinned = false, timer = 0;
+
+function ensure() {
+  if (pop) return;
+  img = el('img', { alt: '', class: 'ph-pop-img', decoding: 'async' });
+  note = el('div', { class: 'ph-pop-note muted small' }, 'Wczytuję zdjęcie…');
+  cap = el('div', { class: 'ph-pop-cap' });
+  pop = el('div', { class: 'ph-pop', id: 'phZoom', role: 'tooltip', hidden: true }, el('div', { class: 'ph-pop-box' }, img, note), cap);
+  img.addEventListener('load', () => { note.hidden = true; img.hidden = false; place(); });
+  img.addEventListener('error', () => { img.hidden = true; note.hidden = false; note.textContent = 'Nie udało się wczytać zdjęcia.'; });
+  document.body.append(pop);
+  // zamknięcie: Esc, przewinięcie / zmiana rozmiaru, klik poza miniaturą (przypięte)
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); hide(); } }, true);
+  window.addEventListener('scroll', () => hide(), { capture: true, passive: true });
+  window.addEventListener('resize', () => hide());
+  document.addEventListener('pointerdown', ev => { if (!pop.hidden && pinned && !(ev.target.closest && ev.target.closest(SEL))) hide(); }, true);
+}
+
+function place() {
+  if (!anchor || !anchor.isConnected) { hide(); return; }
+  const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 10;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  // obok miniatury (prawa strona, a gdy brak miejsca — lewa); na wąskim ekranie pod / nad miniaturą, wyśrodkowane
+  let left = r.right + gap, top = r.top + r.height / 2 - h / 2;
+  if (left + w > vw - 8) left = r.left - gap - w;
+  if (left < 8) { left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)); top = r.bottom + gap; if (top + h > vh - 8) top = r.top - gap - h; }
+  top = Math.max(8, Math.min(vh - h - 8, top));
+  pop.style.left = Math.round(left) + 'px'; pop.style.top = Math.round(top) + 'px';
+}
+
+function show(t, pin) {
+  ensure();
+  clearTimeout(timer);
+  if (anchor && anchor !== t) anchor.removeAttribute('aria-describedby');
+  anchor = t; pinned = !!pin;
+  cap.textContent = t.dataset.zoomName || '';
+  cap.hidden = !cap.textContent;
+  const src = t.currentSrc || t.src;
+  if (img.getAttribute('src') !== src) { img.hidden = true; note.hidden = false; note.textContent = 'Wczytuję zdjęcie…'; img.setAttribute('src', src); }
+  pop.hidden = false; pop.classList.toggle('pinned', pinned);
+  t.setAttribute('aria-describedby', 'phZoom');
+  place();
+}
+
+function hide() {
+  clearTimeout(timer);
+  if (!pop || pop.hidden) return;
+  pop.hidden = true; pinned = false;
+  if (anchor) anchor.removeAttribute('aria-describedby');
+  anchor = null;
+}
+
+/** Włącza powiększanie miniatur `.ph-zoom` wewnątrz `root` (delegacja zdarzeń — działa także po przerysowaniu listy). Zwraca funkcję zamykającą okienko. */
+export function photoZoom(root) {
+  const hit = ev => (ev.target && ev.target.closest ? ev.target.closest(SEL) : null);
+  root.addEventListener('pointerover', ev => {
+    const t = hit(ev);
+    if (!t || ev.pointerType !== 'mouse' || pinned) return;
+    clearTimeout(timer); timer = setTimeout(() => show(t, false), 120);   // krótka zwłoka: przejazd kursorem po liście nie miga zdjęciami
+  });
+  root.addEventListener('pointerout', ev => { if (hit(ev) && ev.pointerType === 'mouse' && !pinned) hide(); });
+  // klik / dotknięcie miniatury: przypnij albo zamknij — i nie otwieraj zamówienia (klik wiersza)
+  root.addEventListener('click', ev => {
+    const t = hit(ev);
+    if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (pop && !pop.hidden && pinned && anchor === t) hide(); else show(t, true);
+  }, true);
+  root.addEventListener('keydown', ev => {
+    const t = hit(ev);
+    if (!t || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (pop && !pop.hidden && anchor === t) hide(); else show(t, true);
+  }, true);
+  root.addEventListener('focusout', ev => { if (hit(ev) && anchor === ev.target) hide(); });
+  return hide;
 }

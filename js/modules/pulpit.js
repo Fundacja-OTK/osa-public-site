@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
-import { liveRefresh } from '../core/liveRefresh.js?v=af08858';
-import { canSee } from '../lib/panelAuth.js?v=af08858';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=af08858';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
+import { liveRefresh } from '../core/liveRefresh.js?v=0fc7190';
+import { canSee } from '../lib/panelAuth.js?v=0fc7190';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=0fc7190';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -249,6 +249,23 @@ export function seasonTiles(d) {
       href: '#/ustalanie-cen' + (p.paused ? '?auto=paused' : p.review ? '?auto=review' : ''),
       tip: 'Produkty z automatyczną zmianą cen okresów (' + p.auto + '), które wymagają reakcji: wstrzymane (ktoś zmienił cenę ręcznie w Selly, błąd zapisu, blokada) albo do zatwierdzenia (ustawienia kalkulatora zmieniły się po zapisie cen). Kliknij, by otworzyć „Ustalanie cen” z tym filtrem.' });
   }
+  // Przełączanie cen okresów (Worker: modules/priceHurt.js hurtNotices): zapowiedź na jutro, potem potwierdzenie albo alarm (czerwony)
+  const ps = s.periodSwitch;
+  if (ps && ps.pre) {
+    const m = Object.keys(ps.pre.months || {}).join(', ');
+    out.push({ id: 'plSSwitchPre', label: 'Jutro: przełączenie cen', count: ps.pre.n, unit: ['produkt', 'produkty', 'produktów'], section: 'produkty', href: '#/ustalanie-cen',
+      sub: (ps.pre.active ? 'okres ' : 'WYŁĄCZONE — okres ') + m, bad: !ps.pre.active,
+      tip: 'Jutro (' + ddmm(String(ps.pre.day)) + ') o 00:00 panel wpisze w Selly ceny okresu „' + m + '” (cena sklepowa i poziomy 1–3) w tylu produktach. '
+        + 'Przed zapisem odczyta ceny z Selly i pominie produkty z ceną zmienioną ręcznie; po 06:00 pokaże tu wynik.' + (ps.pre.active ? '' : ' Uwaga: przełączanie jest wyłączone w Ustawieniach cennika — ceny się nie zmienią.') });
+  }
+  if (ps && ps.post) {
+    const p = ps.post, m = Object.keys(p.months || {}).join(', '), alarm = p.state === 'alarm', off = p.state === 'off', notOk = (p.err || 0) + (p.skip || 0) + (p.pending || 0);
+    out.push({ id: 'plSSwitchPost', label: (alarm ? 'ALARM: ' : '') + 'Przełączenie cen ' + ddmm(String(p.day)), count: alarm || off ? notOk : p.ok,
+      unit: alarm || off ? ['nieprzełączony', 'nieprzełączone', 'nieprzełączonych'] : ['produkt', 'produkty', 'produktów'], section: 'produkty', href: '#/ustalanie-cen', bad: alarm, good: p.state === 'ok',
+      sub: p.state === 'progress' ? 'w toku: przełączono ' + p.ok + ' z ' + p.n : off ? 'przełączanie wyłączone' : 'przełączono ' + p.ok + ', błędów ' + (p.err || 0) + (p.skip ? ', pominięte ' + p.skip : '') + (p.pending ? ', czeka ' + p.pending : ''),
+      tip: 'Okres „' + m + '” zaczął się ' + ddmm(String(p.day)) + ' o 00:00. ' + (alarm ? 'Nie wszystkie produkty mają nowe ceny w Selly: błędy, pominięte (ręczna zmiana ceny w Selly) albo nieprzełączone. Otwórz Ustalanie cen → „Przełącz zaległe ceny okresów”.'
+        : p.state === 'ok' ? 'Wszystkie produkty przełączone; każdy zapis sprawdzony odczytem kontrolnym z Selly.' : p.state === 'progress' ? 'Panel jeszcze przełącza ceny — wynik ostateczny najpóźniej o 12:00.' : 'Przełączanie cen okresów jest wyłączone w Ustawieniach cennika.') });
+  }
   return out;
 }
 
@@ -259,10 +276,10 @@ function seasonCard(d) {
   const form = (n, u) => (n === 1 ? u[0] : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? u[1] : u[2]);
   return el('section', { class: 'card pl-card pl-season', id: 'plSeason', 'aria-label': 'Sezon — co czeka' },
     el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Stan pracy w sezonie: ile zamówień i produktów czeka na reakcję. Liczby z ostatniej synchronizacji (bez zapytań do Selly), odświeżane razem z pulpitem. Kliknij kafel, by otworzyć listę z gotowym filtrem. Kafle schowasz w „Ustawieniach” niżej.' }, 'Sezon — co czeka')),
-    el('div', { class: 'pl-stiles' }, ...list.map(x => el('a', { class: 'pl-stile ' + (x.count ? (x.bad ? 'bad' : 'warn') : 'ok'), id: x.id, href: x.href, title: x.tip },
+    el('div', { class: 'pl-stiles' }, ...list.map(x => el('a', { class: 'pl-stile ' + (x.bad ? 'bad' : x.good || !x.count ? 'ok' : 'warn'), id: x.id, href: x.href, title: x.tip },
       el('span', { class: 'pl-stile-label' }, x.label),
       el('span', { class: 'pl-stile-main' }, el('span', { class: 'pl-stile-n' }, nf(x.count)), el('span', { class: 'pl-unit' }, form(x.count, x.unit))),
-      el('span', { class: 'pl-stile-sub' }, x.count ? x.sub : '✓ ' + x.sub)))));
+      el('span', { class: 'pl-stile-sub' }, x.count && !x.good ? x.sub : '✓ ' + x.sub)))));
 }
 
 function latestCard(d) {

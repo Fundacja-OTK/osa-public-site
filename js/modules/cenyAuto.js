@@ -2,8 +2,10 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, toggleSwitch } from '../core/ui.js?v=af08858';
-import { badge } from './cenyFormat.js?v=af08858';
+import { el, flash, toggleSwitch } from '../core/ui.js?v=0fc7190';
+import { api } from '../core/client.js?v=0fc7190';
+import { confirmDialog } from '../core/confirm.js?v=0fc7190';
+import { badge } from './cenyFormat.js?v=0fc7190';
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */
@@ -83,8 +85,46 @@ export function autoSwitchBlock(st, opts = {}) {
 export const HURT_CODE = {
   read: 'nie udało się odczytać produktu z Selly', write: 'błąd zapisu w Selly', verify: 'odczyt kontrolny po zapisie pokazał inne ceny', missing: 'brak produktu w Selly',
   vat: 'stawka VAT produktu w Selly zmieniła się — zapisz ceny z kalkulatora, żeby przeliczyć plan', below: 'cena poniżej minimum bez zatwierdzenia administratora',
-  data: 'uszkodzony plan okresów — zapisz ceny z kalkulatora',
+  data: 'uszkodzony plan okresów — zapisz ceny z kalkulatora', manual: 'cena zmieniona ręcznie w Selly — panel jej nie nadpisał (użyj „Przełącz teraz”, żeby zdecydować)',
 };
+const HURT_FIELD = { price: 'cena sklepowa', discount_price_level_1: 'poziom 1', discount_price_level_2: 'poziom 2', discount_price_level_3: 'poziom 3' };
+const grText = v => (Number.isSafeInteger(v) ? (v / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
+const opIdOf = () => 'hn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+
+/**
+ * „Przełącz teraz” (price:hurtNow): ceny BIEŻĄCEGO okresu z planu — podgląd z Selly (pola teraz → plan, ręczne zmiany) → potwierdzenie → zapis tą samą drogą
+ * co automat (odczyt kontrolny). Ręcznie zmienione pola nadpisuje tylko po zaznaczeniu zgody. Serwer sprawdza prawo zmian w Produktach i limity.
+ */
+export function switchNowButton(h, id) {
+  if (!h || !h.pending || !h.canSwitch || !h.id) return null;
+  const b = el('button', { type: 'button', class: 'secondary', id: id + 'Now', write: 'produkty',
+    title: 'Wpisuje teraz do Selly ceny bieżącego okresu z planu (cena sklepowa i poziomy 1–3). Najpierw pokaże różnice i poprosi o potwierdzenie.' }, 'Przełącz teraz');
+  b.onclick = async () => {
+    b.disabled = true;
+    let pv;
+    try { pv = (await api('price:hurtNow', { mode: 'preview', ids: [h.id] })).items[0]; } catch (e) { flash('', 'Podgląd: ' + ((e && e.message) || 'błąd'), 'error'); b.disabled = false; return; }
+    b.disabled = false;
+    if (!pv || !pv.ok) { flash('', (pv && pv.why) || 'Nie można przełączyć cen tego produktu.', 'error'); return; }
+    if (!pv.fields.length) { flash('', 'W Selly są już ceny okresu „' + pv.label + '” — nic do zmiany.'); }
+    const manual = pv.fields.filter(f => f.manual);
+    const over = manual.length ? el('input', { type: 'checkbox', id: id + 'NowOver', title: 'Bez zaznaczenia panel pominie pola zmienione ręcznie w Selly' }) : null;
+    const items = pv.fields.map(f => (HURT_FIELD[f.field] || f.field) + ': ' + grText(f.now) + ' → ' + grText(f.target) + (f.manual ? ' (zmienione ręcznie w Selly)' : ''));
+    confirmDialog({ id: id + 'NowDlg', title: 'Przełączyć ceny na okres „' + pv.label + '”?', write: 'produkty', confirmLabel: 'Przełącz teraz', items: pv.fields.length ? items : ['Ceny w Selly są zgodne z planem — panel tylko zapisze stan przełączenia.'],
+      body: el('div', null, el('p', { class: 'cf-msg' }, 'Panel wpisze w Selly ceny bieżącego okresu z zapisanego planu i sprawdzi je odczytem kontrolnym.'),
+        over ? el('label', { class: 'check', title: 'Ktoś zmienił te ceny bezpośrednio w Selly po ostatnim zapisie z panelu' }, over, ' Nadpisz także ceny zmienione ręcznie w Selly (' + manual.length + ')') : null),
+      onConfirm: async ({ fail }) => {
+        let r;
+        try { r = await api('price:hurtNow', { mode: 'run', ids: [h.id], confirm: true, opId: opIdOf(), ...(over && over.checked ? { overwrite: true } : {}) }); }
+        catch (e) { fail('Nie przełączono: ' + ((e && e.message) || 'błąd')); return; }
+        const it = (r.items || [])[0] || {};
+        if (it.result === 'ok' || it.result === 'same') flash('', it.result === 'ok' ? 'Ceny okresu „' + pv.label + '” wpisane i sprawdzone w Selly (' + it.fields + ' pól)' : 'Ceny w Selly już zgodne z okresem „' + pv.label + '”');
+        else if (it.result === 'manual') flash('', 'Pominięto: ceny zmienione ręcznie w Selly (zaznacz zgodę na nadpisanie, jeśli chcesz je zmienić)', 'error');
+        else flash('', 'Nie przełączono: ' + (HURT_CODE[it.code] || it.code || it.result), 'error');
+        b.hidden = it.result === 'ok' || it.result === 'same';
+      } });
+  };
+  return b;
+}
 /**
  * „Przełączanie cen okresów”: ceny kolejnych okresów (sklepowa i hurt, poziomy 1–3) wpisuje panel (Worker: modules/priceHurt.js) o północy początku okresu.
  * h: { active, why, state: none|off|ok|wait|error|hold, code, month, monthLabel?, ms, nextMs, nextLabel? } (price:get / price:save → hurt) albo null.
@@ -96,7 +136,8 @@ export function hurtNote(h, opts = {}) {
   const name = panel ? 'Przełączanie cen okresów' : 'Hurt (poziomy 1–3)', what = panel ? 'ceny' : 'poziomy hurtowe';
   const TIP = (panel ? 'Ceny z planu okresu (cenę sklepową i hurt, poziomy 1–3) wpisuje do Selly panel' : 'Selly („Automatyzacje zmian cen”) zmienia tylko cenę sklepową. Ceny hurtowe (poziomy 1–3) z planu okresu wpisuje do Selly panel')
     + ' — o północy dnia, w którym zaczyna się okres (zwykle w ciągu kilkunastu minut, przy wielu produktach do kilku godzin). Nie trzeba niczego zapisywać ponownie.';
-  if (!h.active) return el('p', { class: 'cw-hint', id, title: h.why || TIP }, el('span', { class: 'tip' }, name), ': ' + String(h.why || '').replace(/^Panel /, 'panel '));
+  const now = switchNowButton(h, id);
+  if (!h.active) return el('p', { class: 'cw-hint', id, title: h.why || TIP }, el('span', { class: 'tip' }, name), ': ' + String(h.why || '').replace(/^Panel /, 'panel '), now ? [' ', now] : null);
   if (opts.on === false) return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, name), ' — zmiana cen wg kalendarza jest wyłączona dla tego produktu, więc panel nie zmieni ' + (panel ? 'cen' : 'poziomów hurtowych') + ' w kolejnych okresach.');
   const next = h.nextMs ? ['najbliższe: ', el('strong', null, plDate(h.nextMs) + (h.nextLabel ? ' → ' + h.nextLabel : '')), '.'] : 'kalendarz ma cały rok jeden okres — zmian nie będzie.';
   const when = h.ms ? ' (' + plDate(h.ms) + ')' : '';
@@ -104,7 +145,7 @@ export function hurtNote(h, opts = {}) {
     : h.state === 'error' ? badge('błąd: ' + (HURT_CODE[h.code] || h.code || 'nieznany'), 'error', 'Przez 3 dni nie udało się przełączyć — panel spróbuje na początku następnego okresu (wysłano e-mail). Możesz też zapisać ceny z kalkulatora.', id + 'St')
     : h.state === 'hold' ? badge('wstrzymane: ' + (HURT_CODE[h.code] || h.code || ''), 'warn', 'Panel nie zmienił ' + (panel ? 'cen' : 'poziomów') + ' w tym okresie — przyczyna obok.', id + 'St')
     : h.state === 'ok' && h.month ? badge('ok: ' + (h.monthLabel || h.month), '', 'W Selly są ' + what + ' z planu tego okresu' + when + '.', id + 'St') : null;
-  return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, name), panel ? ': panel sam wpisuje ceny na początku każdego okresu — ' : ' przełącza panel automatycznie na początku każdego okresu — ', next, status ? [' Ostatnie przełączenie: ', status] : null);
+  return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, name), panel ? ': panel sam wpisuje ceny na początku każdego okresu — ' : ' przełącza panel automatycznie na początku każdego okresu — ', next, status ? [' Ostatnie przełączenie: ', status] : null, now ? [' ', now] : null);
 }
 
 /**
@@ -121,4 +162,43 @@ export function conflictBox(res, id, onSkip) {
     el('div', null, 'W tych okresach Selly zsumowałoby obie zmiany ceny, więc panel ich nie zapisze. Twoich automatyzacji panel nie zmienia.'),
     res.blocked && onSkip ? el('button', { type: 'button', class: 'secondary', id: id + 'Skip', write: 'produkty', onclick: onSkip,
       title: 'Zapisuje w Selly pozostałe okresy; w kolidujących cenę ustala Twoja automatyzacja (panel jej nie zmienia ani tam nie sprawdza cen)' }, 'Zapisz bez kolidujących okresów') : null);
+}
+
+/**
+ * „Przełącz zaległe ceny okresów” (lista „Ustalanie cen”): produkty, w których wg panelu jest inny okres niż bieżący albo ostatnie przełączenie się nie udało
+ * (price:hurtNow candidates — tylko kopia panelu) → podgląd listy → potwierdzenie → zapis porcjami tą samą drogą co automat. Ręcznie zmienionych cen NIE nadpisuje
+ * (te produkty raportuje — decyzja w kalkulatorze produktu). opts: { id, onDone() }.
+ */
+export function bulkSwitchButton(opts = {}) {
+  const id = opts.id || 'ucHurtBulk';
+  const b = el('button', { type: 'button', class: 'secondary', id, write: 'produkty',
+    title: 'Produkty, które nie mają jeszcze w Selly cen bieżącego okresu (albo przełączenie się nie udało): pokaże listę i po potwierdzeniu wpisze ceny z planu, z odczytem kontrolnym. Ręcznie zmienionych cen nie nadpisze.' },
+    'Przełącz zaległe ceny okresów');
+  b.onclick = async () => {
+    b.disabled = true;
+    let c;
+    try { c = await api('price:hurtNow', { mode: 'candidates' }); } catch (e) { flash('', 'Nie udało się sprawdzić: ' + ((e && e.message) || 'błąd'), 'error'); b.disabled = false; return; }
+    b.disabled = false;
+    if (!c.total) { flash('', 'Wszystkie produkty mają w Selly ceny bieżącego okresu — nic do przełączenia.'); return; }
+    const items = c.items.slice(0, 12).map(x => 'produkt ' + x.id + ': okres „' + x.label + '”' + (x.state && x.state !== 'ok' ? ' (ostatnio: ' + (HURT_CODE[x.code] || x.state) + ')' : ''));
+    if (c.items.length > 12) items.push('… i ' + (c.items.length - 12) + ' innych');
+    confirmDialog({ id: id + 'Dlg', title: 'Przełączyć ceny okresu w ' + c.items.length + ' produktach?', write: 'produkty', confirmLabel: 'Przełącz', items,
+      body: 'Panel odczyta każdy produkt z Selly, wpisze ceny bieżącego okresu z zapisanego planu (tylko różniące się pola) i sprawdzi je odczytem kontrolnym. '
+        + 'Produkty z ceną zmienioną ręcznie w Selly pominie — otwórz je w kalkulatorze, żeby zdecydować.' + (c.total > c.items.length ? ' Teraz pierwsze ' + c.items.length + ' z ' + c.total + ' — resztę uruchom ponownie.' : ''),
+      onConfirm: async ({ fail }) => {
+        const ids = c.items.map(x => x.id), sum = { ok: 0, same: 0, manual: 0, failed: 0 };
+        let stop = '';
+        for (let i = 0; i < ids.length; i += c.max || 5) {
+          try {
+            const r = await api('price:hurtNow', { mode: 'run', ids: ids.slice(i, i + (c.max || 5)), confirm: true, opId: opIdOf() });
+            for (const k of Object.keys(sum)) sum[k] += Number(r[k]) || 0;
+          } catch (e) { stop = (e && e.message) || 'błąd'; break; }
+        }
+        const text = 'Przełączono ' + sum.ok + ', już zgodne ' + sum.same + ', pominięte (zmiana ręczna) ' + sum.manual + ', błędy ' + sum.failed + (stop ? ' — przerwano: ' + stop : '');
+        if (stop && !sum.ok && !sum.same) { fail(text); return; }
+        flash('', text, stop || sum.failed ? 'error' : undefined);
+        if (opts.onDone) opts.onDone();
+      } });
+  };
+  return b;
 }

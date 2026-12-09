@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=af08858';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=0fc7190';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -143,6 +143,9 @@ export function editState(config, mapping) {
     st.mapping = clone(PRICE_SELLY.defaultMapping(st.config));
     st.bad = {};
   };
+
+  /** Wstawia konfigurację zgodną z Selly (PRICE_SELLY.compatConfig: wyprzedaż od kosztu → zwykły okres z procentem); przypisania pól Selly bez zmian. */
+  st.applyCompat = config => { st.config = PRICE.cloneConfig(config); st.bad = {}; };
 
   st.loadFile = text => {
     if (typeof text !== 'string' || text.length > MAX_FILE) return { ok: false, error: 'Plik jest za duży (najwyżej 200 KB).' };

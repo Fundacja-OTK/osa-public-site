@@ -1,8 +1,21 @@
-// Zamówienia — interfejs filtrów złożonych: szybkie widoki, zdanie z usuwalnymi plakietkami, grupy statusów, płatność, przesyłka,
-// wartość, zapisane widoki. Logika (bez DOM) jest w zamFiltry.js. Moduł dostaje od zamowienia.js uchwyty `h` (stan, setQ, adres).
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=af08858';
+// Zamówienia — interfejs filtrów złożonych: „Zapisane filtry” (zestawy na koncie + gotowe zestawy), linia aktywnych filtrów z usuwalnymi
+// plakietkami, grupy statusów, płatność, przesyłka, wartość. Logika (bez DOM) jest w zamFiltry.js. Moduł dostaje od zamowienia.js uchwyty `h`.
+//
+// UX „Zapisane filtry” (pakiety filtrów):
+//  • Jedno menu „Zapisane filtry ▾” obok „Filtry”: na górze „Moje zestawy” (klik = zastosuj; włączony zestaw jest zaznaczony, ponowny klik wyłącza),
+//    pod nimi „Zapisz obecne filtry…”, „Zaktualizuj «X»” (tylko gdy po zastosowaniu zestawu zmieniono filtry), „Zarządzaj zestawami…”, niżej „Gotowe zestawy”.
+//  • Aktywne filtry zawsze widać nad tabelą jako plakietki z „×” (usuwa jeden warunek); obok: „Zapisz filtry…” albo nazwa włączonego zestawu.
+//  • Zapis: pole nazwy pod linią filtrów (Enter = zapisz, Esc = anuluj); taka sama nazwa → pytanie „Zastąp go”; błąd serwera zostaje przy polu.
+//  • Zarządzanie: ramka nad tabelą — zmiana nazwy w polu, „Pokaż”, „Zastąp obecnymi”, „Link”, „Usuń” (z potwierdzeniem).
+//  • Stany: wczytywanie / błąd z ponowieniem / brak zestawów (podpowiedź, co zrobić) / limit 30. Telefon: linia filtrów przewija się w poziomie,
+//    wiersze zarządzania układają się w kolumnę, cele dotyku 44 px (css/zamowienie-nowe.css).
+//  • Zestawy są na koncie (D1, orders:presets) — te same na każdym urządzeniu; stare „widoki” z pamięci przeglądarki przenoszą się same.
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=0fc7190';
+import { api } from '../core/client.js?v=0fc7190';
+import { askConfirm } from '../core/confirm.js?v=0fc7190';
+import { productPicker } from './zamowieniaKarta.js?v=0fc7190';
 import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, addView, renameView, removeView, viewQs, FKEYS, EMPTY_F } from './zamFiltry.js?v=af08858';
+  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=0fc7190';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -12,14 +25,16 @@ const loadOverrides = () => { const o = store(GROUPS_KEY); return o && typeof o 
 export function createFilterUi(h) {
   const U = {};
   let mode = 'in';           // klikanie w opcje: 'in' = pokaż, 'out' = wyklucz (NIE)
-  let views = loadViews();
-  let namingOpen = false, chipsAll = false, exactOpen = false;
+  let namingOpen = false, exactOpen = false, manageOpen = false, saving = false;
+  // Zestawy z konta: list === null = jeszcze nie wczytane; state: idle | loading | ok | error
+  const P = { list: null, max: 30, state: 'idle', err: '' };
+  let lastId = '';   // ostatnio zastosowany / zapisany zestaw — po zmianie filtrów proponujemy „Zaktualizuj”
 
   const Q = () => h.Q();
   const metaOf = () => h.meta();
   const groups = () => groupStatuses((metaOf().statuses || []), loadOverrides());
   const nameOf = (list, id) => { const x = (list || []).find(y => String(y.id) === String(id)); return x ? x.name : String(id); };
-  const ctx = () => ({ statusName: id => nameOf(metaOf().statuses, id), payName: id => nameOf(metaOf().payments, id), deliveryName: id => nameOf(metaOf().deliveries, id), handlerName: id => (id === '__none' ? 'bez opiekuna / nieznany' : nameOf((metaOf().handlers || {}).options, id)),
+  const ctx = () => ({ statusName: id => nameOf(metaOf().statuses, id), payName: id => nameOf(metaOf().payments, id), deliveryName: id => nameOf(metaOf().deliveries, id), productName: id => (h.productName ? h.productName(id) : ''), handlerName: id => (id === '__none' ? 'bez opiekuna / nieznany' : nameOf((metaOf().handlers || {}).options, id)),
     osaOn: h.osaOn(), osaClear: h.osaClear });
   const clauses = () => clausesOf(Q(), ctx());
   const qsNow = () => viewQs(h.qsOf(Q()));
@@ -35,53 +50,147 @@ export function createFilterUi(h) {
   }
   const stateOf = (Fin, Fout, v) => (csvHas(Q()[Fin], v) ? 'in' : csvHas(Q()[Fout], v) ? 'out' : '');
 
-  // ─── Szybkie widoki: jedno menu ▾ (gotowe zestawy + „Moje widoki” + zapis bieżącego) ───────────────
+  // ─── Zapisane filtry: zestawy z konta (orders:presets) ────────────────────
+  const curPreset = () => (P.list ? presetFor(P.list, qsNow()) : null);
+  const lastPreset = () => (P.list && lastId ? P.list.find(x => x.id === lastId) || null : null);
+  const setList = r => { if (r && Array.isArray(r.presets)) { P.list = r.presets; P.max = Number(r.max) || P.max; P.state = 'ok'; P.err = ''; } };
+  const repaint = () => { paintSummary(); paintManage(); };
+  async function loadPresets(force) {
+    if (P.state === 'loading' || (P.state === 'ok' && !force)) return;
+    P.state = 'loading';
+    try { setList(await api('orders:presets')); await importLocal(); }
+    catch (e) { P.state = 'error'; P.err = (e && e.message) || 'błąd połączenia'; }
+    repaint();
+  }
+  /** Stare „widoki” z pamięci tej przeglądarki → konto (raz; opId z id widoku, więc powtórka nie tworzy duplikatów). */
+  async function importLocal() {
+    const old = loadViews();
+    if (!old.length) return;
+    let moved = 0;
+    const left = [];
+    for (const v of old) {
+      const qs = legacyQs(v.qs);
+      if (!qs || P.list.some(x => x.name.toLowerCase() === v.name.toLowerCase())) continue;   // pusty albo już jest na koncie
+      if (P.list.length >= P.max) { left.push(v); continue; }
+      try { setList(await api('orders:presetSave', { name: v.name, qs, opId: ('lv-' + v.id.replace(/[^A-Za-z0-9_-]/g, '') + '-00000000').slice(0, 80) })); moved++; }
+      catch (e) { if (!(e && (e.code === 400 || e.code === 409))) left.push(v); }   // odrzucony przez serwer (stary, nieznany filtr) — nie ponawiamy
+    }
+    saveViews(left);
+    if (moved) flash('', 'Przeniesiono ' + moved + ' ' + (moved === 1 ? 'zapisany widok' : 'zapisane widoki') + ' z tej przeglądarki na Twoje konto — są w menu „Zapisane filtry”.');
+  }
+
   const PRESET_DESC = { 'paid-todo': 'zapłacone, jeszcze bez numeru przesyłki', 'to-send': 'opłacone lub za pobraniem, bez numeru przesyłki', 'unpaid-old': 'do przypomnienia o płatności',
     partial: 'wpłacono mniej niż wartość', over: 'wpłacono więcej niż wartość', 'sent-no-tracking': 'status „Wysłane”, brak numeru' };
-  U.viewsMenu = menuButton({ id: 'ordViewsMenu', label: 'Szybkie widoki', cls: 'secondary', title: 'Gotowe zestawy filtrów jednym kliknięciem oraz Twoje zapisane widoki (zapis w tej przeglądarce).',
+  const saveTip = (on, cur) => (P.state === 'error' ? 'Nie udało się wczytać Twoich zestawów — otwórz menu „Zapisane filtry” i spróbuj ponownie'
+    : P.state !== 'ok' ? 'Wczytuję Twoje zestawy…'
+      : !on ? 'Najpierw ustaw jakiś filtr (status, płatność, produkt, daty…), potem zapisz go jako zestaw'
+        : cur ? 'Te filtry są już zapisane jako zestaw „' + cur.name + '”'
+          : P.list.length >= P.max ? 'Masz już ' + P.max + ' zestawów (to limit) — usuń któryś w „Zarządzaj zestawami…”'
+            : 'Zapisz bieżące filtry pod własną nazwą — zestaw pojawi się w tym menu, na każdym urządzeniu, na którym się zalogujesz');
+  const canSave = (on, cur) => P.state === 'ok' && on && !cur && P.list.length < P.max;
+  U.viewsMenu = menuButton({ id: 'ordViewsMenu', label: 'Zapisane filtry', cls: 'secondary',
+    title: 'Twoje zapisane zestawy filtrów (na koncie — te same na każdym urządzeniu) i gotowe zestawy jednym kliknięciem. Tutaj też zapiszesz obecne filtry.',
     items: () => {
-      const Qn = Q(), on = anyFilter(Qn, h.osaOn());
-      const it = presetsOf(groups()).map(p => ({ label: p.label, desc: PRESET_DESC[p.id] || '', id: 'ordPre-' + p.id, active: presetActive(p, Qn) && anyFilter(Qn, false),
-        title: p.tip + '\n\nKliknij ponownie, aby wyłączyć.', run: () => applyPreset(p) }));
-      it.push({ heading: 'Moje widoki' });
-      if (views.length) views.forEach(v => it.push({ label: v.name, title: 'Zastosuj zapisany widok „' + v.name + '”', run: () => applyView(v) }));
-      else it.push({ label: 'Brak zapisanych widoków', desc: 'zapisz bieżące filtry poniżej', disabled: true, title: 'Włącz filtry i wybierz „Zapisz jako widok…”', run: () => {} });
-      it.push({ label: 'Zapisz jako widok…', id: 'ordSaveView', disabled: !on, title: on ? 'Zapisz bieżący zestaw filtrów pod własną nazwą — pojawi się w tym menu (zapis w tej przeglądarce)' : 'Najpierw włącz jakiś filtr, potem zapisz go jako widok',
-        run: () => { namingOpen = true; paintSummary(); U.nameInput.focus(); } });
+      const Qn = Q(), on = anyFilter(Qn, h.osaOn()), cur = curPreset(), last = lastPreset();
+      if (P.state === 'idle') loadPresets();
+      const it = [{ heading: 'Moje zestawy' + (P.list && P.list.length ? ' (' + P.list.length + ')' : '') }];
+      if (P.state === 'error') it.push({ label: 'Nie udało się wczytać zestawów', desc: 'kliknij, aby spróbować ponownie', id: 'ordPresetRetry', title: 'Powód: ' + P.err,
+        run: async () => { await loadPresets(true); flash('', P.state === 'ok' ? 'Wczytano Twoje zestawy filtrów.' : 'Nadal nie udało się wczytać zestawów: ' + P.err, P.state === 'ok' ? undefined : 'error'); } });
+      else if (!P.list) it.push({ label: 'Wczytuję zestawy…', disabled: true, title: 'Pobieram Twoje zapisane zestawy filtrów', run: () => {} });
+      else if (!P.list.length) it.push({ label: 'Nie masz jeszcze zestawów', desc: 'ustaw filtry i wybierz „Zapisz obecne filtry…”', disabled: true, title: 'Zestaw to zapamiętane filtry pod Twoją nazwą, np. „Do wysyłki”', run: () => {} });
+      else for (const x of P.list) {
+        const active = !!cur && cur.id === x.id;
+        it.push({ label: x.name, id: 'ordPreset-' + x.id, active, title: active ? 'Ten zestaw jest teraz włączony. Kliknij, aby go wyłączyć (wyczyści filtry).' : 'Pokaż zamówienia według zestawu „' + x.name + '”', run: () => applySaved(x) });
+      }
+      it.push({ label: 'Zapisz obecne filtry…', id: 'ordSaveView', disabled: !canSave(on, cur), title: saveTip(on, cur), run: () => openNaming() });
+      if (last && !cur && on) it.push({ label: 'Zaktualizuj „' + last.name + '”', desc: 'zastąp zapisane filtry obecnymi', id: 'ordPresetUpdate',
+        title: 'Zestaw „' + last.name + '” zapamięta filtry ustawione teraz na liście (poprzednie zostaną zastąpione)', run: () => overwrite(last) });
+      it.push({ label: 'Zarządzaj zestawami…', id: 'ordPresetManage', disabled: !(P.list && P.list.length), title: P.list && P.list.length ? 'Zmień nazwę, zastąp filtry, skopiuj link albo usuń zestaw' : 'Nie masz jeszcze żadnego zestawu', run: () => openManage() });
+      it.push({ heading: 'Gotowe zestawy' });
+      for (const x of presetsOf(groups())) it.push({ label: x.label, desc: PRESET_DESC[x.id] || '', id: 'ordPre-' + x.id, active: presetActive(x, Qn) && anyFilter(Qn, false),
+        title: x.tip + '\n\nKliknij ponownie, aby wyłączyć.', run: () => applyPreset(x) });
       return it;
     } });
-  function applyPreset(p) {
-    if (presetActive(p, Q())) { h.setQ({ ...EMPTY_F }); return; }
-    h.setQ({ ...EMPTY_F, ...p.build(), payment: '', delivery: '', handler: '', q: '', from: '', to: '', product: '', pname: '' });
+  function applyPreset(x) {
+    if (presetActive(x, Q())) { h.setQ({ ...EMPTY_F }); return; }
+    lastId = '';
+    h.setQ({ ...EMPTY_F, ...EMPTY_P, ...x.build(), payment: '', delivery: '', handler: '', q: '', from: '', to: '' });
   }
-  function applyView(v) { h.goQs(v.qs); }
+  function applySaved(x) {
+    const cur = curPreset();
+    if (cur && cur.id === x.id) { lastId = ''; h.clearAll(); return; }
+    lastId = x.id;
+    h.goQs(x.qs);
+  }
+  function openNaming() {
+    namingOpen = true; nameMsg('');
+    paintSummary();
+    U.nameInput.focus();
+  }
+  async function overwrite(x) {
+    try {
+      setList(await api('orders:presetSave', { id: x.id, qs: qsNow() }));
+      lastId = x.id;
+      flash('', 'Zestaw „' + x.name + '” zapamiętał obecne filtry.');
+    } catch (e) { flash('', 'Nie udało się zaktualizować zestawu: ' + ((e && e.message) || 'błąd'), 'error'); }
+    repaint();
+  }
 
-  // ─── Zdanie + usuwalne plakietki (nad tabelą) ──────────────────────────────
+  // ─── Linia aktywnych filtrów: usuwalne plakietki + zapis zestawu (nad tabelą) ──────────────
   U.sentence = el('p', { class: 'fx-sentence', id: 'ordFsentence', role: 'status' });
-  U.nameInput = el('input', { type: 'text', id: 'ordViewName', class: 'fx-name', maxlength: '60', placeholder: 'Nazwa widoku, np. „Do wysyłki”', 'aria-label': 'Nazwa zapisywanego widoku',
-    onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveCurrent(); } else if (ev.key === 'Escape') { namingOpen = false; paintSummary(); } } });
-  U.nameRow = el('div', { class: 'fx-namerow', hidden: true }, U.nameInput,
-    el('button', { type: 'button', class: 'primary', id: 'ordViewSave', onclick: () => saveCurrent() }, 'Zapisz'),
-    el('button', { type: 'button', class: 'ghost', onclick: () => { namingOpen = false; paintSummary(); } }, 'Anuluj'));
+  U.nameInput = el('input', { type: 'text', id: 'ordViewName', class: 'fx-name', maxlength: '60', placeholder: 'np. „Do wysyłki”', autocomplete: 'off',
+    onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveCurrent(false); } else if (ev.key === 'Escape') { ev.stopPropagation(); namingOpen = false; paintSummary(); } },
+    oninput: () => nameMsg('') });
+  U.nameSave = el('button', { type: 'button', class: 'primary', id: 'ordViewSave', onclick: () => saveCurrent(false) }, 'Zapisz zestaw');
+  U.nameMsg = el('div', { class: 'notice warn fx-namemsg', id: 'ordViewMsg', role: 'alert', hidden: true });
+  U.nameRow = el('div', { class: 'fx-savebox', id: 'ordViewBox', hidden: true },
+    el('label', { for: 'ordViewName', class: 'fx-savelab' }, 'Nazwa zestawu filtrów'),
+    el('div', { class: 'fx-namerow' }, U.nameInput, U.nameSave,
+      el('button', { type: 'button', class: 'ghost', id: 'ordViewCancel', onclick: () => { namingOpen = false; paintSummary(); } }, 'Anuluj')),
+    U.nameMsg,
+    el('p', { class: 'muted small' }, 'Zestaw zapisze się na Twoim koncie — znajdziesz go w menu „Zapisane filtry”, także na innym urządzeniu. Widzisz go tylko Ty.'));
+  function nameMsg(text, ...extra) { U.nameMsg.hidden = !text; U.nameMsg.replaceChildren(text || '', ...extra); }
+  async function saveCurrent(replace) {
+    const name = U.nameInput.value.trim();
+    if (!name) { nameMsg('Wpisz nazwę zestawu.'); U.nameInput.focus(); return; }
+    if (saving || P.state !== 'ok') return;
+    const dup = P.list.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (dup && !replace) {
+      nameMsg('Masz już zestaw „' + dup.name + '”. ', el('button', { type: 'button', class: 'link', id: 'ordViewReplace', title: 'Zestaw „' + dup.name + '” zapamięta obecne filtry zamiast poprzednich', onclick: () => saveCurrent(true) }, 'Zastąp go'), ' albo wpisz inną nazwę.');
+      return;
+    }
+    saving = true; U.nameSave.disabled = true;
+    try {
+      const r = await api('orders:presetSave', dup ? { id: dup.id, qs: qsNow() } : { name, qs: qsNow() });
+      setList(r); lastId = (r.preset && r.preset.id) || '';
+      namingOpen = false; U.nameInput.value = ''; nameMsg('');
+      flash('', (dup ? 'Zaktualizowano zestaw „' : 'Zapisano zestaw „') + name + '” — znajdziesz go w menu „Zapisane filtry”.');
+    } catch (e) { nameMsg('Nie udało się zapisać zestawu: ' + ((e && e.message) || 'błąd połączenia')); }
+    saving = false; U.nameSave.disabled = false;
+    repaint();
+  }
   U.linkBtn = el('button', { type: 'button', class: 'link', id: 'ordCopyLink', title: 'Kopiuje adres z tymi filtrami — po otwarciu przez inną osobę (zalogowaną w panelu) zobaczy ten sam widok',
     onclick: () => copyToClipboard(h.linkFor(qsNow()), null, 'Skopiowano link do widoku', '') }, 'Kopiuj link');
   U.clearBtn = el('button', { type: 'button', class: 'link', id: 'ordFclear', title: 'Usuwa wszystkie filtry i wyszukiwanie', onclick: () => h.clearAll() }, 'Wyczyść');
   U.exactBtn = el('button', { type: 'button', class: 'link fx-exact', id: 'ordFexact', 'aria-expanded': 'false', title: 'Pokazuje pełny opis filtrów zwykłym zdaniem',
     onclick: () => { exactOpen = !exactOpen; paintSummary(); } }, 'Co dokładnie?');
+  U.saveBtn = el('button', { type: 'button', class: 'link fx-savebtn', id: 'ordFsave', onclick: () => openNaming() }, 'Zapisz filtry…');
+  U.updBtn = el('button', { type: 'button', class: 'link fx-savebtn', id: 'ordFupdate', hidden: true, onclick: () => { const x = lastPreset(); if (x) overwrite(x); } });
+  U.presetTag = el('span', { class: 'fx-ptag', id: 'ordFpreset', hidden: true });
   U.chips = el('span', { class: 'fx-groupsline', id: 'ordFchips' });
-  U.chipsLine = el('div', { class: 'fx-line' }, el('span', { class: 'muted' }, 'Filtry:'), U.chips, el('span', { class: 'fx-tools' }, U.exactBtn, U.clearBtn));
+  U.chipsLine = el('div', { class: 'fx-line' }, el('span', { class: 'muted' }, 'Filtry:'), U.chips, el('span', { class: 'fx-tools' }, U.presetTag, U.updBtn, U.saveBtn, U.exactBtn, U.clearBtn));
   U.exact = el('div', { class: 'fx-exactbox', hidden: true }, U.sentence, U.linkBtn);
   U.sum = el('div', { class: 'fx-sum', id: 'ordFsum', hidden: true }, U.chipsLine, U.exact, U.nameRow);
-  function saveCurrent() {
-    const name = U.nameInput.value.trim();
-    if (!name) { U.nameInput.focus(); return; }
-    views = addView(views, name, qsNow());
-    saveViews(views);
-    namingOpen = false; U.nameInput.value = '';
-    flash('', 'Zapisano widok „' + name + '”');
-    paintSummary(); paintViewsList();
+  // nazwa składnika zdania → sekcja panelu filtrów (klik w plakietkę otwiera ją)
+  const SEC_OF = { 'płatność': 'pay', 'sposób płatności': 'pay', 'forma płatności': 'pay', status: 'status', dostawa: 'ship', 'przesyłka': 'ship', 'wartość': 'val', 'złożone': 'val', data: 'val', 'wymagana data': 'val',
+    zawiera: 'prod', 'nie zawiera': 'prod', klient: 'cli', opiekun: 'cli', komentarze: 'cmt' };
+  const CHIP_MAX = 3;   // więcej wartości jednego filtra = jedna plakietka „status: 5 wybranych”
+  function chip(c, label, full, patch) {
+    const key = SEC_OF[c.name];
+    return el('span', { class: 'fx-chip' + (c.neg || c.out ? ' neg' : ''), 'data-chip': c.id },
+      el('button', { type: 'button', class: 'fx-chip-t fx-g', 'data-clause': key || c.name, title: full + (key ? '\n\nKliknij, aby zmienić ten filtr w panelu filtrów.' : ''), onclick: () => { if (key) { h.openPanel(); focusSec(key); } } }, label),
+      el('button', { type: 'button', class: 'fx-chip-x', title: 'Usuń ten filtr', 'aria-label': 'Usuń filtr — ' + full, onclick: () => h.setQ(patch) }, '×'));
   }
-  const SEC_OF = { 'płatność': 'pay', 'sposób płatności': 'pay', status: 'status', dostawa: 'ship', 'przesyłka': 'ship', 'wartość': 'val', 'złożone': 'val', data: 'val', produkt: 'cli', klient: 'cli' };
   function paintSummary() {
     const cl = clauses(), on = anyFilter(Q(), h.osaOn());
     U.sum.hidden = !on;
@@ -89,14 +198,68 @@ export function createFilterUi(h) {
     const sent = sentenceOf(cl);
     U.sentence.textContent = sent;
     U.chipsLine.title = sent;
-    const by = new Map();
-    for (const c of cl) { const g = by.get(c.name) || { name: c.name, n: 0, key: SEC_OF[c.name] }; g.n += c.items.length; by.set(c.name, g); }
-    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-    U.chips.replaceChildren(...[...by.values()].map(g => el('button', { type: 'button', class: 'link fx-g', 'data-clause': g.key || g.name,
-      title: g.key ? 'Zmień ten filtr w panelu filtrów' : 'Ten warunek ustawiasz w wyszukiwarce lub panelu filtrów', onclick: () => { if (g.key) h.openPanel(); focusSec(g.key); } }, cap(g.name) + (g.n > 1 ? ' (' + g.n + ')' : ''))));
+    const nodes = [];
+    for (const c of cl) {
+      const pre = c.name + ': ' + (c.neg ? 'bez ' : '');
+      if (c.items.length <= CHIP_MAX) for (const i of c.items) nodes.push(chip(c, pre + i.label, pre + i.label, i.patch));
+      else nodes.push(chip(c, pre + c.items.length + ' wybrane', pre + c.items.map(i => i.label).join(', '), c.clear));
+    }
+    U.chips.replaceChildren(...nodes);
+    // zestaw: włączony (nazwa) / zmieniony po zastosowaniu („Zaktualizuj”) / jeszcze nie zapisany („Zapisz filtry…”)
+    const cur = curPreset(), last = lastPreset();
+    U.presetTag.hidden = !cur;
+    if (cur) { U.presetTag.textContent = 'Zestaw: ' + cur.name; U.presetTag.title = 'Te filtry to Twój zapisany zestaw „' + cur.name + '” (menu „Zapisane filtry”)'; }
+    U.updBtn.hidden = !(last && !cur);
+    if (!U.updBtn.hidden) { U.updBtn.textContent = 'Zaktualizuj „' + last.name + '”'; U.updBtn.title = 'Filtry różnią się od zapisanych w zestawie „' + last.name + '”. Kliknij, aby zestaw zapamiętał obecne.'; }
+    U.saveBtn.hidden = !!cur || namingOpen;
+    U.saveBtn.disabled = !canSave(on, cur);
+    U.saveBtn.title = saveTip(on, cur);
+    U.saveBtn.textContent = last && !cur ? 'Zapisz jako nowy…' : 'Zapisz filtry…';
     U.exact.hidden = !exactOpen;
     U.exactBtn.setAttribute('aria-expanded', String(exactOpen));
     U.nameRow.hidden = !namingOpen;
+  }
+
+  // ─── Zarządzanie zestawami (ramka nad tabelą; otwiera ją „Zarządzaj zestawami…”) ─────────────
+  U.viewsList = el('div', { class: 'fx-views', id: 'ordFviews' });
+  U.manageTitle = el('strong', { id: 'ordPresetTitle' });
+  U.manage = el('section', { class: 'fx-manage', id: 'ordPresetBox', hidden: true, 'aria-labelledby': 'ordPresetTitle' },
+    el('div', { class: 'fx-managehead' }, U.manageTitle,
+      el('button', { type: 'button', class: 'ghost small', id: 'ordPresetClose', title: 'Zamknij zarządzanie zestawami', onclick: () => { manageOpen = false; paintManage(); U.viewsMenu.querySelector('button').focus(); } }, 'Zamknij')),
+    el('p', { class: 'muted small' }, 'Nazwę zmienisz w polu (Enter zatwierdza). „Zastąp obecnymi” zapisuje w zestawie filtry ustawione teraz na liście.'),
+    U.viewsList);
+  function openManage() {
+    manageOpen = true; paintManage();
+    U.manage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const f = U.viewsList.querySelector('input'); if (f) f.focus();
+  }
+  async function change(run, okText, errText) {
+    try { setList(await run()); if (okText) flash('', okText); }
+    catch (e) { flash('', errText + ': ' + ((e && e.message) || 'błąd połączenia'), 'error'); }
+    repaint();
+  }
+  function paintManage() {
+    U.manage.hidden = !manageOpen;
+    if (!manageOpen) return;
+    const list = P.list || [], on = anyFilter(Q(), h.osaOn()), cur = curPreset();
+    U.manageTitle.textContent = 'Moje zestawy filtrów (' + list.length + ' z ' + P.max + ')';
+    if (!list.length) { U.viewsList.replaceChildren(el('p', { class: 'muted small', id: 'ordPresetNone' }, 'Nie masz jeszcze zestawów. Ustaw filtry na liście i wybierz „Zapisz filtry…” nad tabelą.')); return; }
+    U.viewsList.replaceChildren(...list.map(x => {
+      const same = !!cur && cur.id === x.id;
+      const name = el('input', { type: 'text', value: x.name, maxlength: '60', 'aria-label': 'Nazwa zestawu „' + x.name + '”', title: 'Zmień nazwę zestawu (zatwierdź Enterem lub kliknięciem poza polem)',
+        onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); name.blur(); } },
+        onchange: () => { const nm = name.value.trim(); if (!nm || nm === x.name) { name.value = x.name; return; } change(() => api('orders:presetSave', { id: x.id, name: nm }), 'Zmieniono nazwę zestawu na „' + nm + '”.', 'Nie udało się zmienić nazwy'); } });
+      return el('div', { class: 'fx-view' + (same ? ' on' : ''), 'data-id': x.id },
+        name,
+        el('span', { class: 'fx-viewbtns' },
+          el('button', { type: 'button', class: 'secondary small', 'data-act': 'show', title: same ? 'Ten zestaw jest teraz włączony' : 'Pokaż zamówienia według tego zestawu', disabled: same, onclick: () => applySaved(x) }, same ? 'Włączony' : 'Pokaż'),
+          el('button', { type: 'button', class: 'ghost small', 'data-act': 'replace', disabled: !on || same,
+            title: !on ? 'Najpierw ustaw na liście filtry, które zestaw ma zapamiętać' : same ? 'Zestaw ma już dokładnie te filtry' : 'Zestaw „' + x.name + '” zapamięta filtry ustawione teraz na liście (poprzednie zostaną zastąpione)',
+            onclick: async () => { if (await askConfirm('Zastąpić filtry zapisane w zestawie „' + x.name + '” filtrami ustawionymi teraz na liście?', { title: 'Zastąpić zestaw?', confirmLabel: 'Zastąp', id: 'ordPresetCf' })) { lastId = x.id; change(() => api('orders:presetSave', { id: x.id, qs: qsNow() }), 'Zestaw „' + x.name + '” zapamiętał obecne filtry.', 'Nie udało się zastąpić zestawu'); } } }, 'Zastąp obecnymi'),
+          el('button', { type: 'button', class: 'ghost small', 'data-act': 'link', title: 'Kopiuje link do listy z filtrami tego zestawu (dla innej osoby zalogowanej w panelu)', onclick: () => copyToClipboard(h.linkFor(x.qs), null, 'Skopiowano link do zestawu', '') }, 'Link'),
+          el('button', { type: 'button', class: 'secondary danger small fx-del', 'data-act': 'delete', title: 'Usuń ten zestaw (same filtry na liście zostają)',
+            onclick: async () => { if (await askConfirm('Usunąć zestaw „' + x.name + '”? Tej operacji nie można cofnąć. Zamówienia i bieżące filtry zostają bez zmian.', { title: 'Usunąć zestaw filtrów?', confirmLabel: 'Usuń zestaw', danger: true, id: 'ordPresetCf' })) { if (lastId === x.id) lastId = ''; change(() => api('orders:presetDelete', { id: x.id }), 'Usunięto zestaw „' + x.name + '”.', 'Nie udało się usunąć zestawu'); } } }, 'Usuń')));
+    }));
   }
 
   // ─── Panel filtrów ─────────────────────────────────────────────────────────
@@ -124,14 +287,12 @@ export function createFilterUi(h) {
   U.modeIn = el('button', { type: 'button', id: 'ordModeIn', class: 'chip', 'aria-pressed': 'true', title: 'Kliknięcie opcji filtra pokazuje zamówienia z tą opcją', onclick: () => setMode('in') }, 'Pokazuj');
   U.modeOut = el('button', { type: 'button', id: 'ordModeOut', class: 'chip', 'aria-pressed': 'false', title: 'Kliknięcie opcji filtra wyklucza ją: pokaże zamówienia BEZ tej opcji (NIE). Skrót: Alt+klik w dowolną opcję.', onclick: () => setMode('out') }, 'Wykluczaj (NIE)');
   U.groupEditor = el('div', { class: 'fx-geditor', id: 'ordFgroups' });
-  U.viewsList = el('div', { class: 'fx-views', id: 'ordFviews' });
   U.adv = el('details', { class: 'fp-sec fold fx-extra', id: 'ordFmore' },
-    el('summary', { title: 'Wykluczanie (NIE), własne grupy statusów i zarządzanie zapisanymi widokami' }, 'Zaawansowane'),
+    el('summary', { title: 'Wykluczanie (NIE) i własne grupy statusów' }, 'Zaawansowane'),
     el('div', { class: 'fx-more' },
       el('div', { class: 'fx-morebox' }, el('strong', null, 'Klikanie w opcje'), el('p', { class: 'muted small' }, 'Domyślnie klik pokazuje zamówienia z opcją. W trybie „Wykluczaj” pokaże te bez niej (NIE). Szybciej: Alt+klik w dowolną opcję.'),
         el('div', { class: 'fx-row' }, U.modeIn, U.modeOut)),
-      el('div', { class: 'fx-morebox' }, el('strong', null, 'Grupy statusów'), el('p', { class: 'muted small' }, 'Statusy są grupowane po nazwie. Jeśli któryś trafił do złej grupy, przypisz go ręcznie (zapamiętane w tej przeglądarce).'), U.groupEditor),
-      el('div', { class: 'fx-morebox' }, el('strong', null, 'Zapisane widoki'), el('p', { class: 'muted small' }, 'Zmień nazwę, usuń albo skopiuj link do widoku. Nowy widok zapiszesz przyciskiem „Zapisz jako widok” nad tabelą.'), U.viewsList)));
+      el('div', { class: 'fx-morebox' }, el('strong', null, 'Grupy statusów'), el('p', { class: 'muted small' }, 'Statusy są grupowane po nazwie. Jeśli któryś trafił do złej grupy, przypisz go ręcznie (zapamiętane w tej przeglądarce).'), U.groupEditor)));
 
   function focusSec(key) {
     const x = secs.find(y => y.key === key); if (!x) return;
@@ -147,6 +308,8 @@ export function createFilterUi(h) {
   U.panelNodes = (extra) => [
     U.modeNote,
     ...extra.more.map(m => sec(extra.moreTitle, extra.moreTip, { key: 'cli', open: true, active: extra.moreActive }, m)),
+    ...(extra.products ? [sec('Produkty w zamówieniu', 'Zamówienia, które zawierają wybrane produkty (dowolny z nich albo wszystkie naraz) i / lub nie zawierają wybranych produktów.',
+      { key: 'prod', open: true, active: () => !!(Q().prod || Q().xprod) }, extra.products)] : []),
     sec('Status zamówienia', 'Statusy z Selly pogrupowane tematycznie. Kliknij nazwę grupy, aby wybrać wszystkie jej statusy naraz. Zaznaczone opcje w jednej grupie łączą się słowem LUB, a różne grupy — ORAZ.',
       { key: 'status', active: () => !!(Q().status || Q().xstatus) }, U.statusBox),
     sec('Płatność', 'Stan płatności — czy zamówienie jest opłacone (z kwoty wpłaconej w Selly, niezależnie od statusu) — oraz forma i sposób płatności. Można łączyć np. „opłacone” ze statusem „Złożone”.',
@@ -198,27 +361,73 @@ export function createFilterUi(h) {
       if (!ov[String(s.id)]) sel.value = 'auto';
       return el('label', { class: 'fx-grow' }, el('span', null, s.name), sel);
     }));
-    paintViewsList();
-  }
-  function paintViewsList() {
-    if (!views.length) { U.viewsList.replaceChildren(el('p', { class: 'muted small' }, 'Brak zapisanych widoków.')); return; }
-    U.viewsList.replaceChildren(...views.map(v => {
-      const name = el('input', { type: 'text', value: v.name, maxlength: '60', 'aria-label': 'Nazwa widoku', title: 'Zmień nazwę (zatwierdź Enterem lub kliknięciem poza polem)',
-        onchange: () => { views = renameView(views, v.id, name.value); saveViews(views); paintViewsList(); } });
-      return el('div', { class: 'fx-view', 'data-id': v.id },
-        name,
-        el('button', { type: 'button', class: 'secondary', title: 'Zastosuj ten widok', onclick: () => applyView(v) }, 'Pokaż'),
-        el('button', { type: 'button', class: 'ghost', title: 'Kopiuje link do tego widoku', onclick: () => copyToClipboard(h.linkFor(v.qs), null, 'Skopiowano link do widoku', '') }, 'Link'),
-        el('button', { type: 'button', class: 'ghost fx-del', title: 'Usuń ten zapisany widok', onclick: () => { views = removeView(views, v.id); saveViews(views); paintViewsList(); } }, 'Usuń'));
-    }));
   }
 
   U.sync = () => {
-    paintSummary(); paintPanel();
+    if (P.state === 'idle') loadPresets();   // raz na sesję listy: jedno małe zapytanie do D1 (bez Selly), nie blokuje listy
+    paintSummary(); paintPanel(); paintManage();
     for (const x of secs) { const a = !!(x.active && x.active()); x.dot.hidden = !a; if (a && !x.seen) x.d.open = true; x.seen = a; }
   };
   U.mode = () => mode;
-  U.views = () => views;
+  U.presets = () => P.list;
   U.FKEYS = FKEYS;
   return U;
+}
+
+// ─── Panel filtrów → „Produkty w zamówieniu” ───
+// Zamówienia → panel filtrów → „Produkty w zamówieniu”: zamówienia ZAWIERAJĄCE wybrane produkty (dowolny z nich albo wszystkie naraz)
+// i / lub NIEZAWIERAJĄCE wybranych produktów. Wybór z wyszukiwarki produktów (kopia produktów w panelu — bez zapytań do Selly).
+// Prosty przypadek = jedno pole „Zawiera”; łączenie („wszystkie naraz”) pojawia się dopiero przy dwóch produktach, wykluczanie jest zwinięte.
+/** h: { Q() → stan listy, setQ(patch), nameOf(id) → nazwa | '', remember(id, nazwa) }. Zwraca { node, sync() }. */
+export function productFilter(h) {
+  const pick = (key, p) => {
+    h.remember(String(p.id), p.name || '');
+    const patch = addProduct(h.Q(), key, p.id);
+    if (patch === null) { flash('', 'W jednej liście może być najwyżej ' + MAX_PRODUCTS + ' produktów — usuń któryś, aby dodać kolejny.', 'error'); return; }
+    if (Object.keys(patch).length) h.setQ(patch);
+  };
+  const chips = (key, ids) => ids.map(id => {
+    const name = h.nameOf(id) || 'produkt #' + id;
+    return el('span', { class: 'fx-chip' + (key === 'xprod' ? ' neg' : ''), 'data-pid': id },
+      el('span', { class: 'fx-chip-t', title: name + ' (ID ' + id + ')' }, name),
+      el('button', { type: 'button', class: 'fx-chip-x', title: 'Usuń produkt z filtra', 'aria-label': 'Usuń z filtra: ' + name, onclick: () => h.setQ(removeProduct(h.Q(), key, id)) }, '×'));
+  });
+
+  const inPick = productPicker({ id: 'ordProdSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN…',
+    tip: 'Pokaż tylko zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('prod', p) });
+  const outPick = productPicker({ id: 'ordXprodSearch', placeholder: 'Szukaj produktu do wykluczenia…',
+    tip: 'Ukryj zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('xprod', p) });
+  const inChips = el('div', { class: 'fx-chips fx-pchips', id: 'ordProdChips', role: 'group', 'aria-label': 'Zamówienie zawiera produkty' });
+  const outChips = el('div', { class: 'fx-chips fx-pchips', id: 'ordXprodChips', role: 'group', 'aria-label': 'Zamówienie nie zawiera produktów' });
+  const mode = (id, val, text, title) => el('button', { type: 'button', class: 'chip', id, 'aria-pressed': 'false', title, onclick: () => h.setQ({ pmode: val }) }, text);
+  const modeAny = mode('ordProdModeAny', '', 'dowolny z nich', 'Zamówienie ma przynajmniej jeden z wybranych produktów (LUB)');
+  const modeAll = mode('ordProdModeAll', 'all', 'wszystkie naraz', 'Zamówienie ma każdy z wybranych produktów jednocześnie (ORAZ)');
+  const modeRow = el('div', { class: 'fx-row fx-pmode', id: 'ordProdMode', role: 'group', 'aria-label': 'Jak łączyć wybrane produkty', hidden: true },
+    el('span', { class: 'muted small' }, 'Zamówienie ma mieć:'), modeAny, modeAll);
+  const outCount = el('span', { class: 'fx-dot', hidden: true, title: 'Wykluczasz produkty' }, '●');
+  const outBox = el('details', { class: 'fx-xprod', id: 'ordXprodBox' },
+    el('summary', { class: 'tip', title: 'Ukryj zamówienia, w których jest któryś z wybranych produktów — np. „zawiera koronę, ale nie zawiera licencji”.' }, 'Nie zawiera (wyklucz produkty)', outCount),
+    el('div', { class: 'fx-secbody' }, outPick.node, outChips));
+  const node = el('div', { class: 'fx-prod', id: 'ordProdBox' },
+    el('div', { class: 'muted small tip', title: 'Tylko zamówienia z wybranymi produktami. Liczą się pozycje zamówienia z kopii w panelu (te same co na liście).' }, 'Zawiera'),
+    inPick.node, inChips, modeRow, outBox);
+
+  let seenOut = false;
+  function sync() {
+    const Q = h.Q(), has = csvList(Q.prod), no = csvList(Q.xprod);
+    inChips.replaceChildren(...chips('prod', has)); inChips.hidden = !has.length;
+    outChips.replaceChildren(...chips('xprod', no)); outChips.hidden = !no.length;
+    modeRow.hidden = has.length < 2;
+    modeAny.setAttribute('aria-pressed', String(Q.pmode !== 'all')); modeAll.setAttribute('aria-pressed', String(Q.pmode === 'all'));
+    outCount.hidden = !no.length;
+    if (no.length && !seenOut) outBox.open = true;   // aktywne wykluczenie widać od razu (np. po otwarciu linku / zestawu)
+    seenOut = !!no.length;
+    for (const [pk, n, what] of [[inPick, has.length, 'zawiera'], [outPick, no.length, 'nie zawiera']]) {
+      const full = n >= MAX_PRODUCTS;
+      if (!pk.tip0) pk.tip0 = pk.input.title;
+      pk.input.disabled = full;
+      pk.input.title = full ? 'Lista „' + what + '” ma już ' + MAX_PRODUCTS + ' produktów (to limit) — usuń któryś, aby dodać kolejny.' : pk.tip0;
+    }
+  }
+  return { node, sync };
 }

@@ -2,12 +2,12 @@
 // (brak kalkulacji / zgodne / rozjazd Selly vs kalkulacja / poniżej progu / do przeliczenia) oraz wejście do widoku „Ceny” produktu.
 // Lista: core/listView.js (dane z kopii panelu — price:list, bez zapytań do Selly). #/ustalanie-cen/<id> = ten sam komponent co zakładka „Ceny”
 // karty produktu (modules/cenyWidok.js), ładowany dopiero po wejściu w produkt.
-import { el, statusPill, syncedLabel } from '../core/ui.js?v=af08858';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
-import { listView } from '../core/listView.js?v=af08858';
-import { api } from '../core/client.js?v=af08858';
-import { go } from '../core/router.js?v=af08858';
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=af08858';
-import { AUTO_STATE, AUTO_CODE, autoKey, plDate } from './cenyAuto.js?v=af08858';
+import { el, statusPill, syncedLabel } from '../core/ui.js?v=0fc7190';   // automat cen: cenyAuto.js (teksty stanów), dziennik — price:autoLog
+import { listView } from '../core/listView.js?v=0fc7190';
+import { api } from '../core/client.js?v=0fc7190';
+import { go } from '../core/router.js?v=0fc7190';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0fc7190';
+import { AUTO_STATE, AUTO_CODE, autoKey, plDate, bulkSwitchButton } from './cenyAuto.js?v=0fc7190';
 
 const zl = gr => (gr == null ? '—' : P.formatMoney(BigInt(gr), 'pl'));
 const TONE = { none: 'neutral', stale: 'warn', below: 'bad', match: 'ok', diff: 'warn' };
@@ -102,7 +102,8 @@ function buildList() {
     open: r => go('/ustalanie-cen/' + encodeURIComponent(r.id)),
     empty: 'Brak produktów w kopii panelu.', emptyFiltered: 'Żaden produkt nie pasuje do filtrów.',
     headActions: [el('a', { href: '#/hurt', class: 'btn-secondary', title: 'Grupy rabatowe: rabaty ilościowe i rabaty poziomów hurtowych (w Selly: Asortyment → Sprzedaż hurtowa)' }, 'Grupy rabatowe'),
-      el('a', { href: '#/zmiana-cen', class: 'btn-secondary', title: 'Masowa zmiana cen wielu produktów naraz (o procent / kwotę)' }, 'Masowa zmiana cen')],
+      el('a', { href: '#/zmiana-cen', class: 'btn-secondary', title: 'Masowa zmiana cen wielu produktów naraz (o procent / kwotę)' }, 'Masowa zmiana cen'),
+      bulkSwitchButton({ id: 'ucHurtBulk', onDone: () => S.lv && S.lv.reload && S.lv.reload() })],   // „Przełącz zaległe ceny okresów” (price:hurtNow)
   });
   S.alertBox = el('div', { id: 'ucAutoAlertBox' });
   S.logBox = el('details', { class: 'fp-sec fold', id: 'ucAutoLog', ontoggle: ev => { S.logOpen = ev.target.open; if (S.logOpen) loadAuto(); } },
@@ -121,7 +122,7 @@ function renderDetail(id) {
       el('a', { href: '#/produkty/' + encodeURIComponent(id) + '?tab=ceny', class: 'btn-secondary', id: 'ucCard', title: 'Pełna karta produktu, zakładka „Ceny”: te same ceny oraz pozostałe pola cen (VAT, cena poprzednia, zakupu…)' }, 'Karta produktu')),
       el('div', { class: 'card-head' }, el('h2', { id: 'ucTitle' }, 'Kalkulator cen produktu ' + id))),
     el('div', { class: 'card' }, host));
-  import('./cenyWidok.js?v=af08858').then(m => {
+  import('./cenyWidok.js?v=0fc7190').then(m => {
     if (S.view) S.view.stop();
     S.view = m.mountPriceView(host, id, { standalone: true, onName: name => { const t = document.getElementById('ucTitle'); if (t && name) t.textContent = 'Kalkulator cen: ' + name; } });
   }).catch(() => host.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — odśwież stronę.')));

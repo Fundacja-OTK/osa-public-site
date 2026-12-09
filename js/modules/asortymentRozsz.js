@@ -1,11 +1,11 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash } from '../core/ui.js?v=af08858';
-import { confirmDialog } from '../core/confirm.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
-import { go } from '../core/router.js?v=af08858';
-import { createNative, sellyCall } from './sellyNative.js?v=af08858';
+import { el, sellyLink, flash } from '../core/ui.js?v=0fc7190';
+import { confirmDialog } from '../core/confirm.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
+import { go } from '../core/router.js?v=0fc7190';
+import { createNative, sellyCall } from './sellyNative.js?v=0fc7190';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -18,6 +18,13 @@ export const screens = {
     labels: { nazwa: 'Nazwa grupy', opis: 'Opis' }, fieldTips: { nazwa: 'Nazwa pokazywana przy wzorcach cech tej grupy', opis: 'Opis wewnętrzny (opcjonalny)' },
     headerTips: { 'ID': 'Numer grupy w Selly', 'Nazwa': 'Nazwa grupy cech', 'Liczba wzorców': 'Ile wzorców cech należy do grupy', 'Działanie': 'Dostępne działania w Selly (usuwanie grupy tylko tam)' },
     links: [{ href: '#/opisy', label: 'Wzorce cech', tip: 'Wzorce cech produktów (opisy zaawansowane)' }, { href: '#/slowniki', label: 'Słowniki cech', tip: 'Słowniki wartości cech' }],
+  }),
+  'atrybuty-grupy': createNative({
+    id: 'atrybuty-grupy', title: 'Grupy atrybutów (warianty i opcje)', screen: 'atrybuty-grupy', a: 'produkty.atrybutyGrupy', recordRoute: null, noun: 'grupy atrybutów',
+    create: { title: 'Nowa grupa atrybutów', label: 'Dodaj grupę atrybutów', tip: 'Dodaje grupę atrybutów (np. Kolor, Rozmiar) — przed wysłaniem pokażemy podsumowanie' },
+    headerTips: { 'Id': 'Numer grupy w Selly', 'Grupa atrybutów': 'Nazwa grupy', 'Pozycja': 'Kolejność grupy', 'Wyświetlanie atrybutów': 'Jak klient wybiera atrybut (lista rozwijalna / pole wyboru)',
+      'Liczba atrybutów': 'Ile atrybutów ma grupa', 'Stosowana jako filtr': 'Czy grupa jest filtrem w sklepie', 'Działanie': 'Edycja, kolejność i usuwanie grup — w Selly' },
+    links: [{ href: '#/atrybuty-nazwy', label: 'Nazwy atrybutów', tip: 'Zmiana nazw atrybutów (z podglądem zmian)' }],
   }),
   slowniki: createNative({
     id: 'slowniki', title: 'Słowniki cech', screen: 'slowniki', a: 'slowniki', recordRoute: 'slowniki.edit', noun: 'słownika',

@@ -117,6 +117,47 @@ export function readFilters(g) {
 }
 export function writeFilters(F, p) { for (const k of FKEYS) if (F[k]) p.set(k, F[k]); }
 
+// ─── Produkty w zamówieniu: „zawiera” (prod; pmode=all = wszystkie naraz, domyślnie dowolny) i „nie zawiera” (xprod) ───
+/** Klucze filtra produktów w adresie / stanie Q. */
+export const PKEYS = ['prod', 'pmode', 'xprod'];
+export const EMPTY_P = { prod: '', pmode: '', xprod: '' };
+/** Najwyżej tyle produktów w każdej z list (ten sam limit sprawdza serwer). */
+export const MAX_PRODUCTS = 20;
+const idList = v => csvList(v).filter(x => x.length <= 12 && [...x].every(ch => ch >= '0' && ch <= '9')).slice(0, MAX_PRODUCTS);
+/** Odczyt z adresu; stary link `product=12` (raporty, karta produktu) = „zawiera produkt 12”. Produkt nie może być w obu listach (wygrywa „zawiera”). */
+export function readProducts(g) {
+  const prod = idList(g('prod') || g('product')), xprod = idList(g('xprod')).filter(x => !prod.includes(x));
+  return { prod: prod.join(','), pmode: g('pmode') === 'all' && prod.length > 1 ? 'all' : '', xprod: xprod.join(',') };
+}
+export function writeProducts(Q, p) {
+  if (Q.prod) p.set('prod', Q.prod);
+  if (Q.prod && Q.pmode === 'all' && csvList(Q.prod).length > 1) p.set('pmode', 'all');
+  if (Q.xprod) p.set('xprod', Q.xprod);
+}
+/** Parametry orders:list. */
+export function productParams(Q) {
+  const p = {}, has = csvList(Q.prod), no = csvList(Q.xprod);
+  if (has.length) { p.hasProducts = has; if (Q.pmode === 'all' && has.length > 1) p.hasMode = 'all'; }
+  if (no.length) p.noProducts = no;
+  return p;
+}
+/** Dodanie produktu do listy `key` ('prod' | 'xprod'): znika z drugiej listy; null = lista pełna (MAX_PRODUCTS). */
+export function addProduct(Q, key, id) {
+  const other = key === 'prod' ? 'xprod' : 'prod', cur = csvList(Q[key]);
+  id = String(id);
+  if (cur.includes(id)) return {};
+  if (cur.length >= MAX_PRODUCTS) return null;
+  const out = { [key]: cur.concat(id).join(','), [other]: csvWithout(Q[other], id) };
+  if (csvList(out.prod != null ? out.prod : Q.prod).length < 2) out.pmode = '';
+  return out;
+}
+/** Usunięcie produktu z listy; „wszystkie naraz” ma sens tylko przy ≥ 2 produktach. */
+export function removeProduct(Q, key, id) {
+  const out = { [key]: csvWithout(Q[key], String(id)) };
+  if (key === 'prod' && csvList(out.prod).length < 2) out.pmode = '';
+  return out;
+}
+
 /** Parametry zapytania do backendu (orders:list). */
 export function filterParams(F) {
   const p = {}, arr = v => csvList(v);
@@ -150,8 +191,8 @@ export function effectiveDateTo(to, older, now) {
 
 // ─── Opis filtra: „Pokazuję zamówienia: płatność: opłacone ORAZ status: (Złożone LUB W realizacji)” ───
 
-const joinOr = (labels, neg) => {
-  const body = labels.length > 1 ? '(' + labels.join(' LUB ') + ')' : labels[0];
+const joinOr = (labels, neg, glue) => {
+  const body = labels.length > 1 ? '(' + labels.join(glue || ' LUB ') + ')' : labels[0];
   return neg ? 'bez ' + body : body;
 };
 const money0 = v => String(v).replace('.', ',');
@@ -186,7 +227,13 @@ export function clausesOf(Q, ctx) {
   if (Q.older) plain('older', 'złożone', 'co najmniej ' + Q.older + ' ' + (Number(Q.older) === 1 ? 'dzień' : 'dni') + ' temu', { older: '' });
   if (Q.from || Q.to) plain('dates', 'data', (Q.from ? 'od ' + Q.from : '') + (Q.from && Q.to ? ' ' : '') + (Q.to ? 'do ' + Q.to : ''), { from: '', to: '' });
   if (Q.rfrom || Q.rto) plain('reqdates', 'wymagana data', (Q.rfrom ? 'od ' + Q.rfrom : '') + (Q.rfrom && Q.rto ? ' ' : '') + (Q.rto ? 'do ' + Q.rto : ''), { rfrom: '', rto: '' });
-  if (Q.product) plain('product', 'produkt', '„' + (Q.pname || '#' + Q.product) + '”', { product: '', pname: '' });
+  // produkty: „zawiera” (dowolny = LUB, wszystkie naraz = ORAZ) i „nie zawiera” (żadnego z nich)
+  const pName = id => '„' + ((ctx.productName && ctx.productName(id)) || 'produkt #' + id) + '”';
+  const has = csvList(Q.prod), no = csvList(Q.xprod);
+  if (has.length) out.push({ id: 'prod', name: 'zawiera', neg: false, glue: Q.pmode === 'all' && has.length > 1 ? ' ORAZ ' : ' LUB ',
+    items: has.map(v => ({ label: pName(v), patch: removeProduct(Q, 'prod', v) })), clear: { prod: '', pmode: '' } });
+  if (no.length) out.push({ id: 'xprod', name: 'nie zawiera', neg: false, out: true, glue: ' ani ',
+    items: no.map(v => ({ label: pName(v), patch: removeProduct(Q, 'xprod', v) })), clear: { xprod: '' } });
   if (Q.q) plain('q', 'szukane', '„' + Q.q + '”', { q: '' });
   if (ctx.osaOn) plain('osa', 'klient', 'filtry z notatek klientów', ctx.osaClear || {});
   return out;
@@ -195,11 +242,11 @@ export function clausesOf(Q, ctx) {
 /** Zdanie dla człowieka: pusty filtr → „Pokazuję wszystkie zamówienia.” */
 export function sentenceOf(clauses) {
   if (!clauses.length) return 'Pokazuję wszystkie zamówienia.';
-  return 'Pokazuję zamówienia: ' + clauses.map(c => c.name + ': ' + joinOr(c.items.map(i => i.label), c.neg)).join(' ORAZ ') + '.';
+  return 'Pokazuję zamówienia: ' + clauses.map(c => c.name + ': ' + joinOr(c.items.map(i => i.label), c.neg, c.glue)).join(' ORAZ ') + '.';
 }
 
 /** Czy jakikolwiek filtr (poza sortowaniem i stroną) jest aktywny. */
-export const anyFilter = (Q, osaOn) => !!(Q.q || Q.from || Q.to || Q.rfrom || Q.rto || Q.payment || Q.delivery || Q.handler || Q.product || osaOn || FKEYS.some(k => Q[k]));
+export const anyFilter = (Q, osaOn) => !!(Q.q || Q.from || Q.to || Q.rfrom || Q.rto || Q.payment || Q.delivery || Q.handler || Q.prod || Q.xprod || osaOn || FKEYS.some(k => Q[k]));
 
 // ─── Szybkie widoki ─────────────────────────────────────────────────────────
 
@@ -250,3 +297,25 @@ export function addView(views, name, qs, now) {
 }
 export const renameView = (views, id, name) => { const nm = String(name || '').trim().slice(0, 60); return nm ? views.map(v => (v.id === id ? { ...v, name: nm } : v)) : views; };
 export const removeView = (views, id) => views.filter(v => v.id !== id);
+
+// ─── Zapisane filtry na koncie (orders:presets) ─────────────────────────────
+
+const qsMap = qs => { const m = new Map(); for (const [k, v] of new URLSearchParams(String(qs || '').replace(/^\?/, ''))) if (v !== '' && !['page', 'sort', 'dir', 'size'].includes(k)) m.set(k, v); return m; };
+/** Czy dwa zapisy filtrów znaczą to samo (kolejność kluczy i wartości list bez znaczenia). */
+export function sameQs(a, b) {
+  const A = qsMap(a), B = qsMap(b);
+  if (A.size !== B.size) return false;
+  for (const [k, v] of A) if (!B.has(k) || !sameSet(v, B.get(k))) return false;
+  return true;
+}
+/** Zestaw odpowiadający bieżącym filtrom (albo null). */
+export const presetFor = (presets, qs) => (qs ? (presets || []).find(p => sameQs(p.qs, qs)) || null : null);
+/** Stary widok z przeglądarki → zapis dla serwera: `product` = `prod`, bez nazwy produktu, strony i sortowania. */
+export function legacyQs(qs) {
+  const src = new URLSearchParams(String(qs || '').replace(/^\?/, '')), out = new URLSearchParams();
+  for (const [k, v] of src) {
+    if (['pname', 'page', 'sort', 'dir', 'size'].includes(k) || v === '') continue;
+    out.set(k === 'product' ? 'prod' : k, v);
+  }
+  return out.toString();
+}

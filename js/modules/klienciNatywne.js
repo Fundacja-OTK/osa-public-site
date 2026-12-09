@@ -3,11 +3,11 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=af08858';
-import { confirmDialog } from '../core/confirm.js?v=af08858';
-import { sellyCall, createNative } from './sellyNative.js?v=af08858';
-import { ctx } from '../core/client.js?v=af08858';
-import { lazyFold } from './klienciExtra.js?v=af08858';
+import { el, flash, sellyLink } from '../core/ui.js?v=0fc7190';
+import { confirmDialog } from '../core/confirm.js?v=0fc7190';
+import { sellyCall, createNative } from './sellyNative.js?v=0fc7190';
+import { ctx } from '../core/client.js?v=0fc7190';
+import { lazyFold } from './klienciExtra.js?v=0fc7190';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -232,7 +232,21 @@ export function renderNotes(box, { back }) {
       labels: { st: 'Status', s: 'Sortuj według', o: 'Kolejność' } }));
 }
 
-const PERM_PART = { allowed: 'dozwolone', scope: 'zakres danych' };
+const READ_VIEWS = {
+  adresy: { title: 'Adresy klientów', sub: 'Adresy zapisane w Selly (tylko podgląd; dodawanie i zmiana zostają w Selly).', screen: 'klienci-adresy', a: 'klienci.addresses', noun: 'adresów' },
+  'faktury-erp': { title: 'Faktury ERP klientów', sub: 'Faktury z systemu ERP podpięte w Selly: filtr po numerze, datach, statusie płatności i zamówieniu (tylko podgląd).', screen: 'klienci-faktury-erp', a: 'klienci.erpInvoices', noun: 'faktur' },
+  'ceny-produktow': { title: 'Ceny produktów dla klientów', sub: 'Indywidualne ceny klientów (netto / brutto) — filtr po grupie lub producencie (tylko podgląd; zmiana ceny w Selly).', screen: 'klienci-ceny', a: 'klienci.produktyCeny', noun: 'cen' },
+};
+export const READ_VIEW_IDS = Object.keys(READ_VIEWS);
+export function renderReadView(box, { back, id }) {
+  const v = READ_VIEWS[id];
+  if (!v) return null;
+  return subView(box, back, v.title, v.sub,
+    createNative({ id: v.screen, title: v.title, screen: v.screen, a: v.a, recordRoute: null, noun: v.noun, cellLink: clientLink,
+      labels: { inv_num: 'Numer faktury', date_from: 'Od daty', date_to: 'Do daty', pay_status: 'Płatność', order_id: 'Zamówienie', s: 'Sortuj według', o: 'Kolejność', kid: 'Grupa klientów', ptid: 'Producent' } }));
+}
+
+const PERM_PART ={ allowed: 'dozwolone', scope: 'zakres danych' };
 export function renderSubPerms(box, { back }) {
   return subView(box, back, 'Uprawnienia subkont', 'Co mogą robić w sklepie subkonta na poziomie pełnym, średnim i niskim. Zmiana działa od razu dla wszystkich subkont z danym poziomem.',
     createNative({ id: 'subkonta-uprawnienia', title: 'Uprawnienia subkont', screen: 'subkonta-uprawnienia', a: 'subClientPermissions', recordRoute: 'subClientPermissions.edit', noun: 'poziomu uprawnień',

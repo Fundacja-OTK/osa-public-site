@@ -1848,6 +1848,110 @@
     if (name.length > 60) name = name.slice(0, 59) + '…';
     return name;
   }
+  // ─── Zgodność ustawień kalkulatora z „Automatyzacjami zmian cen” Selly (tryb „nakładka”: okresy przełącza samo Selly) ───────────────
+  // Selly (sonda priceautoprobe 2026-12-09): rekord automatyzacji ma JEDNĄ zmianę (procent albo kwota) ceny sklepowej dla listy produktów,
+  // bez pól poziomów cen 1–3 → hurt (poziomy) ZAWSZE przełącza automat panelu. Limit rekordów na sklep (~20). Po końcu automatyzacji wraca cena
+  // sprzed niej → produkt trzyma cenę okresu szczytowego, każdy inny okres = jedna automatyzacja „−X %” wspólna dla wszystkich produktów.
+  const COMPAT = Object.freeze({ PREFIX: 'OSA okresy: ', TOL_GR: 3, MAX_PRODUCTS: 150, HURT_NOTE: 'Ceny hurtowe (poziomy 1–3) zawsze przełącza automat panelu — automatyzacje Selly zmieniają tylko cenę sklepową.' });
+  const COMPAT_NAME_RE = /^OSA okresy: −\d{1,2}(,\d{1,2})?% od \d{1,2}\.\d{2}\.\d{4} do \d{1,2}\.\d{2}\.\d{4}$/;
+  /** Czy nazwa automatyzacji w Selly należy do panelu (tryb zgodny z Selly) — jedyne rekordy, które panel tworzy / usuwa. */
+  const compatOurs = name => COMPAT_NAME_RE.test(String(name || ''));
+  const plDate = ms => { const p = plParts(ms); return p.d + '.' + String(p.m + 1).padStart(2, '0') + '.' + p.y; };
+  /** Nazwa automatyzacji okresu: procent obniżki + pierwszy i ostatni dzień (toMs = koniec wyłączny). Te same okresy różnych profili dzielą rekord. */
+  const compatName = (pctBp, fromMs, toMs) => COMPAT.PREFIX + '−' + pctText(pctBp) + '% od ' + plDate(fromMs) + ' do ' + plDate(toMs - 1);
+  /** Okres szczytowy = najmniejsza obniżka wśród typów użytych w kalendarzu (remis → pierwszy na liście typów); null, gdy kalendarz to sama wyprzedaż. */
+  function compatTop(config) {
+    const cal = (config && config.calendar) || [];
+    const used = ((config && config.months) || []).filter(m => cal.includes(m.id));
+    return used.length ? used.reduce((b, m) => (m.discountBp < b.discountBp ? m : b)).id : null;
+  }
+  /** Obniżka okresu względem ceny szczytowej, w punktach bazowych (szczyt 0 % → po prostu rabat okresu). */
+  function compatPct(config, id, top = compatTop(config)) {
+    const d = P.monthDiscountBp(config, id), t = P.monthDiscountBp(config, top);
+    return t <= 0 ? d : Math.round(10000 - ((10000 - d) * 10000) / (10000 - t));
+  }
+  /** Cena okresu tak, jak policzy ją Selly: cena szczytowa × (1 − procent), zaokrąglenie do grosza (połówki w górę). */
+  const compatPrice = (topGr, pctBp) => Math.floor((2 * topGr * (10000 - pctBp) + 10000) / 20000);
+  /**
+   * Odcinki kalendarza (kolejne miesiące tego samego typu) od bieżącego do 12 miesięcy naprzód, z prawdziwymi granicami (start nie zależy od dnia wywołania).
+   * → { current: { month, fromMs, toMs, pctBp } | null, future: [{ month, fromMs, toMs (wyłączny), pctBp, name }] } — future: tylko okresy tańsze od szczytu
+   * zaczynające się po `now` (każdy = jedna automatyzacja Selly). Kalendarz bez zmian przez cały rok → current bez dat, future puste.
+   */
+  function compatRuns(config, now) {
+    const cal = (config.calendar || []).slice(0, 12), ids = P.monthIds(config), top = compatTop(config);
+    const p0 = plParts(now), horizon = plMidnight(p0.y, p0.m + 12, 1);
+    const pctOf = id => (top && id !== P.SALE ? compatPct(config, id, top) : 0);
+    let t = now - 400 * 86400e3, cur = monthOf(cal, ids, t), start = null;
+    const runs = [];
+    for (let i = 0; i < 40; i++) {
+      const n = nextChange(cal, t);
+      if (!n) return { current: { month: monthOf(cal, ids, now), fromMs: null, toMs: null, pctBp: pctOf(monthOf(cal, ids, now)) }, future: [] };
+      if (start != null) {
+        // sąsiednie okresy z tą samą obniżką = jedna automatyzacja (mniej rekordów w Selly); łączenie nie zależy od `now` → nazwy stałe
+        const last = runs[runs.length - 1], pct = pctOf(cur);
+        if (last && last.toMs === start && last.pctBp === pct) last.toMs = n.ms;
+        else runs.push({ month: cur, fromMs: start, toMs: n.ms, pctBp: pct });
+      }
+      if (start != null && start >= horizon) break;
+      start = n.ms; cur = n.month; t = n.ms;
+    }
+    const current = runs.find(r => r.fromMs <= now && now < r.toMs) || null;
+    const future = runs.filter(r => r.fromMs > now && r.fromMs < horizon && r.pctBp > 0).map(r => ({ ...r, name: compatName(r.pctBp, r.fromMs, r.toMs) }));
+    return { current: current ? { ...current, month: monthOf(cal, ids, now) } : null, future };
+  }
+  /**
+   * Czy tę konfigurację kalkulatora da się wykonać samym Selly (jedna automatyzacja procentowa na okres, wspólna dla wszystkich produktów).
+   * ctx (opcjonalny, zna go serwer): { now, enabled (tryb włączony przez administratora), limit, free (wolne rekordy automatyzacji w Selly) }.
+   * → { ok, mode: 'selly' | 'automat', reasons: [{ code, text }], top, periods: [{ id, label, pctBp }], need (rekordów na 12 mies. | null), hurt: 'automat', hurtNote }
+   */
+  function sellyCompat(config, ctx = {}) {
+    const reasons = [], cal = (config && config.calendar) || [], top = compatTop(config);
+    if (cal.includes(P.SALE)) reasons.push({ code: 'sale', text: 'WYPRZEDAŻ jest liczona od kosztu produktu (koszt × mnożnik), czyli dla każdego produktu to inna obniżka — Selly potrafi tylko obniżyć cenę o ten sam procent dla wszystkich produktów.' });
+    if (!top) reasons.push({ code: 'top', text: 'W kalendarzu nie ma zwykłego okresu, od którego Selly mogłoby liczyć obniżki.' });
+    const periods = top ? config.months.filter(m => cal.includes(m.id) && m.id !== top).map(m => ({ id: m.id, label: monthLabel(config, m.id), pctBp: compatPct(config, m.id, top) })) : [];
+    const need = top && Number.isFinite(ctx.now) ? compatRuns(config, ctx.now).future.length : null;
+    if (ctx.enabled === false) reasons.push({ code: 'off', text: 'Przełączanie okresów przez Selly nie jest włączone (włącza je administrator w Ustawieniach cennika).' });
+    if (Number.isFinite(ctx.limit) && Number.isFinite(ctx.free) && need != null && need > ctx.free) {
+      reasons.push({ code: 'slots', text: 'W „Automatyzacjach zmian cen” Selly brakuje miejsca: potrzeba ' + need + ', wolnych ' + Math.max(0, ctx.free) + ' (limit sklepu: ' + ctx.limit + ').' });
+    }
+    return { ok: !reasons.length, mode: reasons.length ? 'automat' : 'selly', reasons, top, periods, need, hurt: 'automat', hurtNote: COMPAT.HURT_NOTE };
+  }
+  /**
+   * Czy zatwierdzone ceny produktu (migawka price:save) da się uzyskać procentem od ceny szczytowej — z dokładnością do COMPAT.TOL_GR groszy
+   * (Selly liczy procent od ceny brutto, kalkulator zaokrągla netto w górę). Ceny ręczne, limit ceny, stara migawka → false (produkt zostaje przy automacie).
+   * → { ok, why: '' | 'stale' | 'data' | 'manual', month?, topGr? }
+   */
+  function compatProduct(snap, config) {
+    const top = compatTop(config), cal = (config.calendar || []).slice(0, 12);
+    if (!snap || !isObj(snap.months) || !top) return { ok: false, why: 'data' };
+    if (!Array.isArray(snap.calendar) || snap.calendar.join('|') !== cal.join('|')) return { ok: false, why: 'stale' };
+    const topGr = snap.months[top] ? snap.months[top].price : null;
+    if (!Number.isSafeInteger(topGr) || topGr <= 0) return { ok: false, why: 'data' };
+    for (const id of new Set(cal)) {
+      if (id === top) continue;
+      const got = snap.months[id] ? snap.months[id].price : null;
+      if (!Number.isSafeInteger(got)) return { ok: false, why: 'stale', month: id };
+      if (Math.abs(got - compatPrice(topGr, compatPct(config, id, top))) > COMPAT.TOL_GR) return { ok: false, why: 'manual', month: id };
+    }
+    return { ok: true, why: '', topGr };
+  }
+  /**
+   * Ustawienia zgodne z Selly: wyprzedaż „od kosztu” zamieniona na zwykły okres „Wyprzedaż” z obniżką procentową od ceny szczytowej — domyślnie tak głęboką
+   * jak najtańszy zwykły okres (ceny pozostałych okresów się nie zmieniają; procent można potem zmienić jak każdy rabat okresu).
+   * → { config (kopia; ta sama treść, gdy nic do zmiany), changes: [zdanie] }
+   */
+  function compatConfig(config) {
+    const out = P.cloneConfig(config), changes = [];
+    if (!out.calendar.includes(P.SALE)) return { config: out, changes };
+    let id = 'wyp';
+    for (let i = 2; out.months.some(m => m.id === id); i++) id = 'wyp' + i;
+    const deep = out.months.reduce((b, m) => Math.max(b, m.discountBp), 0);
+    out.months.push({ id, label: { pl: 'Wyprzedaż', en: 'Sale' }, discountBp: deep });
+    out.calendar = out.calendar.map(m => (m === P.SALE ? id : m));
+    changes.push('WYPRZEDAŻ (koszt × ' + pctText(out.sale.factorBp) + ' %) → zwykły okres „Wyprzedaż”: −' + pctText(deep) + ' % od ceny szczytowej (procent zmienisz w rabatach okresów).');
+    return { config: out, changes };
+  }
+
   const STATUS = {
     none: ['brak kalkulacji', 'Dla tego produktu nie zapisano jeszcze kalkulacji cen'],
     stale: ['do przeliczenia', 'Konfiguracja kalkulatora zmieniła się po zapisaniu tej kalkulacji — otwórz produkt, żeby przeliczyć'],
@@ -1857,7 +1961,8 @@
   };
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
-    currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName, packagesFromGroup, fitGroupPackages };
+    currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName, packagesFromGroup, fitGroupPackages,
+    COMPAT, compatOurs, compatName, compatTop, compatPct, compatPrice, compatRuns, sellyCompat, compatProduct, compatConfig };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

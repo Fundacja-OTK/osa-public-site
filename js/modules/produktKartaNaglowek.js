@@ -2,8 +2,8 @@
 // i stan automatu cen; „Co nie gra” i odpowiednik z poprzedniego roku (counterpartStatus) oraz opcje tworzenia (bez wysyłki / cena później).
 // Reguły i progi: lib/productCheck.js (ładowany po pokazaniu karty — nie wydłuża startu); odpowiednik: products:counterpart (odczyt z kopii panelu).
 // Przeniesione z produktKarta.js bez zmian zachowania (k = stan karty); jeden plik = jedno żądanie przy otwarciu karty (budżet perf).
-import { el, money, flash, cnt } from '../core/ui.js?v=af08858';
-import { api } from '../core/client.js?v=af08858';
+import { el, money, flash, cnt } from '../core/ui.js?v=0fc7190';
+import { api } from '../core/client.js?v=0fc7190';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -223,7 +223,7 @@ export function counterpartStatus(k) {
   async function lookupRef(refId) {
     const seq = ++RS.seq, name = String(valOf('name')).trim();
     try {
-      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=af08858')).PC;
+      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=0fc7190')).PC;
       let d = { ref: null, candidates: [] };
       if (!creating || name.length >= 3) d = await api('products:counterpart', { ...(creating ? { name } : { id }), ...(refId ? { refId } : {}) });
       if (seq !== RS.seq || !live()) return;

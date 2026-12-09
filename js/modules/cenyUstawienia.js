@@ -2,13 +2,14 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=af08858';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=af08858';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=af08858';
-import { showWhenDirty } from '../core/dirty.js?v=af08858';
-import { confirmDialog } from '../core/confirm.js?v=af08858';
-import { api, ctx } from '../core/client.js?v=af08858';
-import { writeCheckSection } from './cenySprawdzenie.js?v=af08858';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=0fc7190';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=0fc7190';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=0fc7190';
+import { showWhenDirty } from '../core/dirty.js?v=0fc7190';
+import { confirmDialog } from '../core/confirm.js?v=0fc7190';
+import { api, ctx } from '../core/client.js?v=0fc7190';
+import { writeCheckSection } from './cenySprawdzenie.js?v=0fc7190';
+import { compatBox } from './cenyZgodnosc.js?v=0fc7190';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -40,9 +41,12 @@ export function settingsPanel(o) {
   const fileMsg = el('div', { class: 'cu-filemsg', 'aria-live': 'polite' });
   const profBox = el('div', { class: 'cu-profiles', id: 'cuProfiles' });
   const builtinNote = el('div', { class: 'notice info', id: 'cuBuiltinNote' });
+  // kto przełącza okresy cen: Selly czy automat panelu (cenyZgodnosc.js) — status liczony na żywo z formularza + stan z serwera
+  const compat = compatBox({ getConfig: () => cur.config, getMapping: () => cur.mapping, profileId: o.profileId, isAdmin: !!(ctx.boot && ctx.boot.isAdmin),
+    onApply: config => { cur.applyCompat(config); build(); refresh(); } });
   root.append(
     profBox,
-    builtinNote, bar, summary, body,
+    builtinNote, bar, summary, compat.node, body,
     writeCheckSection({ gate: o.gate || {} }));   // tylko administrator: „Sprawdzenie zapisu w Selly” (cenySprawdzenie.js)
 
   function fresh() {   // odrzucenie: wracamy do wartości z serwera
@@ -413,6 +417,7 @@ export function settingsPanel(o) {
     const sf = body.querySelector('#cuSaleFrom');   // „Wyprzedaż od 7.01” nadąża za polem dnia i kalendarzem
     if (sf) sf.textContent = PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDays) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.';
     showWhenDirty(bar, dirty, undefined);
+    compat.refresh();
     saveBtn.disabled = !dirty || iss.errors.length > 0;
     saveBtn.textContent = isBuiltin() ? 'Zapisz jako nową konfigurację…' : 'Zapisz ustawienia';
     saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : isBuiltin() ? 'Tworzy nową konfigurację z Twoich zmian (zapytamy o nazwę). „Domyślny” zostaje bez zmian.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
@@ -450,6 +455,7 @@ export function settingsPanel(o) {
         o.config = config; o.mapping = mapping; o.version = res && res.version != null ? res.version : o.version; o.isDefault = false;
         const ns = editState(config, mapping);
         cur = ns; build(); refresh();
+        Promise.resolve(compat.sync()).catch(() => {});   // tryb Selly włączony → uzgodnienie automatyzacji po zmianie ustawień (w tle; stan pokaże sekcja)
         if (warns.length) summary.append(el('div', { class: 'notice warn', id: 'cuSaveWarns' }, el('strong', null, 'Ostrzeżenia po zapisie:'), el('ul', null, warns.map(t => el('li', null, t)))));
         if (typeof o.onSaved === 'function') o.onSaved({ config, mapping, version: o.version });
       },
