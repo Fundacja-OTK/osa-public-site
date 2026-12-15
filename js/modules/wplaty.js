@@ -5,17 +5,17 @@
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
 // Dziennik importów (wplatyLedger.js): po wczytaniu pliku panel liczy skróty pozycji (SHA-256, bez treści) i pyta Worker (payments:seen), które
 // zaksięgowano wcześniej — te są odznaczone i oznaczone pigułką „zaksięgowano dd.mm”. Suma kontrolna: wpływy w pliku = suma kategorii wierszy.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=51d44ce4';
-import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
-import { listView } from '../core/listView.js?v=51d44ce4';
-import { sortRows } from '../core/listLogic.js?v=51d44ce4';
-import { api } from '../core/client.js?v=51d44ce4';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=51d44ce4';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=51d44ce4';
-import { orderDue } from '../lib/payState.js?v=51d44ce4';
-import { dalejPanel } from './wplatyDalej.js?v=51d44ce4';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=51d44ce4';
-import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=51d44ce4';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=04f4f2a3';
+import { confirmDialog } from '../core/confirm.js?v=04f4f2a3';
+import { listView } from '../core/listView.js?v=04f4f2a3';
+import { sortRows } from '../core/listLogic.js?v=04f4f2a3';
+import { api } from '../core/client.js?v=04f4f2a3';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=04f4f2a3';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=04f4f2a3';
+import { orderDue } from '../lib/payState.js?v=04f4f2a3';
+import { dalejPanel } from './wplatyDalej.js?v=04f4f2a3';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=04f4f2a3';
+import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=04f4f2a3';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';

@@ -1,7 +1,7 @@
 // Import wpłat bankowych — jedno wejście dla każdego formatu: camt.053/052 (XML), MT940, CSV/TXT (auto-wykrywanie + mapowanie).
 // Plik jest przetwarzany wyłącznie lokalnie. Wynik ma kształt zgodny z parserem CSV (patrz wplatyCsv.parseStatement).
-import { decodeBytes, parseStatement as parseCsvStatement, BANKS } from './wplatyCsv.js?v=51d44ce4';
-import { sniffFormat, parseCamt, parseMt940 } from './wplatyFormats.js?v=51d44ce4';
+import { decodeBytes, parseStatement as parseCsvStatement, BANKS } from './wplatyCsv.js?v=04f4f2a3';
+import { sniffFormat, parseCamt, parseMt940 } from './wplatyFormats.js?v=04f4f2a3';
 
 export { BANKS };
 export const FORMATS = { 'camt.053': 'ISO 20022 camt.053', 'camt.052': 'ISO 20022 camt.052', mt940: 'MT940', csv: 'CSV / TXT' };
