@@ -1,9 +1,12 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=1042982';
+import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
+import { stepper } from './magazynyKrok.js?v=51d44ce4';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=51d44ce4';
+
+const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
 
 export function magInwent() {
   const d = mag.data, iv = mag.inv, box = el('div'), msg = el('div'), info = el('div');
@@ -23,8 +26,8 @@ export function magInwent() {
       { key: 'name', label: 'Produkt', sort: true, tip: 'Nazwa produktu i jego kod', value: p => p.name, cell: prodCell },
       { key: 'now', label: 'Teraz (wg panelu)', sort: true, num: true, tip: 'Stan tego magazynu wg panelu: ruchy wpisane od startu ewidencji', value: now, cell: p => nf(now(p)) },
       { key: 'cnt', label: 'Policzono', sort: true, num: true, tip: 'Ile faktycznie naliczyłeś. Puste pole = nie liczyłeś tego produktu (bez zmian)', value: cnt,
-        cell: p => { const i = el('input', { type: 'number', step: 'any', inputmode: 'decimal', style: 'width:90px', 'aria-label': 'Policzono: ' + p.name, value: counts()[p.id] == null ? '' : counts()[p.id] });
-          i.addEventListener('input', () => { counts()[p.id] = i.value; i.closest('tr').querySelector('.cor').replaceChildren(corNode(p)); upd(); }); return i; } },
+        cell: p => { const i = el('input', { type: 'number', step: 'any', inputmode: 'decimal', 'aria-label': 'Policzono: ' + p.name, value: counts()[p.id] == null ? '' : counts()[p.id] });
+          i.addEventListener('input', () => { counts()[p.id] = i.value; i.closest('tr').querySelector('.cor').replaceChildren(corNode(p)); upd(); }); return stepper(i, { label: p.name, base: () => now(p) }); } },
       { key: 'cor', label: 'Korekta', sort: true, num: true, tip: 'Policzono − Teraz. Tyle panel doda (+) albo odejmie (−) po zapisie', value: cor, cell: p => el('span', { class: 'cor' }, corNode(p)) },
     ],
     defaultSort: { key: 'name', dir: 'asc' }, local: { searchFields: p => [p.name, p.code] }, load: () => ({ rows: d.products }), rowId: p => p.id,
@@ -64,8 +67,31 @@ export function magInwent() {
     let startMs;
     if (first) { startMs = new Date(iv.startDate + 'T00:00:00').getTime(); if (!isFinite(startMs)) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Wpisz poprawną datę startu ewidencji.')); return; } }
     const moves = list.map(x => ({ type: 'korekta', productId: x.p.id, productName: x.p.name, qty: x.d, from: '', to: iv.wh, orderId: '', productOrderId: '', note: 'Inwentaryzacja' }));
-    const done = await magSave(moves, msg, save, startMs);
-    if (done) { delete iv.counts[iv.wh]; iv.unmatched = []; iv.paste = ''; }
+    if (moves.length <= CHUNK) {   // zwykły przypadek: jeden zapis, jak dotąd
+      const done = await magSave(moves, msg, save, startMs);
+      if (done) { delete iv.counts[iv.wh]; iv.unmatched = []; iv.paste = ''; }
+      return;
+    }
+    // dużo pozycji (telefon, długie liczenie): porcje po CHUNK; zapisane pozycje znikają z formularza, żeby ponowienie ich nie dublowało
+    msg.replaceChildren(); save.disabled = true;
+    let saved = 0;
+    try {
+      for (let off = 0; off < moves.length; off += CHUNK) {
+        const part = moves.slice(off, off + CHUNK), params = { moves: part };
+        if (startMs != null && off === 0) params.startMs = startMs;
+        msg.replaceChildren(el('div', { class: 'muted small', role: 'status' }, 'Zapisuję… ' + off + ' z ' + moves.length));
+        const r = await api('mag:moves', params);
+        saved += part.length;
+        for (const m of part) delete counts()[m.productId];
+        if (r && r.skipped) iv.skipped = (iv.skipped || 0) + r.skipped;
+      }
+      flash('', 'Zapisano w ewidencji: ' + saved + ' z ' + moves.length);
+      iv.unmatched = []; iv.paste = '';
+      await magLoad();
+    } catch (e) {
+      flash('', 'Zapisano ' + saved + ' z ' + moves.length + ' korekt; reszta czeka w formularzu (' + (e.message || 'błąd') + '). Zapisz ponownie, żeby dokończyć.', 'error');
+      if (saved) await magLoad(); else { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, e.message)); save.disabled = false; }
+    }
   });
 
   // „Wypełnij stanami z Selly”: wpisuje w „Policzono” stany wybranego magazynu wg Selly — do poprawienia; nieznane i ujemne zostają puste

@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=1042982';
-import { T } from './cenyTeksty.js?v=1042982';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=1042982';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=1042982';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, delta } from './cenyFormat.js?v=1042982';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=51d44ce4';
+import { T } from './cenyTeksty.js?v=51d44ce4';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=51d44ce4';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=51d44ce4';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, markNode, marksLegend } from './cenyFormat.js?v=51d44ce4';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';
@@ -177,24 +177,32 @@ export function priceMatrix(V) {
           onclick: () => V.act.select(key), ondblclick: () => V.act.startCell(key), onkeydown: ev => cellKeys(V, ev, r, ci, row), onmousedown: rowScrub(V, row) },
         el('span', { class: 'cw-l1' }, saleAnchor ? el('span', { class: 'cw-sa', 'aria-hidden': 'true' }, '◆ ') : null, row.aboveMax ? el('span', { class: 'cw-up', 'aria-hidden': 'true' }, '▲ ') : null, el('span', { class: 'cw-price' }, main.unit), linePart(main)),
         el('span', { class: 'cw-l2' }, second.label ? second.label + ' ' : null, second.unit, linePart(second))),
-        sy ? el('span', { class: 'cw-now ' + (sy.unknown || (sy.label && !sy.target) ? 'cw-unk' : sy.same ? 'cw-same' : 'cw-diff') + (sy.label ? ' tip' : ''), title: sy.tip ? sy.tip : sy.same ? 'W Selly jest już ta cena (' + V.fieldLabel(sy.field) + ')' : V.fieldLabel(sy.field) + ' w Selly teraz: ' + (sy.cur ? zl(sy.cur) : 'brak') + ' — po zapisie: ' + zl(sy.target) + ' (' + sy.basis + ')' },
-          sy.label ? sy.label : sy.same ? '✓ w Selly' : sy.cur ? 'w Selly: ' + zl(sy.cur) + ' → ' + delta(sy.target - sy.cur) : 'w Selly: brak') : null);
+        sy ? markNode(sy, V.fieldLabel(sy.field)) : null);
     })); });
   return el('div', { class: 'cw-mx' },
     el('div', { class: 'cw-mx-bar' }, el('div', { class: 'cw-scroll' }, monthSeg)),
     S.view !== 'price' ? el('p', { class: 'cw-retail', id: 'cwRetail' }, t('matrix.retailInfo', { month: monthLabel(cfg, S.month), customer: cfg.customers[0].label.pl, net: zl(retail.net), gross: zl(retail.gross), relation: retailRelation(list, retail) })) : null,
     isSale ? saleInfo(list, cfg) : null,
-    el('p', { class: 'cw-hint', id: 'cwCellHint' }, hint),
-    el('p', { class: 'cw-hint', id: 'cwSellyScope' }, el('strong', null, 'Do Selly trafia: '), 'wiersz „1 szt.” w kolumnach ' + (inSelly.length ? inSelly.join(', ') : '— (żaden rodzaj klienta nie ma pola w Selly)') + ' — ceny typu miesiąca ',
-      el('strong', null, monthLabel(cfg, S.month)), S.month === d.month ? ' (bieżący).' : ' (bieżący wg kalendarza: ' + monthLabel(cfg, d.month) + ').', ' Pakiety' + (offSelly.length ? ' i ' + offSelly.join(', ') : '') + ' zostają w kalkulacji.'),
-    el('div', { class: 'cw-scroll' }, el('table', { class: 'cw-matrix', id: 'cwMatrix' }, el('thead', null, head), el('tbody', null, body))),
+    el('div', { class: 'cw-scroll cw-mx-scroll', id: 'cwMxScroll', tabindex: '-1' }, el('table', { class: 'cw-matrix', id: 'cwMatrix' }, el('thead', null, head), el('tbody', null, body))),
+    cfg.customers.length > 1 ? el('p', { class: 'cw-hint cw-swipe', id: 'cwSwipe', 'aria-hidden': 'true' }, '← przesuń tabelę w bok, żeby zobaczyć: ' + cfg.customers.slice(1).map(c => c.label.pl).join(', ') + ' →') : null,
     V.act.pkgAdd ? packBar(V, list) : null,
     S.cellNote ? el('div', { class: 'notice warn cw-small', id: 'cwCellNote', role: 'status' }, S.cellNote) : null,
-    el('div', { class: 'cw-legend' }, el('span', { class: 'cw-hint' }, T.status.legend + ':'),
-      (isSale ? STATUSES.filter(s => s !== 'anchor') : STATUSES).map(s => badge(T.status[s], s, STATUS_TIP[s])),
-      isSale ? badge('◆ kotwica wyprzedaży', 'sale-anchor', SALE_ANCHOR_TIP) : null,
-      list.input.maxPriceGr !== undefined ? badge('▲ ' + T.status.aboveMax, 'max', 'Cena powyżej ceny maksymalnej z kroku 1') : null,
-      el('span', { class: 'cw-hint cw-legend-hint' }, T.matrix.clickHint + ' Klawiatura: strzałki, Enter / F2 — wpisz cenę, Delete — przywróć wyliczoną, Esc — zamknij.')));
+    // Jedna zwijana legenda: znaczki „w Selly”, kolory komórek, co jest w komórce, co trafia do Selly i obsługa (mysz / klawiatura)
+    el('details', { class: 'cw-acc cw-legend-box', id: 'cwLegend', open: S.legendOpen ? true : null, ontoggle: ev => { S.legendOpen = ev.target.open; } },
+      el('summary', { id: 'cwLegendS', title: 'Objaśnienie znaczków pod cenami (✓ w Selly, ✓ ustawi panel, Selly zmieni, różni się, brak w Selly), kolorów komórek i obsługi tabeli' },
+        el('span', { class: 'cw-acc-t' }, 'Co oznaczają znaczki?'), el('span', { class: 'cw-acc-s' }, 'znaczki pod cenami · kolory komórek · obsługa tabeli')),
+      el('div', { class: 'cw-acc-b' },
+        el('p', { class: 'cw-hint' }, el('strong', null, 'Znaczek pod ceną'), ' mówi, co jest (albo będzie) w Selly. Najedź na znaczek — podpowiedź poda kwoty i daty.'),
+        marksLegend(),
+        el('div', { class: 'cw-legend' }, el('span', { class: 'cw-hint' }, 'Kolory komórek:'),
+          (isSale ? STATUSES.filter(s => s !== 'anchor') : STATUSES).map(s => badge(T.status[s], s, STATUS_TIP[s])),
+          isSale ? badge('◆ kotwica wyprzedaży', 'sale-anchor', SALE_ANCHOR_TIP) : null,
+          list.input.maxPriceGr !== undefined ? badge('▲ ' + T.status.aboveMax, 'max', 'Cena powyżej ceny maksymalnej z kroku 1') : null),
+        el('p', { class: 'cw-hint', id: 'cwCellHint' }, hint),
+        el('p', { class: 'cw-hint cw-phone-only' }, 'Na telefonie komórka pokazuje tylko cenę za sztukę — cenę całego pakietu zobaczysz po dotknięciu ceny („Skąd ta cena?” → „za pakiet”).'),
+        el('p', { class: 'cw-hint', id: 'cwSellyScope' }, el('strong', null, 'Do Selly trafia: '), 'wiersz „1 szt.” w kolumnach ' + (inSelly.length ? inSelly.join(', ') : '— (żaden rodzaj klienta nie ma pola w Selly)') + ' — ceny typu miesiąca ',
+          el('strong', null, monthLabel(cfg, S.month)), S.month === d.month ? ' (bieżący).' : ' (bieżący wg kalendarza: ' + monthLabel(cfg, d.month) + ').', ' Pakiety' + (offSelly.length ? ' i ' + offSelly.join(', ') : '') + ' zostają w kalkulacji.'),
+        el('p', { class: 'cw-hint cw-legend-hint' }, T.matrix.clickHint + ' Klawiatura: strzałki, Enter / F2 — wpisz cenę, Delete — przywróć wyliczoną, Esc — zamknij.'))));
 }
 function cellKeys(V, ev, r, c, row) {
   const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Home: [0, -99], End: [0, 99] }[ev.key];
@@ -361,7 +369,7 @@ export function breakdownDrawer(V) {
   const S = V.S, list = V.list(), row = S.sel && list ? V.rowOf(S.sel) : null;
   if (!row) return null;
   const cfg = V.cfg();
-  const sy0 = row.qty === 1n ? V.selly(row) : null, sy = sy0 && !sy0.label && !sy0.tip ? sy0 : null;   // inne okresy (harmonogram): stan tylko w komórce z opisem
+  const sy0 = row.qty === 1n ? V.selly(row) : null, sy = sy0 && !sy0.kind && !sy0.tip ? sy0 : null;   // inne okresy (harmonogram): stan tylko w komórce z opisem
   return el('aside', { class: 'cw-drawer', id: 'cwDrawer', role: 'complementary', 'aria-label': T.breakdown ? T.breakdown.title : 'Skąd ta cena?', onkeydown: ev => { if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); ev.stopPropagation(); V.act.select(''); } } },
     el('div', { class: 'cw-drawer-h' }, el('h3', null, 'Skąd ta cena?'), el('span', { class: 'spacer' }),
       el('button', { type: 'button', class: 'ghost small', id: 'cwDrawerClose', 'data-kbd': 'Esc', title: 'Zamknij wyliczenie', 'aria-label': 'Zamknij', onclick: () => V.act.select('') }, '×')),

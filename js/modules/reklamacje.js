@@ -1,9 +1,9 @@
 // Reklamacje (Selly ?a=reklamacje) — lista (core/listView.js) i karta (sprawyKarta.js) na sesji Selly użytkownika (sprawy.js, docs/selly-embed.md):
 // status, pracownik, RMA, uwagi, komentarz i list od reklamującego do historii, załączniki (pobranie), dodawanie i usuwanie (administrator).
 // Zdarzenia wszystkich reklamacji (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=1042982';
-import { createSettings } from './sellyNativeSettings.js?v=1042982';
-import { createCases } from './sprawy.js?v=1042982';
+import { createNative } from './sellyNative.js?v=51d44ce4';
+import { createSettings } from './sellyNativeSettings.js?v=51d44ce4';
+import { createCases } from './sprawy.js?v=51d44ce4';
 
 const LINKS = [
   { href: '#/reklamacje', label: 'Reklamacje', tip: 'Lista reklamacji' },
@@ -40,6 +40,7 @@ export default createCases({
   create: { label: '+ Dodaj reklamację', title: 'Nowa reklamacja', tip: 'Otwiera pusty formularz reklamacji z Selly; przed wysłaniem pokażemy podsumowanie (bez e-maila do klienta)' },
   card: {
     title: id => 'Reklamacja nr ' + id,
+    write: 'zwroty',   // zapis, dodawanie i załączniki — z prawem zmian w „Zwrotach” (serwer: writePerm w shared/native/sprzedaz.js)
     removeTitle: 'Usunąć reklamację?',
     events: ['komentarz_mail', 'list_od_reklamujacego', 'list_data_otrzymania', 'list_tresc'],
     letter: { check: 'list_od_reklamujacego', date: 'list_data_otrzymania', body: 'list_tresc' },

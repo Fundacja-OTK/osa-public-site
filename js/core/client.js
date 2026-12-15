@@ -1,9 +1,9 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi } from './api.js?v=1042982';
-import { freshToken } from './auth.js?v=1042982';
-import { reportApiFailure } from './errorHook.js?v=1042982';
-import { bindWriteState, flash } from './ui.js?v=1042982';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=1042982';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE } from './api.js?v=51d44ce4';
+import { freshToken } from './auth.js?v=51d44ce4';
+import { reportApiFailure } from './errorHook.js?v=51d44ce4';
+import { bindWriteState, flash } from './ui.js?v=51d44ce4';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=51d44ce4';
 
 export const ENV = window.OSA_CONFIG || {}; // { backendUrl, version, backends } — config.js
 // Jeden klient i jeden kontekst na kartę (globalThis): gdy w karcie miesza się kod dwóch wdrożeń (client.js pod innym ?v= — core/router.js),
@@ -21,13 +21,36 @@ export function api(action, params, retried) {
     const msg = denyReason({ perms: b.perms || [], write: b.write, admin: !!b.isAdmin }, action, params || {});
     if (msg) return Promise.reject(Object.assign(new Error(msg), { code: 403 }));
   }
-  let p = client.api(action, params, retried);
+  const wire = !READ_ACTION.test(action);   // ta sama reguła co w api.js (opId dostają dokładnie te akcje, które api.js uznaje za zapis)
+  if (wire) params = withOpId(params);   // ten sam opId przy każdej powtórce (także po wznowieniu): serwer nie wykona zapisu drugi raz
+  let p = write && wire ? client.api(action, params, retried).catch(e => resumeAfterOffline(e, action, () => client.api(action, params, retried))) : client.api(action, params, retried);
   if (write) {
     busyWhile(p);
     // warn: Selly przyjęło zapis, ale kopia panelu / audyt nie zostały zaktualizowane (awaria bazy po zapisie) — widoczny komunikat dla każdego modułu
     p = p.then(d => { if (d && typeof d.warn === 'string' && d.warn) flash('', d.warn.slice(0, 200), 'error'); return d; });
   }
   return p;
+}
+
+function withOpId(params) {
+  if (params && params.opId) return params;
+  const a = new Uint8Array(12); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < a.length; i++) a[i] = Math.random() * 256; }
+  return Object.assign({}, params, { opId: 'w-' + Array.from(a, x => x.toString(16).padStart(2, '0')).join('') });
+}
+/**
+ * Brak sieci w środku zapisu (przeglądarka zgłasza „offline”): zapis jest WSTRZYMANY do powrotu sieci (zdarzenie „online”) i wysyłany ponownie
+ * z tym samym opId — partia nie kończy się „błędem N pozycji”. Błąd serwera / inny niż sieciowy przechodzi bez zmian; bez „offline” — też.
+ */
+function resumeAfterOffline(e, action, again) {
+  const net = !!e && (e.code == null || e.code === 'timeout');
+  if (!net || typeof navigator === 'undefined' || navigator.onLine !== false || typeof window === 'undefined') return Promise.reject(e);
+  // Powtórka tylko tam, gdzie każdy backend zna opId (WRITE_RETRY_SAFE); inaczej zapasowy Apps Script mógłby wykonać zapis drugi raz
+  if (!WRITE_RETRY_SAFE.test(action)) return Promise.reject(Object.assign(new Error('Brak sieci w trakcie zapisu — sprawdź wynik (odśwież widok) przed ponowieniem.'), { code: e.code }));
+  flash('', 'Brak sieci — zapis wstrzymany, ruszy dalej po powrocie połączenia.', 'error');
+  return new Promise((resolve, reject) => {
+    const go = () => { window.removeEventListener('online', go); again().then(resolve, reject); };
+    window.addEventListener('online', go);
+  });
 }
 
 // ─── Natychmiastowa informacja zwrotna: przycisk, który uruchomił zapis, jest „zajęty” do końca zapisu ───
@@ -42,7 +65,7 @@ if (typeof document !== 'undefined') document.addEventListener('click', ev => {
 function busyWhile(p) {
   const btn = lastBtn;
   const sameClick = typeof window !== 'undefined' && window.event && window.event.type === 'click';   // np. zapis zaraz po confirm()
-  if (!btn || !btn.isConnected || (!sameClick && Date.now() - lastAt > 1500)) return;
+  if (!btn || !btn.isConnected || (btn.closest && btn.closest('#cardSignIn')) || (!sameClick && Date.now() - lastAt > 1500)) return;
   btn.__busy = (btn.__busy || 0) + 1;
   btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true');
   const end = () => { if (--btn.__busy > 0) return; btn.classList.remove('is-busy'); btn.removeAttribute('aria-busy'); };

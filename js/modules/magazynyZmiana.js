@@ -1,8 +1,9 @@
 // Moduł „Magazyny” — widok „Zmień stan”. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, flash } from '../core/ui.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
-import { findProduct, magRender, mag, nf, whName, prodLabel, magTime, isSm, SM_TIP, magLoadSelly, magLoad } from './magazyny.js?v=1042982';
+import { $, el, flash } from '../core/ui.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
+import { stepper } from './magazynyKrok.js?v=51d44ce4';
+import { findProduct, magRender, mag, nf, whName, prodLabel, magTime, isSm, SM_TIP, magLoadSelly, magLoad } from './magazyny.js?v=51d44ce4';
 
 export const CHG_TIPS = {
   przyjecie: 'Towar dotarł (dostawa, produkcja) — stan w Selly w wybranym magazynie rośnie o podaną ilość',
@@ -37,8 +38,8 @@ export function magZmiana() {
   const kinds = el('div', { class: 'seg wrap', role: 'group', 'aria-label': 'Rodzaj zmiany' }, ['przyjecie', 'przesuniecie', 'ustaw'].map(k =>
     el('button', { type: 'button', 'aria-pressed': String(f.type === k), title: CHG_TIPS[k], onclick: () => { f.type = k; reset(); magRender(); } }, CHG_NAMES[k])));
   fields.replaceChildren(field('Rodzaj zmiany', null, kinds), el('div', { class: 'muted small' }, CHG_TIPS[f.type]),
-    field('Produkt', 'Wybierz z listy podpowiedzi: „nazwa · kod”', prod),
-    field(f.type === 'ustaw' ? 'Stan po policzeniu (szt.)' : 'Ilość (szt.)', f.type === 'ustaw' ? 'Tyle sztuk będzie w Selly w wybranym magazynie' : null, qty),
+    el('div', { class: 'mag-sticky' }, field('Produkt', 'Wybierz z listy podpowiedzi: „nazwa · kod”', prod)),
+    field(f.type === 'ustaw' ? 'Stan po policzeniu (szt.)' : 'Ilość (szt.)', f.type === 'ustaw' ? 'Tyle sztuk będzie w Selly w wybranym magazynie' : null, stepper(qty, { label: 'ilość', min: 0 })),
     f.type === 'przesuniecie' ? field('Z magazynu', 'Magazyn, z którego zabierasz towar', whSel(f.from, 'from', 'Z magazynu', 'magChgFrom')) : null,
     field(f.type === 'przesuniecie' ? 'Do magazynu' : 'Magazyn', null, whSel(f.to, 'to', 'Magazyn', 'magChgTo')));
   const planBox = el('div', { id: 'magChgPlan' });

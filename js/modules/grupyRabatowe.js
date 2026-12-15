@@ -3,12 +3,12 @@
 // usuwanie) i „Porządki” (nieużywane grupy panelu, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
 // (zmiana grupy ręcznej albo używanej przez > 1 produkt, usuwanie i scalanie — tylko administrator; usunięcie tylko po potwierdzeniu w Selly,
 // że grupy nikt nie używa). Treść z Selly wyłącznie przez el() / textContent.
-import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
-import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=1042982';
+import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
+import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=51d44ce4';
 
 const FIELDS = ['price', 'discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'];
 const COL = { price: 'Detal', discount_price_level_1: 'Poziom 1', discount_price_level_2: 'Poziom 2', discount_price_level_3: 'Poziom 3' };
@@ -260,9 +260,9 @@ function editTiers(g, host) {
 /** Produkty w grupie (kopia panelu): linki do kart, zaznaczanie i „Przenieś do innej grupy…”. */
 function productsCard(g) {
   const sel = new Set(), all = g.products || [];
-  const count = el('span', { id: 'grSelN', class: 'muted small' });
+  const count = el('span', { id: 'grSelN', class: 'muted small', role: 'status' });
   const moveBtn = el('button', { type: 'button', class: 'secondary', id: 'grMove', write: 'produkty', disabled: true, title: 'Zaznacz produkty, które mają przejść do innej grupy rabatowej', onclick: () => moveDialog(g, [...sel]) }, 'Przenieś do innej grupy…');
-  const upd = () => { count.textContent = sel.size ? 'zaznaczono ' + sel.size : ''; moveBtn.disabled = !sel.size; moveBtn.title = sel.size ? 'Przenosi zaznaczone produkty (' + sel.size + ') do wybranej grupy — po podglądzie i potwierdzeniu' : 'Zaznacz produkty, które mają przejść do innej grupy rabatowej'; };
+  const upd = () => { const ab = document.getElementById('grPAll'); if (ab) { ab.indeterminate = sel.size > 0 && sel.size < all.length; ab.checked = sel.size > 0 && sel.size === all.length; } count.textContent = sel.size ? 'zaznaczono ' + sel.size : ''; moveBtn.disabled = !sel.size; moveBtn.title = sel.size ? 'Przenosi zaznaczone produkty (' + sel.size + ') do wybranej grupy — po podglądzie i potwierdzeniu' : 'Zaznacz produkty, które mają przejść do innej grupy rabatowej'; };
   const boxes = all.map(p => el('input', { type: 'checkbox', id: 'grP_' + p.id, 'aria-label': 'Zaznacz ' + (p.name || p.id), onchange: ev => { if (ev.target.checked) sel.add(p.id); else sel.delete(p.id); upd(); } }));
   const allBox = el('input', { type: 'checkbox', id: 'grPAll', 'aria-label': 'Zaznacz wszystkie', title: 'Zaznacz / odznacz wszystkie produkty na liście', onchange: ev => { boxes.forEach((b, i) => { b.checked = ev.target.checked; if (b.checked) sel.add(all[i].id); else sel.delete(all[i].id); }); upd(); } });
   return el('div', { class: 'card', id: 'grProducts' },

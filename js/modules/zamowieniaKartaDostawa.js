@@ -1,11 +1,11 @@
 // Karta zamówienia — wspólne pola formularza i podgląd zmian, sekcje kontaktu, adresów, dostawy i płatności, faktury, przesyłka (część zamowieniaKarta.js).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=1042982';
-import { sameValue } from '../core/dirty.js?v=1042982';
-import { askConfirm } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=1042982';
-import { loadSplit } from './zamowieniaKarta.js?v=1042982';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=1042982';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=51d44ce4';
+import { sameValue } from '../core/dirty.js?v=51d44ce4';
+import { askConfirm } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=51d44ce4';
+import { loadSplit } from './zamowieniaKarta.js?v=51d44ce4';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=51d44ce4';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
@@ -219,7 +219,7 @@ export function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=1042982');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=51d44ce4');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -251,7 +251,7 @@ export function invoicesCard(C) {
   const splitInv = el('div', { id: 'ordSplitInvHost' });   // zamówienie wydzielone: faktura z komentarza „** ” albo zamówienia źródłowego
   C.onSplit.push(() => splitInv.replaceChildren(splitInvoiceBox(C) || ''));
   async function load() {
-    host.replaceChildren(head, receipt, splitInv, el('p', { class: 'muted small' }, 'Pobieram faktury…'));
+    host.replaceChildren(head, receipt, splitInv, el('p', { class: 'muted small' }, 'Pobieram faktury…'), issueHost);   // wynik wystawienia (readback) nie znika podczas ponownego wczytania
     editHost.replaceChildren();
     try {
       const [r, k] = await Promise.all([api('orders:invoices', { id: C.id }), invoiceKinds()]);
@@ -278,7 +278,7 @@ export function invoicesCard(C) {
                 title: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji',
                 onclick: openIssue('correction', String(inv.invoice_id)) }, 'Korekta…'), 'faktury'))); })))) :
         el('div', { class: 'empty' }, 'Do tego zamówienia nie wystawiono faktur.'), editHost, links, issueHost);
-    } catch (e) { host.replaceChildren(head, receipt, splitInv, el('div', { class: 'notice warn', role: 'status' }, 'Nie udało się pobrać faktur z Selly: ' + (e.message || 'błąd')), links); }
+    } catch (e) { host.replaceChildren(head, receipt, splitInv, el('div', { class: 'notice warn', role: 'status' }, 'Nie udało się pobrać faktur z Selly: ' + (e.message || 'błąd')), links, issueHost); }   // issueHost zostaje: wynik wystawienia (np. „nie widać w Selly — Sprawdź ponownie”) znika dopiero po zamknięciu przez użytkownika
   }
   load();
   return { host };
@@ -289,10 +289,10 @@ export function invoicesCard(C) {
 const SELLY_ONLY = [
   ['Usuwanie pozycji z zamówienia (poza administratorem panelu)', 'API pozwala pozycje dodawać i zmieniać, ale nie usuwać. Administrator panelu usuwa pozycję przyciskiem „Usuń…” przy pozycji (formularzem Selly).'],
   ['Usuwanie faktury; paragon, korekta i faktura wFirma — dopóki Strażnik Selly ich nie włączy', 'Numerację prowadzi Selly. Fakturę VAT wystawisz w sekcji „Faktury i paragon” (formularzem Selly); paragon, fakturę wFirma i korektę (administrator) — tamże, gdy Strażnik Selly odnajdzie i sprawdzi ich formularze w Selly.'],
-  ['Paragon (numer i data), komentarz do zdarzenia', 'Numerację paragonów prowadzi Selly; komentarz zdarzenia może wysłać e-mail do klienta. Opiekuna, datę sprzedaży, paczkę i wagę, notatkę grupową i zaplanowaną zmianę statusu zmienisz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”.'],
-  ['Załączniki i SMS do klienta', 'Brak takich operacji w API; panel nie wysyła wiadomości do klienta.'],
+  ['Paragon (numer i data)', 'Numerację paragonów prowadzi Selly. Opiekuna, datę sprzedaży, paczkę i wagę, notatkę grupową, zaplanowaną zmianę statusu i komentarz do historii zdarzeń (bez e-maila do klienta) zmienisz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”.'],
+  ['Dodawanie załączników, SMS do klienta', 'Załączniki obejrzysz i pobierzesz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”; dodasz je w Selly. Panel nie wysyła wiadomości do klienta.'],
   ['Ceny zakupu pozycji w magazynach', 'Brak zapisu w API zamówień.'],
-  ['Wydruki (zamówienie, list przewozowy, do magazynu), utworzenie reklamacji lub zwrotu', 'Funkcje panelu Selly bez odpowiednika w API.'],
+  ['Wydruki (zamówienie, list przewozowy, do magazynu), utworzenie zwrotu', 'Przyciski karty zamówienia w Selly — w panelu: „Więcej ▾” → „Wydruki w Selly ↗” i „Zgłoś zwrot w Selly ↗”. Reklamację zgłosisz w panelu: „Więcej ▾” → „Zgłoś reklamację…”.'],
 ];
 export function sellyOnlyCard(C) {
   return el('details', { class: 'card ord-selly-only', id: 'ordSellyOnly' },
@@ -379,7 +379,7 @@ export async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=1042982'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=51d44ce4'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });

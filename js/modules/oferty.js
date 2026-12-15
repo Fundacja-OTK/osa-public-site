@@ -1,7 +1,9 @@
 // Oferty (Selly ?a=offersAdm) — natywny ekran: serwer główny czyta i zapisuje Selly sesją zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md).
 // Lista, karta (status, opiekun, notatki, nazwa, ilość / rabat / cena / VAT istniejących pozycji), tworzenie oferty (szkic, bez e-maila) i WYSYŁKA DO KLIENTA
-// jako osobna akcja z potwierdzeniem „niebezpiecznym” (domyślnie nic nie jest wysyłane). Dodawanie nowych pozycji (wyszukiwarka produktów) — w Selly.
-import { createNative } from './sellyNative.js?v=1042982';
+// jako osobna akcja z potwierdzeniem „niebezpiecznym” (domyślnie nic nie jest wysyłane). Dodawanie nowej pozycji: ofertyPozycje.js (Worker offers:itemAdd —
+// trasa „uczona” z wyszukiwarki karty Selly; do nauczenia przez administratora — w Selly).
+import { createNative } from './sellyNative.js?v=51d44ce4';
+import { el } from '../core/ui.js?v=51d44ce4';
 
 const ITEM = /^(ilosc|discountProcentage|cena|stawka_vat_id)(\d{1,9})$/;
 const ITEM_NAMES = { ilosc: 'Ilość', discountProcentage: 'Rabat %', cena: 'Cena', stawka_vat_id: 'Stawka VAT' };
@@ -9,6 +11,8 @@ const ITEM_NAMES = { ilosc: 'Ilość', discountProcentage: 'Rabat %', cena: 'Cen
 export default createNative({
   id: 'oferty', title: 'Oferty', screen: 'oferty', a: 'offersAdm', recordRoute: 'offersAdm.view', noun: 'oferty',
   recordTitle: id => 'Oferta nr ' + id,
+  // „Dodaj pozycję” — moduł ładowany dopiero na karcie (wyszukiwarka produktów z karty zamówienia)
+  recordExtra: o => { const host = el('div', { id: 'ofAddHost' }); import('./ofertyPozycje.js?v=51d44ce4').then(m => host.replaceChildren(m.offerAddBox(o))).catch(() => {}); return host; },
   create: { label: '+ Utwórz ofertę', title: 'Nowa oferta', tip: 'Otwiera pusty formularz oferty z Selly (dane klienta); oferta powstaje jako szkic, a e-mail do klienta NIE jest wysyłany' },
   send: {
     title: 'Wyślij ofertę do klienta…', confirmTitle: 'Wysłać ofertę do klienta?',

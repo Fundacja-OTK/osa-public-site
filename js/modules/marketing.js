@@ -2,8 +2,8 @@
 // (partnerzy, prowizje, konfiguracja), ankieta do zamówień, statystyki wyszukiwarki, powiadomienia o koszykach, automatyczna wysyłka kuponów.
 // Listy z adresami e-mail / telefonami / IP maskuje serwer (maskPii) — pełne dane tylko w Selly. Wysyłka masowa (newsletter, kupony) zostaje w Selly.
 // Newsletter: administrator może usunąć zaznaczone adresy (działanie zbiorcze — formularz Selly z wyłącznie zaznaczonymi; serwer: native:bulk).
-import { createNative } from './sellyNative.js?v=1042982';
-import { createSettings } from './sellyNativeSettings.js?v=1042982';
+import { createNative } from './sellyNative.js?v=51d44ce4';
+import { createSettings } from './sellyNativeSettings.js?v=51d44ce4';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...(extra || {}) });
 const MASK_TIP = ' — adres i dane kontaktowe są częściowo ukryte; pełne zobaczysz w Selly';
@@ -34,6 +34,13 @@ export const screens = {
   }),
   'ankieta-edycja': createSettings({ id: 'ankieta-edycja', title: 'Ankieta do zamówień — pytanie i odpowiedzi', screen: 'ankieta-edycja', a: 'sondy.edycja', picker: true,
     intro: 'Pytanie zadawane przy zamówieniu i odpowiedzi do wyboru. Wybierz ankietę z listy. Czyszczenie odpowiedzi i eksport zostają w Selly.' }),
+  'newsletter-klienci': ro('newsletter-klienci', 'Newsletter — klienci zapisani', 'newsletter.customers', 'klienci', { 'Adres e-mail': 'Adres klienta zapisanego na newsletter' + MASK_TIP, 'Imię i nazwisko': 'Dane klienta' + MASK_TIP }),
+  'powiadomienia-zdarzenia': ro('powiadomienia-zdarzenia', 'Powiadomienia o dostępności — zdarzenia', 'scripts.productsNotificationsEvents', 'zdarzenia', {
+    'Data zdarzenia': 'Kiedy wysłano powiadomienie albo usunięto wpis', 'Osoba': 'Kto wykonał czynność', 'Opis': 'Co się stało i którego produktu dotyczyło' }),
+  'ai-zdarzenia': ro('ai-zdarzenia', 'Narzędzia AI — zdarzenia i koszty', 'narzedziaAI.zdarzenia', 'zdarzenia', {
+    'Zdarzenie': 'Rodzaj użycia AI (np. opis, tłumaczenie)', 'Użytkownik': 'Kto uruchomił', 'Koszt': 'Koszt wywołania AI naliczony w Selly', 'Prompt': 'Polecenie wysłane do AI', 'Wynik': 'Odpowiedź AI', 'Data': 'Kiedy użyto' }),
+  'ai-tlumaczenia': ro('ai-tlumaczenia', 'Narzędzia AI — stan tłumaczeń', 'narzedziaAI.tlumaczenia', 'moduły', {
+    'Moduł': 'Rodzaj treści (produkty, kategorie, strony…)', 'Brakujące tłumaczenia': 'Ile pól nie ma jeszcze tłumaczenia w wybranym języku', 'Pełne tłumaczenie': 'Ile pól wymaga pełnego tłumaczenia' }),
   wyszukiwarka: ro('wyszukiwarka', 'Statystyki wyszukiwarki', 'statistics.search', 'frazy', {
     'Data wyszukiwania': 'Kiedy ostatnio szukano tej frazy', 'Szukano': 'Fraza wpisana w wyszukiwarkę sklepu', 'Data wpisania': 'Kiedy fraza pojawiła się pierwszy raz',
     'Liczba wyszukiwań': 'Ile razy szukano tej frazy', 'Liczba wyników': 'Ile produktów sklep znalazł dla frazy (0 = klienci nie znajdują, warto dodać produkt lub synonim)',

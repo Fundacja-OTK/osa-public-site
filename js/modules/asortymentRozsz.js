@@ -1,11 +1,11 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
-import { createNative, sellyCall } from './sellyNative.js?v=1042982';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
+import { createNative, sellyCall } from './sellyNative.js?v=51d44ce4';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -35,6 +35,20 @@ export const screens = {
     fieldTips: { filtr_pozycja: 'Kolejność tego słownika wśród filtrów w kategoriach', filtr_karta: 'Czy wartości na karcie produktu są linkami do filtrowania', is_range_filter: 'Filtr jako zakres od–do zamiast listy wyboru', czy_wyszukiwarka_produktow: 'Czy wartości słownika są przeszukiwane w wyszukiwarce' },
     headerTips: { 'ID': 'Numer słownika', 'Nazwa': 'Nazwa słownika', 'Liczba wartości': 'Ile wartości ma słownik', 'Filtr w kategoriach': 'Czy słownik jest filtrem w kategoriach sklepu', 'Filtr typu zakres': 'Filtr zakresowy (od–do)', 'Linkowanie na kartach produktów': 'Czy wartości linkują do filtrów z karty produktu', 'Filtr w zamówieniach i ofertach': 'Czy słownik jest filtrem w zamówieniach i ofertach', 'Pozycja': 'Kolejność wśród słowników', 'Działanie': 'Dostępne działania w Selly' },
     links: [{ href: '#/grupy-cech', label: 'Grupy cech', tip: 'Grupy porządkujące wzorce cech' }],
+  }),
+  'tagi-ed': createNative({
+    id: 'tagi-ed', title: 'Tagi — SEO i opisy', screen: 'tagi-ed', a: 'tags', recordRoute: 'tags.edit', noun: 'tagu',
+    recordTitle: id => 'Tag nr ' + id,
+    create: { title: 'Nowe tagi', label: 'Dodaj tagi', tip: 'Dodaje jeden lub wiele tagów naraz (każdy w osobnej linii) — przed wysłaniem pokażemy podsumowanie' },
+    headerTips: { 'Nazwa': 'Nazwa tagu i adres w sklepie', 'Rozmiar': 'Rozmiar tagu w chmurze tagów', 'Liczba produktów': 'Ile produktów ma ten tag', 'Liczba kategorii': 'Ile kategorii ma ten tag', 'Działanie': 'Dostępne działania w Selly (usuwanie tagu tylko tam)' },
+    links: [{ href: '#/tagi', label: 'Tagi (lista)', tip: 'Zwykła lista tagów' }],
+  }),
+  'producenci-ed': createNative({
+    id: 'producenci-ed', title: 'Producenci — strona i dostawa', screen: 'producenci-ed', a: 'producenci', recordRoute: 'producenci.producent', noun: 'producenta',
+    recordTitle: id => 'Producent nr ' + id,
+    create: { title: 'Nowy producent', label: 'Dodaj producenta', tip: 'Dodaje producenta (logo dodasz w Selly) — przed wysłaniem pokażemy podsumowanie' },
+    headerTips: { 'Producent': 'Nazwa producenta i adres w sklepie', 'Ilość produktów': 'Wszystkie / wyświetlane produkty tego producenta', 'Działanie': 'Dostępne działania w Selly (usuwanie tylko tam)' },
+    links: [{ href: '#/producenci', label: 'Producenci (lista)', tip: 'Zwykła lista producentów' }, { href: '#/producenci-prowizje', label: 'Prowizje', tip: 'Prowizje producentów w programie partnerskim' }],
   }),
 };
 

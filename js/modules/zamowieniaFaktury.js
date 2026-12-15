@@ -5,12 +5,12 @@
 // (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
 // Faktura zbiorcza: przycisk pojawia się, gdy zaznaczone ≥ 2 zamówienia tego samego nabywcy (buyerKey z serwera) i Strażnik włączył formularz zbiorczy.
 // Usuwanie faktury: tylko administrator (przycisk „Usuń…” w wierszu; serwer: invoices:delete z numerem do potwierdzenia).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=1042982';
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, sellyLink, syncedLabel, flash } from '../core/ui.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=51d44ce4';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=1042982');
+const wystaw = () => import('./fakturaWystaw.js?v=51d44ce4');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
@@ -70,7 +70,7 @@ function build() {
       col('date', 'Data', 'Data wystawienia faktury', { sort: 'date', firstDir: 'desc', cls: 'nw', cell: r => plDay(r.date) }),
       col('order', 'Zamówienie', 'Numer zamówienia — kliknij, aby otworzyć kartę zamówienia', { sort: 'order', firstDir: 'desc', tipHeader: true, cls: 'nw',
         cell: r => el('a', { href: '#/zamowienia/' + encodeURIComponent(r.orderId), title: 'Otwórz kartę zamówienia' }, r.orderNumber || r.orderId) }),
-      col('buyer', 'Nabywca', 'Firma albo imię i nazwisko z danych do faktury zamówienia', { tipHeader: true, cls: 'inv-buyer', cell: r => r.buyer || el('span', { class: 'muted' }, '—') }),
+      col('buyer', 'Nabywca', 'Firma albo imię i nazwisko z danych do faktury zamówienia', { tipHeader: true, cls: 'inv-buyer', cell: r => (r.buyer ? el('span', { title: r.buyer }, r.buyer) : el('span', { class: 'muted' }, '—')) }),
       col('value', 'Wartość (zł)', 'Wartość faktury brutto', { sort: 'value', num: true, cls: 'nw', cell: r => (r.value == null ? '—' : money(r.value)) }),
       col('paid', 'Zapłacono (zł)', 'Kwota zapłacona za fakturę (pole „Zapłacono za fakturę” w Selly)', { num: true, tipHeader: true, cls: 'nw', cell: r => (r.paid == null ? '—' : money(r.paid)) }),
       col('deadline', 'Termin', 'Termin płatności z faktury; czerwony = minął, a faktura nie jest rozliczona', { sort: 'deadline', firstDir: 'asc', tipHeader: true,
@@ -147,7 +147,7 @@ function rowActions(r) {
   });
   const corrBtn = Number(r.statusId) === 4 || !kindOn('correction') ? null : gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invCorr-' + r.invoiceId,
     title: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji',
-    onclick: async () => { const { issuePanel } = await wystaw(); show(issuePanel({ orderId: r.orderId, kind: 'correction', invoiceId: r.invoiceId, onDone: () => { close(); reload(); }, onClose: close })); } }, 'Korekta…'), 'faktury');
+    onclick: async () => { const { issuePanel } = await wystaw(); show(issuePanel({ orderId: r.orderId, kind: 'correction', invoiceId: r.invoiceId, onDone: res => { if (!res || !res.unconfirmed) close(); reload(); }, onClose: close })); } }, 'Korekta…'), 'faktury');
   // usunięcie: tylko administrator panelu (serwer sprawdza to samo, numer faktury wpisany w oknie, odmowa dla KSeF / wFirma)
   const delBtn = Number(r.statusId) === 4 || !(ctx.boot && ctx.boot.isAdmin) ? null : el('button', { type: 'button', class: 'small-btn secondary danger', id: 'invDel-' + r.invoiceId,
     title: 'Tylko administrator: usuwa fakturę w Selly przyciskiem, który Selly pokazuje na karcie zamówienia. Najpierw ostrzeżenie i wpisanie numeru faktury. Faktur przekazanych do KSeF / wFirma panel nie usuwa.',
@@ -181,14 +181,19 @@ async function loadTodo() {
   try {
     const [r, kinds] = await Promise.all([api('orders:invoiceTodo', { from: Q().from, to: Q().to }), kindsOf()]);   // wiersze z buyerKey (skrót nabywcy, bez NIP)
     V.kinds = kinds;
-    T.rows = r.rows || []; T.total = r.total || 0; T.loaded = true; T.key = Q().from + '|' + Q().to;
+    T.rows = r.rows || []; T.total = r.total || 0; T.all = r.all == null ? T.total : r.all; T.loaded = true; T.key = Q().from + '|' + Q().to;
     T.sel = new Set([...T.sel].filter(id => T.rows.some(x => x.orderId === id)));
     renderTodo();
   } catch (e) { T.body.replaceChildren(el('div', { class: 'empty error' }, 'Nie udało się wczytać zamówień bez faktury: ' + (e.message || 'błąd'))); }
 }
 function renderTodo() {
   const T = V.todo;
-  T.count.textContent = '(' + T.total + ')';
+  // licznik = kafel „Bez faktury” na pulpicie (to samo zapytanie, bez okresu); przy filtrze okresu dopisek, ile z nich jest w okresie
+  const ranged = T.all !== T.total;
+  T.count.textContent = '(' + T.all + (ranged ? ', w okresie ' + T.total : '') + ')';
+  T.count.title = ranged ? 'Wszystkie zamówienia bez faktury (tyle samo co kafel „Bez faktury” na pulpicie); w okresie z filtrów listy: ' + T.total
+    : 'Zamówienia bez faktury — ta sama liczba co kafel „Bez faktury” na pulpicie';
+  T.count.className = 'muted tip';
   if (!T.rows.length) {
     T.body.replaceChildren(el('div', { class: 'empty', id: 'invTodoEmpty' }, 'Brak — sprawdzone zamówienia z dokumentem „faktura” mają faktury. Niesprawdzone uzupełnisz przyciskiem „Uzupełnij z Selly”.'));
     return;
@@ -208,7 +213,7 @@ function renderTodo() {
   zb.addEventListener('click', async () => {
     const ids = T.rows.filter(x => T.sel.has(x.orderId)).map(x => x.orderId);
     const { batchPanel } = await wystaw();
-    panelHost.replaceChildren(batchPanel({ orderIds: ids, onDone: res => { const no = res && res.invoice && res.invoice.number; T.note = no ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + ids.length + ' zamówień).' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.'; T.sel.clear(); refreshAll(); }, onClose: () => panelHost.replaceChildren() }));
+    panelHost.replaceChildren(batchPanel({ orderIds: ids, onDone: res => { const no = res && res.invoice && res.invoice.number; T.note = no && !res.unconfirmed ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + ids.length + ' zamówień) — jest w Selly.' : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej przy wszystkich zamówieniach — sprawdź (przycisk „Sprawdź…” w wierszu).'; T.sel.clear(); refreshAll(); }, onClose: () => panelHost.replaceChildren() }));
     if (panelHost.scrollIntoView) panelHost.scrollIntoView({ block: 'nearest' });
   });
   const syncBatch = () => {
@@ -217,6 +222,7 @@ function renderTodo() {
     zb.textContent = 'Wystaw fakturę zbiorczą (' + T.sel.size + ')…';
   };
   const refreshAll = () => { reload(); loadTodo(); };
+  const doneOne = res => { if (res && res.readback && res.readback.text) T.note = res.readback.text; refreshAll(); };
   batch.addEventListener('click', async () => {
     const rows = T.rows.filter(x => T.sel.has(x.orderId)).slice(0, BATCH_MAX);
     batch.disabled = true;
@@ -224,7 +230,9 @@ function renderTodo() {
       const r = await (await wystaw()).issueBatch(rows, t => { msg.textContent = t; }, { sendEmail: mailCb.checked });
       if (!r.cancelled) {
         const parts = [];
+        const unsure = r.done.filter(x => x.result && x.result.unconfirmed);
         if (r.done.length) parts.push('Wystawiono: ' + cnt(r.done.length, 'fakturę', 'faktury', 'faktur') + '.');
+        if (unsure.length) parts.push('Nie widać jeszcze w Selly: ' + unsure.map(x => x.orderNumber || x.orderId).join(', ') + ' — sprawdź (przycisk „Sprawdź…” w wierszu); panel nie wystawi dla nich drugiej faktury.');
         if (r.failed.length) parts.push('Nie udało się: ' + r.failed.map(x => (x.orderNumber || x.orderId) + ' (' + x.why + ')').join('; ') + '.');
         if (r.skipped.length) parts.push('Pominięte: ' + r.skipped.map(x => (x.orderNumber || x.orderId) + ' (' + x.why + ')').join('; ') + '.');
         msg.textContent = T.note = parts.join(' ') || 'Nic do wystawienia.';
@@ -242,12 +250,17 @@ function renderTodo() {
       syncBatch();
     });
     const one = gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodoIssue-' + x.orderId, title: 'Podgląd faktury przygotowanej przez Selly i wystawienie po potwierdzeniu',
-      onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, onDone: refreshAll, onClose: () => panelHost.replaceChildren() })); } }, 'Wystaw…'), 'faktury');
+      onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, onDone: doneOne, onClose: () => panelHost.replaceChildren() })); } }, 'Wystaw…'), 'faktury');
+    // wystawienie bez potwierdzenia w Selly: zamiast „Wystaw…” — „Sprawdź…” (podgląd = sam odczyt; serwer i tak nie wystawi drugiego dokumentu)
+    const check = x.unconfirmedMs ? el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodoCheck-' + x.orderId,
+      title: 'Dokument wystawiony z panelu nie był jeszcze widoczny w Selly. Sprawdza w Selly ponownie (sam odczyt) — nie wystawia drugiego dokumentu.',
+      onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, onDone: doneOne, onClose: () => panelHost.replaceChildren() })); } }, 'Sprawdź…') : null;
     const other = (kind, label, tip) => kindOn(kind) ? gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodo' + kind + '-' + x.orderId, title: tip,
-      onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, kind, onDone: refreshAll, onClose: () => panelHost.replaceChildren() })); } }, label), 'faktury') : null;
+      onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, kind, onDone: doneOne, onClose: () => panelHost.replaceChildren() })); } }, label), 'faktury') : null;
     return el('tr', { 'data-order': x.orderId }, el('td', null, cb),
       el('td', { class: 'nw' }, el('a', { href: '#/zamowienia/' + encodeURIComponent(x.orderId), title: 'Otwórz kartę zamówienia' }, x.orderNumber || x.orderId)),
-      el('td', { class: 'nw' }, plDay(x.date)), el('td', { class: 'inv-buyer' }, x.buyer || el('span', { class: 'muted' }, '—')), el('td', { class: 'nw' }, one, other('receipt', 'Paragon…', 'Podgląd paragonu przygotowanego przez Selly i wystawienie po potwierdzeniu (zamiast faktury)'),
+      el('td', { class: 'nw' }, plDay(x.date)), el('td', { class: 'inv-buyer' }, x.buyer || el('span', { class: 'muted' }, '—')), x.unconfirmedMs ? el('td', { class: 'nw' },
+        el('span', { class: 'pill warn tip inv-unconf', title: 'Panel wysłał dokument do Selly ' + syncedLabel(x.unconfirmedMs) + ', ale nie było go widać przy zamówieniu. Sprawdź, zanim wystawisz ponownie.' }, 'nie widać w Selly'), ' ', check) : el('td', { class: 'nw' }, one, other('receipt', 'Paragon…', 'Podgląd paragonu przygotowanego przez Selly i wystawienie po potwierdzeniu (zamiast faktury)'),
         other('wfirma', 'wFirma…', 'Podgląd faktury wystawianej przez integrację Selly z wFirma i wystawienie po potwierdzeniu')));
   }));
   const th = (t, tip) => el('th', null, el('span', { title: tip || t, class: tip ? 'tip' : null }, t));

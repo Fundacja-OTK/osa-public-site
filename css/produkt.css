@@ -214,9 +214,27 @@ input.cw-over { color: var(--accent-strong); font-style: italic; }
 td.cw-sel { box-shadow: inset 0 0 0 2px var(--accent); }
 tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
 .cw-now { display: block; padding: 0 var(--s2) var(--s1); font-size: var(--fs-xs); color: var(--muted); text-align: right; white-space: nowrap; }
+/* „Teraz w Selly” w pustym stanie: ceny w jednej linii zawijanej, bez separatorów (wcześniej bloki rozdzielone kropkami) */
+#cwNowLine { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s3); }
+#cwNowLine .cw-now { display: inline; padding: 0; text-align: left; white-space: normal; }
 .cw-now.cw-same { color: var(--ok); }
 .cw-now.cw-diff { color: var(--warn); font-weight: 700; }
 .cw-now.cw-unk { font-style: italic; }
+/* Znaczki „co jest w Selly” — jeden system (cenyFormat.js MARKS): zgodne / ustawi się samo = zielone, do zapisania = bursztyn pogrubiony, brak = bursztyn, nieznane = szare kursywą */
+.cw-now.cw-k-none { color: var(--warn); font-style: normal; }
+.cw-now.cw-k-wait { color: var(--muted); font-style: italic; }
+.cw-now.tip { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+/* Jedna linia stanu okresów nad kalkulatorem */
+.cw-periods { margin: 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); font-size: var(--fs-sm); color: var(--text); line-height: 1.5; }
+.cw-per-l { color: var(--muted); }
+.cw-per-warn { color: var(--warn); }
+/* Legenda „Co oznaczają znaczki?” (zwijana) */
+.cw-legend-box { border-top: 1px solid var(--border); }
+.cw-marks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s3); margin: 0; align-items: baseline; }
+.cw-marks dt, .cw-marks dd { margin: 0; }
+.cw-marks dd { font-size: var(--fs-xs); color: var(--muted); }
+.cw-marks .cw-now { display: inline; padding: 0; text-align: left; cursor: help; }
+.cw-swipe, .cw-phone-only { display: none; }
 /* wiersz, którego cen Selly nie naliczy (minimalna ilość w zamówieniu) — zostaje w kalkulacji, przygaszony */
 .cw-matrix tr.cw-nosale td { opacity: .55; }
 .cw-editing { padding: var(--s1) var(--s2); text-align: right; }
@@ -359,7 +377,25 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-acc > summary { min-height: 44px; align-items: center; }
   .cw-acc-b { padding-left: 0; }
   .cw-step-r { flex-basis: 100%; justify-content: flex-start; }
-  .cw-matrix th[scope=row], .cw-matrix .cw-corner { position: sticky; left: 0; z-index: 1; }
+  /* Cennik na telefonie: przewijanie w bok z przyklejoną kolumną „Pakiet”; w komórce sama cena za sztukę, żeby mieściły się 2 kolumny klientów */
+  .cw-matrix { width: max-content; }
+  .cw-matrix th[scope=row], .cw-matrix .cw-corner { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--border-strong); white-space: normal; max-width: 92px; }
+  .cw-matrix td.cw-cell { min-width: 96px; }
+  .cw-matrix thead th { white-space: normal; }
+  .cw-matrix thead .cw-where, .cw-matrix td .cw-now { max-width: 80px; margin-left: auto; }
+  .cw-matrix th[scope=row] .cw-where { max-width: 72px; }
+  /* „tylko kalkulacja” przy pakietach jest w legendzie — w wąskiej kolumnie zostają tylko oznaczenia, które coś zmieniają (→ Selly, ograniczenia sprzedaży) */
+  .cw-matrix th[scope=row] .cw-where.cw-off:not(.cw-lim) { display: none; }
+  .cw-matrix :is(.cw-l1, .cw-l2) :is(.cw-pkg-sep, .cw-pkg) { display: none; }
+  .cw-matrix .cw-now { white-space: normal; }
+  .cw-matrix .cw-where { white-space: normal; }
+  .cw-mx-scroll { scroll-snap-type: x proximity; scroll-padding-left: 92px; overscroll-behavior-x: contain; }
+  .cw-matrix td.cw-cell { scroll-snap-align: start; }
+  .cw-swipe { display: block; text-align: center; }
+  .cw-phone-only { display: block; }
+  .cw-marks { grid-template-columns: minmax(0, 1fr); }
+  .cw-marks dd { margin-bottom: var(--s2); }
+  .cw-periods { padding: var(--s2); }
   .cw-btn { min-height: 44px; }
   .cw-edit, .cw-amt, .cw-in input, .cw-in select { min-height: 44px; }
   /* pasek zapisu kalkulatora: jedna linia (stan + główny przycisk); „Zapamiętaj kalkulację” pod „⋯” */
@@ -403,6 +439,19 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .cu-sec > button { margin-top: var(--s2); }
 .cu-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s2); }
 .cu-rl { min-width: 14em; font-size: var(--fs-sm); }
+/* kreator „Przełącz okresy na Selly” (cenyZgodnosc.js) */
+.cu-wiz { margin-top: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s2) var(--s3); background: var(--surface-2); }
+.cu-wiz > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-md); }
+.cu-steps { list-style: none; margin: var(--s3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.cu-step { display: flex; gap: var(--s3); align-items: flex-start; }
+.cu-step-mark { flex: none; width: 26px; height: 26px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: var(--fs-sm); border: 2px solid var(--border-strong); color: var(--muted); }
+.cu-step.now .cu-step-mark { border-color: var(--accent); color: var(--accent-text); }
+.cu-step.done .cu-step-mark { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.cu-step.locked .cu-step-body { opacity: .65; }
+.cu-step-body { flex: 1; min-width: 0; }
+.cu-step-body p { margin: var(--s1) 0; }
+.cu-ended { margin: var(--s1) 0; padding-left: 1.2em; max-height: 14em; overflow: auto; font-size: var(--fs-sm); }
 .cu-fold > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-md); }
 .cu-calgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); }
 .cu-cal { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); color: var(--muted); }

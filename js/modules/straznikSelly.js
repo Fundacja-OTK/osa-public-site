@@ -2,10 +2,10 @@
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Zakładka „Gotowość zapisów”: sucha próba zapisu każdego ekranu z zapisem (formularz Selly kontra definicja ekranu; same nazwy pól).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
+import { el, dateStr } from '../core/ui.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
@@ -16,9 +16,15 @@ const STATUS = {
   'no-sample': ['nie sprawdzono', 'Nie udało się sprawdzić: brak próbnego rekordu albo Selly przekierowało na inną stronę (np. produkt bez tej zakładki, zamówienie ma już fakturę). To NIE jest brak uprawnień — nic nie trzeba nadawać; strażnik spróbuje z innym rekordem.'],
   pending: ['czeka', 'Jeszcze nie sprawdzono (pierwszy obieg strażnika trwa kilka godzin, porcjami).'],
 };
+// klasy zmian budowy (serwer: NATIVE.guardClass) — A: nowy wzorzec sam, B: do sprawdzenia, C: łamiąca
+const CLS = {
+  A: ['łagodna', 'Zmiana bez znaczenia dla zapisu (np. nowe lub zniknięte pole ukryte, takie jak token formularza) — strażnik sam zapisał nowy wzorzec, funkcja działa.'],
+  B: ['do sprawdzenia', 'Zmieniło się pole widoczne, typ pola albo adres zapisu (to samo pochodzenie) — zapis tej strony wstrzymany. Wraca sam po zgodnej suchej próbie i udanej próbie zapisu na rekordzie testowym (nie dotyczy ekranów z pieniędzmi, stanami, danymi osobowymi i uprawnieniami); inaczej „Ponów”, gdy zmiana jest w porządku.'],
+  C: ['łamiąca', 'Zniknęło pole, które panel zapisuje, doszło pole wymagane, zmieniło się pochodzenie / metoda zapisu albo logowanie — funkcja wstrzymana i alarm; potrzebna poprawka panelu. Do tego czasu zrób to w Selly.'],
+};
 const VIEW = { list: 'lista', record: 'karta', settings: 'ustawienia', new: 'dodawanie', form: 'formularz' };
 const KIND = { native: 'ekran', ship: 'przewoźnik', inv: 'faktura' };
-const RKIND = { delete: 'usuwanie', save: 'zapis', edit: 'edycja', moderate: 'moderacja', other: 'inna' };
+const RKIND = { delete: 'usuwanie', save: 'zapis', edit: 'edycja', moderate: 'moderacja', print: 'wydruk', other: 'inna' };
 const when = ms => (ms ? dateStr(new Date(Number(ms)).toISOString()) : '—');
 const READY = {
   ok: ['zgodny', 'Formularz Selly odczytany przez strażnika ma wszystko, czego panel potrzebuje do zapisu: formularz z trasą zapisu, każde pole edytowalne / wymagane z właściwym typem, wartości list używane przez panel, ukryte pola (token, numer). To sprawdzenie budowy formularza — sam zapis na prawdziwym Selly może nadal wymagać próby.'],
@@ -62,7 +68,16 @@ function summary(d) {
       el('span', { title: unchecked.join(', ') }, unchecked.slice(0, 6).join(', ') + (unchecked.length > 6 ? ' … (+' + (unchecked.length - 6) + ')' : ''))) : null,
     el('p', null, el('button', { class: 'secondary', title: 'Sprawdza teraz formularze przewoźników (najwyżej 3 strony, tylko odczyt). Najwyżej raz na minutę; resztę sprawdzi zwykły przebieg.',
       onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await api('guard:checkShip', {}); b.textContent = r.throttled ? 'Poczekaj minutę' : r.ran ? 'Sprawdzono' : 'Zaplanowano'; S.data = null; if (S.lvS) S.lvS.reload(); } catch (err) { b.disabled = false; throw err; } } }, 'Sprawdź teraz przewoźników')),
-    jsAutoBox(d.jsAuto), shapes(d.quoteShapes));
+    historyBox(d.history), jsAutoBox(d.jsAuto), shapes(d.quoteShapes));
+}
+/** Historia klas zmian (A: nowy wzorzec sam, B: wstrzymane / potwierdzone, C: alarm) — klucze stron i nazwy pól, bez wartości. */
+function historyBox(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  return el('details', { class: 'sub', id: 'guardHistory' },
+    el('summary', { class: 'tip', title: 'Co strażnik zrobił ze zmianami w Selly: łagodne przyjął sam (nowy wzorzec), pozostałe wstrzymał. Same nazwy pól i kody, bez danych.' }, 'Historia zmian (' + list.length + ')'),
+    list.slice(0, 30).map(x => el('p', { class: 'sub' },
+      el('span', { class: 'tag tip', title: (CLS[x.cls] || ['', ''])[1] }, (CLS[x.cls] || [String(x.cls || '')])[0]), ' ',
+      when(x.ms), ' · ', String(x.key || ''), ' · ', String(x.act || ''), (x.what || []).length ? ' · ' + x.what.slice(0, 4).join(', ') : '')));
 }
 /** Opisy zapisu budowanego skryptem Selly (jsSave) przyjęte automatycznie przez strażnika — same nazwy (trasa, postać danych, nazwy pól). */
 function jsAutoBox(list) {
@@ -92,7 +107,8 @@ function screensList() {
       { key: 'view', label: 'Strona', sort: true, tip: 'Która strona Selly: lista, karta rekordu, ustawienia, formularz dodawania albo formularz przewoźnika / faktury', value: r => VIEW[r.view] || r.view, cell: r => (KIND[r.kind] || '') + ' · ' + (VIEW[r.view] || r.view) },
       { key: 'route', label: 'Trasa', sort: true, tip: 'Trasa Selly (?a=) odczytywana przez strażnika', cls: 'nw' },
       { key: 'status', label: 'Stan', sort: true, tip: 'Wynik ostatniego sprawdzenia (najedź na stan, żeby zobaczyć, co znaczy)',
-        cell: r => el('span', { class: 'tag tip', title: (STATUS[r.status] || ['', ''])[1] + (r.reason ? ' — ' + r.reason : '') }, (STATUS[r.status] || [r.status])[0]) },
+        cell: r => el('span', { class: 'tag tip' + (r.status === 'changed' && r.cls === 'C' ? ' error' : ''), title: (STATUS[r.status] || ['', ''])[1] + (r.cls && CLS[r.cls] ? ' Klasa zmiany: ' + CLS[r.cls][0] + ' — ' + CLS[r.cls][1] : '') + (r.reason ? ' — ' + r.reason : '') },
+          (STATUS[r.status] || [r.status])[0] + (r.status === 'changed' && CLS[r.cls] ? ' (' + CLS[r.cls][0] + ')' : '')) },
       { key: 'diff', label: 'Zmiany', tip: 'Co się zmieniło względem wzorca (same nazwy pól i przycisków: + nowe, − zniknęło, ~ inny typ)', value: r => r.diff.length, cell: r => r.diff.length ? el('span', { class: 'tip', title: r.diff.join('\n') }, r.diff.slice(0, 3).join(', ') + (r.diff.length > 3 ? ' …' : '')) : '' },
       { key: 'perm', label: 'Uprawnienie', sort: true, tip: 'Trasa, do której trzeba nadać uprawnienie grupie konta technicznego w Selly — tylko przy „brak uprawnienia” (potwierdzonym ekranem odmowy Selly); przy „nie sprawdzono” puste', cls: 'nw' },
       { key: 'checkedMs', label: 'Sprawdzono', sort: true, num: true, tip: 'Kiedy strażnik ostatnio odczytał tę stronę', cell: r => when(r.checkedMs) },
@@ -147,7 +163,7 @@ function routesList() {
     id: 'grr', route: '/straznik-selly/trasy', title: 'Trasy znalezione przez strażnika', noun: ['trasa', 'trasy', 'tras'],
     columns: [
       { key: 'route', label: 'Trasa', sort: true, tip: 'Nazwa trasy Selly (moduł.akcja) — bez parametrów i wartości', cls: 'nw' },
-      { key: 'kind', label: 'Rodzaj', sort: true, tip: 'Rozpoznany po nazwie: usuwanie, zapis, edycja, moderacja, inna', value: r => RKIND[r.kind] || r.kind, cell: r => RKIND[r.kind] || r.kind },
+      { key: 'kind', label: 'Rodzaj', sort: true, tip: 'Rozpoznany po nazwie: usuwanie, zapis, edycja, moderacja, inna; wydruk — po etykiecie przycisku „Drukuj …” na karcie zamówienia', value: r => RKIND[r.kind] || r.kind, cell: r => RKIND[r.kind] || r.kind },
       { key: 'known', label: 'W panelu', sort: true, tip: 'Czy panel OSA już używa tej trasy (tak = podłączona w definicjach)', value: r => (r.known ? 1 : 0), cell: r => (r.known ? 'tak' : 'nie') },
       { key: 'via', label: 'Skąd', sort: true, tip: 'Gdzie była na stronie: link, formularz albo skrypt Selly' },
       { key: 'screens', label: 'Na stronach', tip: 'Strony strażnika, na których ją widziano', value: r => r.screens.length, cell: r => el('span', { class: 'tip', title: r.screens.join('\n') }, r.screens.slice(0, 2).join(', ') + (r.screens.length > 2 ? ' …' : '')) },

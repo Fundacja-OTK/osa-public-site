@@ -132,6 +132,8 @@ export function matchTransactions(txs, orders, settings) {
     if (level === 'sure' && !numberOrEmail && b.reasons.filter(x => x.pts > 0).length < 3) { level = 'probable'; r.notes.push('brak numeru zamówienia i e-maila w opisie'); }
     if (second && second.score >= S.probable && b.score - second.score < S.ambiguity) { level = 'probable'; r.notes.push('podobny wynik ma też zamówienie ' + second.order.number + ' — wybierz właściwe'); }
     if (r.dupOf >= 0 && level === 'sure') level = 'probable';
+    // pozycja zaksięgowana wcześniejszym importem (dziennik, tx.seen) — nigdy „pewna”, więc nie jest zaznaczana sama
+    if (r.tx.seen && level === 'sure') level = 'probable';
     r.level = level;
   }
   // jedno zamówienie ↔ jedna wpłata

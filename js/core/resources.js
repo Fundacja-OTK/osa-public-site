@@ -392,5 +392,4 @@ export const RESOURCES = {
 
 /** Pola zapisywalne zasobu (bez readOnly i rows) — używane przy zapisie i w teście zgodności z backendem. */
 export const writableKeys = def => def.sections.flatMap(s => s.fields).filter(f => !f.readOnly && f.type !== 'rows').map(f => f.key);
-export const getResource = id => RESOURCES[id] || null;
 export { YESNO };

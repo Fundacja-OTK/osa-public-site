@@ -5,9 +5,9 @@
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
 // Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Faktura zbiorcza (batchPanel) i usuwanie faktury
 // (deleteInvoice, tylko administrator) — na końcu pliku. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
+import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -30,6 +30,18 @@ export const KINDS = {
 };
 const httpsOnly = u => (/^https:\/\//.test(String(u || '')) ? u : null);
 const errText = r => (r && r.error) || 'Selly odrzuciło dokument';
+const RB_TIP = 'Sprawdza w Selly (sam odczyt), czy dokument jest już przy zamówieniu. Nie wystawia drugiego dokumentu.';
+/**
+ * Wynik odczytu zwrotnego po wystawieniu (serwer: readback { state: found|missing|error, text }): „jest w Selly” albo „nie widać dokumentu — sprawdź”
+ * z „Sprawdź ponownie” (onRecheck) i linkiem do Selly. Treść tylko przez el() / textContent.
+ */
+export function readbackBox(rb, url, onRecheck, id) {
+  const ok = rb && rb.state === 'found';
+  const btn = !ok && onRecheck ? el('button', { type: 'button', class: 'secondary small-btn', id: (id || 'invReadback') + 'Again', title: RB_TIP,
+    onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { await onRecheck(); } finally { b.disabled = false; } } }, 'Sprawdź ponownie') : null;
+  return el('div', { class: 'notice inv-readback ' + (ok ? 'ok' : 'warn'), role: 'status', id: id || 'invReadback', 'data-state': (rb && rb.state) || 'missing' },
+    el('span', null, (rb && rb.text) || ''), btn || url ? el('div', { class: 'ord-actions' }, btn, !ok && url ? sellyLink('Sprawdź w Selly ↗', url, 'Otwiera zamówienie w panelu Selly (nowa karta)') : null) : null);
+}
 const noticeText = d => ((d && d.notices) || []).filter(n => n.kind === 'error').map(n => n.text).join(' ') || '';
 const round2 = x => Math.round(x * 100) / 100;
 const numIn = v => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return /^\d{1,9}(\.\d{1,3})?$/.test(s) ? Number(s) : null; };
@@ -133,6 +145,17 @@ function editField(f) {
   return { name: f.name, before: f.value || '', input, node: el('label', { class: 'field' }, el('span', { class: tip ? 'tip' : null, title: tip || null }, label), input) };
 }
 
+/** Ostrzeżenia o danych nabywcy (kontrola lokalna w Workerze: NIP, adres, odbiorca) + przełącznik administratora „blokuj przy błędach”. */
+function buyerCheckBox(chk, id) {
+  if (!chk) return null;
+  const sw = chk.canSet ? el('label', { class: 'small', title: 'Administrator: gdy włączone, faktury VAT z błędami danych nabywcy (zły NIP, brak adresu) nie zostaną wystawione. Domyślnie tylko ostrzegamy.' },
+    el('input', { type: 'checkbox', id: id + 'Block', checked: !!chk.block, onchange: async ev => { const r = await api('invoices:buyerCheckSet', { block: ev.target.checked }); if (!r || r.ok === false) { ev.target.checked = !ev.target.checked; flash(errText(r), 'err'); } else flash(ev.target.checked ? 'Blokada włączona' : 'Blokada wyłączona'); } }), ' Blokuj wystawienie przy błędach danych nabywcy') : null;
+  if (!chk.items.length) return sw ? el('div', { class: 'small muted', id }, sw) : null;
+  return el('div', { class: 'notice ' + (chk.errors ? 'warn' : 'info'), id, role: 'status' },
+    el('strong', { title: 'Kontrola lokalna (bez GUS / VIES): format i suma kontrolna NIP, komplet adresu, odbiorca a nabywca' }, 'Sprawdź dane nabywcy (gotowość KSeF)'),
+    el('ul', {}, chk.items.map(i => el('li', { class: i.level }, (i.level === 'error' ? 'Błąd: ' : 'Uwaga: ') + i.text))), sw);
+}
+
 /**
  * Panel wystawiania (podgląd → potwierdzenie → wystawienie). o: { orderId, kind?: 'vat'|'receipt'|'wfirma'|'correction', invoiceId? (korekta), onDone(result), onClose() } → węzeł.
  * Jeden opId na otwarty panel: powtórka (zerwane połączenie, drugie kliknięcie) nie wystawi drugiego dokumentu.
@@ -146,12 +169,16 @@ export function issuePanel(o) {
     el('div', { class: 'sub' }, kind === 'correction' ? 'Podgląd korekty przygotowanej przez Selly. Zmniejsz ilość albo kwotę pozycji — numer korekty nadaje Selly.'
       : 'Podgląd dokumentu przygotowanego przez Selly. Numer i dane sprzedawcy nadaje Selly — sprawdź kwoty przed wystawieniem.'), close);
   host.append(head, loadingBox('Wczytuję formularz z Selly…'));
-  (async () => {
+  // podgląd = także „Sprawdź ponownie” po wystawieniu bez potwierdzenia (serwer tylko czyta Selly; drugiego dokumentu nie wystawia)
+  const load = async () => {
     let res;
     try { res = await loadForm(o.orderId, kind, o.invoiceId); } catch (e) { res = { ok: false, error: e.message || 'błąd' }; }
-    if (!res.ok) { host.replaceChildren(head, el('div', { class: 'notice warn', role: 'status', id: 'invIssueErr' }, 'Nie udało się otworzyć formularza w Selly: ' + res.error)); return; }
+    if (!res.ok) { host.replaceChildren(head, el('div', { class: 'notice warn', role: 'status', id: 'invIssueErr' }, 'Nie udało się otworzyć formularza w Selly: ' + res.error), ...(res.readback ? [readbackBox(res.readback, null, recheck)] : [])); return; }
     render({ kind, ...res.d });
-  })();
+    if (res.d.readback && res.d.readback.state === 'found' && o.onDone) o.onDone({ invoice: null, readback: res.d.readback, rechecked: true });
+  };
+  const recheck = () => { host.replaceChildren(head, loadingBox('Sprawdzam w Selly…')); return load(); };
+  load();
 
   function render(d) {
     const b = d.buyer || {}, corr = kind === 'correction';
@@ -163,7 +190,8 @@ export function issuePanel(o) {
       ['Nabywca', el('span', { id: 'invIssueBuyer' }, b.name || '—')],
       ['NIP', el('span', { id: 'invIssueNip' }, b.nip || '—')],
     ]);
-    const parts = [head, facts];
+    const parts = [head, facts, buyerCheckBox(d.check, 'invBuyerCheck')];
+    if (d.readback) parts.push(readbackBox(d.readback, httpsOnly(d.url), recheck));
     if (kind !== 'receipt' && b.docType === 'paragon') parts.push(el('div', { class: 'notice warn', id: 'invIssueDocType' }, 'Klient wybrał w zamówieniu paragon, nie fakturę — upewnij się, że faktura jest potrzebna.'));
     if (kind === 'receipt' && b.docType === 'faktura') parts.push(el('div', { class: 'notice warn', id: 'invIssueDocType' }, 'Klient wybrał w zamówieniu fakturę, nie paragon — upewnij się, że paragon jest właściwy.'));
     if (!corr && d.existing && d.existing.length) parts.push(el('p', { class: 'muted small', id: 'invIssueExisting' }, 'Faktury tego zamówienia w Selly: ' + d.existing.map(x => x.number || '#' + x.invoiceId).join(', ')));
@@ -239,10 +267,11 @@ export function issuePanel(o) {
         try { result = await issueOne(d.orderId, d, opId, values, expect, sendEmail, st ? { expectAfterGross: st.after } : null); } catch (e) { fail(e.message || 'Błąd wystawiania.'); }
       } });
     if (!ok || !result) return;
-    const no = result.invoice && result.invoice.number;
-    flash('ordToast', no ? K.done + ' nr ' + no + '.' : 'Selly przyjęło dokument — numer pojawi się po odświeżeniu.');
-    host.replaceChildren(head, el('div', { class: 'notice ok', role: 'status', id: 'invIssueDone' },
-      no ? K.done + ' nr ' + no + ' (' + money(st ? st.after : d.totals.gross) + ' zł brutto).' : 'Selly przyjęło dokument, ale nie widać go jeszcze na liście faktur — sprawdź w Selly albo odśwież za chwilę.'));
+    const no = result.invoice && result.invoice.number, sure = !result.unconfirmed;
+    flash('ordToast', sure ? K.done + (no ? ' nr ' + no : '') + ' — jest w Selly.' : 'Selly przyjęło dokument, ale nie widać go jeszcze w Selly — sprawdź.');
+    host.replaceChildren(head, el('div', { class: 'notice ' + (sure ? 'ok' : 'warn'), role: 'status', id: 'invIssueDone' },
+      sure ? K.done + (no ? ' nr ' + no : '') + ' (' + money(st ? st.after : d.totals.gross) + ' zł brutto) — jest w Selly.' : K.done.replace('Wystawiono', 'Wysłano') + ' do Selly.'),
+    sure ? null : readbackBox(result.readback || { state: 'missing', text: 'Nie widać dokumentu w Selly — sprawdź, zanim spróbujesz ponownie.' }, httpsOnly(d.url), recheck));
     if (o.onDone) o.onDone(result);
   }
   return host;
@@ -272,6 +301,7 @@ export async function issueBatch(rows, onProgress, opts) {
     confirmLabel: 'Wystaw ' + cnt(ready.length, 'fakturę', 'faktury', 'faktur'),
     body: 'Każda faktura dostanie w Selly kolejny numer — z panelu nie da się ich cofnąć. Łącznie brutto: ' + money(sum) + ' zł.' +
       (mailed.length ? '\n\n+ e-mail do klienta: Selly wyśle faktury klientom (' + mailed.length + ' z ' + ready.length + (mailed.length < ready.length ? '; pozostałe bez adresu e-mail w Selly — bez wysyłki' : '') + ').' : '') +
+      (ready.filter(x => x.d.check && x.d.check.items.length).length ? '\n\nUwaga: dane nabywcy budzą zastrzeżenia (NIP / adres / odbiorca) w ' + ready.filter(x => x.d.check && x.d.check.items.length).length + ' z ' + ready.length + ' faktur — szczegóły w podglądzie każdej.' : '') +
       (skipped.length ? '\n\nPominięte (' + skipped.length + '): faktura już jest albo formularz Selly jest niedostępny.' : ''),
     items: ready.map(x => (x.orderNumber || x.orderId) + ' — ' + ((x.d.buyer || {}).name || '—') + ((x.d.buyer || {}).nip ? ', NIP ' + x.d.buyer.nip : '') + ' — ' + money(x.d.totals.gross) + ' zł brutto (VAT ' + money(x.d.totals.vat) + ' zł)'),
     typed: { text: n, label: 'Wpisz liczbę faktur (' + n + '), aby potwierdzić' } });
@@ -321,12 +351,14 @@ export function batchPanel(o) {
   const head = el('div', { class: 'card-head' }, el('h3', null, ZB_KIND.head),
     el('div', { class: 'sub' }, 'Jedna faktura dla ' + cnt(o.orderIds.length, 'zamówienia', 'zamówień', 'zamówień') + ' tego samego nabywcy. Numer i pozycje nadaje Selly — sprawdź kwotę przed wystawieniem.'), close);
   host.append(head, loadingBox('Wczytuję formularz faktury zbiorczej z Selly…'));
-  (async () => {
+  const load = async () => {
     let r;
     try { r = await api('invoices:batchForm', { orderIds: o.orderIds.map(String) }); } catch (e) { r = { ok: false, error: e.message || 'błąd' }; }
     if (!r || r.ok === false) { host.replaceChildren(head, el('div', { class: 'notice warn', role: 'status', id: 'invZbErr' }, 'Nie można wystawić faktury zbiorczej: ' + errText(r))); return; }
     render(r.data);
-  })();
+  };
+  const recheck = () => { host.replaceChildren(head, loadingBox('Sprawdzam w Selly…')); return load(); };
+  load();
 
   function render(d) {
     const b = d.buyer || {};
@@ -334,7 +366,7 @@ export function batchPanel(o) {
       ['Nabywca', el('span', { id: 'invZbBuyer' }, b.name || '—')],
       ['NIP', el('span', { id: 'invZbNip' }, b.nip || '—')],
       [el('span', { class: 'tip', title: 'Numer, który Selly zaproponowało w formularzu (jeśli go pokazuje). Ostateczny numer nadaje Selly przy zapisie.' }, 'Numer (wg Selly)'), el('span', { id: 'invZbNumber' }, d.number || '—')],
-    ]), zbOrdersTable(d), zbItems(d)];
+    ]), buyerCheckBox(d.check, 'invZbBuyerCheck'), d.readback ? readbackBox(d.readback, null, recheck, 'invZbReadback') : null, zbOrdersTable(d), zbItems(d)];
     const edits = d.blocked ? [] : (d.fields || []).filter(f => f.editable).map(editField);
     if (edits.length) parts.push(el('div', { class: 'inv-issue-fields' }, edits.map(e => e.node)));
     const selly = httpsOnly(d.url) ? sellyLink('Otwórz w Selly ↗', d.url, 'Otwiera formularz faktury zbiorczej w panelu Selly (nowa karta)') : null;
@@ -382,7 +414,8 @@ export function batchPanel(o) {
     flash('ordToast', no ? 'Wystawiono fakturę zbiorczą nr ' + no + '.' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.');
     host.replaceChildren(head, el('div', { class: 'notice ' + (result.unconfirmed ? 'warn' : 'ok'), role: 'status', id: 'invZbDone' },
       no && !result.unconfirmed ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + money(gross) + ' zł brutto, ' + cnt(d.orders.length, 'zamówienie', 'zamówienia', 'zamówień') + ').'
-        : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'));
+        : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'),
+    result.unconfirmed ? readbackBox(result.readback || { state: 'missing', text: '' }, null, recheck, 'invZbReadback') : null);
     if (o.onDone) o.onDone(result);
   }
   return host;

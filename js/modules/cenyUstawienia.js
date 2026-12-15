@@ -2,14 +2,14 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=1042982';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=1042982';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=1042982';
-import { showWhenDirty } from '../core/dirty.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { writeCheckSection } from './cenySprawdzenie.js?v=1042982';
-import { compatBox } from './cenyZgodnosc.js?v=1042982';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=51d44ce4';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=51d44ce4';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=51d44ce4';
+import { showWhenDirty } from '../core/dirty.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { writeCheckSection } from './cenySprawdzenie.js?v=51d44ce4';
+import { compatBox } from './cenyZgodnosc.js?v=51d44ce4';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -43,7 +43,18 @@ export function settingsPanel(o) {
   const builtinNote = el('div', { class: 'notice info', id: 'cuBuiltinNote' });
   // kto przełącza okresy cen: Selly czy automat panelu (cenyZgodnosc.js) — status liczony na żywo z formularza + stan z serwera
   const compat = compatBox({ getConfig: () => cur.config, getMapping: () => cur.mapping, profileId: o.profileId, isAdmin: !!(ctx.boot && ctx.boot.isAdmin),
-    onApply: config => { cur.applyCompat(config); build(); refresh(); } });
+    onApply: config => { cur.applyCompat(config); build(); refresh(); },
+    // kreator „Przełącz okresy na Selly” (krok 2): wstawia konfigurację zgodną i od razu ją zapisuje (okno kreatora było potwierdzeniem);
+    // „Domyślny” (tylko do odczytu) → zwykłe „Zapisz jako nową konfigurację…”. → true, gdy zapisano
+    isDirty: () => cur.dirty(),
+    applyAndSave: async config => {
+      cur.applyCompat(config); build(); refresh();
+      if (cur.blocked()) throw new Error('Po zmianie formularz ma błędy — popraw je i zapisz ręcznie.');
+      if (isBuiltin()) { await save(); return false; }
+      const conf = clone(cur.config);
+      await persist(conf, PRICE_SELLY.checkMapping(cur.mapping, conf).mapping, opId());
+      return true;
+    } });
   root.append(
     profBox,
     builtinNote, bar, summary, compat.node, body,
@@ -447,19 +458,20 @@ export function settingsPanel(o) {
         ? 'Zmiana dotyczy konfiguracji „' + curProfile().name + '” — używa jej ' + prodText(Number(curProfile().products) || 0) + '. Ich ceny będą liczone według nowych ustawień; zapisane kalkulacje trzeba będzie przeliczyć.'
         : 'Ustawienia są wspólne dla całego zespołu. Zmiana wpływa na ceny wyliczane dla wszystkich produktów; zapisane kalkulacje trzeba będzie przeliczyć.',
       items: s.sections(),
-      onConfirm: async () => {
-        const res = await api('price:configSave', { ...(o.profileId != null ? { profileId: String(o.profileId) } : {}), config, mapping, version: o.version, opId: op.id });
-        currentOp = null;
-        flash('', 'Zapisano ustawienia kalkulatora');
-        const warns = (res && Array.isArray(res.warnings)) ? res.warnings.map(w => String(w)).slice(0, 10) : [];
-        o.config = config; o.mapping = mapping; o.version = res && res.version != null ? res.version : o.version; o.isDefault = false;
-        const ns = editState(config, mapping);
-        cur = ns; build(); refresh();
-        Promise.resolve(compat.sync()).catch(() => {});   // tryb Selly włączony → uzgodnienie automatyzacji po zmianie ustawień (w tle; stan pokaże sekcja)
-        if (warns.length) summary.append(el('div', { class: 'notice warn', id: 'cuSaveWarns' }, el('strong', null, 'Ostrzeżenia po zapisie:'), el('ul', null, warns.map(t => el('li', null, t)))));
-        if (typeof o.onSaved === 'function') o.onSaved({ config, mapping, version: o.version });
-      },
+      onConfirm: async () => { await persist(config, mapping, op.id); currentOp = null; },
     });
+  }
+  /** Zapis na serwerze i odświeżenie formularza (po potwierdzeniu: okno „Zapisać ustawienia…” albo kreator „Przełącz okresy na Selly”). */
+  async function persist(config, mapping, op) {
+    const res = await api('price:configSave', { ...(o.profileId != null ? { profileId: String(o.profileId) } : {}), config, mapping, version: o.version, opId: op });
+    flash('', 'Zapisano ustawienia kalkulatora');
+    const warns = (res && Array.isArray(res.warnings)) ? res.warnings.map(w => String(w)).slice(0, 10) : [];
+    o.config = config; o.mapping = mapping; o.version = res && res.version != null ? res.version : o.version; o.isDefault = false;
+    const ns = editState(config, mapping);
+    cur = ns; build(); refresh();
+    Promise.resolve(compat.sync()).catch(() => {});   // tryb Selly włączony → uzgodnienie automatyzacji po zmianie ustawień (w tle; stan pokaże sekcja)
+    if (warns.length) summary.append(el('div', { class: 'notice warn', id: 'cuSaveWarns' }, el('strong', null, 'Ostrzeżenia po zapisie:'), el('ul', null, warns.map(t => el('li', null, t)))));
+    if (typeof o.onSaved === 'function') o.onSaved({ config, mapping, version: o.version });
   }
 
   renderProfiles(); build(); refresh();

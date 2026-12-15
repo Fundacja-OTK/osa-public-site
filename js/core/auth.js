@@ -2,7 +2,7 @@
 // (#cardSignIn); hasło idzie wyłącznie do serwera głównego (Worker), który przekazuje je do Selly i nigdzie go nie zapisuje.
 // Po zalogowaniu: token sesji (256 bitów) w localStorage — wspólny dla kart (nowa karta otwiera panel od razu; zalogowanie / wylogowanie
 // w jednej karcie dociera do pozostałych przez zdarzenie „storage”) + krótki token dla serwera zapasowego (Apps Script), odświeżany w tle.
-import { $ } from './ui.js?v=1042982';
+import { $ } from './ui.js?v=51d44ce4';
 
 const ENV = () => window.OSA_CONFIG || {};
 export const SESSION_KEY = 'osa-sess';
@@ -10,7 +10,7 @@ const LEGACY_KEYS = ['osa-idt'];   // dawny token Google — usuwany przy starci
 const GAS_MIN_LEFT_MS = 5 * 60 * 1000;
 const AUTH_TIMEOUT_MS = 45000;      // logowanie sprawdza uprawnienia w Selly (kilka stron) — może potrwać kilka sekund
 
-let sess = null, waiters = [], pending = null, refreshing = null;
+let sess = null, waiters = [], pending = null, refreshing = null, resume = null;   // resume: { login, hidden } gdy trwa wstrzymanie po 401
 
 const store = () => { try { return localStorage; } catch (e) { try { return sessionStorage; } catch (e2) { return null; } } };
 function read(raw) {
@@ -29,7 +29,11 @@ try {
 if (typeof window !== 'undefined') window.addEventListener('storage', ev => {
   if (ev.key !== SESSION_KEY) return;
   const s = read(ev.newValue);
-  if (s) { sess = s; hideLogin(); flush(); }           // inna karta się zalogowała
+  if (s) {
+    const r = resume; resume = null; sess = s;
+    if (r && r.login !== s.login) { waiters = []; try { location.reload(); } catch (e2) { /* bez przeglądarki */ } return; }   // w innej karcie zalogowała się inna osoba: wstrzymane zapisy giną
+    hideLogin(r ? r.hidden : null); flush();
+  }           // inna karta się zalogowała
   else if (sess) { sess = null; dropToLogin('Wylogowano w innej karcie — zaloguj się ponownie.'); }   // inna karta się wylogowała / sesja tam wygasła
 });
 
@@ -131,7 +135,9 @@ export function adoptLogin(data) {
   // em: termin sesji awaryjnej (baner także wtedy, gdy dane startowe przyjdą z serwera zapasowego, który trybu awaryjnego nie zna)
   try { localStorage.setItem(ACT_KEY, String(Date.now())); sessionStorage.removeItem(NOTE_KEY); } catch (e) { /* ok */ }
   save({ t: data.session, login: data.login || '', g: data.gasToken || '', gExp: gasExp(data), em: data.emergency === true ? Number(data.emergencyUntilMs) || 1 : 0 });
-  hideLogin();
+  const r = resume; resume = null;
+  if (r && r.login !== (data.login || '')) { waiters = []; try { location.reload(); } catch (e) { /* bez przeglądarki */ } return; }   // inna osoba: świeży panel
+  hideLogin(r ? r.hidden : null);
   flush();
 }
 /** Świeży token zapasowy z whoami / auth:refresh. */
@@ -145,8 +151,6 @@ export const sessionLogin = () => (sess ? sess.login : '');
 export const sessionEmergency = () => (sess && sess.em ? Number(sess.em) || 0 : 0);
 /** Czy jesteśmy zalogowani (bez pokazywania ekranu logowania) — dla raportów w tle. */
 export const hasToken = () => !!sess;
-/** Login bieżącej sesji (nazwa z czasów logowania Google — używana przez zapamiętany start). */
-export const tokenEmail = sessionLogin;
 
 function refreshGas() {
   if (!refreshing) refreshing = authCall('auth:refresh', {}, sess.t, { timeoutMs: 15000 }).then(adoptBoot).catch(() => {}).finally(() => { refreshing = null; });
@@ -165,8 +169,23 @@ export async function freshToken(force, kind) {
     return (sess && sess.g) || '';
   }
   if (sess && !force) return sess.t;
-  if (sess && force) return expireSession(MSG_EXPIRED);
+  if (sess && force) return pauseForLogin();
   return waitLogin('');
+}
+
+/**
+ * 401 w trakcie pracy (np. w środku partii): bez przeładowania strony — sesja i pamięć odczytów są czyszczone, pokazuje się okno logowania,
+ * a wstrzymane zapytanie (z tym samym opId, więc bez dubli) czeka i rusza dalej po zalogowaniu TĄ SAMĄ osobą.
+ * Inna osoba → przeładowanie (świeży panel, wstrzymane zapytania giną). Kolejne 401 w czasie oczekiwania dołączają do tego samego oczekiwania.
+ */
+function pauseForLogin() {
+  if (!resume) {
+    const hidden = ['cardStart', 'modules', 'pageHead'].filter(id => { const x = $(id); return x && !x.hidden; });
+    resume = { login: sess ? sess.login : '', hidden };
+    sess = null; save(null); wipeLocal();
+    try { sessionStorage.setItem(NOTE_KEY, MSG_EXPIRED + ' Przerwana operacja ruszy dalej po zalogowaniu.'); } catch (e) { /* bez magazynu */ }
+  }
+  return new Promise(resolve => { waiters.push(resolve); showLogin(''); });
 }
 
 function waitLogin(message) {
@@ -183,11 +202,12 @@ function busy(form, on, label) {
 }
 function showError(id, msg) { const e = $(id); if (!e) return; e.textContent = msg || ''; e.hidden = !msg; }
 
-function hideLogin() {
+function hideLogin(restore) {
   const c = $('cardSignIn');
   if (!c || c.hidden) return;
   c.hidden = true;
   try { document.documentElement.classList.remove('auth-screen'); } catch (e) { /* ok */ }
+  for (const id of restore || []) { const x = $(id); if (x) x.hidden = false; }   // po wstrzymaniu wracają elementy ukryte przez okno logowania
   const m = $('modules'); if (m) m.hidden = false;   // ekran logowania je ukrył; start panelu (shell.begin) pokaże resztę
 }
 

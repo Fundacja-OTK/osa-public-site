@@ -211,3 +211,5 @@ tr.kt-blocked td { color: var(--muted); }
 .cs-add { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--border, currentColor); }
 .cs-add h4 { margin: 0; }
 .cs-add input[type=text] { min-height: var(--ctl-h); }
+.nat-safe { border-color: var(--line, var(--border)); background: var(--soft, transparent); }
+.nat-safe-tech summary { cursor: pointer; font-size: var(--fs-sm); }

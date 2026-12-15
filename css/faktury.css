@@ -19,8 +19,14 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-paid { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
 .inv-paid input { width: 120px; }
 .inv-paid .small-btn { margin-top: 0; }
-@media (max-width: 640px) {
-  .inv-buyer { max-width: 160px; }
+@media (max-width: 900px) {
+  /* nabywca w jednej linii z wielokropkiem (pełna nazwa w title), kolumny „Data” i „Zapłacono” ukryte — kluczowe „Termin” mieści się bez przewijania */
+  .inv-buyer { max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inv-table th:nth-child(2), .inv-table td:nth-child(2), .inv-table th:nth-child(6), .inv-table td:nth-child(6) { display: none; } /* Data i Zapłacono — dostępne w karcie faktury / eksporcie */
+  .inv-table th, .inv-table td { padding-left: 4px; padding-right: 4px; }
+  td.inv-acts { white-space: normal; }
+  .inv-table th { letter-spacing: 0; }
+  .inv-table .small-btn { padding-left: 6px; padding-right: 6px; }
 }
 /* Wydruk faktury: w tej samej karcie, tylko dokument (body.inv-printing) */
 .inv-print { display: none; }
@@ -78,3 +84,7 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-issue-more > summary { cursor: pointer; color: var(--accent); }
 .inv-issue-items tfoot th, .inv-issue-items tfoot td { border-top: 2px solid var(--border-strong); }
 .inv-corr .inv-corr-in { width: 7em; max-width: 100%; text-align: right; }   /* korekta: ilość / brutto po korekcie */
+/* odczyt zwrotny po wystawieniu: „jest w Selly” / „nie widać dokumentu — sprawdź” */
+.inv-readback { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s2) 0; }
+.inv-readback .ord-actions { margin: 0; }
+.pill.inv-unconf { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }

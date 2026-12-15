@@ -3,15 +3,19 @@
 // 2) panel dopasowuje wpłaty do nieopłaconych zamówień (numer w tytule, kwota, nazwisko/e-mail; punktacja i powody),
 // 3) przeglądasz tabelę (pewne / prawdopodobne / brak) i zaznaczasz, co oznaczyć jako opłacone,
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { sortRows } from '../core/listLogic.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=1042982';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=1042982';
-import { orderDue } from '../lib/payState.js?v=1042982';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=1042982';
+// Dziennik importów (wplatyLedger.js): po wczytaniu pliku panel liczy skróty pozycji (SHA-256, bez treści) i pyta Worker (payments:seen), które
+// zaksięgowano wcześniej — te są odznaczone i oznaczone pigułką „zaksięgowano dd.mm”. Suma kontrolna: wpływy w pliku = suma kategorii wierszy.
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { sortRows } from '../core/listLogic.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=51d44ce4';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=51d44ce4';
+import { orderDue } from '../lib/payState.js?v=51d44ce4';
+import { dalejPanel } from './wplatyDalej.js?v=51d44ce4';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=51d44ce4';
+import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=51d44ce4';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';
@@ -21,7 +25,8 @@ const LEVEL = {
   none: { label: 'brak dopasowania', tone: 'neutral', tip: 'Nie znaleziono zamówienia, które pasuje do tej wpłaty. Możesz wskazać zamówienie ręcznie (numer w ostatniej kolumnie).' },
 };
 const S = { root: null, seq: 0, orders: null, truncated: false, days: 120, parsed: null, file: null, opts: { decimal: 'auto', separator: '', headerRow: null, mapping: null }, rules: cleanSettings(store(SKEY)),
-  rows: [], query: null, running: false, result: null, undone: false };
+  rows: [], query: null, running: false, result: null, undone: false, ledger: 'idle', lseq: 0 };
+const MAX_SEEN = 3000;
 const $ = id => document.getElementById(id);
 const byNumber = () => { const m = new Map(); for (const o of S.orders || []) m.set(norm(o.number), o); return m; };
 const orderLabel = o => o.number + ' · ' + ([o.firstName, o.lastName].filter(Boolean).join(' ') || o.company || o.email || '—') + ' · do zapłaty ' + zl(o.total - (o.paid || 0));
@@ -37,7 +42,8 @@ function dialog({ id, title, body, ok, okClass, onOk }) {
 function fileCard() {
   const input = el('input', { type: 'file', id: 'wpFile', accept: '.csv,.txt,.xml,.sta,.mt940,.940,text/csv,text/plain,text/xml,application/xml', 'aria-label': 'Plik wyciągu (camt.053 / MT940 / CSV)', title: 'Plik pobrany z bankowości internetowej (historia rachunku → eksport). Najlepiej camt.053 (XML) lub MT940, jeśli bank je oferuje; CSV też działa.',
     onchange: () => { if (input.files[0]) loadFile(input.files[0]); } });
-  const drop = el('div', { class: 'wp-drop', id: 'wpDrop', title: 'Upuść tu plik wyciągu albo kliknij „Wybierz plik”' }, el('div', null, 'Upuść plik wyciągu (camt.053, MT940 lub CSV) tutaj albo'), input);
+  const drop = el('div', { class: 'wp-drop wp-hid', id: 'wpDrop', title: 'Upuść tu plik wyciągu albo kliknij „Wybierz plik”' }, el('div', null, 'Upuść plik wyciągu (camt.053, MT940 lub CSV) tutaj albo'), input,
+    el('label', { class: 'btn-secondary wp-pick', id: 'wpPick', for: 'wpFile', title: 'Wybierz plik wyciągu z dysku' }, 'Wybierz plik'));
   ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, ev => { ev.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', ev => { const f = ev.dataTransfer && ev.dataTransfer.files[0]; if (f) loadFile(f); });
@@ -77,6 +83,28 @@ function reparse() {
     }
   } catch (e) { S.parsed = null; setInfo('Nie udało się odczytać tego pliku (nieznany lub uszkodzony format).', true); return; }
   paintInfo();
+  if (!S.parsed.needsMapping && S.parsed.txs.length) checkSeen(S.parsed); else S.ledger = 'idle';
+  if (S.orders) rematch();
+}
+
+/** Dziennik importów: skróty pozycji → payments:seen; wynik doklejany do wpłat (tx.h, tx.seen). Do serwera idą tylko skróty. */
+async function checkSeen(parsed) {
+  const my = ++S.lseq; S.ledger = 'pending';
+  try {
+    const hs = await lineHashes(parsed.txs);
+    parsed.txs.forEach((t, i) => { t.h = hs[i]; t.seen = null; });
+    const found = new Map();
+    for (let i = 0; i < hs.length; i += MAX_SEEN) {
+      const r = await api('payments:seen', { hashes: hs.slice(i, i + MAX_SEEN) });
+      for (const x of r.rows || []) found.set(x.h, x);
+    }
+    if (my !== S.lseq || S.parsed !== parsed) return;
+    for (const t of parsed.txs) t.seen = found.get(t.h) || null;
+    S.ledger = 'ok';
+  } catch (e) {
+    if (my !== S.lseq || S.parsed !== parsed) return;
+    S.ledger = 'error';   // bez dziennika import działa jak dawniej (ostrzeżenie nad tabelą); twardą blokadą zostaje kontrola „from” w Selly
+  }
   if (S.orders) rematch();
 }
 
@@ -141,9 +169,9 @@ async function ensureOrders(force) {
 }
 
 function rematch() {
-  if (!S.parsed || S.parsed.needsMapping || !S.orders) { paintReview(); return; }
+  if (!S.parsed || S.parsed.needsMapping || !S.orders || S.ledger === 'pending') { paintReview(); return; }
   const res = matchTransactions(S.parsed.txs, S.orders, S.rules);
-  S.rows = res.map((r, i) => ({ i, tx: r.tx, cands: r.candidates, notes: r.notes, level: r.level, sel: r.level === 'none' ? '' : r.best.order.id, status: '', manual: false }));
+  S.rows = res.map((r, i) => ({ i, tx: r.tx, cands: r.candidates, notes: r.notes, level: r.level, sel: r.level === 'none' ? '' : r.best.order.id, status: '', manual: false, seen: r.tx.seen || null }));
   seedSelection();
   paintReview();
 }
@@ -185,9 +213,9 @@ const lv = listView({
     const st = lv.state, out = rows.filter(r => !st.filters.level || r.level === st.filters.level), key = SORT[st.sort];
     return key ? sortRows(out, { value: key, num: NUM_SORT.has(st.sort), dir: st.dir }) : out;
   },
-  above: () => (S.truncated ? el('p', { class: 'muted' }, 'Uwaga: zamówień do dopasowania jest bardzo dużo — wzięto najnowsze 3000. Zawęź zakres dni w zasadach.') : null),
+  above: () => [S.truncated ? el('p', { class: 'muted' }, 'Uwaga: zamówień do dopasowania jest bardzo dużo — wzięto najnowsze 3000. Zawęź zakres dni w zasadach.') : null, seenNotice(), fileSumBar()],
   onData: () => syncLevelOptions(),
-  rowClass: r => (r.status === 'ok' ? 'wp-done' : ''), rowAttrs: r => ({ 'data-level': r.level }), empty: 'Brak wpłat.', emptyFiltered: 'Żadna wpłata nie ma wybranego poziomu dopasowania.',
+  rowClass: r => (r.status === 'ok' ? 'wp-done' : r.seen ? 'wp-seen-row' : ''), rowAttrs: r => ({ 'data-level': r.level, 'data-seen': r.seen ? '1' : null }), empty: 'Brak wpłat.', emptyFiltered: 'Żadna wpłata nie ma wybranego poziomu dopasowania.',
   select: {
     noun: ['wpłatę', 'wpłaty', 'wpłat'], label: r => 'wpłatę ' + (r.tx.party || r.tx.date),
     disabled: r => (r.status === 'ok' ? 'To zamówienie zostało już oznaczone jako opłacone' : !r.sel ? 'Najpierw wskaż zamówienie' : ''),
@@ -205,6 +233,7 @@ function paintReview() {
   if (!S.parsed) { box.replaceChildren(); return; }
   if (S.parsed.needsMapping) { box.replaceChildren(); return; }
   if (!S.orders) { box.replaceChildren(loadingBox('Wczytuję nieopłacone zamówienia…')); return; }
+  if (S.ledger === 'pending') { box.replaceChildren(loadingBox('Sprawdzam, które wpłaty zaksięgowano wcześniej…')); return; }
   if (!S.rows.length) { box.replaceChildren(el('section', { class: 'card bm-card', id: 'wpStep3' }, emptyState({ id: 'wpEmpty', text: 'W pliku nie znaleziono żadnych wpływów.', hint: 'Są w nim same obciążenia albo wiersze nie do odczytania — sprawdź format pliku wyżej.' }))); return; }
   syncLevelOptions();
   if (lv.node.parentNode !== box) { box.replaceChildren(lv.node); lv.mount(S.query); } else lv.reload();
@@ -219,8 +248,39 @@ function orderCell(r) {
     r.sel && !r.cands.find(x => x.order.id === r.sel) && o ? el('option', { value: r.sel, selected: true }, orderLabel(o) + ' (ręcznie)') : null);
   const manual = !r.cands.length || r.level === 'none' ? el('input', { type: 'text', class: 'wp-manual', placeholder: 'numer zamówienia', 'aria-label': 'Wpisz numer zamówienia ręcznie', title: 'Wpisz numer zamówienia (np. 1234/2026) i naciśnij Enter, aby przypisać wpłatę ręcznie. Dotyczy tylko nieopłaconych zamówień z wczytanego zakresu.',
     onkeydown: ev => { if (ev.key !== 'Enter') return; const f = byNumber().get(norm(ev.target.value)); if (!f) { flash(null, 'Nie znaleziono nieopłaconego zamówienia o takim numerze.'); return; } r.sel = f.id; r.level = 'probable'; r.manual = true; r.notes.push('zamówienie wskazane ręcznie'); setChecked(r, true); lv.reload(); } }) : null;
-  return el('td', null, sel, manual, r.notes.length || (pick && pick.reasons.some(x => x.warn)) ? el('div', { class: 'wp-note' }, ...r.notes.map(n => el('div', null, n)), ...(pick ? pick.reasons.filter(x => x.warn).map(x => el('div', { class: 'bm-warn' }, x.t)) : [])) : null);
+  return el('td', null, sel, manual, seenPill(r), r.notes.length || (pick && pick.reasons.some(x => x.warn)) ? el('div', { class: 'wp-note' }, ...r.notes.map(n => el('div', null, n)), ...(pick ? pick.reasons.filter(x => x.warn).map(x => el('div', { class: 'bm-warn' }, x.t)) : [])) : null);
 }
+/** Pigułka „zaksięgowano dd.mm” + link do zamówienia, w którym zaksięgowano wpłatę wcześniejszym importem. */
+function seenPill(r) {
+  const w = r.seen; if (!w || r.status === 'ok') return null;
+  const num = w.number || '#' + w.orderId, day = shortDay(w.ms);
+  return el('div', { class: 'wp-seen' }, el('span', { class: 'ord-st neutral tip', title: 'Ta wpłata została już oznaczona w zamówieniu ' + num + ' przez import z ' + day + '. Zaznacz ręcznie tylko, jeśli to naprawdę druga taka sama wpłata.' }, 'zaksięgowano ' + day),
+    ' ', el('a', { href: '#/zamowienia/' + encodeURIComponent(w.orderId), title: 'Otwórz zamówienie, w którym zaksięgowano tę wpłatę' }, num));
+}
+function seenNotice() {
+  if (S.ledger === 'error') return el('p', { class: 'notice warn', id: 'wpLedgerErr', role: 'status', title: 'Dziennik importów (lista wpłat zaksięgowanych wcześniej) jest chwilowo niedostępny. Zapis nadal sprawdza, czy kwota „zapłacono” w Selly nie zmieniła się od wczytania.' },
+    'Nie udało się sprawdzić, które wpłaty zaksięgowano wcześniej — przejrzyj zaznaczenie uważniej.');
+  const n = S.rows.filter(r => r.seen).length;
+  if (!n) return null;
+  return el('p', { class: 'notice info', id: 'wpSeenNote', role: 'status', title: 'Rozpoznajemy je po skrócie daty, kwoty, tytułu i nadawcy (bez wysyłania treści wyciągu). Bank może zmienić opis między wyciągiem dziennym a miesięcznym — wtedy wpłata nie zostanie rozpoznana.' },
+    n + ' z ' + S.rows.length + ' ' + plural(S.rows.length, 'wpłaty', 'wpłat', 'wpłat') + ' z tego pliku zaksięgowano wcześniej — odznaczyliśmy je.');
+}
+const zlGr = g => zl(g / 100);
+const part = (label, p, tip) => el('span', { class: 'tip', title: tip }, label + ' ' + p.n + ' (' + zlGr(p.gr) + ')');
+/** Suma kontrolna pliku (nad tabelą): wpływy w pliku = kategorie wierszy. Rozjazd = czerwony pasek (parser lub przegląd zgubił wiersz). */
+function fileSumBar() {
+  if (!S.parsed || !S.rows.length) return null;
+  const c = controlSum(S.parsed.txs, S.rows, () => false), P = c.parts, bits = [];
+  const matched = { n: P.open.n + P.checked.n, gr: P.open.gr + P.checked.gr };
+  if (matched.n) bits.push(part('dopasowane', matched, 'Wpłaty z dopasowanym zamówieniem (pewne i prawdopodobne), jeszcze nie oznaczone.'));
+  if (P.seen.n) bits.push(part('zaksięgowane wcześniej', P.seen, 'Wpłaty rozpoznane w dzienniku importów — odznaczone.'));
+  if (P.none.n) bits.push(part('bez dopasowania', P.none, 'Wpłaty, do których nie znaleziono zamówienia.'));
+  if (P.done.n) bits.push(part('oznaczone teraz', P.done, 'Wpłaty oznaczone w Selly w tej sesji.'));
+  const head = el('span', { class: 'tip', title: 'Liczba i suma wszystkich wpływów odczytanych z pliku (obciążenia i pominięte wiersze nie wchodzą).' }, 'Wpływy w pliku: ' + c.file.n + ' (' + zlGr(c.file.gr) + ')');
+  return el('p', { class: 'notice ' + (c.ok ? 'info' : 'error'), id: 'wpSumBar', role: c.ok ? null : 'alert', 'data-ok': c.ok ? '1' : '0' }, head, ' = ',
+    ...bits.flatMap((b, i) => (i ? [' + ', b] : [b])), c.ok ? '' : el('b', null, ' — suma się nie zgadza (różnica ' + (c.file.n - c.sum.n) + ' szt., ' + zlGr(c.file.gr - c.sum.gr) + '). Nie zapisuj, zgłoś problem.'));
+}
+
 function scoreCell(r) {
   const pick = r.sel ? selScore(r) : null, lev = LEVEL[r.level];
   const why = pick ? pick.reasons.map(x => x.t + (x.pts ? ' (+' + x.pts + ')' : '')).join('\n') : 'brak dopasowania';
@@ -248,7 +308,8 @@ function plan() {
     if (!isChecked(r)) continue;
     const o = orderOf(r.sel); if (!o) continue;
     if (seen.has(o.id)) dup.add(o.number); seen.add(o.id);
-    items.push({ row: r, order: o, orderId: o.id, from: o.paid, to: newPaid(o, r.tx.amount, S.rules.tolerance), due: o.total });
+    items.push({ row: r, order: o, orderId: o.id, from: o.paid, to: newPaid(o, r.tx.amount, S.rules.tolerance), due: o.total,
+      h: r.tx.h || undefined, txDate: /^\d{4}-\d{2}-\d{2}$/.test(r.tx.date || '') ? r.tx.date : undefined, txGr: Math.round(r.tx.amount * 100), again: r.seen ? true : undefined });
   }
   return { items, dup: [...dup] };
 }
@@ -261,25 +322,35 @@ function confirmApply() {
   const gap = items.filter(x => dueGap(x.order)).length;
   const partial = items.filter(x => x.to < x.order.total - 0.005).length, sum = items.reduce((a, x) => a + x.row.tx.amount, 0);
   const batches = Math.ceil(items.length / (S.maxBatch || 12));
+  const again = items.filter(x => x.row.seen).length;
+  const cs = controlSum(S.parsed ? S.parsed.txs : [], S.rows, isChecked), P = cs.parts;
+  const rest = { n: P.seen.n + P.open.n + P.none.n + P.done.n, gr: P.seen.gr + P.open.gr + P.none.gr + P.done.gr };
+  const csLine = el('p', { class: cs.ok ? 'muted' : 'bm-warn', id: 'wpConfirmSum', title: 'Suma kontrolna: wszystkie wpływy z pliku = zaznaczone do oznaczenia + pozostałe (zaksięgowane wcześniej, do decyzji, bez dopasowania, oznaczone wcześniej w tej sesji).' },
+    'Suma kontrolna: wpływy w pliku ' + cs.file.n + ' (' + zlGr(cs.file.gr) + ') = zaznaczone ' + P.checked.n + ' (' + zlGr(P.checked.gr) + ') + pozostałe ' + rest.n + ' (' + zlGr(rest.gr) + ')'
+    + (cs.ok ? ' ✓' : ' — NIE ZGADZA SIĘ, nie zapisuj.'));
   dialog({ id: 'wpConfirm', title: 'Oznaczysz ' + items.length + ' ' + plural(items.length, 'zamówienie', 'zamówienia', 'zamówień') + ' jako opłacone',
     body: el('div', null, el('p', null, 'Suma wpłat: ', el('b', null, zl(sum)), '. W Selly zmieni się kwota „zapłacono” (' + (batches > 1 ? 'zapis w ' + batches + ' porcjach' : 'jeden zapis') + ').'),
       partial ? el('p', { class: 'bm-warn' }, partial + ' z nich to wpłaty częściowe — zamówienie zostanie z niedopłatą.') : null,
+      again ? el('p', { class: 'bm-warn', id: 'wpAgainWarn', title: 'Te wpłaty są w dzienniku importów jako już zaksięgowane. Zaznaczyłeś je ręcznie — zostaną zaksięgowane drugi raz.' }, again + ' ' + plural(again, 'wpłata była już księgowana', 'wpłaty były już księgowane', 'wpłat było już księgowanych') + ' — zostaną zaksięgowane ponownie. Kontynuuj tylko, jeśli to naprawdę kolejne takie same wpłaty.') : null,
+      csLine,
       gap ? el('p', { class: 'bm-warn', id: 'wpDueGap', title: 'Kwota do zapłaty w tych zamówieniach różni się o więcej niż 1 gr od sumy z dopłatą za płatność (np. pobranie) i rabatem kwotowym. Sprawdź, czy wpłata pokrywa właściwą kwotę.' }, gap + ' ' + plural(gap, 'zamówienie ma', 'zamówienia mają', 'zamówień ma') + ' inną kwotę do zapłaty niż w tabeli (dopłata za płatność lub rabat) — sprawdź przed zapisem.') : null,
       el('p', { class: 'muted' }, 'Do serwera trafią tylko numery zamówień i kwoty. Po zapisie możesz cofnąć zmianę przyciskiem „Cofnij oznaczenie” (przywraca poprzednią kwotę zapłaconą).')),
     ok: 'Oznacz ' + items.length, onOk: () => runApply(items) });
 }
 const opId = () => 'wp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 async function runChunks(items, action, onProgress) {
-  const size = S.maxBatch || 12, done = [], skipped = [], failed = [], mismatch = [];
+  const size = S.maxBatch || 12, done = [], skipped = [], failed = [], mismatch = [], ledger = { saved: 0, failed: 0 };
   for (let i = 0; i < items.length; i += size) {
     const part = items.slice(i, i + size), id = opId();
     let r;
-    try { r = await api(action, { items: part.map(x => ({ orderId: x.orderId, from: x.from, to: x.to, due: x.due })), opId: id }); }
+    const wire = x => { const o = { orderId: x.orderId, from: x.from, to: x.to }; for (const k of ['due', 'h', 'txDate', 'txGr', 'again']) if (x[k] !== undefined && x[k] !== null) o[k] = x[k]; return o; };
+    try { r = await api(action, { items: part.map(wire), opId: id }); }
     catch (e) { part.forEach(x => failed.push({ id: x.orderId, error: e.message })); onProgress(i + part.length); continue; }
     done.push(...r.done); skipped.push(...r.skipped); failed.push(...r.failed); mismatch.push(...(r.mismatch || []));
+    if (r.ledger) { ledger.saved += r.ledger.saved || 0; ledger.failed += r.ledger.failed || 0; if (r.ledger.checkFailed) ledger.checkFailed = true; }
     onProgress(i + part.length);
   }
-  return { done, skipped, failed, mismatch };
+  return { done, skipped, failed, mismatch, ledger };
 }
 async function runApply(items) {
   if (S.running) return;
@@ -290,7 +361,9 @@ async function runApply(items) {
   const r = await runChunks(items, 'payments:apply', prog);
   S.running = false;
   const doneIds = new Set(r.done.map(d => d.id));
-  for (const x of items) if (doneIds.has(x.orderId)) { x.row.status = 'ok'; setChecked(x.row, false); }
+  for (const x of items) if (doneIds.has(x.orderId)) { x.row.status = 'ok'; setChecked(x.row, false); x.row.tx.seen = { orderId: x.orderId, number: x.order.number, ms: Date.now() }; }
+  const gr = list => list.reduce((a, x) => a + Math.round(x.row.tx.amount * 100), 0);
+  r.check = { planned: { n: items.length, gr: gr(items) }, confirmed: { n: items.filter(x => doneIds.has(x.orderId)).length, gr: gr(items.filter(x => doneIds.has(x.orderId))) } };
   for (const d of r.done) { const o = orderOf(d.id); if (o) o.paid = d.to; }
   S.result = { ...r, at: Date.now(), undone: null }; S.undone = false;
   paintReview();
@@ -299,17 +372,25 @@ async function runApply(items) {
 function paintResult() {
   const box = $('wpResult'); if (!box || !S.result || S.running) return;
   const r = S.result, num = id => (orderOf(id) || (S.orders || []).find(o => o.id === id) || { number: '#' + id }).number;
-  const REASON = { changed: 'kwota zapłacona została w międzyczasie zmieniona w Selly — nie ruszamy', already: 'już ma taką kwotę zapłaconą' };
+  const REASON = { changed: 'kwota zapłacona została w międzyczasie zmieniona w Selly — nie ruszamy', already: 'już ma taką kwotę zapłaconą', seen: 'ta wpłata jest już zaksięgowana (dziennik importów) — pominięto' };
+  const ck = r.check, lg = r.ledger || {};
   const lines = [...r.skipped.map(x => [num(x.id), 'pominięte: ' + (REASON[x.reason] || x.reason)]), ...r.failed.map(x => [num(x.id), 'błąd: ' + x.error])];
+  const back = new Set(r.undone ? r.undone.done.map(d => d.id) : []);
+  const nextOrders = r.done.filter(d => !back.has(d.id)).map(d => { const o = orderOf(d.id) || {}; return { id: d.id, number: o.number || d.id, statusId: o.statusId }; });
+  const next = dalejPanel(nextOrders, { onStatus: (ids, sid) => { for (const id of ids) { const o = orderOf(id); if (o) o.statusId = sid; } } });
   box.replaceChildren(el('section', { class: 'card bm-card', id: 'wpSummary' }, el('h2', null, 'Podsumowanie'),
     el('p', { id: 'wpSummaryText' }, r.undone ? `Cofnięto ${r.undone.done.length} z ${r.done.length}.` : `Oznaczono ${r.done.length} ${plural(r.done.length, 'zamówienie', 'zamówienia', 'zamówień')} jako opłacone`
       + (r.skipped.length ? `, pominięto ${r.skipped.length}` : '') + (r.failed.length ? `, błędów: ${r.failed.length}` : '') + '.'),
+    ck && !r.undone ? el('p', { class: 'notice ' + (ck.confirmed.n === ck.planned.n ? 'ok' : 'error'), id: 'wpCheckAfter', title: 'Suma kontrolna po zapisie: ile zaznaczonych wpłat Selly potwierdziło (odczyt kwoty „zapłacono” po zapisie).' },
+      'Potwierdzone przez Selly: ' + ck.confirmed.n + ' z ' + ck.planned.n + ' (' + zlGr(ck.confirmed.gr) + ' z ' + zlGr(ck.planned.gr) + ').') : null,
+    lg.failed || lg.checkFailed ? el('p', { class: 'bm-warn', id: 'wpLedgerFail', title: 'Zapis w Selly się udał, ale wpis w dzienniku importów nie — przy kolejnym imporcie tego pliku te wpłaty nie zostaną rozpoznane jako zaksięgowane.' },
+      lg.checkFailed ? 'Nie udało się sprawdzić dziennika importów przed zapisem.' : 'Zaksięgowano, ale nie zapisano w dzienniku importów: ' + lg.failed + '.') : null,
     (r.mismatch || []).length ? el('p', { class: 'bm-warn', id: 'wpMismatch', title: 'Kwota do zapłaty z tabeli różni się o > 1 gr od sumy odczytanej z zamówienia w Selly (pozycje + dostawa + dopłata za płatność − rabat).' },
       'W ' + r.mismatch.length + ' ' + plural(r.mismatch.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' kwota do zapłaty w Selly jest inna niż w tabeli: ' + r.mismatch.slice(0, 5).map(x => num(x.id) + ' (' + zl(x.panel) + ' → ' + zl(x.selly) + ')').join(', ') + (r.mismatch.length > 5 ? '…' : '') + '. Sprawdź, czy zamówienie jest naprawdę opłacone.') : null,
     lines.length ? el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'wpProblems' }, el('thead', null, el('tr', null, el('th', null, 'Zamówienie'), el('th', null, 'Co się stało'))),
       el('tbody', null, ...lines.map(([a, b]) => el('tr', null, el('td', null, a), el('td', null, b)))))) : null,
     r.undone && (r.undone.skipped.length || r.undone.failed.length) ? el('p', { class: 'bm-warn', id: 'wpUndoWarn' }, `Nie cofnięto ${r.undone.skipped.length + r.undone.failed.length} (kwota zmieniona w międzyczasie albo błąd) — sprawdź w Selly.`) : null,
-    r.done.length && !r.undone ? el('div', { class: 'bm-row' }, el('button', { type: 'button', class: 'secondary danger', write: 'wplaty', id: 'wpUndo', title: 'Przywraca poprzednią kwotę zapłaconą w tych zamówieniach (jeśli ktoś jej w międzyczasie nie zmienił). Status zamówienia sprawdź w Selly.', onclick: confirmUndo }, 'Cofnij oznaczenie')) : null));
+    r.done.length && !r.undone ? el('div', { class: 'bm-row' }, el('button', { type: 'button', class: 'secondary danger', write: 'wplaty', id: 'wpUndo', title: 'Przywraca poprzednią kwotę zapłaconą w tych zamówieniach (jeśli ktoś jej w międzyczasie nie zmienił). Status zamówienia sprawdź w Selly.', onclick: confirmUndo }, 'Cofnij oznaczenie')) : null), next);
 }
 function confirmUndo() {
   const r = S.result, n = r.done.length;
@@ -317,14 +398,33 @@ function confirmUndo() {
     body: el('div', null, el('p', null, 'Przywrócimy kwotę zapłaconą sprzed importu. Zamówienia, w których ktoś zmienił kwotę po naszym zapisie, zostaną pominięte.'), el('p', { class: 'muted' }, 'Jeśli Selly automatycznie zmienił status zamówienia po opłaceniu, status trzeba przywrócić ręcznie.')),
     ok: 'Cofnij oznaczenie', onOk: async () => {
       S.running = true;
-      const items = r.done.map(d => ({ orderId: d.id, from: d.to, to: d.from }));
+      const items = r.done.map(d => ({ orderId: d.id, from: d.to, to: d.from, h: d.h }));
       const u = await runChunks(items, 'payments:undo', () => {});
       S.running = false;
       r.undone = u; const back = new Set(u.done.map(d => d.id));
-      for (const row of S.rows) if (row.sel && back.has(row.sel) && row.status === 'ok') { row.status = ''; setChecked(row, false); }
+      for (const row of S.rows) if (row.sel && back.has(row.sel) && row.status === 'ok') { row.status = ''; row.tx.seen = null; row.seen = null; setChecked(row, false); }
       for (const d of u.done) { const o = orderOf(d.id); if (o) o.paid = d.to; }
       paintReview(); flash(null, 'Cofnięto ' + u.done.length + ' z ' + n + '.');
     } });
+}
+
+// ─── Historia importów (dziennik, zwijana) ──────────────────────────────
+function historyCard() {
+  const body = el('div', { id: 'wpHistBody' });
+  const box = el('details', { class: 'card bm-card bm-opts', id: 'wpHistory' }, el('summary', { title: 'Wpłaty zaksięgowane importem w ostatnich 90 dniach: dzień, kto, ile wpłat i na jaką sumę (bez cofniętych). Z dziennika — bez treści wyciągów.' }, el('b', null, 'Historia importów')), body);
+  box.addEventListener('toggle', async () => {
+    if (!box.open) return;
+    body.replaceChildren(loadingBox('Wczytuję historię importów…'));
+    try {
+      const r = await api('payments:history', { days: 90 });
+      if (!r.rows.length) { body.replaceChildren(el('p', { class: 'muted', id: 'wpHistEmpty' }, 'Brak importów w ostatnich 90 dniach.')); return; }
+      const th = (t, tip) => el('th', { title: tip || t }, tip ? el('span', { class: 'tip' }, t) : t);
+      body.replaceChildren(el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'wpHistTable' },
+        el('thead', null, el('tr', null, th('Dzień'), th('Kto'), th('Wpłat', 'Liczba wpłat zaksięgowanych importem tego dnia przez tę osobę (z cofniętymi)'), th('Suma', 'Suma zaksięgowanych wpłat bez cofniętych'), th('Cofnięte', 'Ile z nich cofnięto przyciskiem „Cofnij oznaczenie”'))),
+        el('tbody', null, ...r.rows.map(x => el('tr', null, el('td', null, x.day), el('td', null, x.who || '—'), el('td', { class: 'n' }, String(x.n)), el('td', { class: 'n' }, zlGr(x.gr)), el('td', { class: 'n' }, String(x.undone || 0))))))));
+    } catch (e) { body.replaceChildren(el('p', { class: 'empty error' }, isUnavailable(e) ? 'Historia importów wymaga backendu Cloudflare — chwilowo niedostępny.' : 'Nie udało się wczytać historii: ' + e.message)); }
+  });
+  return box;
 }
 
 // ─── Moduł ──────────────────────────────────────────────────────────────
@@ -337,7 +437,7 @@ export default {
     if (S.root === root && root.firstChild) { if (S.rows.length && lv.node.isConnected) lv.mount(S.query); return; }
     S.root = root; S.days = Number(store(DKEY)) || 120;
     root.replaceChildren(pageToolbar({ title: 'Import wpłat bankowych', sub: 'Wczytaj wyciąg z banku (CSV) i oznacz zamówienia jako opłacone — dopasowanie po numerze, kwocie i nazwisku' }),
-      fileCard(), rulesCard(), el('div', { id: 'wpReview' }), el('div', { id: 'wpResult' }));
+      fileCard(), rulesCard(), el('div', { id: 'wpReview' }), el('div', { id: 'wpResult' }), historyCard());
     if (S.parsed) { paintInfo(); paintReview(); }
   },
   unmount() { S.seq++; lv.stop(); },

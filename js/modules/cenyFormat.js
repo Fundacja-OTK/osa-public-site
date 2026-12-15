@@ -1,7 +1,7 @@
 // Kalkulator cen: formatowanie kwot, procentów i tekstów (odpowiednik src/ui/format.ts oryginału). Bez DOM poza tipSpan / stepHeader.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=1042982';
-import { T, BREAKDOWN } from './cenyTeksty.js?v=1042982';
-import { el } from '../core/ui.js?v=1042982';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=51d44ce4';
+import { T, BREAKDOWN } from './cenyTeksty.js?v=51d44ce4';
+import { el } from '../core/ui.js?v=51d44ce4';
 
 export const R = P.R;
 export const NB = ' ';
@@ -60,6 +60,45 @@ export function stepHeader(step, title, subtitle, right, id) {
     right ? el('div', { class: 'cw-step-r' }, right) : null);
 }
 export const badge = (text, tone, title, id) => el('span', { class: 'cw-badge' + (tone ? ' cw-b-' + tone : ''), title: title || null, id: id || null }, text);
+// ─── Znaczki „co jest w Selly” — jeden system dla każdej komórki cennika i każdego okresu ───
+// Stan komórki (cenyWidok.js: sellyOf / periodSellyOf / packSellyOf) ma `kind`; bez niego wynika z porównania (same / cur).
+//   ok    „✓ w Selly”              — w Selly jest już ta cena
+//   plan  „✓ ustawi panel DD.MM”   — panel sam wpisze tę cenę w dniu startu okresu
+//   selly „Selly zmieni DD.MM”     — cenę w tym okresie ustawi samo Selly (automatyzacja zmian cen)
+//   diff  „różni się: …”           — w Selly (albo w planie okresu) jest inna cena niż w kalkulacji → „Zapisz ceny w Selly”
+//   none  „brak w Selly”           — w Selly nie ma tej ceny / nic jej w tym okresie nie ustawi
+//   wait  „sprawdzam…” / „nie sprawdzono” — stan chwilowo nieznany (powód w podpowiedzi)
+export const MARKS = [
+  ['ok', '✓ w Selly', 'W Selly jest już dokładnie ta cena — nic nie trzeba robić.'],
+  ['plan', '✓ ustawi panel 01.12', 'Cena innego okresu: panel sam wpisze ją do Selly w dniu startu tego okresu (data w znaczku), z planu zatwierdzonego przy „Zapisz ceny w Selly”. Nic nie trzeba robić.'],
+  ['selly', 'Selly zmieni 01.12', 'Cena innego okresu: w tym dniu zmieni ją samo Selly („Automatyzacje zmian cen”). Wynik może różnić się od kalkulacji o 1–3 grosze. Nic nie trzeba robić.'],
+  ['diff', 'różni się: 30,00 zł', 'W Selly (albo w zapisanym planie okresu) jest inna cena niż w kalkulacji — pokazana kwota to ta z Selly / planu. „Zapisz ceny w Selly” ją poprawi.'],
+  ['none', 'brak w Selly', 'W Selly nie ma tej ceny albo nic nie ustawi jej w tym okresie (powód po najechaniu). Zwykle wystarczy „Zapisz ceny w Selly”.'],
+  ['wait', 'nie sprawdzono', 'Panel jeszcze sprawdza Selly albo nie udało się tego odczytać — powód po najechaniu na znaczek. Odśwież widok, żeby spróbować ponownie.'],
+];
+const MARK_CLS = { ok: 'cw-same', plan: 'cw-same', selly: 'cw-same', diff: 'cw-diff', none: 'cw-unk', wait: 'cw-unk' };   // dawne klasy kolorów zostają (testy, style)
+/** Stan komórki → { kind, text, tip } (jedno miejsce, w którym powstaje tekst znaczka). fieldLabel: nazwa pola Selly do domyślnej podpowiedzi. */
+export function sellyMark(sy, fieldLabel) {
+  const kind = sy.kind || (sy.same ? 'ok' : sy.cur ? 'diff' : 'none');
+  const when = sy.when ? ' ' + sy.when : '';
+  const text = kind === 'ok' ? '✓ w Selly' : kind === 'plan' ? '✓ ustawi panel' + when : kind === 'selly' ? 'Selly zmieni' + (when || ' samo')
+    : kind === 'diff' ? 'różni się: ' + (sy.text || (sy.cur ? zl(sy.cur) : 'brak ceny')) : kind === 'none' ? sy.text || 'brak w Selly' : sy.text || 'nie sprawdzono';
+  const L = fieldLabel || 'cena';
+  const tip = sy.tip || (kind === 'ok' ? 'W Selly jest już ta cena (' + L + ').'
+    : L + ' w Selly teraz: ' + (sy.cur ? zl(sy.cur) : 'brak') + ' — po zapisie: ' + zl(sy.target) + (sy.cur ? ' (' + delta(sy.target - sy.cur) + ')' : '') + (sy.basis ? ', ' + sy.basis : '') + '. „Zapisz ceny w Selly” to ustawi.');
+  return { kind, text, tip };
+}
+/** Znaczek pod ceną w komórce (zawsze z podpowiedzią; `data-kind` dla testów i stylów). */
+export function markNode(sy, fieldLabel) {
+  const m = sellyMark(sy, fieldLabel);
+  return el('span', { class: 'cw-now cw-k-' + m.kind + ' ' + MARK_CLS[m.kind] + ' tip', 'data-kind': m.kind, title: m.tip }, m.text);
+}
+/** Lista znaczków z objaśnieniem — do zwijanej legendy „Co oznaczają znaczki?”. */
+export function marksLegend() {
+  return el('dl', { class: 'cw-marks', id: 'cwMarks' }, MARKS.map(([kind, ex, tip]) => [
+    el('dt', null, el('span', { class: 'cw-now cw-k-' + kind + ' ' + MARK_CLS[kind], 'data-kind': kind, title: tip }, ex)), el('dd', null, tip)]));
+}
+
 export const STATUS_TIP = {
   anchor: 'Najgłębszy rabat (kotwica): ta kombinacja ma dokładnie cenę minimalną i wyznacza cały cennik',
   sale: 'Cena wyprzedażowa — liczona od minimum wyprzedaży, nie od ceny minimalnej',

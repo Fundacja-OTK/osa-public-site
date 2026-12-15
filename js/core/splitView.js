@@ -4,9 +4,9 @@
 // nic nie wybrano. Wybór w adresie: ?sel=<id> (history.replaceState — bez przeładowania listy; odświeżenie i Wstecz z pełnej karty go przywracają).
 // Klawiatura: ↑ / ↓ (J / K) przesuwają wyróżnienie listy (core/listKeys.js) — podgląd idzie za nim; Enter i środkowy przycisk na numerze
 // nadal otwierają pełną kartę (zwykłe linki <a href="#/…">). Użycie: modules/zamowienia.js, modules/produkty.js.
-import { el, store } from './ui.js?v=1042982';
-import { noteRow, restoreRow } from './listKeys.js?v=1042982';
-import { isTyping } from './shortcuts.js?v=1042982';
+import { el, store } from './ui.js?v=51d44ce4';
+import { noteRow, restoreRow } from './listKeys.js?v=51d44ce4';
+import { isTyping } from './shortcuts.js?v=51d44ce4';
 
 /** Kiedy widok jest dostępny (ten sam warunek w CSS przycisku `.split-btn` — css/base/10-split.css). */
 export const SPLIT_MQ = '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)';
@@ -52,8 +52,8 @@ export function splitView(o) {
     o.root.classList.toggle('split-on', on);
     o.listBox.classList.toggle('split-list', on);
     o.detailBox.classList.toggle('split-pane', on);
-    if (on) { o.detailBox.hidden = false; o.detailBox.setAttribute('aria-label', 'Podgląd'); o.detailBox.setAttribute('role', 'region'); }
-    else { o.detailBox.removeAttribute('aria-label'); o.detailBox.removeAttribute('role'); }
+    if (on) { o.detailBox.hidden = false; o.detailBox.setAttribute('aria-label', 'Podgląd: ' + o.noun); o.detailBox.setAttribute('role', 'region'); o.detailBox.tabIndex = -1; }
+    else { o.detailBox.removeAttribute('aria-label'); o.detailBox.removeAttribute('role'); o.detailBox.removeAttribute('tabindex'); }
     return on;
   }
   /** Pokaż rekord w podglądzie (bez zmiany trasy). */

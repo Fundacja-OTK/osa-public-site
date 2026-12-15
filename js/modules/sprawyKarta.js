@@ -3,14 +3,14 @@
 // Każdy zapis: podgląd (dryRun) → okno potwierdzenia → native:save z opId (ponowienie nie zdubluje wpisu w historii); usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, loadingBox, statusPill } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { go, addLeaveGuard } from '../core/router.js?v=1042982';
-import { sellyCall } from './sellyNative.js?v=1042982';
-import { sellyUrl } from './_placeholder.js?v=1042982';
-import { caseTone, nextStep } from './sprawy.js?v=1042982';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=1042982';
+import { el, loadingBox, statusPill } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { go, addLeaveGuard } from '../core/router.js?v=51d44ce4';
+import { sellyCall } from './sellyNative.js?v=51d44ce4';
+import { sellyUrl } from './_placeholder.js?v=51d44ce4';
+import { caseTone, nextStep } from './sprawy.js?v=51d44ce4';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=51d44ce4';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));
@@ -20,6 +20,8 @@ const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 const shown = f => !f ? '' : f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || '') : f.value;
 const POS = /^produkt(_ilosc)?\[(\d{1,3})\]$/;
+// Pola nowego wpisu, które wolno wypełnić z adresu (#/reklamacje/nowa?zamowienie_numer=…) — [nazwa pola Selly, dozwolony kształt]
+const PREFILL = [['zamowienie_numer', /^[\w/.-]{1,40}$/]];
 
 /**
  * Pokazuje kartę w `box`. cfg: konfiguracja sprawy (sprawy.js) + route, backHref(); part = numer albo 'nowa'; alive() = czy karta jest nadal aktualna.
@@ -171,7 +173,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
       if (!pre.ok) { say(pre.error || 'Nie udało się przygotować zapisu.'); return; }
       if (!pre.data.diff.length) { say('Bez zmian — wartości są już takie w Selly.', true); return; }
       const opId = newOpId();
-      confirmDialog({ id: P + 'Confirm', title, danger: !!pre.data.danger, confirmLabel: 'Zapisz w Selly', focus: 'cancel',
+      confirmDialog({ id: P + 'Confirm', title, danger: !!pre.data.danger, confirmLabel: 'Zapisz w Selly', focus: 'cancel', write: C.write || null,
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, lab2), pre.data.danger ? el('p', null, el('strong', null, 'Zmieniasz pole wysokiego ryzyka (kwota) — sprawdź wartość.')) : null,
           pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
         onConfirm: async ({ close, fail }) => {
@@ -238,6 +240,13 @@ export function showCaseCard(box, cfg, part, query, alive) {
     };
     const form = el('div', { class: 'nat-form' }, fields.filter(f => f.type !== 'checkbox').map(f => el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, lab(f) + (req.includes(f.name) ? ' *' : '')), ctl(f))));
     const orig = Object.fromEntries(fields.map(f => [f.name, f.value]));
+    // wypełnienie z adresu (np. „Zgłoś reklamację…” z karty zamówienia): tylko pola z allowlisty, tylko puste pola tekstowe, wartość w bezpiecznym kształcie;
+    // trafia do podglądu jak wpisana ręcznie (serwer i tak waliduje)
+    for (const [name, re] of PREFILL) {
+      const v = query && typeof query.get === 'function' ? String(query.get(name) || '').trim() : '';
+      const i = v && re.test(v) ? form.querySelector('input[type="text"][data-field="' + name + '"]') : null;
+      if (i && !i.value) i.value = v;
+    }
     const collect = () => { const v = {}; for (const i of form.querySelectorAll('[data-field]')) if (i.value !== orig[i.dataset.field]) v[i.dataset.field] = i.value; return v; };
     const add = el('button', { type: 'button', class: 'primary', id: P + 'Create', title: 'Pokaże podsumowanie, potem doda wpis w Selly (bez e-maila do klienta)', onclick: async () => {
       const values = collect();
@@ -245,7 +254,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
       if (!alive()) return;
       if (!pre.ok) { say(pre.error || 'Nie udało się przygotować dodawania.'); return; }
       const opId = newOpId();
-      confirmDialog({ id: P + 'CreateConfirm', title: (cfg.create && cfg.create.title ? cfg.create.title : 'Dodać') + ' — wysłać do Selly?', confirmLabel: 'Dodaj w Selly', focus: 'cancel',
+      confirmDialog({ id: P + 'CreateConfirm', title: (cfg.create && cfg.create.title ? cfg.create.title : 'Dodać') + ' — wysłać do Selly?', confirmLabel: 'Dodaj w Selly', focus: 'cancel', write: C.write || null,
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, n => { const f = fields.find(x => x.name === n); return f ? lab(f) : n; }), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
         onConfirm: async ({ close, fail }) => {
           const r = await sellyCall({ op: 'create', screen: cfg.id, values, opId });

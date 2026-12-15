@@ -1,13 +1,13 @@
-// Karta zamówienia — to, czego REST API Selly nie zapisuje (P5): opiekun, data sprzedaży, zwrot transakcji, numer paczki i waga, dodatkowe koszty netto,
+// Karta zamówienia — to, czego REST API Selly nie zapisuje (P5): opiekun, data sprzedaży, zwrot transakcji, numer paczki i waga, dodatkowe koszty netto, komentarz zdarzenia (bez e-maila), podgląd załączników,
 // notatka grupowa (z grupami) i zaplanowana zmiana statusu oraz usuwanie pozycji (tylko administrator panelu). Zapis formularzem karty zamówienia
 // w Selly na sesji zalogowanego użytkownika (Worker: orders:cardForm / orders:cardSave / orders:itemDelete; ekran `zamowienie-karta`).
 // Przebieg: dane z Selly dopiero po rozwinięciu sekcji (jedna strona Selly) → zmiany → podgląd z serwera (dryRun, nic nie wysyła) → potwierdzenie
 // → zapis z kluczem opId (powtórka po zerwanym połączeniu nie wysyła drugi raz) → weryfikacja. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { dateInput } from '../core/datepicker.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { newOpId } from '../core/api.js?v=1042982';
+import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { dateInput } from '../core/datepicker.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { newOpId } from '../core/api.js?v=51d44ce4';
 
 const gw = e => gateWrite(e, 'zamowienia');
 const GROUP = /^notatki_grupy\[\d+\]$/;
@@ -23,6 +23,7 @@ const LABELS = {
   cron_zamowienie_status_id: ['Nowy status', 'Status, który Selly ustawi samo we wskazanym dniu i godzinie. „- wybierz -” = bez zaplanowanej zmiany. Bez e-maila do klienta.'],
   cron_data: ['Dzień zmiany', 'Dzień, w którym Selly zmieni status zamówienia'],
   cron_godzina: ['Godzina zmiany', 'Godzina (0–23), o której Selly zmieni status'],
+  komentarz: ['Komentarz do historii zdarzeń', 'Wpis w historii zdarzeń zamówienia w Selly (np. ustalenia z klientem). Bez e-maila do klienta. Po zapisie pole w Selly jest znowu puste — wpis zobaczysz w „Historii zdarzeń”.'],
 };
 const MAIN = ['opiekun_id', 'data_sprzedazy', 'paczka', 'przesylka_waga', 'zwrot_transakcji', 'zamowienie_dodatkowe_koszty_netto'];
 const CRON = ['cron_zamowienie_status_id', 'cron_data', 'cron_godzina'];
@@ -79,12 +80,17 @@ export function mountSellyFields(C, body) {
     const save = gw(el('button', { type: 'button', class: 'primary', id: 'ordSFSave', disabled: true, onclick: () => preview() }, 'Zapisz zmiany…'));
     const upd = () => { const n = ctls.filter(c => c.changed()).length; save.disabled = !n || !d.canSave; save.title = !d.canSave ? 'Selly nie pozwala zapisać tego formularza z panelu — zmień w Selly' : n ? 'Pokaże podgląd zmian (' + n + ') — zapis w Selly dopiero po potwierdzeniu' : 'Nie ma zmian do zapisania'; };
     for (const c of ctls) { c.ctl.addEventListener('input', upd); c.ctl.addEventListener('change', upd); }
-    const cron = pick(CRON);
+    const cron = pick(CRON), comment = pick(['komentarz']);
+    const files = Array.isArray(d.files) ? d.files.filter(x => /^https:\/\//.test(String(x.href || ''))) : [];
     body.replaceChildren(
-      el('p', { class: 'muted small' }, 'Te pola zapisuje tylko formularz karty zamówienia w Selly. Zapisujemy wyłącznie zmienione pola; e-mail, SMS i proforma do klienta są wyłączone.'),
+      el('p', { class: 'muted small' }, 'Te pola zapisuje tylko formularz karty zamówienia w Selly. Zapisujemy wyłącznie zmienione pola; e-mail, SMS i proforma do klienta są wyłączone (także przy komentarzu).'),
       el('div', { class: 'ord-grid' }, pick(MAIN).map(c => c.node)),
       by.notatki_grupowe ? el('div', { class: 'ord-sf-notes ord-cm ord-cm-groups', title: 'Notatka grupowa — widoczna dla wybranych grup administratorów Selly' }, pick(['notatki_grupowe']).map(c => c.node),
         groups.length ? el('div', { class: 'ord-add-row', title: 'Grupy administratorów Selly, które zobaczą notatkę grupową' }, groups.map(c => c.node)) : null) : null,
+      comment.length ? el('div', { class: 'ord-sf-notes ord-cm ord-cm-event', id: 'ordSFComment', title: 'Komentarz trafi do historii zdarzeń zamówienia w Selly — klient go nie dostaje e-mailem' }, comment.map(c => c.node)) : null,
+      el('div', { class: 'ord-sf-files', id: 'ordSFFiles' }, el('div', { class: 'ord-eyebrow tip', title: 'Załączniki pokazane na karcie zamówienia w Selly — tu tylko podgląd i pobranie (otwierają się w nowej karcie). Dodasz je w Selly.' }, 'Załączniki'),
+        files.length ? el('ul', { class: 'ord-files' }, files.map(x => el('li', null, el('a', { href: x.href, target: '_blank', rel: 'noopener noreferrer', title: 'Otwiera załącznik z Selly w nowej karcie' }, String(x.text || 'plik') + ' ↗'))))
+          : el('p', { class: 'muted small' }, 'Brak załączników na karcie w Selly.')),
       cron.length ? el('details', { class: 'ord-bulk-items', id: 'ordSFCron' },
         el('summary', { title: 'Selly samo zmieni status zamówienia we wskazanym dniu i godzinie (bez e-maila do klienta)' }, 'Zaplanowana zmiana statusu'),
         el('div', { class: 'ord-grid' }, cron.map(c => c.node))) : null,

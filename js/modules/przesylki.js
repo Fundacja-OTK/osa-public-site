@@ -6,15 +6,15 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { api, ctx, canWriteSection } from '../core/client.js?v=1042982';
-import { registerListKeys } from '../core/listKeys.js?v=1042982';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=1042982';
-import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=1042982';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=1042982';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=1042982';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=1042982';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { api, ctx, canWriteSection } from '../core/client.js?v=51d44ce4';
+import { registerListKeys } from '../core/listKeys.js?v=51d44ce4';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=51d44ce4';
+import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=51d44ce4';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=51d44ce4';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=51d44ce4';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=51d44ce4';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -83,7 +83,7 @@ function renderStep() {
   let text, actions = [];
   if (cur === 'labels') {
     text = 'Dziś utworzono listy — pobierz etykiety (' + day.labels.length + ') i naklej je na paczki.';
-    actions = [skip(day.labels), act('Pobierz etykiety (' + day.labels.length + ')', 'Pobierz etykiety PDF list utworzonych dziś (kilka — archiwum ZIP)', b => downloadLabels(day.labels.map(id => ({ id })), b))];
+    actions = [skip(day.labels), act('Pobierz etykiety (' + day.labels.length + ')', 'Pobierz etykiety PDF list utworzonych dziś (kilka — jeden PDF; gdy się nie da połączyć, archiwum ZIP)', b => downloadLabels(day.labels.map(id => ({ id })), b))];
   } else if (cur === 'mark') {
     text = m ? 'Przesyłki utworzone. Po oddaniu paczek oznacz zamówienia jako wysłane (zmiana statusu w Selly).' : 'Etykiety pobrane. Po oddaniu paczek kurierowi oznacz zamówienia jako wysłane (zmiana statusu w Selly).';
     actions = [skip(day.mark), act('Oznacz wysłane (' + day.mark.length + ')…', 'Zmień status nadanych dziś zamówień (np. na „Nadane”) — najpierw wybierzesz status', () => startStatus(day.mark, 'Oznaczyć ' + cnt(day.mark.length, 'zamówienie', 'zamówienia', 'zamówień') + ' jako wysłane?'), ['przesylki', 'zamowienia'])];
@@ -151,7 +151,7 @@ function lvFor(key) {
       el('div', null, el('button', { type: 'button', class: 'secondary', id: 'shipRetry', onclick: retry }, 'Spróbuj ponownie'))),
     load: async st => {
       const r = await api('shipping:queue', queueParams(st, key, st.q ? lv.searchIn() : null));
-      S.note = r.note || ''; S.scope = r.scope || ''; S.mapped = r.mapped;
+      S.note = r.note || ''; if (Array.isArray(r.countsDrift)) S.drift = r.countsDrift; S.scope = r.scope || ''; S.mapped = r.mapped;
       let rows, total;
       if (r.total == null) {   // zapas / starszy backend: cała kolejka naraz
         const v = localPage(r.rows || [], st, lv.searchIn());
@@ -185,7 +185,8 @@ function openPendingCreate(key, d) {
   if (manualOf(key)) { if (shipReady(key, 'create')) startManual([r], 'create'); }
   else startCreate([r]);
 }
-const syncNote = () => { const n = document.getElementById('shipNote'); if (n) n.replaceChildren(S.note ? el('div', { class: 'notice warn', role: 'status' }, S.note) : ''); };
+const driftText = () => (S.drift || []).length ? 'Liczniki zakładek były nieaktualne i zostały poprawione: ' + S.drift.map(d => courierName(d.courier) + ' ' + d.shown + ' → ' + d.actual).join(', ') + '. Odśwież widok, jeśli coś się nie zgadza.' : '';
+const syncNote = () => { const n = document.getElementById('shipNote'); if (n) n.replaceChildren(S.note ? el('div', { class: 'notice warn', role: 'status' }, S.note) : '', driftText() ? el('div', { class: 'notice info', role: 'status', id: 'shipDrift', title: 'Kontrola liczników: zakładki pokazywały inną liczbę niż świeży odczyt kopii zamówień' }, driftText()) : ''); };
 
 // ─── Zakres kolejki: przypisane do przewoźnika / wszystkie (jak w Selly) ───────
 function scopeSwitch(name) {
@@ -281,7 +282,7 @@ async function mountRoute() {
   }
   const part = S.route;
   const view = part === 'ustawienia' || OTHER[part] ? part : isCarrier(part) ? part : (isCarrier(store('osa-ship-courier')) ? store('osa-ship-courier') : 'inpost');
-  if (view !== S.view) { if (S.lv) { S.lv.selection.clear(); S.lv.stop(); } S.lockers.clear(); S.note = ''; }
+  if (view !== S.view) { if (S.lv) { S.lv.selection.clear(); S.lv.stop(); } S.lockers.clear(); S.note = ''; S.drift = null; }
   S.view = view;
   if (isCarrier(view)) store('osa-ship-courier', view);
   renderSegs();

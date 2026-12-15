@@ -1,8 +1,9 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { sellyExitsCard } from './sellyExitsCard.js?v=1042982';
+import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { sellyExitsCard } from './sellyExitsCard.js?v=51d44ce4';
+import { intHealthCard } from './intHealthCard.js?v=51d44ce4';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
@@ -42,23 +43,56 @@ function renderErrors(items) {
       el('td', { class: 'nw' }, e.version), el('td', { class: 'num' }, String(e.count)), el('td', { class: 'nw' }, ms(e.lastMs)))))));
 }
 
-function renderHealth(h) {
+function renderEvents(items) {
+  if (!items || !items.length) return null;
+  const dur = e => { const m = Math.max(1, Math.round((e.closeMs - e.openMs) / 60e3)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  return el('details', { class: 'fbk-events' }, el('summary', { class: 'small muted', title: 'Kiedy problemy z oceny stanu pojawiły się i ustąpiły (ostatnie 20; dziennik trzymany 180 dni, bez danych osobowych)' }, 'Historia incydentów'),
+    el('ul', { class: 'small' }, items.map(e => el('li', null, el('span', { class: 'tag' }, e.issue), ' ' + (e.level === 'broken' ? 'awaria' : 'ostrzeżenie') + ' od ' + ms(e.openMs) + (e.closeMs ? ' — ustąpiło po ' + dur(e) : ' — trwa')))));
+}
+
+function renderHealth(h, events) {
   if (!h) return el('div', { class: 'small muted' }, 'Stan Workera jeszcze nie został oceniony (ocena co 10 minut).');
   const lines = (h.issues || []).map(i => el('div', { class: 'notice ' + (i.level === 'broken' ? 'error' : 'warn') }, el('strong', null, i.title), ' — ' + i.detail));
   return el('div', { class: 'fbk-health' }, ...(lines.length ? lines : [el('div', { class: 'notice ok' }, 'Worker: wszystko działa (sprawdzono ' + ms(h.checkedMs) + ').')]),
-    h.notifyFailedMs ? el('div', { class: 'notice warn' }, 'Ostatnie powiadomienie e-mail nie dotarło (Apps Script nie odpowiedział) — sprawdź wyzwalacze i wdrożenie backendu Apps Script.') : null);
+    h.notifyFailedMs ? el('div', { class: 'notice warn' }, 'Ostatnie powiadomienie e-mail nie dotarło (Apps Script nie odpowiedział) — sprawdź wyzwalacze i wdrożenie backendu Apps Script.') : null,
+    renderEvents(events));
+}
+
+// Puls zadań w tle (health:get → jobs, Worker lib/jobPulse.js): jeden wiersz na zadanie — stan, ostatni sukces / wykonanie, błąd
+const JOB_STATE = {
+  ok: ['ok', '✓ działa', 'Ostatnie wywołanie zakończyło się bez błędu.'],
+  warn: ['warn', '! błąd (świeży)', 'Ostatnie wywołanie zgłosiło błąd, ale krócej niż próg alarmu — zwykle ustępuje samo przy kolejnym przebiegu.'],
+  err: ['error', '✗ nie działa', 'Błędy trwają dłużej niż próg tego zadania — poszedł e-mail (jeden na problem, bez codziennych przypomnień).'],
+  stale: ['error', '✗ nie wykonało się', 'Zadanie z harmonogramem nie wykonało się w terminie — poszedł e-mail.'],
+  off: ['muted', 'wyłączone', 'Zadanie wyłączone w ustawieniach.'],
+  wait: ['muted', '— brak danych', 'Zadanie jeszcze się nie wykonało od wdrożenia pulsu (albo jest wyłączone w konfiguracji).'],
+};
+export function renderJobs(j) {
+  if (!j || !Array.isArray(j.rows)) return null;
+  const when = v => (v ? ms(v) : '—');
+  return el('div', { class: 'fbk-jobs', id: 'fbkJobs' },
+    el('h3', { class: 'tip', title: 'Każde zadanie crona Workera zapisuje ostatni sukces, wykonanie i błąd. E-mail przychodzi tylko przy problemie (i gdy ustąpi).' }, 'Zadania w tle' + (j.bad ? ' — problemy: ' + j.bad : '')),
+    ...j.rows.map(r => {
+      const [cls, label, tip] = JOB_STATE[r.state] || JOB_STATE.wait;
+      return el('div', { class: 'fbk-job', 'data-job': r.id, 'data-state': r.state },
+        el('span', { class: 'fbk-job-name tip', title: r.tip }, r.title),
+        el('span', { class: 'fbk-job-st ' + cls + ' tip', title: tip }, label),
+        el('span', { class: 'small muted tip', title: 'Ostatnie wywołanie bez błędu' + (r.durMs != null ? ' (ostatni przebieg trwał ' + r.durMs + ' ms)' : '') }, 'sukces: ' + when(r.okMs)),
+        el('span', { class: 'small muted tip', title: 'Ostatni raz, gdy zadanie faktycznie coś zrobiło (a nie tylko sprawdziło, że nie ma pracy)' }, 'wykonanie: ' + when(r.didMs)),
+        r.msg ? el('span', { class: 'small fbk-job-err', title: 'Ostatni błąd: ' + when(r.errMs) }, r.msg) : null);
+    }));
 }
 
 async function load() {
   const my = ++S.seq, u = S.ui;
   if (!S.loaded) u.items.replaceChildren(loadingBox('Pobieram zgłoszenia…'));
   try {
-    const [f, e, h] = await Promise.all([api('feedback:list', {}), api('client:errors:list', {}).catch(() => ({ items: [] })), api('health:get', {}).catch(() => ({ health: null }))]);
+    const [f, e, h] = await Promise.all([api('feedback:list', {}), api('client:errors:list', {}).catch(() => ({ items: [] })), api('health:get', {}).catch(() => ({ health: null, events: [] }))]);
     if (my !== S.seq) return;
     S.loaded = true;
     u.items.replaceChildren(renderItems(f.items || []));
     u.errors.replaceChildren(renderErrors(e.items || []));
-    u.health.replaceChildren(renderHealth(h.health));
+    u.health.replaceChildren(...[renderHealth(h.health, h.events), renderJobs(h.jobs)].filter(Boolean));
   } catch (err) {
     if (my !== S.seq) return;
     u.items.replaceChildren(el('div', { class: 'empty error' }, isUnavailable(err) ? 'Ten moduł wymaga backendu Cloudflare — chwilowo niedostępny. Zgłoszenia wysłane zapasową drogą są w arkuszu „Zgłoszenia” i w e-mailu.' : 'Nie udało się pobrać zgłoszeń: ' + (err.message || 'błąd'),
@@ -71,11 +105,12 @@ function build() {
     el('option', { value: '' }, 'Wszystkie'), ...Object.entries(STATUS).map(([v, l]) => el('option', { value: v }, l)));
   S.ui = { items: el('div'), errors: el('div'), health: el('div') };
   S.root.replaceChildren(
-    el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Stan systemu'), el('div', { class: 'sub' }, 'Ocena co 10 minut: synchronizacja z Selly, baza D1, Apps Script, błędy w przeglądarkach. O problemach przychodzi e-mail.')), S.ui.health),
+    el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Stan systemu'), el('div', { class: 'sub' }, 'Ocena co 10 minut: synchronizacja z Selly, baza D1, Apps Script, zadania w tle, błędy w przeglądarkach. O problemach przychodzi e-mail.')), S.ui.health),
     el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Zgłoszenia z panelu'), el('div', { class: 'sub' }, 'Uwagi, pomysły i pytania wysyłane przyciskiem „Zgłoś”. Do każdego możesz ustawić status.')),
       el('div', { class: 'ord-filter-row' }, field('Status', filter, 'Filtr listy według statusu')), S.ui.items),
     el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Błędy w przeglądarkach (7 dni)'),
       el('div', { class: 'sub' }, 'Zbierane automatycznie, bez danych osobowych; powtarzające się błędy są zliczane razem.')), S.ui.errors),
+    intHealthCard(),
     sellyExitsCard());
 }
 

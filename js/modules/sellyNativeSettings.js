@@ -2,12 +2,12 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { sellyCall, isRawName, prettyName } from './sellyNative.js?v=1042982';
-import { ctx } from '../core/client.js?v=1042982';
-import { sellyUrl } from './_placeholder.js?v=1042982';
-import { invalidate } from '../core/cache.js?v=1042982';
+import { el, loadingBox } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { sellyCall, isRawName, prettyName } from './sellyNative.js?v=51d44ce4';
+import { ctx } from '../core/client.js?v=51d44ce4';
+import { sellyUrl } from './_placeholder.js?v=51d44ce4';
+import { invalidate } from '../core/cache.js?v=51d44ce4';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),
@@ -16,7 +16,12 @@ export function createSettings(cfg) {
   let root = null, seq = 0, open = {}, pick = '', pickQ = '', sq = {};   // sq: parametry wyszukiwania / strony (cfg.search)   // pick: wybrana kategoria sklepu (cfg.picker)
   const sellyLink = (label, tip) => el('a', { href: sellyUrl('', '?a=' + cfg.a), target: '_blank', rel: 'noopener', class: 'btn-link', id: 'cfgSelly', title: tip || 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, label);
 
-  function mount(host) { root = host; root.classList.add('nat-mod'); open = {}; pick = ''; pickQ = ''; sq = {}; load(); }
+  // Stan wyszukiwania strony (t, s, o, p) w adresie (cfg.search): odświeżenie karty i wysłany link wracają do tej samej strony wyników.
+  const SQ_KEYS = ['t', 's', 'o', 'p'];
+  function readSq() { const qs = new URLSearchParams(location.hash.split('?')[1] || ''), o = {}; for (const k of SQ_KEYS) { const v = qs.get(k); if (v) o[k] = v.slice(0, 100); } return o; }
+  function writeSq() { const qs = new URLSearchParams(sq).toString(); try { history.replaceState(null, '', location.pathname + location.search + '#/' + cfg.id + (qs ? '?' + qs : '')); } catch (e) { /* adres bez zmian */ } }
+
+  function mount(host) { root = host; root.classList.add('nat-mod'); open = {}; pick = ''; pickQ = ''; sq = cfg.search ? readSq() : {}; load(); }
   function unmount() { seq++; root = null; }
 
   const RO_TIP = 'Tego ekranu nie zmieniasz z panelu OSA — ' + (cfg.roReason || 'Selly nie udostępnia tu bezpiecznego zapisu albo nie został on jeszcze sprawdzony na prawdziwym Selly') + '. Kliknij, aby otworzyć go w Selly (nowa karta) i tam wprowadzić zmiany.';
@@ -127,7 +132,7 @@ export function createSettings(cfg) {
   function searchBar(d) {
     if (!cfg.search || !d || !Array.isArray(d.filters)) return null;
     const page = Number(sq.p) || 1, pages = Number(d.pages) || 1;
-    const go = (patch) => { sq = { ...sq, ...patch }; for (const k of Object.keys(sq)) if (sq[k] === '' || sq[k] == null) delete sq[k]; load(); };
+    const go = (patch) => { sq = { ...sq, ...patch }; for (const k of Object.keys(sq)) if (sq[k] === '' || sq[k] == null) delete sq[k]; writeSq(); load(); };
     const ctl = f => {
       if (f.type === 'select') {
         const s = el('select', { id: 'cfgS_' + f.name, 'data-q': f.name, title: f.name === 's' ? 'Które teksty pokazać' : 'Kolejność tekstów' }, (f.options || []).map(o => el('option', { value: o.value, selected: o.value === (sq[f.name] != null ? sq[f.name] : f.value) || null }, o.text)));

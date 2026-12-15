@@ -77,6 +77,8 @@ export const SECTIONS = [
     { id: 'atrybuty', title: 'Warianty i opcje', a: 'produkty.atrybutyGrupy', kind: 'resource' },
     { id: 'opisy', title: 'Opisy zaawansowane', a: 'wzorceCech', kind: 'osa', tip: 'Wzorce cech produktów: lista i edycja nazwy, opisu, jednostki, grupy' },
     { id: 'tagi', title: 'Tagi', a: 'tags', kind: 'resource' },
+    { id: 'tagi-ed', title: 'Tagi — SEO i opisy', a: 'tags', kind: 'osa', tip: 'Tagi: adres w sklepie, SEO, opisy i rozmiar oraz dodawanie wielu tagów naraz (z podglądem zmian, na Twojej sesji Selly; zdjęcie tagu w Selly)' },
+    { id: 'producenci-ed', title: 'Producenci — strona i dostawa', a: 'producenci', kind: 'osa', tip: 'Producenci: adres, SEO, opisy, widoczność i opcje dostawy oraz dodawanie (z podglądem zmian, na Twojej sesji Selly; logo w Selly)' },
     { id: 'ksztalty', title: 'Kształty produktów', a: 'configuration.shapes', kind: 'osa', tip: 'Kolejność kształtów produktów i włączenie wymiarów — z podglądem zmian przed zapisem (na Twojej sesji Selly)' },
     { id: 'atrybuty-grupy', title: 'Grupy atrybutów', a: 'produkty.atrybutyGrupy', kind: 'osa', tip: 'Warianty i opcje: lista grup atrybutów i dodawanie grupy (na Twojej sesji Selly)' },
     { id: 'atrybuty-nazwy', title: 'Nazwy atrybutów', a: 'produkty.atrybuty', kind: 'osa', tip: 'Warianty i opcje: zmiana nazw atrybutów (z podglądem zmian; edycja włącza się po potwierdzeniu budowy formularza w Selly)' },
@@ -103,6 +105,11 @@ export const SECTIONS = [
     { id: 'raporty', title: 'Raporty sprzedaży', a: 'statistics.orders', kind: 'osa', tip: 'Sprzedaż w czasie, produkty, kategorie, klienci i regiony — z porównaniem do poprzedniego okresu, eksport do Excela' },
     { id: 'licencje', title: 'Raport licencji', kind: 'osa', tip: 'Raport licencji członkowskich: przedłużenia, orszaki wg województw (tylko w panelu OSA)' },
     { id: 'wyszukiwarka', title: 'Statystyki wyszukiwarki', a: 'statistics.search', kind: 'osa', tip: 'Czego klienci szukają w sklepie i ile wyników dostają (tylko odczyt)' },
+    { id: 'transfer', title: 'Statystyki transferu', a: 'statistics.transfer', kind: 'osa', tip: 'Transfer sklepu dzień po dniu w wybranym miesiącu (tylko odczyt)' },
+    { id: 'newsletter-klienci', title: 'Newsletter — klienci zapisani', a: 'newsletter.customers', kind: 'osa', tip: 'Klienci zapisani na newsletter: e-mail i imię (częściowo ukryte; tylko odczyt, wysyłka newslettera zostaje w Selly)' },
+    { id: 'powiadomienia-zdarzenia', title: 'Powiadomienia o dostępności — zdarzenia', a: 'scripts.productsNotificationsEvents', kind: 'osa', tip: 'Dziennik: kiedy wysłano powiadomienie o dostępności lub usunięto wpis (tylko odczyt)' },
+    { id: 'ai-zdarzenia', title: 'Narzędzia AI — zdarzenia i koszty', a: 'narzedziaAI.zdarzenia', kind: 'osa', tip: 'Użycia AI w Selly: kto, kiedy, za ile i jaki prompt / wynik (tylko odczyt)' },
+    { id: 'ai-tlumaczenia', title: 'Narzędzia AI — stan tłumaczeń', a: 'narzedziaAI.tlumaczenia', kind: 'osa', tip: 'Ile treści brakuje w wybranym języku, wg modułów (tylko odczyt; tłumaczenie uruchamiasz w Selly)' },
     { id: 'wizyty', title: 'Śledzenie ostatnich wizyt', a: 'statistics.hits', kind: 'osa', tip: 'Ostatnio wyświetlane strony sklepu: czas, adres IP, strona (tylko podgląd)' },
     { id: 'ankieta-edycja', title: 'Ankieta — edycja pytania', a: 'sondy.edycja', kind: 'osa', tip: 'Pytanie i odpowiedzi ankiety zadawanej przy zamówieniu (edycja włącza się sama po potwierdzeniu budowy formularza w Selly)' },
     { id: 'ankieta', title: 'Ankieta do zamówień', a: 'sondy', kind: 'osa', tip: 'Wyniki ankiety zadawanej przy zamówieniu: ile razy wybrano każdą odpowiedź (tylko odczyt)' },
@@ -188,6 +195,7 @@ export const SECTIONS = [
     { id: 'uslugi-partnerow', title: 'Usługi partnerów', a: 'partnerzy', kind: 'osa', tip: 'Usługi partnerów Selly (tylko podgląd)' },
   ] },
   { id: 'konto', title: 'Konto', icon: 'user', items: [
+    { id: 'pomoc', title: 'Pomoc', kind: 'osa', tip: 'Krótkie instrukcje: zamówienie od przyjęcia do wysyłki, ceny i okresy, zapisane filtry i skróty, Centrum weryfikacji, alarmy — z szukaniem' },
     { id: 'uzytkownicy', title: 'Kto się logował', kind: 'osa', admin: true, tip: 'Konta Selly, które logowały się do panelu OSA, i do czego mają dostęp (tylko administrator; dostęp nadaje się w Selly)' },
     { id: 'selly-zmiany', title: 'Zmiany w Selly', kind: 'osa', admin: true, tip: 'Co zmieniło się w panelu Selly po jego aktualizacjach (wykrywa rozszerzenie; tylko administrator)' },
     { id: 'straznik-selly', title: 'Strażnik Selly', kind: 'osa', admin: true, tip: 'Stan stron Selly, na których opiera się panel — serwer sprawdza je sam; zmiana wstrzymuje tylko tę funkcję (tylko administrator)' },
@@ -210,11 +218,6 @@ export const itemById = id => ITEMS.find(i => i.id === id) || null;
 export const sectionOf = id => { const i = itemById(id); return i ? SECTIONS.find(s => s.id === i.section) : null; };
 
 
-/** Mapowanie trasy Selly (?a=...) na trasę panelu OSA — dla przekierowań z rozszerzenia. Tylko ekrany OSA. */
-export function routeForSelly(a) {
-  const i = ITEMS.find(x => x.a === a && (x.kind === 'osa' || x.kind === 'resource'));
-  return i ? '/' + i.id : null;
-}
 
 // ─── Układ menu bocznego: krótka lista codzienna + zwijane grupy ────────────
 // SECTIONS (wyżej) zostaje katalogiem 1:1 z Selly; tu tylko UKŁAD. Nowa pozycja w SECTIONS trafia sama do grupy swojej
@@ -248,7 +251,7 @@ export const GROUPS = [
 /** Wyjątki: pozycja w innej grupie niż jej sekcja w Selly (dopisywane na końcu grupy). */
 export const GROUP_OF = {
   'zmiana-cen': 'katalog', 'zmiana-danych': 'katalog', oznaczenia: 'katalog', 'zmiana-kategorii': 'katalog', usuwanie: 'katalog', ai: 'katalog',
-  'ceny-auto': 'marketing',
+  'ceny-auto': 'marketing', 'ai-zdarzenia': 'katalog', 'ai-tlumaczenia': 'katalog',
   pliki: 'tresci', przekierowania: 'tresci', indeksacja: 'tresci',
   automatyzacje: 'konfiguracja', cache: 'konfiguracja', ip: 'konfiguracja',
   'int-porownywarki': 'integracje', 'int-przesylki': 'integracje', 'int-fk': 'integracje', 'int-eksporty': 'integracje', 'int-opcje-eksportow': 'integracje', 'int-dodatkowe': 'integracje', 'integracje-przeglad': 'integracje', api: 'integracje', frontapi: 'integracje',

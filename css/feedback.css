@@ -20,3 +20,13 @@
 .fbk-text { white-space: pre-wrap; overflow-wrap: break-word; }
 .fbk-item.closed .fbk-text { color: var(--muted); }
 .fbk-health { display: grid; gap: var(--s1); }
+
+/* Zadania w tle (puls crona, health:get → jobs) */
+.fbk-jobs { display: grid; gap: var(--s1); margin-top: var(--s2); }
+.fbk-jobs h3 { margin: 0 0 var(--s1); font-size: var(--fs-sm); }
+.fbk-job { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); padding: var(--s1) 0; border-top: 1px solid var(--border); }
+.fbk-job-name { min-width: 14em; font-weight: 600; }
+.fbk-job-st { min-width: 9em; font-size: var(--fs-sm); }
+.fbk-job-st.ok { color: var(--ok); }
+.fbk-job-st.warn, .fbk-job-st.error { color: var(--warn); font-weight: 600; }
+.fbk-job-err { flex-basis: 100%; overflow-wrap: anywhere; color: var(--muted); }

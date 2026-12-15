@@ -5,18 +5,19 @@
 // Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
 // zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite } from '../core/ui.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { askConfirm } from '../core/confirm.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { askConfirm } from '../core/confirm.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
 import { S, SM, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=1042982';
-import { shipCard } from './speedmailImport.js?v=1042982';
+  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=51d44ce4';
+import { shipCard } from './speedmailImport.js?v=51d44ce4';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
 hooks.batchChanged = no => { details.delete(no); };
+hooks.overdueRefresh = () => loadOverdue(true);   // po wczytaniu raportu wysyłek (speedmailImport.js)
 
 const noOf = () => { const no = parseInt(S.query.get('paczka'), 10); return no > 0 ? no : 0; };
 // Otwarta paczka żyje w adresie obok stanu list (obie listy zakładki dzielą adres, klucze kolumn i filtrów drugiej mają prefiks „o_”)
@@ -89,10 +90,43 @@ function batchList(e) {
   }));
 }
 
+// Alarm „paczka bez raportu wysyłki” (sm:overdue: tylko numery i liczby z tabel sm_*, bez Selly); próg w dniach roboczych jest ustawieniem
+const OV = { v: null, loading: false, saving: false, failed: false };
+export async function loadOverdue(force) {
+  if (OV.loading || ((OV.v || OV.failed) && !force)) return;
+  OV.loading = true;
+  try { OV.v = await api('sm:overdue', {}); OV.failed = false; } catch (e) { OV.failed = true; /* alarm jest dodatkiem — bez niego zakładka działa */ }
+  OV.loading = false;
+  S.rerender();
+}
+async function saveDays(days) {
+  OV.saving = true; S.rerender();
+  try { await api('sm:overdueSave', { days }); flash('', 'Zapisano próg: ' + days + ' dni roboczych'); } catch (e) { flash('error', (e && e.message) || 'Nie udało się zapisać progu.'); }
+  OV.saving = false; await loadOverdue(true);
+}
+function overdueBar() {
+  const o = OV.v;
+  if (!o) return null;
+  const input = el('input', { type: 'number', id: 'smOverdueDays', min: '1', max: '30', step: '1', value: String(o.days), style: 'width:4.5em', 'aria-label': 'Próg w dniach roboczych' });
+  const set = el('div', { class: 'muted small', style: 'margin:var(--s1) 0' }, el('label', { title: 'Po ilu dniach roboczych od przekazania paczki do SpeedMail panel zaczyna ostrzegać, że nie wczytano raportu wysyłki albo część zamówień nie została wysłana' },
+    el('span', { class: 'tip' }, 'Alarm po (dni robocze): '), input), ' ',
+    el('button', { type: 'button', class: 'ghost small', id: 'smOverdueSave', write: WRITE, disabled: OV.saving || null, title: 'Zapisuje próg alarmu (od 1 do 30 dni roboczych)',
+      onclick: () => { const d = parseInt(input.value, 10); if (d >= 1 && d <= 30) saveDays(d); else flash('error', 'Próg: liczba dni roboczych od 1 do 30.'); } }, 'Zapisz'));
+  const kids = (o.batches || []).length ? [notice('warn', el('div', { id: 'smOverdue' }, el('strong', null, 'Paczki do sprawdzenia: ' + o.batches.length + '. '),
+    'Minęło co najmniej ' + o.days + ' dni robocze od przekazania, a brakuje raportu wysyłki albo część zamówień nie została wysłana: ',
+    o.batches.slice(0, 12).map((b, i) => [i ? ', ' : '', el('a', { href: '#/speedmail/paczki?paczka=' + b.no, 'data-no': String(b.no),
+      title: (b.reason === 'niewyslane' ? 'Wg raportu niewysłanych zamówień: ' + b.notShipped : 'Brak raportu wysyłki dla tej paczki (zamówień: ' + b.orders + ')') + ' — ' + b.workdays + ' dni robocze od przekazania. Otwiera listę zamówień paczki.' }, 'nr ' + b.no)]),
+    o.batches.length > 12 ? '…' : '', el('div', { class: 'muted small' }, 'Wczytaj raport niżej (karta „Raport wysyłek SpeedMail”) — paczki z kompletem wysłanych znikną z tej listy.')))] : [];
+  return el('div', { id: 'smOverdueBar' }, ...kids, set);
+}
+
 export function viewBatches() {
   const no = noOf(), e = S.list, box = el('div', { id: 'smBatches' });
+  loadOverdue();
   const err = loadError('list', 'paczki zleceń');
   if (err) box.append(err);
+  const ob = overdueBar();
+  if (ob) box.append(ob);
   if (S.dlg && (S.dlg.kind === 'cancel' || S.dlg.kind === 'resend')) box.append(el('div', { class: 'sm-modal', id: 'smModal' }, dialog()));
   if (no) box.append(detail(no));
   if (!e) { if (!err) box.append(skeleton(5)); box.append(shipCard()); return box; }
@@ -252,5 +286,3 @@ async function updateOrders(no, rows) {
   await reload('init', 'list');
 }
 
-/** Po zapisaniu nowej paczki szczegóły są nieaktualne — pobierz je przy następnym otwarciu. */
-export const forgetBatches = () => details.clear();

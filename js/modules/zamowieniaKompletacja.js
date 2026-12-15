@@ -1,8 +1,9 @@
 // Lista kompletacyjna do druku (#/zamowienia/kompletacja?ids=1,2,3): zbiorcza lista produktów + kartki pakowania per zamówienie.
 // Dane: orders:get z kopii D1 (live:false — bez zapytań do Selly) i products:list (lokalizacja magazynowa, też D1). Tylko odczyt;
 // adres odbiorcy jest wyłącznie na kartce (potrzebny fizycznie), renderowany z wczytanych danych — nic nie jest zapisywane ani logowane.
-import { el, loadingBox, downloadCsv, plural, dateStr, fullName } from '../core/ui.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
+import { el, loadingBox, downloadCsv, plural, dateStr, fullName } from '../core/ui.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { buildPicking } from './zamowieniaZbieranie.js?v=51d44ce4';
 
 const MAX_ORDERS = 100, MAX_LOOKUPS = 80, PAR = 4;
 const V = { box: null, seq: 0 };
@@ -22,7 +23,7 @@ export function aggregate(orders, info) {
     const key = (pid || txt(p.name)) + '|' + feat;
     const i = (info && info[pid]) || {};
     let r = m.get(key);
-    if (!r) { r = { name: txt(p.name) + (feat ? ' (' + feat + ')' : ''), code: txt(p.producer_code || p.symbol || p.code || i.code), location: txt(i.location), qty: 0, orders: new Set() }; m.set(key, r); }
+    if (!r) { r = { key, name: txt(p.name) + (feat ? ' (' + feat + ')' : ''), code: txt(p.producer_code || p.symbol || p.code || i.code), location: txt(i.location), qty: 0, orders: new Set() }; m.set(key, r); }
     r.qty += q; r.orders.add(txt(o.order_number || o.order_id));
   }
   return [...m.values()].map(r => ({ ...r, orders: r.orders.size })).sort((a, b) => {
@@ -92,7 +93,9 @@ export function showPick(host, on, query) {
     if (!d.orders.length) { V.box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać zamówień (jeszcze niezsynchronizowane?).'), back)); return; }
     const rows = aggregate(d.orders, d.info);
     const csv = () => downloadCsv([['Lokalizacja', 'Produkt', 'Kod', 'Ilość', 'Zamówień']].concat(rows.map(r => [r.location, r.name, r.code, r.qty, r.orders])), 'lista-kompletacyjna');
+    if (query && query.get && query.get('view') === 'zbieranie') { V.box.replaceChildren(buildPicking(rows, ids, back)); return; }
     V.box.replaceChildren(el('div', { class: 'card pk-bar' }, back,
+      el('a', { href: '#/zamowienia/kompletacja?ids=' + ids.join(',') + '&view=zbieranie', class: 'btn-secondary', id: 'pickGo', title: 'Zbieranie na telefonie: odhaczasz pozycje na ekranie zamiast na kartce' }, 'Zbieranie'),
       el('button', { type: 'button', class: 'primary', id: 'pickPrintBtn', title: 'Drukuje listę zbiorczą i kartki pakowania (każde zamówienie na osobnej stronie A4)', onclick: () => print(doc(d)) }, 'Drukuj'),
       el('button', { type: 'button', class: 'secondary', id: 'pickCsv', title: 'Pobiera listę zbiorczą (bez kartek pakowania i adresów) jako CSV', onclick: csv }, 'Pobierz CSV'),
       d.missing ? el('span', { class: 'notice warn' }, 'Pominięto niewczytane zamówienia: ' + d.missing) : null),

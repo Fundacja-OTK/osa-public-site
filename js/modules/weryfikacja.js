@@ -3,12 +3,13 @@
 // Lista z rejestru shared/verifyRegistry.js (verify:list) pogrupowana wg modułu, stan z D1: niesprawdzone / sprawdzone (kto, kiedy) / niezgodne.
 // Karta wpisu (#/weryfikacja/<id>): sprawdzenie automatyczne na rekordzie testowym (verify:preview → potwierdzenie → verify:run: zapis próbny,
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
+// „Samosprawdzenie codzienne”: wyniki sond odczytu z crona (05:30, ≤ 15 zapytań do Selly) i wyłącznik (verify:config { autoDaily }).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
-import { listView } from '../core/listView.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
+import { listView } from '../core/listView.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
@@ -89,7 +90,7 @@ function recField(key, value, extra) {
   const save = el('button', { type: 'button', class: 'secondary', id: r.id + 'Save', title: 'Zapisuje rekord (serwer odrzuci taki, który nie jest testowy)' }, 'Zapisz');
   save.onclick = async () => {
     save.disabled = true;
-    try { await api('verify:config', { [key]: input.value.trim(), opId: opId() }); flash('', r.done[input.value.trim() ? 0 : 1]); await load(true); renderHead(); }
+    try { await api('verify:config', { [key]: input.value.trim(), opId: opId() }); flash('', r.done[input.value.trim() ? 0 : 1]); await load(true); renderHead(); const nb = document.getElementById(r.id + 'Save'); if (nb) nb.focus(); }   // karta rysuje się od nowa — fokus wraca do „Zapisz”
     catch (e) { flash('', 'Nie zapisano: ' + ((e && e.message) || 'błąd')); }
     finally { save.disabled = false; }
   };
@@ -99,9 +100,9 @@ function testCard(d) {
   const t = d.test || {}, c = d.counts || {};
   // „Znaleziono: opis (nr X) — Użyj”: wpisuje numer w pole i zapisuje (serwer i tak sprawdza rekord)
   const found = (id, label, idAttr, key) => input => (id ? el('span', { class: 'small muted', id: idAttr }, ' Znaleziono: ' + label + ' (nr ' + id + ') — ',
-    el('button', { type: 'button', class: 'ghost', title: 'Użyj tego rekordu (serwer sprawdzi go jeszcze raz)', onclick: () => { input.value = id; document.getElementById(REC[key].id + 'Save').click(); } }, 'Użyj')) : null);
+    el('button', { type: 'button', class: 'ghost', 'aria-label': 'Użyj: ' + label + ' (nr ' + id + ')', title: 'Użyj tego rekordu (serwer sprawdzi go jeszcze raz)', onclick: () => { input.value = id; document.getElementById(REC[key].id + 'Save').click(); } }, 'Użyj')) : null);
   const cand = (t.candidates || []).length === 1 && !t.clientId ? found(t.candidates[0], 'klient Test Test', 'verCand', 'clientId')
-    : (t.candidates || []).length && !t.clientId ? input => el('span', { class: 'small muted', id: 'verCand' }, ' W kopii panelu ta nazwa ma nr: ', ...t.candidates.map(id => el('button', { type: 'button', class: 'ghost', title: 'Wpisz ten numer', onclick: () => { input.value = id; } }, id))) : null;
+    : (t.candidates || []).length && !t.clientId ? input => el('span', { class: 'small muted', id: 'verCand' }, ' W kopii panelu ta nazwa ma nr: ', ...t.candidates.map(id => el('button', { type: 'button', class: 'ghost', 'aria-label': 'Wpisz numer klienta ' + id, title: 'Wpisz ten numer', onclick: () => { input.value = id; } }, id))) : null;
   const missing = [!t.clientId && 'klient', !t.orderId && 'zamówienie', !t.couponId && 'kupon'].filter(Boolean);
   const orderHint = t.orderId && !t.orderSet ? found(t.orderId, 'zamówienie ' + (t.order || ''), 'verOrderFound', 'orderId') : null;
   const couponHint = t.couponFound && !t.couponId ? found(t.couponFound.id, t.couponFound.label, 'verCouponFound', 'couponId') : null;
@@ -117,7 +118,33 @@ function testCard(d) {
     recs);
 }
 
-function renderHead() { if (S.head && S.data) S.head.replaceChildren(seasonCard(S.data), testCard(S.data)); }
+// ─── Samosprawdzenie codzienne (sondy odczytu z crona, lib/verifyProbes.js) ─
+function autoCard(d) {
+  const a = d.auto;
+  if (!a) return null;
+  const checks = (a.checks || []).slice().sort((x, y) => (x.ok === y.ok ? (x.title < y.title ? -1 : 1) : x.ok ? 1 : -1));
+  const bad = checks.filter(x => !x.ok);
+  const sw = el('input', { type: 'checkbox', id: 'verAutoOn', checked: a.on ? true : null,
+    title: 'Włączone: raz na dobę panel sam odczytuje po jednym rekordzie z Selly i porównuje nazwy pól z tym, czego używa (bez zapisu). Wyłączone: tylko ręczne sondy.' });
+  sw.onchange = async () => {
+    sw.disabled = true;
+    try { await api('verify:config', { autoDaily: sw.checked, opId: opId() }); flash('', sw.checked ? 'Samosprawdzenie codzienne włączone' : 'Samosprawdzenie codzienne wyłączone'); await load(true); renderHead(); const nb = document.getElementById('verAutoOn'); if (nb) nb.focus(); }
+    catch (e) { sw.checked = !sw.checked; flash('', 'Nie zapisano: ' + ((e && e.message) || 'błąd')); }
+    finally { sw.disabled = false; }
+  };
+  const last = a.lastMs ? 'Ostatnio: ' + when(a.lastMs) + ' — zapytań ' + a.requests + ' z ' + a.cap + (a.aborted ? ', przerwano (' + a.aborted + ')' : '') + '.' : 'Jeszcze się nie uruchomiło.';
+  return el('div', { class: 'card', id: 'verAutoDaily' },
+    el('h3', null, el('span', { class: 'tip', title: 'Panel sam sprawdza codziennie, czy Selly zwraca pola, których używa (zamówienia, produkty, klienci, serwer zapasowy). Tylko odczyt — nic nie zapisuje. Niezgodność pojawia się też w „Stan systemu” i w mailu z alertem.' }, 'Samosprawdzenie codzienne')),
+    el('p', null, el('label', { class: 'field-inline', for: 'verAutoOn' }, sw, ' Włączone — ', el('span', { class: 'tip', id: 'verAutoText', title: 'Limit zapytań na cały przebieg; przebieg czeka, gdy panel ma w tej minucie dużo pracy z Selly (niski priorytet).' }, a.text))),
+    el('p', { class: 'small muted', id: 'verAutoLast' }, last),
+    bad.length ? el('div', { class: 'notice warn', id: 'verAutoBad', role: 'status' }, el('strong', null, 'Niezgodne: ' + bad.length),
+      ...bad.map(x => el('div', { class: 'small' }, x.title + ': ' + (x.bad.join(', ') || 'bez szczegółów') + (x.ms ? ' (' + when(x.ms) + ')' : '')))) : null,
+    checks.length ? el('details', { id: 'verAutoList' }, el('summary', { title: 'Wynik każdej sondy z datą ostatniego sprawdzenia (część sond co drugi dzień, żeby zmieścić się w limicie)' }, 'Wszystkie sondy (' + checks.length + ')'),
+      el('ul', { class: 'small' }, checks.map(x => el('li', null, statusPill(x.ok ? 'sprawdzone automatycznie' : 'niezgodne', x.ok ? 'ok' : 'bad', x.ok ? 'Selly zwróciło pola, których używa panel' : 'Brak pola, inny typ albo błąd odpowiedzi: ' + x.bad.join(', ')),
+        ' ', x.title, x.ms ? el('span', { class: 'muted' }, ' · ' + when(x.ms)) : null, x.note ? el('span', { class: 'muted' }, ' · ' + x.note) : null)))) : null);
+}
+
+function renderHead() { if (S.head && S.data) S.head.replaceChildren(seasonCard(S.data), ...[autoCard(S.data)].filter(Boolean), testCard(S.data)); }
 
 // ─── Karta wpisu ────────────────────────────────────────────────────────────
 function resultTable(fields, run) {

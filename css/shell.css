@@ -186,3 +186,10 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
 .fly-sub-sum:hover { color: #fff; background: rgba(255, 255, 255, .07); }
 .fly-sub-row { margin-left: 12px; }
 @media (max-width: 900px) { .fly-sub-sum { min-height: 44px; display: flex; align-items: center; } .fly-sub-row .fly-item { min-height: 44px; } }
+
+/* Pomoc (#/pomoc) */
+.help-list { display: grid; gap: 8px; margin-top: 12px; }
+.help-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-decoration: none; color: inherit; }
+.help-page ol { padding-left: 22px; } .help-page li { margin: 6px 0; }
+.help-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#helpSearch { width: 100%; max-width: 420px; }

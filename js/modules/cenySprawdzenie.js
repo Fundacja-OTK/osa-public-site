@@ -5,9 +5,9 @@
 // sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
 // Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=1042982';
-import { confirmDialog } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
+import { el, flash, syncedLabel } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
@@ -123,6 +123,9 @@ export function writeCheckSection(o = {}) {
     const h = { ...(gate.hurt || {}) };
     const out = el('div', { class: 'cu-check-out', id: 'cuChkHurtOut', 'aria-live': 'polite' });
     const btn = el('button', { type: 'button', class: 'secondary', id: 'cuChkHurtSw', write: 'produkty' });
+    // kanarek: przed przełączeniem automat sprawdza zapis na produkcie testowym; niezgodność wstrzymuje całą partię do decyzji administratora
+    const resumeBtn = el('button', { type: 'button', class: 'secondary', id: 'cuChkHurtResume', write: 'produkty', hidden: true,
+      title: 'Zdejmuje wstrzymanie — automat przełączy zaległe ceny okresu w najbliższym przebiegu (co 10 min), bez ponownej próby na produkcie testowym' }, 'Wznów przełączanie');
     const state = el('span', { id: 'cuChkHurtState' });
     const paint = () => {
       const active = h.on && gate.levelsVerified;
@@ -130,6 +133,12 @@ export function writeCheckSection(o = {}) {
       btn.disabled = !h.on && !gate.levelsVerified;
       btn.title = btn.disabled ? 'Najpierw potwierdź format cen poziomów (zapis cen na produkcie testowym ' + testId + ' i potwierdzenie w widoku „Ceny”)'
         : h.on ? 'Panel przestanie zmieniać ceny na początku okresów — zostaną takie, jak ostatnio zapisane' : 'Panel zacznie sam wpisywać ceny okresów (sklepową i hurt) z zapisanych planów o północy początku każdego okresu';
+      resumeBtn.hidden = !(h.on && h.paused);
+      if (h.on && h.paused) {
+        state.replaceChildren(el('span', { class: 'badge bad', title: 'Przed przełączeniem cen okresu panel przełączył najpierw produkt testowy ' + (h.paused.product || testId)
+          + ' — odczyt kontrolny z Selly był niezgodny (albo zapis się nie udał), więc żadnego innego produktu nie zmienił. Sprawdź produkt testowy w Selly i wznów.' }, ' WSTRZYMANE'));
+        return;
+      }
       state.replaceChildren(active ? el('span', { class: 'badge ok', title: 'Panel wpisuje ceny okresu (sklepową i poziomy 1–3) na początku każdego okresu' }, ' włączone')
         : h.on ? el('span', { class: 'badge warn', title: 'Włączy się samo po potwierdzeniu formatu cen poziomów' }, ' czeka na potwierdzenie formatu')
         : el('span', { class: 'badge warn', title: 'Ceny zostają takie, jak zapisane z kalkulatora' }, ' wyłączone'));
@@ -145,6 +154,15 @@ export function writeCheckSection(o = {}) {
         catch (e) { out.replaceChildren(el('div', { class: 'notice error' }, 'Nie zmieniono: ' + ((e && e.message) || 'błąd'))); return; }
         h.on = on; gate.hurt = h; paint();
         flash('', on ? 'Przełączanie cen okresów włączone' : 'Przełączanie cen okresów wyłączone');
+      } });
+    resumeBtn.onclick = () => confirmDialog({ id: 'cuChkHurtResumeDlg', title: 'Wznowić przełączanie cen okresów?', write: 'produkty', confirmLabel: 'Wznów',
+      body: 'Próba na produkcie testowym ' + ((h.paused && h.paused.product) || testId) + ' przed przełączeniem była niezgodna, więc panel wstrzymał przełączanie wszystkich produktów. '
+        + 'Wznów dopiero po sprawdzeniu produktu testowego w Selly (np. „Próba przełączenia” niżej). Automat przełączy zaległe ceny w najbliższym przebiegu (co 10 min).',
+      onConfirm: async () => {
+        try { await api('price:hurtSet', { resume: true, confirm: true, opId: opId() }); }
+        catch (e) { out.replaceChildren(el('div', { class: 'notice error' }, 'Nie wznowiono: ' + ((e && e.message) || 'błąd'))); return; }
+        h.paused = null; gate.hurt = h; paint();
+        flash('', 'Przełączanie cen okresów wznowione');
       } });
     // „Próba przełączenia” (price:hurtProbe): ceny następnego okresu na produkcie testowym tą samą drogą co automat → odczyt kontrolny → przywrócenie → odczyt
     const probeOut = el('div', { class: 'cu-check-out', id: 'cuChkProbeOut', 'aria-live': 'polite' });
@@ -191,7 +209,7 @@ export function writeCheckSection(o = {}) {
       el('h4', null, 'Przełączanie cen okresów', state),
       el('p', { class: 'muted small' }, 'Panel o północy początku każdego okresu wpisuje w Selly ceny z zapisanego planu — cenę sklepową i poziomy 1–3 '
         + '(ta sama droga zapisu co „Zapisz ceny w Selly”, z odczytem kontrolnym). Nie trzeba co okres zapisywać cen ponownie. Włączone domyślnie po potwierdzeniu formatu cen poziomów.'),
-      el('div', { class: 'cu-row cu-files' }, btn), out,
+      el('div', { class: 'cu-row cu-files' }, btn, resumeBtn), out,
       el('p', { class: 'muted small' }, 'Próba przełączenia: na produkcie testowym ' + testId + ' panel wpisze ceny następnego okresu dokładnie tak, jak zrobi to automat, sprawdzi je i przywróci poprzednie. '
         + 'Dzień przed przełączeniem i po nim panel wysyła e-mail i pokazuje kafel na Pulpicie.'),
       probeLast, el('div', { class: 'cu-row cu-files' }, probeDry, probeRun), probeOut);

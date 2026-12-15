@@ -3,14 +3,15 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=1042982';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { freshStamp } from '../core/liveRefresh.js?v=1042982';
-import { sellyUrl } from './_placeholder.js?v=1042982';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=1042982';
-import { addLeaveGuard } from '../core/router.js?v=1042982';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=1042982';
+import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=51d44ce4';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { freshStamp } from '../core/liveRefresh.js?v=51d44ce4';
+import { sellyUrl } from './_placeholder.js?v=51d44ce4';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=51d44ce4';
+import { addLeaveGuard } from '../core/router.js?v=51d44ce4';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=51d44ce4';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=51d44ce4';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 export function sellyCall(req) {
@@ -195,7 +196,7 @@ export function createNative(cfg) {
   }
 
   function paintList() {
-    const d = S.data;
+    const d = S.data, safe = safeModeState(d);   // tryb bezpieczny: lista zostaje do odczytu, przyciski zapisu wyłączone
     const rows = d.rows.map((r, i) => ({ ...r, i }));
     if (S.sort != null) {
       const col = S.sort, isNum = numeric(rows.map(r => (r.cells[col] || {}).text || ''));
@@ -231,6 +232,7 @@ export function createNative(cfg) {
     const syncBulk = () => {
       if (!bulkBtn) return;
       const n = S.sel.size;
+      const ab = root && root.querySelector('#natBulkAll'); if (ab) { const tot = root.querySelectorAll('[data-bulk]').length; ab.indeterminate = n > 0 && n < tot; ab.checked = n > 0 && n >= Math.min(tot, bk.max); }
       bulkBtn.textContent = bk.label + (n ? ' (' + n + ')' : '') + '…';
       bulkBtn.disabled = !bk.available || !n || n > bk.max;
       bulkBtn.title = !bk.available ? (bk.none || 'Niedostępne — zrób to w Selly') : !n ? 'Najpierw zaznacz wiersze w kolumnie „Zaznacz”' : n > bk.max ? 'Najwyżej ' + bk.max + ' pozycji naraz — odznacz część'
@@ -251,8 +253,8 @@ export function createNative(cfg) {
       el('tbody', null, rows.map(r => el('tr', { class: cards && r.id ? 'pick' : null, 'data-id': r.id || null, onclick: tapOpen(() => open(r)) },
         r.cells.map((c, i) => el('td', { 'data-label': i ? heads[i] || null : null }, cellBody(c, cards && !!r.id))),
         cards ? el('td', { class: 'nat-open' }, r.id ? el('button', { type: 'button', class: 'secondary small', 'data-open': r.id, title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA', onclick: ev => { ev.stopPropagation(); open(r); } }, 'Otwórz') : '') : null,
-        modCol ? el('td', { class: 'nat-mod', 'data-label': 'Moderacja' }, (r.acts || []).map(k => modButton(r.actId, k, r.pg))) : null,
-        delCol ? el('td', { class: 'nat-open' }, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null,
+        modCol ? el('td', { class: 'nat-mod', 'data-label': 'Moderacja' }, (r.acts || []).map(k => modButton(r.actId, k, r.pg, safe))) : null,
+        delCol ? el('td', { class: 'nat-open' }, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, disabled: safe ? true : null, title: safeModeTip(safe, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null,
         bulkCol ? el('td', { class: 'nat-sel', 'data-label': 'Zaznacz' }, r.bulkRef ? bulkBox(r) : '') : null))))) :
       emptyState({ id: 'natEmpty', text: roEmpty ? 'Selly nie pokazuje tu listy do odczytu (strona może być zbudowana inaczej albo nic tu jeszcze nie ma).' : filtered ? 'Brak pozycji dla tych filtrów.' : 'Selly nie ma tu jeszcze żadnych pozycji.',
         hint: roEmpty ? 'Otwórz ją w Selly.' : filtered ? 'Zmień filtry albo kliknij „Wyczyść”.' : null,
@@ -261,11 +263,12 @@ export function createNative(cfg) {
     const loaded = rows.length ? el('div', { class: 'nat-loaded muted', id: 'natLoaded', tabindex: '-1', 'aria-live': 'polite' },
       'Wczytano ' + rows.length + ' ' + (rows.length === 1 ? 'pozycję' : 'pozycji') + ' z Selly' + (pages > 1 ? ' (strony 1–' + S.page + ' z ' + pages + ')' : '') + '. ',
       rest ? el('button', { type: 'button', class: 'secondary', id: 'natMore', title: 'Pobiera następną stronę listy z Selly (jedno żądanie do Selly) i dopisuje ją pod wczytanymi', onclick: ev => more(ev.currentTarget) }, 'Wczytaj kolejne z Selly') : null) : null;
-    const add = cfg.create && d.canCreate ? el('button', { type: 'button', class: 'primary', id: 'natNew', title: cfg.create.tip || 'Dodaje nową pozycję w Selly (przed wysłaniem pokażemy podsumowanie)', onclick: showCreate }, cfg.create.label || 'Dodaj') : null;
+    const add = cfg.create && d.canCreate ? el('button', { type: 'button', class: 'primary', id: 'natNew', disabled: safe ? true : null, title: safeModeTip(safe, cfg.create.tip || 'Dodaje nową pozycję w Selly (przed wysłaniem pokażemy podsumowanie)'), onclick: showCreate }, cfg.create.label || 'Dodaj') : null;
     fresh.set(S.at);
     syncBulk();
     root.replaceChildren(
       toolbar(rows.length + ' ' + (rows.length === 1 ? 'pozycja' : 'pozycji') + (pages > 1 ? ' (wczytane strony 1–' + S.page + ' z ' + pages + ')' : ''), [fresh.node, bulkBtn,cfg.moderate && modNoneNote(d) ? el('button', { type: 'button', class: 'secondary', id: 'natModNone', disabled: true, title: d.act.none }, 'Moderacja…') : null, cfg.remove && admin && delNoneNote(d) && !delCol ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelNone', disabled: true, title: d.del.none }, 'Usuń…') : null], add),
+      safeBanner(safe, sellyList()),
       d.filters.length || !d.readOnly ? el('div', { class: 'card' }, filterBox(d)) : null, el('div', { class: 'card nat-tablecard' }, table, loaded),
       (d.settings || []).length ? el('div', { class: 'card', id: 'natSettings' }, el('h3', null, 'Ustawienia (tylko podgląd)'), el('dl', { class: 'ord-dl' }, d.settings.flatMap(f => [el('dt', null, f.label || f.name), el('dd', null, f.value)]))) : null,
       (d.extra || []).map(t => el('div', { class: 'card nat-extra' }, el('div', { class: 'table-wrap' }, el('table', { class: 'lv-table lv-cards' }, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: cleanHead(h) }, cleanHead(h))))), el('tbody', null, t.rows.map(r => el('tr', null, r.map((c, i) => el('td', { 'data-label': i ? cleanHead(t.headers[i]) || null : null }, c))))))))));
@@ -438,10 +441,11 @@ export function createNative(cfg) {
       toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id), null, null, !isNew && cfg.recordRoute ? sellyRecord(id) : null),
       message || null,
       el('p', null, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
-        !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [' ', delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', title: cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', onclick: () => confirmDelete(id) }, 'Usuń')] : null,
+        !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [' ', delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: d.paused ? true : null, title: safeModeTip(d.paused, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         isNew || !cfg.copy || !d.canCreate ? null : [' ', el('button', { type: 'button', class: 'secondary', id: 'natCopy', title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label)],
         null),
-      d.canSave || d.readOnly ? null : el('div', { class: 'card nat-err', id: 'natNoSave' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ' + (isNew ? 'dodawanie' : 'edycja') + ' wyłączona. Użyj Selly.')),
+      safeBanner(safeModeState(d), !isNew && cfg.recordRoute ? sellyRecord(id) : sellyList()),
+      d.canSave || d.readOnly || d.paused ? null : el('div', { class: 'card nat-err', id: 'natNoSave' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ' + (isNew ? 'dodawanie' : 'edycja') + ' wyłączona. Użyj Selly.')),
       info.length ? el('div', { class: 'card' }, el('h3', null, 'Dane'), el('dl', { class: 'ord-dl', id: 'natInfo' }, info.flatMap(f => [el('dt', null, lab(f)), el('dd', { class: f.type === 'secret' ? 'tip' : null, title: f.type === 'secret' ? 'Wartość poufna — ukryta przez serwer panelu; zobaczysz ją tylko w Selly' : null }, shown(f))]))) : null,
       ...htmlCards,
       editable ? el('div', { class: 'card', id: 'natEdit', oninput: sync, onchange: sync }, el('h3', null, isNew ? 'Nowa pozycja' : 'Edycja'),
@@ -455,6 +459,7 @@ export function createNative(cfg) {
         bar) : null,
       ...contentRO,
       !isNew && cfg.send && d.canSave ? sendBlock(id) : null,
+      !isNew && cfg.recordExtra && d.canSave ? cfg.recordExtra({ id, d, admin: !!(ctx.boot && ctx.boot.isAdmin), reload: () => showRecord(id) }) : null,   // blok modułu (np. oferty: dodaj pozycję)
       ...(d.tables || []).map((t, i) => t.rows.length ? el('div', { class: 'card' }, el('h3', null, i === 0 && d.tables.length > 1 ? 'Pozycje' : 'Historia zdarzeń'),
         el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: h }, h)))),
           el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))))) : null));
@@ -489,7 +494,7 @@ export function createNative(cfg) {
   /** Selly nie pokazało (jeszcze) przycisków moderacji, których trasy odkrywa strażnik — przycisk wyłączony z wyjaśnieniem. */
   const modNoneNote = d => !!(d && d.act && d.act.available === false);
   const listQuery = pg => { const q = { ...S.q }; if (pg > 1) q.p = String(pg); return q; };   // strona Selly, z której pochodzi wiersz („Wczytaj kolejne”)
-  const modButton = (id, kind, pg) => el('button', { type: 'button', class: 'secondary small', 'data-act': kind, 'data-act-id': id, title: (cfg.moderate[kind] && cfg.moderate[kind].tip) || MOD[kind].tip,
+  const modButton = (id, kind, pg, safe) => el('button', { type: 'button', class: 'secondary small', 'data-act': kind, 'data-act-id': id, disabled: safe ? true : null, title: safeModeTip(safe, (cfg.moderate[kind] && cfg.moderate[kind].tip) || MOD[kind].tip),
     onclick: ev => { ev.stopPropagation(); const b = ev.currentTarget; b.disabled = true; moderate(id, kind, pg).finally(() => { if (b.isConnected) b.disabled = false; }); } }, (cfg.moderate[kind] && cfg.moderate[kind].label) || MOD[kind].label);
   const listMsg = (cls, text) => { const old = root && root.querySelector('#natMsg'); if (old) old.remove(); const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(note(cls, el('p', null, text)));  focusMsg(); };
   async function moderate(id, kind, pg) {
@@ -534,7 +539,7 @@ export function createNative(cfg) {
     const p = pre.data, title = (cfg.bulk.title || bk.label) + ': ' + p.count + ' ' + (p.count === 1 ? 'pozycja' : 'pozycji');
     confirmDialog({ id: 'natBulkConfirm', title, danger: !!p.destructive, confirmLabel: bk.label, focus: 'cancel',
       body: el('div', null, el('p', null, 'Selly wykona „' + bk.label + '” dla tych pozycji (adresy częściowo ukryte — pełne są w Selly):'),
-        el('ul', { id: 'natBulkList', class: 'nat-bulk-list' }, p.rows.map(x => el('li', null, x.label))),
+        el('ul', { id: 'natBulkList', class: 'nat-bulk-list', 'aria-label': 'Pozycje do wykonania (' + p.count + ')' }, p.rows.map(x => el('li', null, x.label))),
         p.warn ? el('p', { class: 'muted' }, p.warn) : null, p.destructive ? el('p', null, el('strong', null, 'Tego nie można cofnąć z panelu.')) : null),
       onConfirm: async ({ close }) => {
         const r = await sellyCall({ op: 'bulk', screen: cfg.screen, refs, query });
@@ -587,7 +592,7 @@ export function createNative(cfg) {
     const conflictBox = msg => note('nat-err', el('p', null, msg),
       el('p', { class: 'muted' }, 'Twoje zmiany są nadal w formularzu — skopiuj treść, jeśli chcesz ją zachować, a potem pobierz aktualną wersję z Selly.'),
       el('div', { class: 'nat-actions' }, el('button', { type: 'button', class: 'secondary', id: 'natReload', title: 'Pobiera kartę z Selly od nowa (niezapisane zmiany znikną)', onclick: async () => { if (await mayLeave()) { dirty = null; showRecord(id); } } }, 'Pobierz aktualną wersję')));
-    const errBox = (r, pre) => r.code === 'conflict' && hasContent ? conflictBox(r.error) : note('nat-err', (r.code === 'conflict' || pre ? '' : 'Zapis nie powiódł się: ') + (r.error || (pre ? 'Nie udało się przygotować zapisu' : 'błąd')));
+    const errBox = (r, pre) => safeModeState(r) ? safeBanner(safeModeState(r), id != null ? sellyRecord(id) : sellyList()) : r.code === 'conflict' && hasContent ? conflictBox(r.error) : note('nat-err', (r.code === 'conflict' || pre ? '' : 'Zapis nie powiódł się: ') + (r.error || (pre ? 'Nie udało się przygotować zapisu' : 'błąd')));
     const pre = await sellyCall({ op: 'save', screen: cfg.screen, id, changes, expect, dryRun: true });
     if (!root) return;
     if (!pre.ok) { fail(errBox(pre, true)); return; }

@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=1042982';
-import { api, ctx } from '../core/client.js?v=1042982';
-import { liveRefresh } from '../core/liveRefresh.js?v=1042982';
-import { canSee } from '../lib/panelAuth.js?v=1042982';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=1042982';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=51d44ce4';
+import { api, ctx } from '../core/client.js?v=51d44ce4';
+import { liveRefresh } from '../core/liveRefresh.js?v=51d44ce4';
+import { canSee } from '../lib/panelAuth.js?v=51d44ce4';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=51d44ce4';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -39,6 +39,21 @@ const QUICK = [
 
 let root = null, seq = 0, mode = 'value', live = null, touchedAt = 0, lastData = null;
 const touchHosts = new WeakSet();
+// Kafel „Zadania w tle” (tylko administrator): puls crona z health:get (Worker lib/jobPulse.js); pobierany najwyżej co 5 min (ocena stanu co 10 min)
+const JOBS_EVERY_MS = 5 * 60 * 1000;
+let jobs = null, jobsAt = 0;
+function loadJobs() {
+  if (!(ctx.boot && ctx.boot.isAdmin)) return Promise.resolve();
+  if (jobs && Date.now() - jobsAt < JOBS_EVERY_MS) return Promise.resolve();
+  return api('health:get', {}).then(h => { jobs = h && h.jobs ? h.jobs : null; jobsAt = Date.now(); }).catch(() => { /* kafel po prostu się nie pokaże */ });
+}
+function jobsTile() {
+  if (!jobs || !Array.isArray(jobs.rows) || !(ctx.boot && ctx.boot.isAdmin)) return null;
+  const bad = jobs.rows.filter(r => r.state === 'err' || r.state === 'stale');
+  return tile('plJobs', 'Zadania w tle', [el('span', { class: 'pl-big' }, bad.length ? String(bad.length) : '✓'), el('span', { class: 'pl-unit' }, bad.length ? (bad.length === 1 ? 'nie działa' : 'nie działają') : 'działają')],
+    bad.length ? el('span', { class: 'pl-warn' }, bad.map(r => r.title).join(', ')) : jobs.rows.length + ' zadań bez problemu',
+    'Synchronizacja, samosprawdzenie 05:30, strażnik SpeedMail, automat cen, obserwator Selly, zdjęcia, uzgadnianie. O problemie przychodzi e-mail; szczegóły w „Stan systemu” (tylko administrator).', '#/zgloszenia-osa');
+}
 
 /** Progi „Dziś do zrobienia” zapamiętane w przeglądarce (z domyślnymi i w dozwolonych granicach). */
 export function todoSettings() {
@@ -74,7 +89,8 @@ function tiles(d) {
     tile('plClients', 'Klienci', big(k.totalClients), 'konta i dane z zamówień', 'Liczba klientów zapisanych w panelu (z ostatniej synchronizacji z Selly).', '#/klienci'),
     tile('plProducts', 'Dostępne produkty', big(k.availableProducts),
       k.lowStock ? el('span', { class: 'pl-warn' }, k.lowStock + ' bez stanu') : 'wszystkie ze stanem',
-      'Produkty widoczne w sklepie. „Bez stanu” = widoczne, ale ze stanem 0 lub mniejszym (łącznie w magazynach wg Selly).', '#/produkty'));
+      'Produkty widoczne w sklepie. „Bez stanu” = widoczne, ale ze stanem 0 lub mniejszym (łącznie w magazynach wg Selly).', '#/produkty'),
+    jobsTile());
 }
 
 // ─── Wykres słupkowy (SVG) ──────────────────────────────────────────────────
@@ -263,8 +279,14 @@ export function seasonTiles(d) {
       tip: 'Jutro (' + ddmm(String(ps.pre.day)) + ') o 00:00 panel wpisze w Selly ceny okresu „' + m + '” (cena sklepowa i poziomy 1–3) w tylu produktach. '
         + 'Przed zapisem odczyta ceny z Selly i pominie produkty z ceną zmienioną ręcznie; po 06:00 pokaże tu wynik.' + (ps.pre.active ? '' : ' Uwaga: przełączanie jest wyłączone w Ustawieniach cennika — ceny się nie zmienią.') });
   }
-  if (ps && ps.post) {
-    const p = ps.post, m = Object.keys(p.months || {}).join(', '), alarm = p.state === 'alarm', off = p.state === 'off', notOk = (p.err || 0) + (p.skip || 0) + (p.pending || 0);
+  if (ps && ps.paused) {
+    out.push({ id: 'plSSwitchPaused', label: 'ALARM: przełączanie cen wstrzymane', count: ps.paused.waiting || 0, unit: ['produkt czeka', 'produkty czekają', 'produktów czeka'], section: 'produkty', bad: true,
+      href: '#/ustalanie-cen', sub: 'próba na produkcie testowym ' + (ps.paused.product || '') + ' niezgodna',
+      tip: 'Przed przełączeniem cen okresu panel przełączył najpierw produkt testowy — odczyt kontrolny z Selly był niezgodny (albo zapis się nie udał), więc żadnego innego produktu nie zmienił. '
+        + 'Administrator sprawdza produkt testowy w Selly i wznawia: Ustalanie cen → Więcej ▾ → Ustawienia cennika → Sprawdzenie zapisu → „Wznów przełączanie”.' });
+  }
+  if (ps && ps.post && !(ps.paused && ps.post.state === 'paused')) {
+    const p = ps.post, m = Object.keys(p.months || {}).join(', '), alarm = p.state === 'alarm' || p.state === 'paused', off = p.state === 'off', notOk = (p.err || 0) + (p.skip || 0) + (p.pending || 0);
     out.push({ id: 'plSSwitchPost', label: (alarm ? 'ALARM: ' : '') + 'Przełączenie cen ' + ddmm(String(p.day)), count: alarm || off ? notOk : p.ok,
       unit: alarm || off ? ['nieprzełączony', 'nieprzełączone', 'nieprzełączonych'] : ['produkt', 'produkty', 'produktów'], section: 'produkty', href: '#/ustalanie-cen', bad: alarm, good: p.state === 'ok',
       sub: p.state === 'progress' ? 'w toku: przełączono ' + p.ok + ' z ' + p.n : off ? 'przełączanie wyłączone' : 'przełączono ' + p.ok + ', błędów ' + (p.err || 0) + (p.skip ? ', pominięte ' + p.skip : '') + (p.pending ? ', czeka ' + p.pending : ''),
@@ -323,7 +345,7 @@ function render(d) {
 function load(kind = {}) {
   const my = ++seq, quiet = !!(kind.background || kind.manual);
   if (!quiet) root.replaceChildren(loadingBox('Wczytywanie pulpitu…'));
-  return api('dashboard:get', todoSettings()).then(d => {
+  return Promise.all([api('dashboard:get', todoSettings()), loadJobs()]).then(([d]) => {
     if (my !== seq || !root) return;
     if (live) live.loaded(d.stamp);
     const y = window.scrollY;

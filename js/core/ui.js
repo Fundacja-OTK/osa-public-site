@@ -281,13 +281,18 @@ export function placePop(btn, pop, onLost) {
   const clip = clipAncestor(btn);
   const reset = () => {
     pop.classList.remove('fixed', 'up');
-    for (const k of ['transform', 'left', 'top', 'minWidth', 'maxHeight']) pop.style[k] = '';
+    for (const k of ['transform', 'left', 'top', 'minWidth', 'maxHeight', 'overflowY']) pop.style[k] = '';
   };
   const place = () => {
     reset();
     const b = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, r = pop.getBoundingClientRect();
     if (!clip) {
-      if (r.bottom > vh - 8 && b.top - 6 - r.height >= 8) pop.classList.add('up');
+      if (r.bottom > vh - 8) {
+        // nie mieści się pod przyciskiem: nad nim, a gdy i tam brak miejsca — po stronie z większym miejscem, przycięte i przewijane w środku
+        if (b.top - 6 - r.height >= 8) pop.classList.add('up');
+        else if (vh - b.bottom >= b.top) { pop.style.maxHeight = Math.max(120, Math.floor(vh - 8 - r.top)) + 'px'; pop.style.overflowY = 'auto'; }
+        else { pop.classList.add('up'); pop.style.maxHeight = Math.max(120, Math.floor(b.top - 14)) + 'px'; pop.style.overflowY = 'auto'; }
+      }
       let dx = 0;
       if (r.left < 8) dx = 8 - r.left;
       if (r.right + dx > vw - 8) dx = vw - 8 - r.right;
@@ -1005,7 +1010,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=1042982';   // pole daty i zakres dat
+export * from './datepicker.js?v=51d44ce4';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

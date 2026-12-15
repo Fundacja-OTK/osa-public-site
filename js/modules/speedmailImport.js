@@ -3,12 +3,12 @@
 //   shipCard() w zakładce Paczki: raport wysyłek SpeedMail → które zamówienia paczek SM wysłał, a które nie (sm:shipMatch, tylko numery) →
 //   na żądanie, po podglądzie i potwierdzeniu: numery przesyłek w Selly (orders:update tracking_code) i status (orders:setStatus).
 // Pliki czytane wyłącznie w przeglądarce; nie są nigdzie zapisywane. Nic nie dzieje się automatycznie.
-import { el, cnt, flash } from '../core/ui.js?v=1042982';
-import { askConfirm } from '../core/confirm.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName } from './speedmailKit.js?v=1042982';
-import * as L from './speedmailImportLogic.js?v=1042982';
-import { runThrottled } from './klienciImportLogic.js?v=1042982';
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=51d44ce4';
+import { askConfirm } from '../core/confirm.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=51d44ce4';
+import * as L from './speedmailImportLogic.js?v=51d44ce4';
+import { runThrottled } from './klienciImportLogic.js?v=51d44ce4';
 
 const ORD_WRITE = ['zamowienia'];               // jak reguła orders:update (shared/panelAuth.js)
 const TRACK_GAP_MS = 400;                       // przerwa między zapisami w Selly (limit API ~500/min)
@@ -216,6 +216,9 @@ async function checkShip(rows) {
     for (const req of L.shipRequests(rows)) parts.push(await api('sm:shipMatch', req));
     R.match = L.mergeMatch(parts); R.trk = null;
     if (!R.target) R.target = defaultTarget();
+    // zapamiętanie, że raport dla tych paczek wczytano (same numery i liczby) — wyłącza alarm „bez raportu” (lib/smGuard.js)
+    const reports = L.analyseShipping(rows, R.match).batches.slice(0, 50).map(b => ({ no: b.no, notShipped: b.notShipped }));
+    if (reports.length && canWrite(WRITE)) { try { await api('sm:overdueSave', { reports }); if (hooks.overdueRefresh) hooks.overdueRefresh(); } catch (e) { /* alarm jest dodatkiem */ } }
   } catch (e) { R.err = (e && e.message) || 'Nie udało się porównać raportu.'; }
   R.checking = false; rr();
 }
@@ -280,6 +283,9 @@ function shipActions(an) {
       title: toSet.length ? 'Wpisuje numer przesyłki w ' + toSet.length + ' zamówieniach w Selly — po kolei, z przerwami (limit API)' : 'Brak numerów do wpisania', onclick: () => runTracking(toSet) },
     trk && trk.running ? 'Wpisuję… ' + trk.n + ' z ' + trk.items.length : 'Wpisz numery przesyłek w Selly (' + toSet.length + ')')),
     trk && !trk.running ? trackResult(trk) : null,
+    toSet.length && stPlan.length ? el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'primary', id: 'smShipBoth', write: ORD_WRITE, disabled: (trk && trk.running) || jobBusy() || null,
+      title: 'Jedno potwierdzenie: wpisuje numery przesyłek (' + toSet.length + ') i zmienia status zamówień (' + stPlan.length + ') w Selly. Podgląd obu zmian zobaczysz przed zapisem — oba kroki nadal są dostępne osobno niżej.',
+      onclick: () => runBoth(toSet, stPlan) }, 'Wpisz numery i zmień status (' + toSet.length + ' + ' + stPlan.length + ')')) : null,
     el('div', { class: 'toolbar', style: 'margin-top:var(--s3)' }, el('label', { title: 'Status, na który zmienić zamówienia wysłane przez SpeedMail (np. „Wysłane”)' }, el('span', { class: 'tip' }, 'Status po wysyłce: '), sel),
       el('span', { class: 'muted small', id: 'smShipStPlan' }, R.target ? 'do zmiany: ' + stPlan.length + ' (pozostałe mają już ten status)' : '')),
     el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'smShipSt', write: STATUS_WRITE, disabled: !stPlan.length || jobBusy() || null,
@@ -290,8 +296,20 @@ function shipActions(an) {
       } }, 'Zmień status w Selly' + (stPlan.length ? ' (' + stPlan.length + ')' : ''))));
 }
 
-async function runTracking(items) {
-  if (!await askConfirm('Wpisać numer przesyłki w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' w Selly?\n\n' + items.slice(0, 15).map(p => p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking).join('\n') + (items.length > 15 ? '\n…' : ''))) return;
+async function runBoth(items, stPlan) {
+  if (!await askConfirm('Wpisać numery przesyłek w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' i zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' na „' + statusName(R.target) + '”?\n\nNumery przesyłek:\n' +
+    items.slice(0, 10).map(p => p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking).join('\n') + (items.length > 10 ? '\n… i ' + (items.length - 10) + ' kolejnych' : '') +
+    '\n\nStatus:\n' + stPlan.slice(0, 15).map(o => o.orderNumber).join(', ') + (stPlan.length > 15 ? ' … i ' + (stPlan.length - 15) + ' kolejnych' : ''), { confirmLabel: 'Wpisz i zmień' })) return;
+  await runTracking(items, true);
+  const t = R.trk;
+  if (t && (t.paused || Object.values(t.res).some(x => !x.ok))) { flash('error', 'Numery wpisano z błędami — status nie został zmieniony. Popraw błędy i spróbuj ponownie.'); return; }
+  const left = R.match ? L.statusPlan(L.analyseShipping(L.buildShipping(R.tab, R.map, SM.parseRef), R.match), R.target, { outside: R.outside }) : stPlan;
+  if (!left.length) return;
+  runStatus({ ids: left.map(o => o.orderId), target: R.target, title: 'Raport wysyłek SpeedMail', numOf: new Map(left.map(o => [o.orderId, o.orderNumber])), then: () => checkShip(L.buildShipping(R.tab, R.map, SM.parseRef)) });
+}
+
+async function runTracking(items, confirmed) {
+  if (!confirmed && !await askConfirm('Wpisać numer przesyłki w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' w Selly?\n\n' + items.slice(0, 15).map(p => p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking).join('\n') + (items.length > 15 ? '\n…' : ''))) return;
   const job = R.trk = { running: true, items, n: 0, res: {} };
   rr();
   const r = await runThrottled(items, p => api('orders:update', { id: p.orderId, fields: { tracking_code: p.tracking }, opId: L.trackOpId(R.run, p.orderId + '-' + p.tracking) }), {

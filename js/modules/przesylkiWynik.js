@@ -1,9 +1,10 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today } from '../core/ui.js?v=1042982';
-import { api } from '../core/client.js?v=1042982';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=1042982';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=1042982';
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=51d44ce4';
+import { api } from '../core/client.js?v=51d44ce4';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=51d44ce4';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=51d44ce4';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=51d44ce4';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
@@ -49,8 +50,11 @@ export function resultView(box, o) {
         done.length > 50 ? el('li', { class: 'muted' }, '… i ' + (done.length - 50) + ' więcej') : null)) : null,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: o.close }, 'Zamknij'),
-      o.labels && done.length ? el('button', { type: 'button', class: failed.length ? 'secondary' : 'primary', id: 'shipLabels', title: 'Pobierz etykiety PDF wszystkich utworzonych (jedna etykieta — plik PDF, kilka — archiwum ZIP)',
+      o.labels && done.length ? el('button', { type: 'button', class: failed.length ? 'secondary' : 'primary', id: 'shipLabels',
+        title: 'Pobierz etykiety wszystkich utworzonych — ' + (labelFmt() === 'zip' ? 'archiwum ZIP z osobnymi plikami PDF (Twój wybór; „jeden PDF” po pobraniu)' : 'jeden plik PDF, wszystkie etykiety po kolei (jeden wydruk)'),
         onclick: ev => downloadLabels(done, ev.target) }, 'Pobierz etykiety (' + done.length + ')') : null,
+      o.labels && done.length > 1 && labelFmt() !== 'zip' ? el('button', { type: 'button', class: 'ghost', id: 'shipLabelsZip', title: 'Pobierz etykiety jako archiwum ZIP z osobnymi plikami PDF (zapamiętamy ten wybór)',
+        onclick: ev => downloadLabels(done, ev.target, 'zip') }, 'jako ZIP') : null,
       unc.length && o.recheck ? el('button', { type: 'button', class: 'secondary', write: 'przesylki', id: 'shipRecheck', title: 'Tylko odczyt z Selly: czy zamówienie ma numer przesyłki i etykietę. Nie tworzy drugiego listu.',
         onclick: () => o.recheck(unc.map(u => String(u.id))) }, 'Sprawdź ponownie (' + unc.length + ')') : null,
       failed.length ? el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipRetry', title: o.retryTip, onclick: () => o.retry(failed.map(f => f.id)) }, 'Ponów nieudane (' + failed.length + ')') : null),
@@ -58,6 +62,8 @@ export function resultView(box, o) {
       el('label', { class: 'field-inline', title: 'Ustaw wybrany status dla zamówień, którym akcja się udała (podpowiadamy status z „Nadane” w nazwie)' }, 'Status udanych', stSel),
       el('button', { type: 'button', class: 'secondary', write: ['przesylki', 'zamowienia'], id: 'shipSetStatus', title: 'Zmienia status w Selly (może uruchomić powiadomienia dla klientów, jeśli tak skonfigurowano status)',
         onclick: ev => setStatusDone(box, done.map(d => String(d.id)), stSel.value, ev.target) }, 'Zmień status udanych')) : null);
+  // Wynik (z „Ponów nieudane”) nie może zostać pod przyklejonym dolnym paskiem zaznaczonych — przy wyższej stronie (np. uwaga nad kolejką) przyciski lądowały pod nim
+  if (box.scrollIntoView) box.scrollIntoView({ block: (box.offsetHeight || 0) < innerHeight * 0.6 ? 'center' : 'start' });
 }
 
 // ─── Tworzenie listów (przewoźnicy z API) ───────────────────────────────────
@@ -202,9 +208,62 @@ function b64Bytes(b64) {
   return a;
 }
 
-/** items: [{ id, tracking? }]. Jedna etykieta → PDF, więcej → ZIP z PDF-ami. */
-export async function downloadLabels(items, btn) {
+// Format partii etykiet: 'pdf' (domyślnie — jeden plik, jeden wydruk) albo 'zip' (osobne pliki); wybór pamiętany w tej przeglądarce.
+const FMT_KEY = 'osa-ship-lblfmt';
+function labelFmt(v) {
+  if (v === undefined) return store(FMT_KEY) === 'zip' ? 'zip' : 'pdf';
+  store(FMT_KEY, v === 'zip' ? 'zip' : 'pdf');
+  return v;
+}
+
+/** Zapis partii (>1) w wybranym formacie; jeden PDF niemożliwy → ZIP z jawnym powodem. Bez żądań do serwera. */
+function saveBatch(files, fmt, key) {
+  const base = 'etykiety-' + key + '-' + today(), n = files.length;
+  let reason = '';
+  if (fmt === 'pdf') {
+    try {
+      const pdf = joinPdfs(files.map(f => f.data));
+      saveBlob(new Blob([pdf], { type: 'application/pdf' }), base + '.pdf', 'Pobrano etykiety (' + n + ') w jednym pliku PDF');
+      return { fmt: 'pdf' };
+    } catch (e) { reason = joinReason(e && e.code); }
+  }
+  saveBlob(zipStored(files.map(f => ({ name: f.name, data: f.data })), 'application/zip'), base + '.zip',
+    reason ? 'Etykiety (' + n + ') pobrane w archiwum ZIP — nie połączono w jeden PDF' : 'Pobrano etykiety (' + n + ') w archiwum ZIP');
+  return { fmt: 'zip', reason };
+}
+
+/** Komunikat po pobraniu partii: co dostałeś + zawsze druga postać (z pobranych już danych, bez ponownego pobierania). */
+function labelNotice(files, res, key) {
+  const old = document.getElementById('shipLblFmt'); if (old) old.remove();
+  const swap = to => () => { labelFmt(to); labelNotice(files, saveBatch(files, to, key), key); };
+  const n = files.length;
+  const body = res.reason
+    ? ['Nie udało się połączyć etykiet w jeden PDF — ' + res.reason + '. Pobrano archiwum ZIP z osobnymi plikami (' + n + ').']
+    : res.fmt === 'pdf'
+      ? ['Etykiety (' + n + ') w jednym pliku PDF — jeden wydruk. ',
+        el('button', { type: 'button', class: 'ghost small-btn', id: 'shipLblAsZip', title: 'Zapisz te same etykiety jako osobne pliki PDF w archiwum ZIP (bez ponownego pobierania). Zapamiętamy ten wybór na następne razy.', onclick: swap('zip') }, 'Pobierz jako ZIP')]
+      : ['Etykiety (' + n + ') w archiwum ZIP (osobne pliki). ',
+        el('button', { type: 'button', class: 'ghost small-btn', id: 'shipLblAsPdf', title: 'Zapisz te same etykiety jako jeden plik PDF (bez ponownego pobierania). Zapamiętamy ten wybór na następne razy.', onclick: swap('pdf') }, 'Pobierz jako jeden PDF')];
+  // S.ui.dlg to stały kontener okien listy — „okno otwarte” = ma treść (pusty kontener blokowałby pasek kroku, przesylki.js)
+  const host = S.ui.dlg && S.ui.dlg.isConnected && S.ui.dlg.childElementCount ? S.ui.dlg : null;
+  if (host) { host.append(el('div', { class: 'notice' + (res.reason ? ' warn' : ''), role: 'status', id: 'shipLblFmt' }, ...body)); return; }
+  // bez okna (pasek kroku, lista): komunikat z przyciskiem w obszarze toastów; znika po 15 s (stoi, gdy kursor / fokus na nim)
+  const toasts = document.getElementById('toasts');
+  if (!toasts) return;
+  const t = el('div', { class: 'toast-item ship-lbl-toast' + (res.reason ? ' err' : ''), role: 'status', id: 'shipLblFmt' }, ...body);
+  toasts.append(t);
+  let timer = 0;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => t.remove(), 15000); };
+  t.addEventListener('mouseenter', () => clearTimeout(timer));
+  t.addEventListener('focusin', () => clearTimeout(timer));
+  t.addEventListener('mouseleave', () => { if (!t.contains(document.activeElement)) arm(); });
+  arm();
+}
+
+/** items: [{ id, tracking? }]. Jedna etykieta → PDF; więcej → jeden PDF (domyślnie) albo ZIP (wybór pamiętany; fmt wymusza i zapamiętuje). */
+export async function downloadLabels(items, btn, fmt) {
   const key = S.view;
+  if (fmt) labelFmt(fmt);
   if (btn) btn.disabled = true;
   const bar = items.length > 1 ? el('progress', { max: String(items.length), value: '0', 'aria-label': 'Postęp pobierania etykiet', id: 'shipLblProgress' }) : null;
   const slot = items.length > 1 ? (S.ui.dlg || document.body) : null;
@@ -232,5 +291,5 @@ export async function downloadLabels(items, btn) {
   markDownloaded(files.map(f => f.id));
   if (S.lv && S.lv.node.isConnected && S.lv.rows.length) S.lv.render();
   if (files.length === 1) saveBlob(new Blob([files[0].data], { type: files[0].type }), files[0].name, 'Pobrano etykietę');
-  else saveBlob(zipStored(files.map(f => ({ name: f.name, data: f.data })), 'application/zip'), 'etykiety-' + key + '-' + today() + '.zip', 'Pobrano etykiety (' + files.length + ') w archiwum ZIP');
+  else labelNotice(files, saveBatch(files, labelFmt(), key), key);
 }

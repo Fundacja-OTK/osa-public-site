@@ -191,3 +191,6 @@ td.ship-old { color: var(--no); font-weight: 700; }
 @media (pointer: coarse) { .ship-wrap .seg button, .ship-segs > a { min-height: 44px; } }
 
 .ship-next.unconfigured { border-style: dashed; }
+
+/* G2: komunikat po pobraniu partii etykiet z przyciskiem „Pobierz jako ZIP / jeden PDF” (toasty mają pointer-events: none) */
+.toast-item.ship-lbl-toast { pointer-events: auto; display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }

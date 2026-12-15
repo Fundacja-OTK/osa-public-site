@@ -1,19 +1,19 @@
 // Karta zamówienia z edycją (moduł Zamówienia) — nagłówek „w jednym spojrzeniu”, „Następny krok”, „Więcej ▾”, uwagi, zamówienia rozdzielone, historia zdarzeń, układ sekcji.
 // Pozycje i sumy: zamowieniaKartaPozycje.js; dostawa, płatność, adresy, faktury i wspólne pola formularza: zamowieniaKartaDostawa.js; pola z formularza Selly: zamowieniaKartaSelly.js.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural } from '../core/ui.js?v=1042982';
-import { photoSrc } from '../core/photo.js?v=1042982';
-import { neighborRecord } from '../core/shortcuts.js?v=1042982';
-import { payState, orderSteps } from '../lib/payState.js?v=1042982';
-import { PN } from '../lib/paymentNote.js?v=1042982';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=1042982';
-import { askConfirm } from '../core/confirm.js?v=1042982';
-import { api, ctx, canWriteSection } from '../core/client.js?v=1042982';
-import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=1042982';
-import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=1042982';
+import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural } from '../core/ui.js?v=51d44ce4';
+import { photoSrc } from '../core/photo.js?v=51d44ce4';
+import { neighborRecord } from '../core/shortcuts.js?v=51d44ce4';
+import { payState, orderSteps } from '../lib/payState.js?v=51d44ce4';
+import { PN } from '../lib/paymentNote.js?v=51d44ce4';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=51d44ce4';
+import { askConfirm } from '../core/confirm.js?v=51d44ce4';
+import { api, ctx, canWriteSection } from '../core/client.js?v=51d44ce4';
+import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=51d44ce4';
+import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=51d44ce4';
 // dotychczasowe eksporty karty (zamowienia.js, zamowieniaFakturyKit.js) — bez zmian adresów importu
-export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=1042982';
-export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=1042982';
+export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=51d44ce4';
+export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=51d44ce4';
 
 // ─── Nagłówek karty: najważniejsze w jednym spojrzeniu, oznaczenia, „Następny krok”, „Więcej ▾”, sąsiednie zamówienia ─────────
 
@@ -39,26 +39,29 @@ export function neighborLinks(id) {
 function cardMenu(C, card) {
   const item = (tag, attrs, label, desc) => el(tag, { class: 'menu-item', role: 'menuitem', ...attrs }, label, desc ? el('span', { class: 'menu-desc' }, desc) : null);
   const admin = !!(ctx.boot && ctx.boot.isAdmin), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
+  const afterSale = el('div', { id: 'ordAfterSale', role: 'presentation' });
   const pop = el('div', { class: 'menu-pop', role: 'menu', 'aria-label': 'Więcej działań' },
     item('a', { href: '#/zamowienia/kompletacja?ids=' + encodeURIComponent(C.id), id: 'ordPickOne', title: 'Widok do druku: produkty do zebrania z półek i kartka pakowania tego zamówienia' }, 'Lista kompletacyjna'),
     safe ? item('a', { href: C.sellyUrl, target: '_blank', rel: 'noopener', id: 'ordSellyOpen', title: 'Otwiera to zamówienie w panelu administracyjnym Selly (nowa karta)' }, 'Otwórz w panelu Selly ↗') : null,
     item('button', { type: 'button', id: 'ordLayoutBtn', title: 'Zmień kolejność sekcji karty (przeciąganie albo strzałki), zwiń te, których nie potrzebujesz, albo włącz otwieranie sekcji od razu do edycji — zapamiętane w tej przeglądarce',
       onclick: () => card.layout && card.layout() }, 'Dostosuj kartę…', 'kolejność i zwijanie sekcji, tryb edycji'),
+    afterSale,   // zgłoś reklamację / zwrot, wydruki — zamowieniaKartaAkcje.js, ładowany przy pierwszym otwarciu menu (budżet plików karty — tests/e2e/perf)
     // administrator: budowa formularza przesyłki przewoźnika bez API (Przesyłki → „Sprawdź budowę formularza (Selly)”) — dostępna z każdego zamówienia
     admin ? el('div', { class: 'menu-head tip', role: 'presentation', title: 'Tylko administrator: otwiera formularz „Utwórz przesyłkę” przewoźnika z Selly dla tego zamówienia i pokazuje samą budowę (bez zapisu w Selly)' }, 'Sprawdź budowę formularza (Selly)') : null,
     admin ? el('div', { id: 'ordShipInspect' }, [['furgonetka', 'Furgonetka.pl'], ['poczta', 'Poczta Polska']].map(([k, n]) =>   // Suus nieużywany — schowany
       item('a', { href: '#/przesylki/' + k + '?scope=all&inspect=' + encodeURIComponent(C.id), title: 'Budowa formularza ' + n + ' dla tego zamówienia' }, n))) : null);
-  const sum = el('summary', { class: 'btn-secondary', id: 'ordMoreBtn', 'aria-haspopup': 'menu', title: 'Rzadziej używane: lista kompletacyjna, panel Selly, dostosowanie karty' }, 'Więcej ', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+  const sum = el('summary', { class: 'btn-secondary', id: 'ordMoreBtn', 'aria-haspopup': 'menu', title: 'Rzadziej używane: lista kompletacyjna, panel Selly, dostosowanie karty, zgłoszenie reklamacji lub zwrotu, wydruki' }, 'Więcej ', el('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
   const det = el('details', { class: 'menu ord-more', id: 'ordMore' }, sum, pop);
   const close = focus => { det.open = false; if (focus) sum.focus(); };
   const onDoc = ev => { if (!det.isConnected || !det.contains(ev.target)) close(false); };
   det.addEventListener('toggle', () => { if (det.open) document.addEventListener('mousedown', onDoc, true); else document.removeEventListener('mousedown', onDoc, true); });
+  det.addEventListener('toggle', () => { if (det.open && !afterSale.dataset.on) { afterSale.dataset.on = '1'; import('./zamowieniaKartaAkcje.js?v=51d44ce4').then(m => m.printDocs().then(docs => afterSale.replaceChildren(...m.afterSaleItems(C, item, docs)))).catch(() => { afterSale.dataset.on = ''; }); } });
   pop.addEventListener('click', ev => { if (ev.target.closest('.menu-item')) close(false); });
   det.addEventListener('keydown', ev => {
     if (!det.open) return;
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-    const l = [...pop.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
+    const l = [...pop.querySelectorAll('.menu-item:not(:disabled)')], i = l.indexOf(document.activeElement);
     ev.preventDefault(); l[(i + (ev.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus();
   });
   return det;
@@ -310,7 +313,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=1042982').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=51d44ce4').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────
@@ -413,6 +416,8 @@ export function arrangeDetail(card) {
     const down = el('button', { type: 'button', class: 'ghost small-btn ord-mv-down', 'aria-label': 'Przenieś sekcję „' + label + '” niżej', title: 'Przenieś niżej', onclick: e => move(k, 1, e.currentTarget) }, '↓');
     const bar = el('div', { class: 'ord-tile-bar', draggable: 'true', title: 'Przeciągnij, aby przenieść sekcję „' + label + '” (albo użyj strzałek ↑ ↓)' },
       el('span', { class: 'ord-grip', 'aria-hidden': 'true' }, '⠿'), el('span', { class: 'ord-tile-name' }, label), el('span', { class: 'spacer' }), up, down);
+    // sekcja „▾” (details) zwija się sama — zwinięty kafelek ukryłby jej nagłówek i nie dałoby się jej otworzyć (telefon)
+    if (node.tagName === 'DETAILS') folded.delete(k);
     const t = el('div', { class: 'ord-tile' + (def && def[2] ? '' : ' wide') + (folded.has(k) ? ' folded' : ''), 'data-tile': k }, bar, node);
     tiles.set(k, t);
     decorate(t);

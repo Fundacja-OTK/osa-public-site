@@ -1493,7 +1493,7 @@ td:has(> .ord-tag.dlv, > .ord-tag.pay, > * > .ord-tag.dlv) { min-width: 9.5rem; 
 .ord-tags .ord-tag { margin-top: 0; padding: 0; border: 0; border-radius: 0; background: none; gap: 5px; line-height: 1.35; hyphens: manual; }
 .ord-tags .ord-tag.dlv { font-size: var(--fs-sm); font-weight: 600; }
 .ord-tags .ord-tag.pay { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
-.ord-tags .ord-tag-i { margin-top: 2px; opacity: .85; }
+.ord-tags .ord-tag-i { margin-top: 2px; } /* bez opacity: kontrast ikony ≥ 4,5:1 */
 .ord-items .it-main { min-width: 0; }
 .ord-items .it-x { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .ord-items .it-sym { font-family: var(--mono, ui-monospace, monospace); }
@@ -1510,6 +1510,7 @@ td:has(> .ord-tag.dlv, > .ord-tag.pay, > * > .ord-tag.dlv) { min-width: 9.5rem; 
 /* Zmiana szerokości kolumn (core/ui.js colWidths) */
 th.col-rs-host { position: sticky; }
 .col-rs { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 3; touch-action: none; }
+th:last-child > .col-rs { right: 0; width: 5px; } /* uchwyt ostatniej kolumny nie wystaje poza tabelę (inaczej sztuczny pasek przewijania) */
 .col-rs::after { content: ''; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: var(--border-strong); opacity: 0; transition: opacity .15s; }
 th:hover > .col-rs::after, .col-rs:focus-visible::after, th.col-rs-drag > .col-rs::after { opacity: 1; width: 2px; background: var(--accent); }
 .col-rs:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

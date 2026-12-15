@@ -1,7 +1,7 @@
 // Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
 // wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
 // wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=1042982';
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=51d44ce4';
 
 
 // ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
@@ -275,7 +275,9 @@ function ensure() {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); hide(); } }, true);
   window.addEventListener('scroll', () => hide(), { capture: true, passive: true });
   window.addEventListener('resize', () => hide());
-  document.addEventListener('pointerdown', ev => { if (!pop.hidden && pinned && !(ev.target.closest && ev.target.closest(SEL))) hide(); }, true);
+  document.addEventListener('pointerdown', ev => { if (!pop.hidden && pinned && !(ev.target.closest && (ev.target.closest(SEL) || ev.target.closest('#phZoom')))) hide(); }, true);
+  // dotyk: przypięte okienko łapie dotknięcie i się zamyka (bez „przebicia” kliknięcia do wiersza pod spodem)
+  pop.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); hide(); });
 }
 
 function place() {

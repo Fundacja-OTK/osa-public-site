@@ -1,16 +1,16 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=1042982';
-import { registerListKeys } from '../core/shortcuts.js?v=1042982';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=1042982';
-import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=1042982';
-import { PN } from '../lib/paymentNote.js?v=1042982';
-import { askConfirm } from '../core/confirm.js?v=1042982';
-import { go } from '../core/router.js?v=1042982';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=1042982';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=1042982';
-import { bindU, DEC, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, rowEl, dialog, batchDone } from './speedmailZamRows.js?v=1042982';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=51d44ce4';
+import { registerListKeys } from '../core/shortcuts.js?v=51d44ce4';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=51d44ce4';
+import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=51d44ce4';
+import { PN } from '../lib/paymentNote.js?v=51d44ce4';
+import { askConfirm } from '../core/confirm.js?v=51d44ce4';
+import { go } from '../core/router.js?v=51d44ce4';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=51d44ce4';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=51d44ce4';
+import { bindU, DEC, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, rowEl, dialog, batchDone } from './speedmailZamRows.js?v=51d44ce4';
 
 const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason', 'client'];

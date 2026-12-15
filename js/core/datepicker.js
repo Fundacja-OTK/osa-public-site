@@ -3,7 +3,7 @@
 // Wpisujesz „dd.mm.rrrr” (albo RRRR-MM-DD) lub wybierasz z kalendarza (pon. pierwszy; klawiatura: strzałki, PgUp/PgDn, Home/End, Enter, Esc).
 // Zmiana użytkownika wywołuje zdarzenia input i change na elemencie; ustawienie .value z kodu jest ciche (jak w natywnym polu).
 // Na telefonie (≤ 640 px) zwraca natywne <input type=date> — systemowy wybór daty jest tam wygodniejszy.
-import { el, menuButton } from './ui.js?v=1042982';
+import { el, menuButton } from './ui.js?v=51d44ce4';
 
 const MONTHS_PL = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 const DAYS_PL = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
@@ -23,9 +23,6 @@ export function plToIso(text) {
   return null;
 }
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
-/** Zmiana wartości „jak od użytkownika” (ze zdarzeniami) — dla presetów i przycisków. */
-export function setDateValue(ctl, v) { ctl.value = v || ''; ctl.dispatchEvent(new Event('input', { bubbles: true })); ctl.dispatchEvent(new Event('change', { bubbles: true })); }
-
 export function dateInput({ id, value, label, title, min, max, onChange, required } = {}) {
   if (isPhone()) {
     const n = el('input', { type: 'date', id, class: 'dp-native', 'aria-label': label, title, min, max, value: value || '' });
