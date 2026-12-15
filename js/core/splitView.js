@@ -4,9 +4,9 @@
 // nic nie wybrano. Wybór w adresie: ?sel=<id> (history.replaceState — bez przeładowania listy; odświeżenie i Wstecz z pełnej karty go przywracają).
 // Klawiatura: ↑ / ↓ (J / K) przesuwają wyróżnienie listy (core/listKeys.js) — podgląd idzie za nim; Enter i środkowy przycisk na numerze
 // nadal otwierają pełną kartę (zwykłe linki <a href="#/…">). Użycie: modules/zamowienia.js, modules/produkty.js.
-import { el, store } from './ui.js?v=04f4f2a3';
-import { noteRow, restoreRow } from './listKeys.js?v=04f4f2a3';
-import { isTyping } from './shortcuts.js?v=04f4f2a3';
+import { el, store } from './ui.js?v=d4332d9d';
+import { noteRow, restoreRow } from './listKeys.js?v=d4332d9d';
+import { isTyping } from './shortcuts.js?v=d4332d9d';
 
 /** Kiedy widok jest dostępny (ten sam warunek w CSS przycisku `.split-btn` — css/base/10-split.css). */
 export const SPLIT_MQ = '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)';

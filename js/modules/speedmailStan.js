@@ -3,10 +3,10 @@
 // Tabela stanu i historia to listy z core/listView.js (sortowanie, filtr „Do uwagi”, wyszukiwanie, karty na telefonie).
 // Dosyłki i korekty (zwrot od klienta, uszkodzenie, inwentaryzacja) — formularz w zwijanym panelu; import dosyłki z pliku dostawcy
 // (speedmailImport.js); historia z sm:list.
-import { el, statusPill, store } from '../core/ui.js?v=04f4f2a3';
-import { listView } from '../core/listView.js?v=04f4f2a3';
-import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=04f4f2a3';
-import { deliveryCard } from './speedmailImport.js?v=04f4f2a3';
+import { el, statusPill, store } from '../core/ui.js?v=d4332d9d';
+import { listView } from '../core/listView.js?v=d4332d9d';
+import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=d4332d9d';
+import { deliveryCard } from './speedmailImport.js?v=d4332d9d';
 
 const LEVEL_ORDER = { stop: 0, red: 1, yellow: 2, green: 3, none: 4 };
 const form = { key: '', kind: 'dosylka', qty: '', note: '' };

@@ -1,8 +1,8 @@
 // Wspólny wybór i wgranie obrazka do Selly (logo producenta; gotowe także dla zdjęć produktów).
 // Przeglądarka robi tylko wstępne sprawdzenie (rozmiar, magiczne bajty) dla szybkiej podpowiedzi — rozstrzyga serwer (panel/worker/src/lib/imageUpload.js).
 // Podgląd przed wysłaniem: adres blob: (dozwolony w CSP img-src), zwalniany po zamknięciu; plik nie trafia do pamięci przeglądarki na stałe.
-import { el, flash } from './ui.js?v=04f4f2a3';
-import { confirmDialog } from './confirm.js?v=04f4f2a3';
+import { el, flash } from './ui.js?v=d4332d9d';
+import { confirmDialog } from './confirm.js?v=d4332d9d';
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const LABEL = { png: 'PNG', jpeg: 'JPG', webp: 'WebP', gif: 'GIF' };
