@@ -1,8 +1,8 @@
 // Karta zamówienia → zwijana sekcja „Meta (Selly)”: pary klucz–wartość zapisane przy zamówieniu przez automatyzacje Selly i integracje API
 // (panel Selly ich nie pokazuje). Tylko odczyt: orders:sellyMeta (Worker → GET /api/orders/{id}/meta), pobierane dopiero po rozwinięciu
 // sekcji albo kliknięciu „Odśwież” — nie przy każdym otwarciu karty (limit zapytań Selly). Wartości to niezaufany tekst: tylko el() / textContent, obcięte.
-import { el, loadingBox } from '../core/ui.js?v=91ba067e';
-import { api } from '../core/client.js?v=91ba067e';
+import { el, loadingBox } from '../core/ui.js?v=40bb519a';
+import { api } from '../core/client.js?v=40bb519a';
 
 const SHOW = 200;   // znaków wartości w komórce; całość (≤ 2000 z serwera) w tooltipie
 const TYPE_NAMES = { int: 'liczba całkowita', float: 'liczba', string: 'tekst', bool: 'tak / nie', json: 'JSON (dane złożone)' };
@@ -20,10 +20,9 @@ function table(meta) {
         m.value === '' ? el('span', { class: 'muted' }, '(pusta)') : short(m.value, SHOW) + (m.cut && m.value.length <= SHOW ? '…' : '')))))));
 }
 
-/** Sekcja karty: <details> zwinięte; pierwsze rozwinięcie = jedno zapytanie; „Odśwież” = kolejne. */
-export function orderMetaCard(C) {
-  const body = el('div', { class: 'kf-fold-body', id: 'ordMetaBody' });
-  const msg = el('p', { class: 'muted small' }, 'Wpisy klucz–wartość, które Selly przechowuje przy zamówieniu (np. ustawiane przez automatyzacje). W panelu Selly ich nie widać. Tylko podgląd.');
+/** Wypełnia treść sekcji „Meta (Selly)” (powłoka sekcji: orderMetaCard w zamowieniaKarta.js; ten plik wczytywany przy pierwszym rozwinięciu).
+ *  Pierwsze wywołanie = jedno zapytanie; „Odśwież” = kolejne. */
+export function fillOrderMeta(C, body) {
   let loading = false;
   const load = async () => {
     if (loading) return;
@@ -41,10 +40,5 @@ export function orderMetaCard(C) {
         el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'ordMetaReload', title: 'Spróbuj pobrać meta jeszcze raz', onclick: load }, 'Spróbuj ponownie')));
     } finally { loading = false; }
   };
-  const d = el('details', { class: 'card ord-selly-meta', id: 'ordSellyMeta' },
-    el('summary', { class: 'tip', title: 'Dane klucz–wartość zapisane przy zamówieniu w Selly (automatyzacje, integracje). Pobierane z Selly dopiero po rozwinięciu — 1 zapytanie.' }, 'Meta (Selly) ▾'),
-    msg, body);
-  let done = false;
-  d.addEventListener('toggle', () => { if (d.open && !done) { done = true; load(); } });
-  return d;
+  return load();
 }

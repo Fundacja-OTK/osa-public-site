@@ -2,7 +2,7 @@
 // (#cardSignIn); hasło idzie wyłącznie do serwera głównego (Worker), który przekazuje je do Selly i nigdzie go nie zapisuje.
 // Po zalogowaniu: token sesji (256 bitów) w localStorage — wspólny dla kart (nowa karta otwiera panel od razu; zalogowanie / wylogowanie
 // w jednej karcie dociera do pozostałych przez zdarzenie „storage”) + krótki token dla serwera zapasowego (Apps Script), odświeżany w tle.
-import { $ } from './ui.js?v=91ba067e';
+import { $ } from './ui.js?v=40bb519a';
 
 const ENV = () => window.OSA_CONFIG || {};
 export const SESSION_KEY = 'osa-sess';
@@ -58,7 +58,7 @@ export function expireSession(reason) { sess = null; save(null); return dropToLo
 
 function wipeLocal() {
   try { for (const k of ['osa-recent', 'osa-recent-who', 'osa-boot']) localStorage.removeItem(k); } catch (e) { /* brak magazynu */ }
-  try { sessionStorage.removeItem('osa-listback'); } catch (e) { /* bez magazynu */ }   // adresy list mogą zawierać wyszukiwane nazwiska (core/listBack.js)
+  try { sessionStorage.removeItem('osa-listback'); } catch (e) { /* bez magazynu */ }   // adresy list mogą zawierać wyszukiwane nazwiska (core/recents.js)
   // pamięć odczytów (core/cache.js, klucze „osa-c:…”) — bez importu cache.js (cykl auth ↔ client)
   try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (k && k.startsWith('osa-c:')) sessionStorage.removeItem(k); } } catch (e) { /* bez magazynu */ }
 }

@@ -314,3 +314,59 @@ function applyListKeys(ids) {
   });
   shortcuts.scope(ids.screen, entries);
 }
+
+// ─── Czytnik kodów-klawiatura (część core/scan.js potrzebna od startu; arkusz „Skanuj” i aparat — leniwie w scan.js) ───
+export const MAX_CODE = 64;
+export const WEDGE_GAP = 50;            // czytnik-klawiatura: odstęp między znakami < 50 ms
+export const WEDGE_MIN = 4;             // … i co najmniej 4 znaki przed Enterem
+
+/** Kod do użycia w adresie / wyszukiwaniu: tylko [\w\-/ .], najwyżej 64 znaki, bez spacji na brzegach. */
+export function cleanCode(raw) {
+  return String(raw == null ? '' : raw).replace(/[^\w\-/ .]/g, '').trim().slice(0, MAX_CODE).trim();
+}
+
+/** Czy szybka seria znaków wygląda jak kod z czytnika (a nie jak skróty klawiszowe J / K / X / G…)? Musi mieć cyfrę
+ *  i składać się tylko ze znaków kodu, a pierwszy znak to litera lub cyfra. Same litery (np. „axkx”) nigdy nie są kodem. */
+export function looksLikeCode(s) {
+  const v = String(s == null ? '' : s);
+  return /\d/.test(v) && /^[A-Za-z0-9#][\w\-/.#]*$/.test(v);
+}
+
+/**
+ * Czytnik kodów działający jak klawiatura: WSZYSTKIE znaki przychodzące szybciej niż co `gap` ms, zakończone Enterem (≥ `min` znaków)
+ *  i wyglądające jak kod (looksLikeCode: z cyfrą) = skan. Szybkie skróty literowe (np. z automatu testów) nie są połykane.
+ * Zwykłe pisanie (wolniejsze odstępy) nic nie robi. Ignoruje klawisze, gdy fokus jest w polu (pole samo dostaje kod — także pole skanera).
+ * target: element / document (keydown w fazie przechwytywania); opts: { now, gap, min }. Zwraca funkcję odłączającą.
+ */
+export function wedge(target, onCode, opts) {
+  const o = opts || {}, now = o.now || (() => Date.now()), gap = o.gap || WEDGE_GAP, min = o.min || WEDGE_MIN;
+  let buf = '', last = -Infinity;
+  const h = e => {
+    if (!e || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) { buf = ''; return; }
+    const t = now(), fast = t - last < gap;
+    if (e.key === 'Enter') {
+      const code = fast && buf.length >= min && looksLikeCode(buf) ? cleanCode(buf) : '';
+      buf = ''; last = -Infinity;
+      if (code.length >= min) { if (e.preventDefault) e.preventDefault(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); onCode(code); }
+      return;
+    }
+    if (typeof e.key !== 'string' || e.key.length !== 1) return;   // Shift i inne klawisze sterujące — bez zmian w buforze
+    buf = fast ? (buf + e.key).slice(0, MAX_CODE * 2) : e.key;
+    last = t;
+  };
+  target.addEventListener('keydown', h, true);   // faza przechwytywania: Enter skanu nie trafia już do skrótów list (otwarcie wiersza)
+  return () => target.removeEventListener('keydown', h, true);
+}
+
+/** Ikona kodu kreskowego (SVG przez DOM, bez innerHTML). */
+export function scanIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'ico');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', 'M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M15.5 8v8M18 8v8');
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round');
+  svg.append(p);
+  return svg;
+}

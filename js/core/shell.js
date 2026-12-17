@@ -1,25 +1,24 @@
 // Powłoka aplikacji: górny pasek (wyszukiwarki, Selly ↗, konto i motyw), boczne menu: Pulpit, krótka lista codzienna,
 // zwijane grupy z resztą ekranów (pełne menu panelu Selly — core/nav.js), „Ostatnie”, szybkie wyszukiwanie (Ctrl+K lub „/”),
 // okruszki i tytuł strony, logowanie/start, stopka.
-import { $, el, store, pageError, refreshWriteGates, loadingBox } from './ui.js?v=91ba067e';
-import { askConfirm } from './confirm.js?v=91ba067e';
-import { api, ctx, ENV, apiInfo, onApiInfo, canWriteSection, READONLY_TIP } from './client.js?v=91ba067e';
-import { signOut, freshToken, hasToken, sessionLogin, sessionEmergency, adoptBoot, completePerms } from './auth.js?v=91ba067e';
-import { canSee } from '../lib/panelAuth.js?v=91ba067e';
-import { register, getModule, go, startRouter, parseHash, leaveMessage, prefetch } from './router.js?v=91ba067e';
-import { initErrorReporting } from './errors.js?v=91ba067e';
-import { initSellyExits } from './sellyExits.js?v=91ba067e';
-import { setReporter } from './errorHook.js?v=91ba067e';
-import { initFeedback } from './feedback.js?v=91ba067e';
-import { watchVersion, showNewVersion } from './update.js?v=91ba067e';
-import { createPlaceholder, SELLY_ADMIN } from '../modules/_placeholder.js?v=91ba067e';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById } from './nav.js?v=91ba067e';
-import { initPalette, openPalette, openHelp } from './palette.js?v=91ba067e';
-import { openScan, scanIcon, wedge, handleWedgeCode } from './scan.js?v=91ba067e';
-import { installShortcuts, shortcuts } from './shortcuts.js?v=91ba067e';
-import { loadRecents, noteVisit, hashOf, TYPES, RECENT_MAX, RECENT_DAYS, bindRecents, recordTitle, tabTitle } from './recents.js?v=91ba067e';
-import { listHashOf } from './listBack.js?v=91ba067e';
-import { warmModule, moduleUrlOf, prefetchOnIntent, importRetry } from './preload.js?v=91ba067e';
+import { $, el, store, pageError, refreshWriteGates, loadingBox, flash } from './ui.js?v=40bb519a';
+import { askConfirm } from './confirm.js?v=40bb519a';
+import { api, ctx, ENV, apiInfo, onApiInfo, canWriteSection, READONLY_TIP } from './client.js?v=40bb519a';
+import { signOut, freshToken, hasToken, sessionLogin, sessionEmergency, adoptBoot, completePerms } from './auth.js?v=40bb519a';
+import { canSee } from '../lib/panelAuth.js?v=40bb519a';
+import { register, getModule, go, startRouter, parseHash, leaveMessage, prefetch } from './router.js?v=40bb519a';
+import { initErrorReporting } from './errors.js?v=40bb519a';
+import { initSellyExits } from './sellyExits.js?v=40bb519a';
+import { setReporter } from './errorHook.js?v=40bb519a';
+import { initFeedback } from './feedback.js?v=40bb519a';
+import { watchVersion, showNewVersion } from './update.js?v=40bb519a';
+import { createPlaceholder, SELLY_ADMIN } from '../modules/_placeholder.js?v=40bb519a';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById } from './nav.js?v=40bb519a';
+import { initPalette, openPalette, openHelp } from './palette.js?v=40bb519a';
+import { installShortcuts, shortcuts, scanIcon, wedge } from './shortcuts.js?v=40bb519a';
+import { loadRecents, noteVisit, hashOf, TYPES, RECENT_MAX, RECENT_DAYS, bindRecents, recordTitle, tabTitle } from './recents.js?v=40bb519a';
+import { listHashOf } from './recents.js?v=40bb519a';
+import { warmModule, moduleUrlOf, prefetchOnIntent, importRetry } from './preload.js?v=40bb519a';
 
 const ROUTE_KEY = 'osa-route';
 const RECORD_MODS = new Set(['zamowienia', 'klienci', 'produkty']);   // karta rekordu zapisuje się sama (z nazwą)
@@ -36,53 +35,53 @@ export const sellyHref = a => adminUrl() + (a ? '?a=' + a : '');
  * scripts/bust-cache.js dopisuje do literału ?v=<wersja>, a core/preload.js odczytuje z niego adres pliku (wstępne pobranie zależności).
  */
 const LAZY = {
-  pulpit: () => import('../modules/pulpit.js?v=91ba067e'),
-  zamowienia: () => import('../modules/zamowienia.js?v=91ba067e'), produkty: () => import('../modules/produkty.js?v=91ba067e'), klienci: () => import('../modules/klienci.js?v=91ba067e'),
-  magazyny: () => import('../modules/magazyny.js?v=91ba067e'), licencje: () => import('../modules/licencje.js?v=91ba067e'), uzytkownicy: () => import('../modules/uzytkownicy.js?v=91ba067e'),
-  speedmail: () => import('../modules/speedmail.js?v=91ba067e'),
-  przesylki: () => import('../modules/przesylki.js?v=91ba067e'),
-  'statusy-przesylek': () => import('../modules/statusyPrzesylek.js?v=91ba067e'),   // statusy FedEx krajowy przez rozszerzenie OSA (shipTrack:*)
-  dropshipping: () => import('../modules/dropshipping.js?v=91ba067e'),
-  wplaty: () => import('../modules/wplaty.js?v=91ba067e'),
-  'zgloszenia-osa': () => import('../modules/zgloszeniaOsa.js?v=91ba067e'),
-  dziennik: () => import('../modules/dziennik.js?v=91ba067e'),   // Dziennik zmian (tylko administrator; audit:list)
+  pulpit: () => import('../modules/pulpit.js?v=40bb519a'),
+  zamowienia: () => import('../modules/zamowienia.js?v=40bb519a'), produkty: () => import('../modules/produkty.js?v=40bb519a'), klienci: () => import('../modules/klienci.js?v=40bb519a'),
+  magazyny: () => import('../modules/magazyny.js?v=40bb519a'), licencje: () => import('../modules/licencje.js?v=40bb519a'), uzytkownicy: () => import('../modules/uzytkownicy.js?v=40bb519a'),
+  speedmail: () => import('../modules/speedmail.js?v=40bb519a'),
+  przesylki: () => import('../modules/przesylki.js?v=40bb519a'),
+  'statusy-przesylek': () => import('../modules/statusyPrzesylek.js?v=40bb519a'),   // statusy FedEx krajowy przez rozszerzenie OSA (shipTrack:*)
+  dropshipping: () => import('../modules/dropshipping.js?v=40bb519a'),
+  wplaty: () => import('../modules/wplaty.js?v=40bb519a'),
+  'zgloszenia-osa': () => import('../modules/zgloszeniaOsa.js?v=40bb519a'),
+  dziennik: () => import('../modules/dziennik.js?v=40bb519a'),   // Dziennik zmian (tylko administrator; audit:list)
   // edytor uprawnień grup Selly (tylko administrator; dawny podgląd „uprawnienia” z modułu adminNative zastąpiony)
-  'uprawnienia': () => import('../modules/uprawnienia.js?v=91ba067e'),
+  'uprawnienia': () => import('../modules/uprawnienia.js?v=40bb519a'),
   // konta administratorów i grupy Selly (tylko administrator): jeden widok z zakładkami Konta / Grupy (modules/konta.js)
-  'admini': [() => import('../modules/konta.js?v=91ba067e'), m => m.views.admini], 'grupy': [() => import('../modules/konta.js?v=91ba067e'), m => m.views.grupy],
-  'selly-zmiany': () => import('../modules/sellyZmiany.js?v=91ba067e'),
-  'straznik-selly': () => import('../modules/straznikSelly.js?v=91ba067e'),
-  weryfikacja: () => import('../modules/weryfikacja.js?v=91ba067e'),
-  pomoc: () => import('../modules/pomoc.js?v=91ba067e'),
-  raporty: () => import('../modules/raporty.js?v=91ba067e'),
+  'admini': [() => import('../modules/konta.js?v=40bb519a'), m => m.views.admini], 'grupy': [() => import('../modules/konta.js?v=40bb519a'), m => m.views.grupy],
+  'selly-zmiany': () => import('../modules/sellyZmiany.js?v=40bb519a'),
+  'straznik-selly': () => import('../modules/straznikSelly.js?v=40bb519a'),
+  weryfikacja: () => import('../modules/weryfikacja.js?v=40bb519a'),
+  pomoc: () => import('../modules/pomoc.js?v=40bb519a'),
+  raporty: () => import('../modules/raporty.js?v=40bb519a'),
   // konfiguracja sklepu — natywne ekrany „strona ustawień” (modules/konfSklepu.js)
-  konf: [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.konf], 'panel-konf': [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.panelKonf],
-  'wyglad-konf': [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.wygladKonf], znaki: [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.znaki],
-  jezyki: [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.jezyki], dostepnosc: [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.dostepnosc],
-  dostawa: [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.dostawa],   // P10: koszty i warunki formy dostawy (#/dostawa/<id>)
+  konf: [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.konf], 'panel-konf': [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.panelKonf],
+  'wyglad-konf': [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.wygladKonf], znaki: [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.znaki],
+  jezyki: [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.jezyki], dostepnosc: [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.dostepnosc],
+  dostawa: [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.dostawa],   // P10: koszty i warunki formy dostawy (#/dostawa/<id>)
   // marketplace, integracje, treści, konfiguracja zamówień — natywne ekrany „strona ustawień” (modules/konfSklepu.js)
   ...Object.fromEntries(['allegro', 'allegro-aukcje', 'empik', 'allegro-wysylka', 'allegro-operatorzy', 'allegro-statusy', 'allegro-dostawy', 'allegro-szablony', 'ceneo-opinie', 'ceneo-konto', 'ceneo-mapa', 'int-porownywarki', 'int-przesylki', 'int-fk', 'int-dodatkowe', 'ai', 'slajdy', 'ksztalty', 'dostawy-konf', 'statusy-konf', 'vat', 'kraje', 'int-opcje-eksportow', 'atrybuty-nazwy', 'producenci-prowizje']
-    .map(id => [id, [() => import('../modules/konfSklepu.js?v=91ba067e'), m => m.extra[id]]])),
-  'integracje-przeglad': () => import('../modules/integracje.js?v=91ba067e'), hurt: [() => import('../modules/integracje.js?v=91ba067e'), m => m.hurt], tlumaczenia: [() => import('../modules/integracje.js?v=91ba067e'), m => m.tlumaczenia],
+    .map(id => [id, [() => import('../modules/konfSklepu.js?v=40bb519a'), m => m.extra[id]]])),
+  'integracje-przeglad': () => import('../modules/integracje.js?v=40bb519a'), hurt: [() => import('../modules/integracje.js?v=40bb519a'), m => m.hurt], tlumaczenia: [() => import('../modules/integracje.js?v=40bb519a'), m => m.tlumaczenia],
   ...Object.fromEntries(['apaczka', 'furgonetka', 'inpost', 'orlen', 'dpd', 'ups', 'dhl', 'schenker', 'suus', 'gls', 'wfirma', 'ifirma', 'fakturownia', 'pcmarket', 'subiekt', 'wfmag', 'apilo', 'baselinker', 'head', 'google', 'facebook', 'edrone', 'salesmanago', 'webepartners', 'pragmago', 'subskrypcje', 'raty', 'opineo', 'okazjeinfo', 'trustisto', 'trustmate', 'eopisy', 'easyprotect']
-    .map(s => ['int-' + s, [() => import('../modules/integracje.js?v=91ba067e'), m => m.previews['int-' + s]]])),
-  ceneo: () => import('../modules/ceneo.js?v=91ba067e'), reklamacje: () => import('../modules/reklamacje.js?v=91ba067e'), oferty: () => import('../modules/oferty.js?v=91ba067e'), 'subskrypcje-pozycje': () => import('../modules/subskrypcje.js?v=91ba067e'),
-  'reklamacje-zdarzenia': [() => import('../modules/reklamacje.js?v=91ba067e'), m => m.zdarzenia], 'reklamacje-statusy': [() => import('../modules/reklamacje.js?v=91ba067e'), m => m.statusy],
-  'zwroty-obsluga': () => import('../modules/zwroty.js?v=91ba067e'), 'zwroty-zdarzenia': [() => import('../modules/zwroty.js?v=91ba067e'), m => m.zdarzenia],
-  'zwroty-statusy': [() => import('../modules/zwroty.js?v=91ba067e'), m => m.statusy],
+    .map(s => ['int-' + s, [() => import('../modules/integracje.js?v=40bb519a'), m => m.previews['int-' + s]]])),
+  ceneo: () => import('../modules/ceneo.js?v=40bb519a'), reklamacje: () => import('../modules/reklamacje.js?v=40bb519a'), oferty: () => import('../modules/oferty.js?v=40bb519a'), 'subskrypcje-pozycje': () => import('../modules/subskrypcje.js?v=40bb519a'),
+  'reklamacje-zdarzenia': [() => import('../modules/reklamacje.js?v=40bb519a'), m => m.zdarzenia], 'reklamacje-statusy': [() => import('../modules/reklamacje.js?v=40bb519a'), m => m.statusy],
+  'zwroty-obsluga': () => import('../modules/zwroty.js?v=40bb519a'), 'zwroty-zdarzenia': [() => import('../modules/zwroty.js?v=40bb519a'), m => m.zdarzenia],
+  'zwroty-statusy': [() => import('../modules/zwroty.js?v=40bb519a'), m => m.statusy],
   // === administracja i system (podgląd): ekrany tylko do odczytu, jeden moduł (modules/adminNative.js) ===
-  ...Object.fromEntries(['allegro-aukcje-lista', 'allegro-zdarzenia', 'odo', 'zgloszenia', 'platnosci', 'zlecenia', 'uslugi', 'uslugi-partnerow', 'rozszerzenia', 'wizyty', 'transfer', 'pliki', 'automatyzacje', 'ceny-auto', 'integrator', 'int-eksporty', 'api', 'frontapi'].map(id => [id, [() => import('../modules/adminNative.js?v=91ba067e'), m => m.views[id]]])),
+  ...Object.fromEntries(['allegro-aukcje-lista', 'allegro-zdarzenia', 'odo', 'zgloszenia', 'platnosci', 'zlecenia', 'uslugi', 'uslugi-partnerow', 'rozszerzenia', 'wizyty', 'transfer', 'pliki', 'automatyzacje', 'ceny-auto', 'integrator', 'int-eksporty', 'api', 'frontapi'].map(id => [id, [() => import('../modules/adminNative.js?v=40bb519a'), m => m.views[id]]])),
   // treści (CMS): natywne ekrany z jednego pliku
-  gpsr: [() => import('../modules/gpsr.js?v=91ba067e'), m => m.screens.gpsr],
-  ...Object.fromEntries(['grupy-cech', 'slowniki', 'atrybuty-grupy', 'kategorie-ust', 'tagi-ed', 'producenci-ed'].map(id => [id, [() => import('../modules/asortymentRozsz.js?v=91ba067e'), m => m.screens[id]]])),
-  ...Object.fromEntries(['cms', 'aktualnosci', 'menu-ed', 'bloki', 'formularze', 'przekierowania', 'gwarancje', 'opisy', 'rejestracja', 'rejestracja-odpowiedzi', 'blog-kategorie', 'blog-tagi', 'blog-komentarze', 'przekierowania-grupy'].map(id => [id, [() => import('../modules/tresci.js?v=91ba067e'), m => m.screens[id]]])),
+  gpsr: [() => import('../modules/gpsr.js?v=40bb519a'), m => m.screens.gpsr],
+  ...Object.fromEntries(['grupy-cech', 'slowniki', 'atrybuty-grupy', 'kategorie-ust', 'tagi-ed', 'producenci-ed'].map(id => [id, [() => import('../modules/asortymentRozsz.js?v=40bb519a'), m => m.screens[id]]])),
+  ...Object.fromEntries(['cms', 'aktualnosci', 'menu-ed', 'bloki', 'formularze', 'przekierowania', 'gwarancje', 'opisy', 'rejestracja', 'rejestracja-odpowiedzi', 'blog-kategorie', 'blog-tagi', 'blog-komentarze', 'przekierowania-grupy'].map(id => [id, [() => import('../modules/tresci.js?v=40bb519a'), m => m.screens[id]]])),
   // === sprzedaż (kupony, koszyki) ===
-  kupony: () => import('../modules/kupony.js?v=91ba067e'), koszyki: () => import('../modules/koszyki.js?v=91ba067e'),
+  kupony: () => import('../modules/kupony.js?v=40bb519a'), koszyki: () => import('../modules/koszyki.js?v=40bb519a'),
   // marketing: newsletter, powiadomienia, partnerzy, ankieta, wyszukiwarka, powiadomienia o koszykach, automatyczna wysyłka kuponów (modules/marketing.js)
-  ...Object.fromEntries(['newsletter', 'powiadomienia', 'partnerzy', 'partnerzy-prowizje', 'partnerzy-konf', 'ankieta', 'ankieta-edycja', 'wyszukiwarka', 'koszyki-powiadomienia', 'kupony-auto', 'newsletter-klienci', 'powiadomienia-zdarzenia', 'ai-zdarzenia', 'ai-tlumaczenia'].map(id => [id, [() => import('../modules/marketing.js?v=91ba067e'), m => m.screens[id]]])),
-  'grupy-rabatowe': () => import('../modules/grupyRabatowe.js?v=91ba067e'),   // grupy rabatowe: lista, karta (progi, produkty), porządki (modules/priceGroupsAdmin.js)
-  'ustalanie-cen': () => import('../modules/ustalanieCen.js?v=91ba067e'),   // kalkulator cen (lista + widok „Ceny” produktu)
-  'zmiana-cen': () => import('../modules/masowe.js?v=91ba067e'), 'zmiana-danych': [() => import('../modules/masowe.js?v=91ba067e'), m => m.modes.dane], 'oznaczenia': [() => import('../modules/masowe.js?v=91ba067e'), m => m.modes.ozn], 'zmiana-kategorii': [() => import('../modules/masowe.js?v=91ba067e'), m => m.modes.kat],
+  ...Object.fromEntries(['newsletter', 'powiadomienia', 'partnerzy', 'partnerzy-prowizje', 'partnerzy-konf', 'ankieta', 'ankieta-edycja', 'wyszukiwarka', 'koszyki-powiadomienia', 'kupony-auto', 'newsletter-klienci', 'powiadomienia-zdarzenia', 'ai-zdarzenia', 'ai-tlumaczenia'].map(id => [id, [() => import('../modules/marketing.js?v=40bb519a'), m => m.screens[id]]])),
+  'grupy-rabatowe': () => import('../modules/grupyRabatowe.js?v=40bb519a'),   // grupy rabatowe: lista, karta (progi, produkty), porządki (modules/priceGroupsAdmin.js)
+  'ustalanie-cen': () => import('../modules/ustalanieCen.js?v=40bb519a'),   // kalkulator cen (lista + widok „Ceny” produktu)
+  'zmiana-cen': () => import('../modules/masowe.js?v=40bb519a'), 'zmiana-danych': [() => import('../modules/masowe.js?v=40bb519a'), m => m.modes.dane], 'oznaczenia': [() => import('../modules/masowe.js?v=40bb519a'), m => m.modes.ozn], 'zmiana-kategorii': [() => import('../modules/masowe.js?v=40bb519a'), m => m.modes.kat],
 };
 
 /**
@@ -160,9 +159,12 @@ function popup(btn, menu) {
 function setupScan() {
   const btn = el('button', { type: 'button', class: 'tb-btn tb-scanbtn', id: 'tbScan', hidden: true, 'aria-haspopup': 'dialog',
     title: 'Skanuj kod: EAN produktu, numer zamówienia albo list przewozowy — aparatem, czytnikiem albo wpisując' }, scanIcon(), el('span', { class: 'sr-only' }, 'Skanuj'));
-  btn.addEventListener('click', () => openScan());
+  // Arkusz i aparat (core/scan.js) wczytywane dopiero przy użyciu — otwarcie ekranu nie dokłada pliku
+  const scanMod = () => importRetry(() => import('./scan.js?v=40bb519a'), import.meta.url)
+    .catch(e => { flash('', 'Nie udało się wczytać skanera — odśwież stronę i spróbuj ponownie.', 'error'); throw e; });
+  btn.addEventListener('click', () => { scanMod().then(m => m.openScan(), () => {}); });
   $('tbSearch').after(btn);
-  wedge(document, code => { if (!$('tbSearch').hidden) handleWedgeCode(code); });
+  wedge(document, code => { if (!$('tbSearch').hidden) scanMod().then(m => m.handleWedgeCode(code), () => {}); });
 }
 
 function setupTopbar(data) {
@@ -520,7 +522,7 @@ export function startShell(modules = []) {
   for (const k of ['furgonetka', 'suus']) register({ id: k, title: (itemById(k) || {}).title || k, mount: () => go('/przesylki/' + k, { replace: true }) });
   for (const [id, e] of Object.entries(LAZY)) if (!getModule(id)) register(lazyModule(id, (itemById(id) || {}).title || '', Array.isArray(e) ? e[0] : e, Array.isArray(e) ? e[1] : m => m.default));
   // Ekrany uniwersalne (lista → karta → formularz ze specyfikacji API): kind 'resource'
-  const zasob = () => import('../modules/zasob.js?v=91ba067e');
+  const zasob = () => import('../modules/zasob.js?v=40bb519a');
   for (const i of ITEMS) if (i.kind === 'resource' && !getModule(i.id)) register(lazyModule(i.id, i.title, zasob, m => m.createResource(i.id)));
   // Pozycje bez własnego ekranu: strona „w planie / tylko w Selly” z linkiem
   for (const i of ITEMS) if (!getModule(i.id)) register(createPlaceholder({ id: i.id, title: i.title, sellyQuery: i.a ? '?a=' + i.a : '', adminUrl, kind: i.kind, tip: i.tip }));

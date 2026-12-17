@@ -1,17 +1,28 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=91ba067e';
-import { dirtyTracker } from '../core/dirty.js?v=91ba067e';
-import { listView } from '../core/listView.js?v=91ba067e';
-import { api, ctx } from '../core/client.js?v=91ba067e';
-import { cachedRead } from '../core/cache.js?v=91ba067e';
-import { go, addLeaveGuard } from '../core/router.js?v=91ba067e';
-import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=91ba067e';
-import { warehousesScreen } from './produktMagazyny.js?v=91ba067e';
-import { WIDOKI_PRESETS } from './produktyWidoki.js?v=91ba067e';
-import { registerListKeys } from '../core/listKeys.js?v=91ba067e';
-import { listHashOf } from '../core/listBack.js?v=91ba067e';
-import { scoreMeter } from './produktKompletnosc.js?v=91ba067e';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=40bb519a';
+import { dirtyTracker } from '../core/dirty.js?v=40bb519a';
+import { listView } from '../core/listView.js?v=40bb519a';
+import { api, ctx } from '../core/client.js?v=40bb519a';
+import { cachedRead } from '../core/cache.js?v=40bb519a';
+import { go, addLeaveGuard } from '../core/router.js?v=40bb519a';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=40bb519a';
+import { warehousesScreen } from './produktMagazyny.js?v=40bb519a';
+import { WIDOKI_PRESETS } from './produktyWidoki.js?v=40bb519a';
+import { registerListKeys } from '../core/listKeys.js?v=40bb519a';
+import { listHashOf } from '../core/recents.js?v=40bb519a';
+
+// Wskaźnik kompletności produktu (0–100%; dawniej produktKompletnosc.js): pasek + liczba. Wynik liczy Worker wg shared/productCheck.js (score) — tu tylko wygląd.
+/** Poziom do koloru: 100 = ok, od 80 = uwaga, poniżej = słabo. */
+const scoreLevel = n => (n >= 100 ? 'ok' : n >= 80 ? 'warn' : 'bad');
+
+/** score: liczba 0–100, null / undefined = nieznana (np. lista uwag ucięta albo wynik jeszcze niepoliczony). */
+function scoreMeter(score) {
+  if (score == null || !isFinite(Number(score))) return el('span', { class: 'muted', title: 'Kompletność nieznana — wynik „Co nie gra” nie obejmuje tego produktu (lista uwag została ucięta).' }, '—');
+  const n = Math.max(0, Math.min(100, Math.round(Number(score))));
+  return el('span', { class: 'kmp kmp-' + scoreLevel(n), 'data-score': String(n), title: 'Kompletność ' + n + '%' + (n < 100 ? ' — czegoś brakuje albo coś nie gra; szczegóły w widoku „Co nie gra” i na karcie produktu.' : ' — niczego nie brakuje.') },
+    el('span', { class: 'kmp-bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + n + '%' })), el('b', null, n + '%'));
+}
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const SEGS = ['', 'zero', 'low', 'hidden', 'incomplete'];
@@ -31,12 +42,12 @@ const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits:
 // (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
 const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=91ba067e').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=40bb519a').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
     render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
     clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
     dirty: productCardDirty,
-    confirmLeave: () => import('../core/confirm.js?v=91ba067e').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    confirmLeave: () => import('../core/confirm.js?v=40bb519a').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 /** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
@@ -403,9 +414,9 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=91ba067e'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=91ba067e'),
-  'konczy-sie': () => import('./produktyWidoki.js?v=91ba067e'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=40bb519a'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=40bb519a'),
+  'konczy-sie': () => import('./produktyWidoki.js?v=40bb519a'),
 };
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['konczy-sie', 'Kończy się', 'prodNavRunway', 'Na ile dni starczy towaru przy dotychczasowej sprzedaży (z 7 lub 14 dni) — najpilniejsze na górze, z eksportem'],

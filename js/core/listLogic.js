@@ -125,7 +125,7 @@ export const isMoreAction = (id, label, flag) => flag === '1' || (flag !== '0' &
 /** „Więcej ▾” ma sens dopiero od dwóch schowanych kontrolek (jedna zostaje w pasku). */
 export const useMore = n => n >= 2;
 
-// ─── Zapisane widoki listy (core/listViews.js): logika bez DOM ──────────────
+// ─── Zapisane widoki listy (listViewsMenu w core/listView.js): logika bez DOM ──────────────
 export const VIEWS_MAX = 20, VIEW_NAME_MAX = 40;
 /** Parametry adresu do porównania: bez numeru i rozmiaru strony, (opcjonalnie) bez `q`, w stałej kolejności. */
 export const normQs = (qs, dropQ) => String(qs || '').replace(/^[?#]+/, '').split('&').filter(x => x && !/^(page|size)=/.test(x) && !(dropQ && /^q=/.test(x))).sort().join('&');

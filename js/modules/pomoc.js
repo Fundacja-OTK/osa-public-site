@@ -1,9 +1,9 @@
 // Moduł „Pomoc” (#/pomoc, #/pomoc/<strona>): krótkie instrukcje dla osób nietechnicznych z polem szukania. Treść: pomocTresci.js (statyczne dane).
 // Skróty klawiszowe są generowane z rejestru (core/shortcuts.js), nie przepisane. Cała treść przez el() (textContent), linki tylko #/….
-import { el, norm } from '../core/ui.js?v=91ba067e';
-import { shortcuts, GOTO } from '../core/shortcuts.js?v=91ba067e';
-import { itemById } from '../core/nav.js?v=91ba067e';
-import { PAGES } from './pomocTresci.js?v=91ba067e';
+import { el, norm } from '../core/ui.js?v=40bb519a';
+import { shortcuts, GOTO } from '../core/shortcuts.js?v=40bb519a';
+import { itemById } from '../core/nav.js?v=40bb519a';
+import { PAGES } from './pomocTresci.js?v=40bb519a';
 
 const S = { root: null, q: '' };
 const safeHref = h => (typeof h === 'string' && /^#\/[\w/-]*$/.test(h) ? h : '#/pomoc');
