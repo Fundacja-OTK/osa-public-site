@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, flash, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=40bb519a';
-import { api, ctx } from '../core/client.js?v=40bb519a';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=40bb519a';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=40bb519a';
-import { SM } from '../lib/speedmailLogic.js?v=40bb519a';
+import { $, el, flash, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=d68ea09d';
+import { api, ctx } from '../core/client.js?v=d68ea09d';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=d68ea09d';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=d68ea09d';
+import { SM } from '../lib/speedmailLogic.js?v=d68ea09d';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)

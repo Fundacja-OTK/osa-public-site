@@ -2,11 +2,11 @@
 // cennika (compatBox). Decyduje serwer (Worker: modules/priceCompat.js) i wspólna czysta funkcja PRICE_SELLY.sellyCompat — tu tylko widok:
 // prosty status dla wszystkich, powody i „Przełącz na ustawienia zgodne z Selly” (podgląd różnic cen, nic nie zapisuje bez „Zapisz”), a dla administratora
 // włącznik trybu i ręczne uzgodnienie z Selly. Treści z serwera wstawiane przez el() (textContent).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=40bb519a';
-import { el, flash } from '../core/ui.js?v=40bb519a';
-import { confirmDialog } from '../core/confirm.js?v=40bb519a';
-import { api } from '../core/client.js?v=40bb519a';
-import { hurtLiveBox } from './cenyHurtLive.js?v=40bb519a';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=d68ea09d';
+import { el, flash } from '../core/ui.js?v=d68ea09d';
+import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
+import { api } from '../core/client.js?v=d68ea09d';
+import { hurtLiveBox } from './cenyHurtLive.js?v=d68ea09d';
 
 export const COMPAT_TIP = 'Okresy cen (np. Przedszczyt, Wyprzedaż) może przełączać samo Selly — swoimi „Automatyzacjami zmian cen” — albo automat panelu. '
   + 'Selly potrafi tylko obniżyć cenę sklepową o ten sam procent dla wszystkich produktów, więc wystarcza przy prostych ustawieniach kalkulatora. '

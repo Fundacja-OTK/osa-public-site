@@ -197,6 +197,7 @@ export const SECTIONS = [
   ] },
   { id: 'konto', title: 'Konto', icon: 'user', items: [
     { id: 'pomoc', title: 'Pomoc', kind: 'osa', tip: 'Krótkie instrukcje: zamówienie od przyjęcia do wysyłki, ceny i okresy, zapisane filtry i skróty, Centrum weryfikacji, alarmy — z szukaniem' },
+    { id: 'sesje', title: 'Moje sesje', kind: 'osa', tip: 'Gdzie Twoje konto jest zalogowane do panelu OSA; zakończenie sesji na innym urządzeniu („Wyloguj pozostałe”)' },
     { id: 'uzytkownicy', title: 'Kto się logował', kind: 'osa', admin: true, tip: 'Konta Selly, które logowały się do panelu OSA, i do czego mają dostęp (tylko administrator; dostęp nadaje się w Selly)' },
     { id: 'dziennik', title: 'Dziennik zmian', kind: 'osa', admin: true, tip: 'Kto i kiedy zmieniał dane przez panel OSA: zapisy, zgody, logowania — z filtrem osoby, części panelu i dat (tylko administrator)' },
     { id: 'selly-zmiany', title: 'Zmiany w Selly', kind: 'osa', admin: true, tip: 'Co zmieniło się w panelu Selly po jego aktualizacjach (wykrywa rozszerzenie; tylko administrator)' },
@@ -282,7 +283,7 @@ export const SYNONYMS = {
   integrator: 'import XML CSV hurtownia', 'integracje-ind': 'import XML', 'import-allegro': 'import', migracja: 'przeniesienie sklepu', eksport: 'eksport XML CSV',
   'int-porownywarki': 'Ceneo porównywarki eksport', 'int-przesylki': 'Apaczka kurier', 'int-fk': 'faktury wFirma księgowość', 'int-dodatkowe': 'Google Analytics GA4 GTM remarketing',
   api: 'klucze API tokeny', frontapi: 'agentic commerce',
-  uzytkownicy: 'logowania konta panel OSA', dziennik: 'audyt historia zmian kto co zrobił log', 'selly-zmiany': 'aktualizacje Selly', 'straznik-selly': 'strażnik formularze zmiany uprawnienia konto techniczne', weryfikacja: 'weryfikacja sprawdzenie zapisów test rekord testowy', 'zgloszenia-osa': 'uwagi błędy feedback', zgloszenia: 'support pomoc wsparcie',
+  sesje: 'sesje urządzenia wyloguj wszędzie zalogowany', uzytkownicy: 'logowania konta panel OSA', dziennik: 'audyt historia zmian kto co zrobił log', 'selly-zmiany': 'aktualizacje Selly', 'straznik-selly': 'strażnik formularze zmiany uprawnienia konto techniczne', weryfikacja: 'weryfikacja sprawdzenie zapisów test rekord testowy', 'zgloszenia-osa': 'uwagi błędy feedback', zgloszenia: 'support pomoc wsparcie',
   platnosci: 'faktury Selly abonament rachunki', zlecenia: 'godziny pracy rozliczenia', admini: 'użytkownicy konta pracownicy administratorzy grupy uprawnienia dostęp role hasło blokada', grupy: 'grupy kont uprawnienia', uprawnienia: 'dostęp role macierz',
   odo: 'RODO dane osobowe', grafika: 'szablon graficzny', rozszerzenia: 'dodatki moduły', uslugi: 'dodatki', 'uslugi-partnerow': 'partnerzy Selly',
 };

@@ -1,9 +1,10 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=40bb519a';
-import { api, ctx } from '../core/client.js?v=40bb519a';
-import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=40bb519a';
-import { confirmDialog } from '../core/confirm.js?v=40bb519a';
+import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=d68ea09d';
+import { api, ctx } from '../core/client.js?v=d68ea09d';
+import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=d68ea09d';
+import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
+import { sessionsBox } from './sesje.js?v=d68ea09d';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
@@ -109,6 +110,19 @@ function grantsCell(r) {
   return cell;
 }
 
+/** Komórka „Aktywne sesje”: liczba; przy sesjach — zwijany panel z listą (ładowaną dopiero po rozwinięciu), „Zakończ” i „Wyloguj wszędzie”. */
+function sessCell(r) {
+  const n = r.sessions || 0;
+  if (!n) return '0';
+  const sum = el('summary', { title: 'Pokaż sesje: początek, ostatnia aktywność, znacznik sieci; zakończenie jednej albo wszystkich' }, 'Aktywne sesje (' + n + ') ▾');
+  const d = el('details', { class: 'usr-sess', ontoggle: () => {
+    if (!d.open || d.dataset.loaded) return;
+    d.dataset.loaded = '1';
+    d.append(sessionsBox({ login: r.login, onChange: k => { r.sessions = k; sum.textContent = 'Aktywne sesje (' + k + ') ▾'; } }));
+  } }, sum);
+  return d;
+}
+
 function sorted() {
   const k = S.sort, m = S.dir === 'asc' ? 1 : -1;
   return S.rows.slice().sort((a, b) => {
@@ -137,7 +151,7 @@ function render() {
         r.login === me ? el('span', { class: 'tag', title: 'To Twoje konto' }, 'Ty') : null,
         ' ', el('a', { href: '#/dziennik?login=' + encodeURIComponent(r.login), class: 'btn-quiet usr-log', title: 'Dziennik zmian: co ta osoba zmieniała przez panel OSA (ostatnie 7 dni)' }, 'Co robił →')),
       el('td', { class: 'nw' }, when(r.lastMs)), el('td', { class: 'nw' }, when(r.lastLoginMs)),
-      el('td', { class: 'num' }, String(r.sessions || 0)), el('td', { class: 'num' }, String(r.logins || 0)),
+      el('td', { class: 'num' }, sessCell(r)), el('td', { class: 'num' }, String(r.logins || 0)),
       el('td', { class: 'small', title: names.join(', ') || 'Brak dostępu do sekcji panelu OSA' }, names.length > 4 ? names.slice(0, 4).join(', ') + ' i ' + (names.length - 4) + ' więcej' : (names.join(', ') || '—')),
       el('td', { class: 'small' }, grantsCell(r))));
   }

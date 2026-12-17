@@ -80,7 +80,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // Test: tests/unit/actionClassification.test.js — każda akcja z kodu (Worker, Apps Script, frontend) jest na dokładnie jednej liście.
   // Uwaga: mag:moves DODAJE ruchy magazynowe (Warehouses.gs addMoves) — to zapis; historia ruchów przychodzi w mag:init.
   const READ_ACTIONS = [
-    'init', 'whoami', 'report', 'orszaki', 'changes', 'refresh', 'licfix', 'auth:refresh', 'auth:perms',
+    'init', 'whoami', 'report', 'orszaki', 'orszak', 'changes', 'refresh', 'licfix', 'auth:refresh', 'auth:perms',
     'orders:list', 'orders:resolve', 'orders:split', 'orders:get', 'orders:meta', 'orders:invoices', 'orders:stamp', 'orders:refresh', 'orders:invoiceList', 'orders:invoiceScan', 'orders:invoiceTodo',
     // wystawianie faktur: podgląd faktury wypełnionej przez Selly (GET formularza sesją użytkownika, nic nie wysyła)
     'invoices:issueForm', 'invoices:forms', 'invoices:batchForm',   // batchForm: podgląd faktury zbiorczej (nic nie wysyła)
@@ -107,6 +107,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'price:promoEnded',   // kreator „Przełącz okresy na Selly”: miejsca na automatyzacje i lista zakończonych (sesja Selly administratora; modules/priceCompat.js)
     'price:compatGet',   // kto przełącza okresy cen: Selly (automatyzacje) czy automat panelu + powody (modules/priceCompat.js; odczyt z D1, bez Selly)
     'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:protocol', 'shipping:manualForm', 'shipping:inspect',
+    'shipping:watch',   // „W drodze”: paczki z dziennika ship_log bez statusu końcowego ponad próg dni (tylko D1, modules/shipWatch.js)
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates', 'payments:seen', 'payments:history',   // dziennik importów wpłat: skróty pozycji (HMAC w D1, bez treści wyciągu) i historia
     'payments:monthClose',   // uzgodnienie miesiąca: sumy i różnice z D1 (ID, numery, kwoty), bez Selly i bez zapisu
@@ -135,9 +136,15 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'app:list', 'app:get',
     // Centrum weryfikacji (#/weryfikacja): rejestr zapisów do sprawdzenia i podgląd sprawdzenia na rekordzie testowym (tylko GET) — tylko administrator
     'verify:list', 'verify:preview',
+    // sesje panelu (modules/secAdmin.js): własne sesje — każdy; sesje dowolnego loginu — tylko administrator (bez tokenów i pełnych skrótów)
+    'sessions:mine', 'sessions:list',
+    // Czasy ekranów od użytkowników (#/weryfikacja → „Czasy ekranów”): p50 / p95 na trasę, same liczby — tylko administrator (modules/perf.js)
+    'perf:summary',
   ];
   const WRITE_ACTIONS = [
-    'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
+    // zakończenie sesji: jednej (sid) albo wszystkich loginu; reguła ANY — handler: nie-administrator tylko własny login (cudzy → 403)
+    'sessions:end',
+    'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'perf:note', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
     'orders:setStatus', 'orders:update', 'orders:addItem', 'orders:updateItem', 'orders:create', 'orders:invoiceUpdate',
     // ustawienia listy zamówień wspólne dla sklepu (kolory komentarzy, nazwy poziomów cen) — tylko D1, tylko administrator
     'orders:prefsSave',
@@ -176,6 +183,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
     'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
     'shipping:create', 'shipping:setMap', 'shipping:pickupSet', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
+    'shipping:watchMark', 'shipping:watchSet',   // „W drodze”: ręczny stan paczki (doręczona / wróciła / wyjaśniam) i ustawienia progu i statusów końcowych
     // Furgonetka (tryb dwuetapowy): wycena POST getPrices na sesji Selly — nic nie zamawia, ale to krok przed płatnym utworzeniem (prawo zmian Przesyłek)
     'shipping:manualQuote',
     'dropshipping:save', 'dropshipping:delete', 'dropshipping:productsAdd', 'dropshipping:productSave', 'dropshipping:productDelete',
@@ -246,9 +254,9 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   const NATIVE = 'native';
   const SELLY_APPS = ['automatyzacje', 'integrator'];   // = klucze APPS w panel/worker/src/lib/sellyApps.js (test: tests/unit/sellyApps.test.js)
   // Wejście awaryjne (docs/auth.md → „Wejście awaryjne”): sesja bez ciasteczek Selly — akcje, które otwierają strony Selly sesją użytkownika
-  // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu).
+  // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu), a także lista sesji loginu i kończenie sesji (sessions:list / end; własne wylogowanie — auth:logout).
   // Odczyty i zapisy przez REST API (token sklepu) działają wg uprawnień z ostatniego zwykłego logowania.
-  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:\w+|perms:\w+|accounts:\w+)$/;
+  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:\w+|perms:\w+|accounts:\w+|sessions:(list|end))$/;
   const EMERGENCY_MSG = 'Niedostępne w trybie awaryjnym — ten ekran działa na Twojej sesji w Selly, a w trybie awaryjnym jej nie ma. Skorzystaj z panelu Selly albo poczekaj, aż zwykłe logowanie znowu zadziała.';
 
   const ORD = ['zamowienia', 'dropshipping', 'przesylki', 'wplaty', 'klienci', 'raporty', 'magazyny', 'licencje'];
@@ -262,8 +270,12 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
 
   // [wzorzec akcji, sekcje (dowolna z nich wystarcza) | ANY | ADMIN | funkcja(params) → sekcje]
   const RULES = [
-    [/^(whoami|init|auth:(logout|refresh|perms)|feedback:send|client:errors|client:exits)$/, ANY],
-    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
+    [/^(whoami|init|auth:(logout|refresh|perms)|sessions:(mine|end)|feedback:send|client:errors|client:exits)$/, ANY],
+    // perf:note — opisany wyjątek: każdy zalogowany, bez prawa zmian (zapis tylko liczb i trasy z allowlisty do pamięci Workera; limit 20 pomiarów
+    // i 1 wysyłka / min / sesję — panel/worker/src/modules/perf.js); perf:summary — tylko administrator
+    [/^perf:note$/, ANY],
+    [/^perf:summary$/, ADMIN],
+    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:list|sessions:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
     // edytor uprawnień grup Selly: tylko administrator panelu (Konta administratorów w Selly); zapis i tak sprawdza Selly (sesja użytkownika)
     [/^perms:(groups|read|cached|save)$/, ADMIN],
     [/^accounts:(list|get|save|create|block|delete|groupCreate|groupRename|groupDelete)$/, ADMIN],   // konta i grupy Selly (modules/sellyAccounts.js) — eskalacja uprawnień w sklepie
@@ -311,7 +323,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // nadzór stanów SpeedMail (Worker + D1): ustawienia wspólne dla wszystkich i przeliczenie sum — tylko administrator panelu
     [/^sm:(configSave|recount)$/, ADMIN],
     [/^sm:\w+$/, ['magazyny']],
-    [/^(report|orszaki|changes|refresh|licfix)$/, ['licencje']],
+    [/^(report|orszaki|orszak|changes|refresh|licfix)$/, ['licencje']],   // orszak: karta jednego orszaka (oś lat) — to samo prawo co lista
     [/^vouchers:configSave$/, ADMIN],   // ustawienia raportu voucherów wspólne dla wszystkich — tylko administrator panelu
     [/^vouchers:report$/, ['licencje']],   // raport licencji → vouchery (klienci i numery zamówień jak w innych grupach raportu)
     [/^vouchers:\w+$/, () => []],

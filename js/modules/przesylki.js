@@ -6,17 +6,18 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=40bb519a';
-import { listView } from '../core/listView.js?v=40bb519a';
-import { api, ctx, canWriteSection } from '../core/client.js?v=40bb519a';
-import { registerListKeys } from '../core/listKeys.js?v=40bb519a';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=40bb519a';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=40bb519a';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=40bb519a';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=40bb519a';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=40bb519a';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg } from './przesylkiProtokol.js?v=40bb519a';
-import { sortByPickup } from './przesylkiZegar.js?v=40bb519a';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=d68ea09d';
+import { listView } from '../core/listView.js?v=d68ea09d';
+import { api, ctx, canWriteSection } from '../core/client.js?v=d68ea09d';
+import { registerListKeys } from '../core/listKeys.js?v=d68ea09d';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=d68ea09d';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=d68ea09d';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=d68ea09d';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d68ea09d';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=d68ea09d';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg } from './przesylkiProtokol.js?v=d68ea09d';
+import { sortByPickup } from './przesylkiZegar.js?v=d68ea09d';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=d68ea09d';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -58,9 +59,20 @@ function renderSegs() {
   const byKey = new Map(tabs);
   S.ui.segs.replaceChildren(
     ...sortByPickup(tabs.map(t => t[0]), pickupCfg(), Date.now()).map(k => byKey.get(k)),
-    seg('fedex', 'FedEx', 'FedEx idzie przez magazyn SpeedMail — poza Selly'));
+    seg('fedex', 'FedEx', 'FedEx idzie przez magazyn SpeedMail — poza Selly'), watchSeg());
   S.ui.setLink.setAttribute('aria-current', S.view === 'ustawienia' ? 'page' : 'false');
 }
+
+/** Zakładka „W drodze” (tylko gdy backend ją zna — shipping:meta.watch; zapasowy backend nie ma dziennika przesyłek). */
+function watchSeg() {
+  if (!S.meta || S.meta.watch === undefined) return '';
+  const n = S.meta.watch;
+  return el('a', { class: 'ship-seg ship-seg-watch', id: 'shipSeg-w-drodze', href: '#/przesylki/w-drodze', 'aria-current': S.view === 'w-drodze' ? 'page' : null,
+    title: 'Paczki nadane z panelu, które są w drodze dłużej niż próg z ustawień, a zamówienie nie ma statusu końcowego. ' + RULE_TIP },
+  el('span', { class: 'ship-seg-l' }, 'W drodze'),
+  n ? el('span', { class: 'ord-n warn', id: 'shipWatchN', title: cnt(n, 'paczka', 'paczki', 'paczek') + ' w drodze ponad próg z ustawień' }, String(n)) : null);
+}
+S.refreshSegs = () => renderSegs();
 
 // ─── Pasek „Następny krok”: utwórz listy → pobierz etykiety → oznacz wysłane ───
 // Stan dnia (co nadano dziś w tej przeglądarce) — przesylkiStan.js; jedna akcja główna, a gdy coś zaznaczono — akcja główna jest na dolnym pasku.
@@ -278,7 +290,8 @@ function renderSettings(msg) {
             el('span', { class: 'sum' }, ' — ' + cnt(rows.length, 'sposób dostawy', 'sposoby dostawy', 'sposobów dostawy') + ': ' + short(rows.map(d => d.name), 3))),
           rows.map(row)))) : null),
     el('div', { class: 'ord-actions' }, save, pending, res)),
-    S.meta && S.meta.pickup !== undefined ? pickupCard() : null);
+    S.meta && S.meta.pickup !== undefined ? pickupCard() : null,
+    S.meta && S.meta.watch !== undefined ? watchCard() : null);
 }
 
 function renderOther(key) {
@@ -301,13 +314,20 @@ async function mountRoute() {
     if (!S.meta) { u.body.replaceChildren(unavailableBox(S.metaErr && !isUnavailable(S.metaErr) ? 'Nie udało się otworzyć przesyłek: ' + S.metaErr.message : MSG_UNAVAILABLE)); return; }
   }
   const part = S.route;
-  const view = part === 'ustawienia' || OTHER[part] ? part : isCarrier(part) ? part : (isCarrier(store('osa-ship-courier')) ? store('osa-ship-courier') : 'inpost');
-  if (view !== S.view) { if (S.lv) { S.lv.selection.clear(); S.lv.stop(); } S.lockers.clear(); S.note = ''; S.drift = null; }
+  const watch = part === 'w-drodze' && S.meta.watch !== undefined;
+  const view = part === 'ustawienia' || OTHER[part] || watch ? part : isCarrier(part) ? part : (isCarrier(store('osa-ship-courier')) ? store('osa-ship-courier') : 'inpost');
+  if (view !== S.view) { if (S.lv) { S.lv.selection.clear(); S.lv.stop(); } if (S.wlv) S.wlv.stop(); S.lockers.clear(); S.note = ''; S.drift = null; }
   S.view = view;
   if (isCarrier(view)) store('osa-ship-courier', view);
   renderSegs();
   if (view === 'ustawienia') { if (S.lv) S.lv.stop(); renderSettings(); return; }
   if (OTHER[view]) { if (S.lv) S.lv.stop(); renderOther(view); return; }
+  if (view === 'w-drodze') {
+    const w = watchList();
+    if (!w.node.isConnected) S.ui.body.replaceChildren(w.node);
+    w.mount(S.routeQuery);
+    return;
+  }
   // Ten sam przewoźnik, inne filtry / strona: lista tylko czyta nowy adres (wyszukiwarka nie traci fokusu)
   const lv = lvFor(view);
   S.lv = lv; S.sel = lv.selection; S.ui.dlg = lv.ship.dlg;
@@ -328,7 +348,7 @@ S.remount = () => mountRoute();
 export default {
   id: 'przesylki',
   title: 'Przesyłki',
-  routes: ['', '<kurier>', 'ustawienia'],
+  routes: ['', '<kurier>', 'ustawienia', 'w-drodze'],
   mount(el0, params) {
     if (!S.root) { S.root = el0; build(); }
     S.route = (params && params.parts && params.parts[0]) || '';
@@ -336,5 +356,5 @@ export default {
     if (!S.clockTimer) S.clockTimer = setInterval(() => { renderPickup(); if (S.meta) renderSegs(); }, 30000);   // zegar odbioru: odliczanie co 30 s
     mountRoute();
   },
-  unmount() { S.seq++; S.routeSeq++; clearInterval(S.clockTimer); S.clockTimer = null; if (S.lv) S.lv.stop(); },
+  unmount() { S.seq++; S.routeSeq++; clearInterval(S.clockTimer); S.clockTimer = null; if (S.lv) S.lv.stop(); if (S.wlv) S.wlv.stop(); },
 };

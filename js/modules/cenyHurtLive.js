@@ -1,9 +1,9 @@
 // „Sprawdź, czy Selly samo przełączy ceny (detal + hurt)” — przycisk administratora w Ustawieniach cennika → „Kto przełącza okresy cen”.
 // Serwer (Worker: modules/priceHurtLive.js, akcja price:hurtLiveTest) prowadzi przebieg krokami (kontrola widoku, sposoby na hurt, automatyzacja); tu tylko: potwierdzenie, wołanie kroków (z przerwą,
 // gdy serwer czeka na Selly), postęp (krok, czas), „Przerwij i posprzątaj” oraz wynik: jeden wniosek + tabele. Treści z serwera wstawiane przez el().
-import { el, flash } from '../core/ui.js?v=40bb519a';
-import { confirmDialog } from '../core/confirm.js?v=40bb519a';
-import { api } from '../core/client.js?v=40bb519a';
+import { el, flash } from '../core/ui.js?v=d68ea09d';
+import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
+import { api } from '../core/client.js?v=d68ea09d';
 
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const zl = gr => (Number.isSafeInteger(gr) ? (gr / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
@@ -108,6 +108,7 @@ export function hurtLiveBox() {
     const rest = last.cardRest != null ? last.cardRest : ((last.cands || []).find(x => x.rest != null) || {}).rest;
     if (rest != null) notes.push('API klientów przy „Indywidualnym rabacie” podaje poziom cen: ' + rest + ' (raport licencji i panel dzielą klientów wg tego poziomu).');
     if (cl.passRandom) notes.push('Klient testowy „Test Test” ma teraz losowe hasło ustawione przez test (do logowania w sklepie) — to celowe; hasła nigdzie nie zapisano.');
+    if (last.shop && last.shop.activated) notes.push('Konto „Test Test” włączone na stałe (decyzja właściciela).');
     if (last.shop && last.shop.visN) notes.push('Produkt testowy był na chwilę widoczny w sklepie (' + last.shop.visN + ' razy, najdłużej ' + mmss((last.shop.visMaxS || 0) * 1e3) + ' min, przy stanie 0) — sklep nie pokazywał go klientowi, gdy był ukryty.');
     if (cl.cartEmptied === false) notes.push('UWAGA: produkt testowy został w koszyku klienta „Test Test” (sklep nie pokazał przycisku usuwania) — usuń go z koszyka po zalogowaniu jako ten klient.');
     if (cl.productHidden === false) notes.push('UWAGA: produkt testowy może być nadal widoczny w sklepie — ukryj go w Selly.');

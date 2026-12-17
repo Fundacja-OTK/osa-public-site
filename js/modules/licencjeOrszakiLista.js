@@ -1,7 +1,7 @@
 // Raport licencji — sekcja 2 widoku orszaków: lista orszaków wybranego województwa (liczone / pozostałe), filtry, eksport.
-import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=40bb519a';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=40bb519a';
-import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards, cycleInfo, cyclePill, cycleTip } from './licencjeWspolne.js?v=40bb519a';
+import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=d68ea09d';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=d68ea09d';
+import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards, cycleInfo, cyclePill, cycleTip } from './licencjeWspolne.js?v=d68ea09d';
 
 // Kolejność stanów przy sortowaniu kolumny „Stan” (od najlepszego do utraconych)
 const CYC_ORDER = ['odnowil', 'pozno', 'odzyskany', 'nowy', 'czeka', 'zagrozony', 'utracony1', 'utracony2'];
@@ -113,7 +113,9 @@ export function renderDetail(C) {
     for (const e of rows.slice(0, 2000)) {
       const hasOrd = (e.ord || []).indexOf(Y) >= 0;
       body.append(el('tr', null,
-        el('td', null, el('div', { class: 'cell-name' }, e.name || el('span', { class: 'muted' }, '—')), contactLines(e.email, e.phone)),
+        // nazwa = link do karty orszaka (oś lat; środkowy przycisk / Ctrl+klik — nowa karta); bez trwałego klucza (bez licencji) — sam tekst
+        el('td', null, el('div', { class: 'cell-name' }, /^o[1-9]\d{0,11}$/.test(e.ok || '') ? el('a', { href: '#/licencje/orszak/' + e.ok, class: 'orszak-link', title: 'Karta orszaka: licencje i zamówienia rok po roku, powiązane konta, możliwe duplikaty' }, e.name || 'orszak bez nazwy')
+          : e.name || el('span', { class: 'muted' }, '—')), contactLines(e.email, e.phone)),
         el('td', null, e.town || el('span', { class: 'muted' }, '—'), srcTag(e),
           ors.woj === null && (WOJ_LABEL[e.woj] || e.wojLabel) ? el('div', { class: 'cell-sub' }, WOJ_LABEL[e.woj] || e.wojLabel) : null,
           // Podmiot i rodzaj podmiotu (komentarz / adres zamówienia licencji) — pod miejscowością

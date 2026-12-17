@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=40bb519a';
-import { api } from './client.js?v=40bb519a';
-import { go } from './router.js?v=40bb519a';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=40bb519a';
-import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=40bb519a';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=40bb519a';
-import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon } from './shortcuts.js?v=40bb519a';
+import { el } from './ui.js?v=d68ea09d';
+import { api } from './client.js?v=d68ea09d';
+import { go } from './router.js?v=d68ea09d';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=d68ea09d';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=d68ea09d';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=d68ea09d';
+import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon } from './shortcuts.js?v=d68ea09d';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -45,7 +45,7 @@ const REC = {
 };
 
 // Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
-const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=40bb519a').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=d68ea09d').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
   tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
 const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
 

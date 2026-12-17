@@ -2,11 +2,11 @@
 // klient (wyszukaj istniejącego albo wpisz dane) → produkty (wyszukiwarka, ilość, cena z katalogu, rabat %) → dostawa i płatność → podsumowanie → zapis.
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=40bb519a';
-import { askConfirm } from '../core/confirm.js?v=40bb519a';
-import { api } from '../core/client.js?v=40bb519a';
-import { go, addLeaveGuard } from '../core/router.js?v=40bb519a';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=40bb519a';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=d68ea09d';
+import { askConfirm } from '../core/confirm.js?v=d68ea09d';
+import { api } from '../core/client.js?v=d68ea09d';
+import { go, addLeaveGuard } from '../core/router.js?v=d68ea09d';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=d68ea09d';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 

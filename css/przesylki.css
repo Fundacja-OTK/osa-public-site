@@ -226,3 +226,16 @@ td.ship-old { color: var(--no); font-weight: 700; }
   body.ship-printing .ship-proto-tbl tr { break-inside: avoid; }
   body.ship-printing .ship-proto-line { border-bottom-color: #000; height: 36px; }
 }
+
+/* „W drodze” (przesylkiWDrodze.js): zakładka z licznikiem, stan paczki, ustawienia progu i statusów końcowych */
+.ship-segs > a.ship-seg-watch { margin-left: var(--s2); }
+.ship-segs > a .ord-n.warn { background: var(--warn-soft); color: var(--warn); }
+.shipw-state { display: inline-block; padding: 0 6px; border-radius: var(--r1); background: var(--surface-2); font-size: var(--fs-sm); }
+.shipw-state.checking { background: var(--warn-soft); color: var(--warn); }
+.shipw-track { white-space: nowrap; }
+.shipw-days { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; margin: var(--s2) 0; }
+.shipw-days input { width: 5em; }
+.shipw-fs { margin: var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); }
+.shipw-fin { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-top: var(--s2); }
+.shipw-st { display: inline-flex; gap: 4px; align-items: center; min-height: 30px; }
+@media (pointer: coarse) { .shipw-st { min-height: 44px; } }

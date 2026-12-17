@@ -5,17 +5,17 @@
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
 // Dziennik importów (wplatyLedger.js): po wczytaniu pliku panel liczy skróty pozycji (SHA-256, bez treści) i pyta Worker (payments:seen), które
 // zaksięgowano wcześniej — te są odznaczone i oznaczone pigułką „zaksięgowano dd.mm”. Suma kontrolna: wpływy w pliku = suma kategorii wierszy.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=40bb519a';
-import { confirmDialog } from '../core/confirm.js?v=40bb519a';
-import { listView } from '../core/listView.js?v=40bb519a';
-import { sortRows } from '../core/listLogic.js?v=40bb519a';
-import { api } from '../core/client.js?v=40bb519a';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=40bb519a';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=40bb519a';
-import { orderDue } from '../lib/payState.js?v=40bb519a';
-import { dalejPanel } from './wplatyDalej.js?v=40bb519a';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=40bb519a';
-import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=40bb519a';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=d68ea09d';
+import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
+import { listView } from '../core/listView.js?v=d68ea09d';
+import { sortRows } from '../core/listLogic.js?v=d68ea09d';
+import { api } from '../core/client.js?v=d68ea09d';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=d68ea09d';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=d68ea09d';
+import { orderDue } from '../lib/payState.js?v=d68ea09d';
+import { dalejPanel } from './wplatyDalej.js?v=d68ea09d';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=d68ea09d';
+import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=d68ea09d';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';
@@ -436,11 +436,11 @@ export default {
     S.query = params && params.query;
     if (params && params.parts && params.parts[0] === 'miesiac') {   // #/wplaty/miesiac — uzgodnienie miesiąca (osobny plik, wczytywany dopiero tu)
       S.root = null; S.month = true; lv.stop();
-      const m = await import('./wplatyMiesiac.js?v=40bb519a');
+      const m = await import('./wplatyMiesiac.js?v=d68ea09d');
       m.mountMonth(root, S.query);
       return;
     }
-    if (S.month) { S.month = false; import('./wplatyMiesiac.js?v=40bb519a').then(m => { if (!S.month) m.unmountMonth(); }); }
+    if (S.month) { S.month = false; import('./wplatyMiesiac.js?v=d68ea09d').then(m => { if (!S.month) m.unmountMonth(); }); }
     if (S.root === root && root.firstChild) { if (S.rows.length && lv.node.isConnected) lv.mount(S.query); return; }
     S.root = root; S.days = Number(store(DKEY)) || 120;
     root.replaceChildren(pageToolbar({ title: 'Import wpłat bankowych', sub: 'Wczytaj wyciąg z banku (CSV) i oznacz zamówienia jako opłacone — dopasowanie po numerze, kwocie i nazwisku',
@@ -448,5 +448,5 @@ export default {
       fileCard(), rulesCard(), el('div', { id: 'wpReview' }), el('div', { id: 'wpResult' }), historyCard());
     if (S.parsed) { paintInfo(); paintReview(); }
   },
-  unmount() { S.seq++; lv.stop(); if (S.month) { S.month = false; import('./wplatyMiesiac.js?v=40bb519a').then(m => { if (!S.month) m.unmountMonth(); }); } },
+  unmount() { S.seq++; lv.stop(); if (S.month) { S.month = false; import('./wplatyMiesiac.js?v=d68ea09d').then(m => { if (!S.month) m.unmountMonth(); }); } },
 };

@@ -1,9 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE } from './api.js?v=40bb519a';
-import { freshToken } from './auth.js?v=40bb519a';
-import { reportApiFailure } from './errorHook.js?v=40bb519a';
-import { bindWriteState, flash } from './ui.js?v=40bb519a';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=40bb519a';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE } from './api.js?v=d68ea09d';
+import { freshToken } from './auth.js?v=d68ea09d';
+import { reportApiFailure } from './errorHook.js?v=d68ea09d';
+import { perf } from './sellyExits.js?v=d68ea09d';
+import { bindWriteState, flash } from './ui.js?v=d68ea09d';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=d68ea09d';
 
 export const ENV = window.OSA_CONFIG || {}; // { backendUrl, version, backends } — config.js
 // Jeden klient i jeden kontekst na kartę (globalThis): gdy w karcie miesza się kod dwóch wdrożeń (client.js pod innym ?v= — core/router.js),
@@ -24,6 +25,8 @@ export function api(action, params, retried) {
   const wire = !READ_ACTION.test(action);   // ta sama reguła co w api.js (opId dostają dokładnie te akcje, które api.js uznaje za zapis)
   if (wire) params = withOpId(params);   // ten sam opId przy każdej powtórce (także po wznowieniu): serwer nie wykona zapisu drugi raz
   let p = write && wire ? client.api(action, params, retried).catch(e => resumeAfterOffline(e, action, () => client.api(action, params, retried))) : client.api(action, params, retried);
+  const perfEnd = perf.apiStart();   // czasy ekranów (próbka sesji): liczba i czas wywołań do chwili treści
+  if (perfEnd) p.then(perfEnd, perfEnd);
   if (write) {
     busyWhile(p);
     // warn: Selly przyjęło zapis, ale kopia panelu / audyt nie zostały zaktualizowane (awaria bazy po zapisie) — widoczny komunikat dla każdego modułu

@@ -130,6 +130,10 @@ code { font: var(--fs-xs) ui-monospace, SFMono-Regular, Consolas, monospace; col
 .usr-grow { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .usr-gcell select { max-width: 12em; }
 .usr-expired { white-space: nowrap; }
+/* sesje: zwijany panel przy loginie i „Moje sesje” (modules/sesje.js) */
+.usr-sess summary { cursor: pointer; white-space: nowrap; }
+.usr-sess .ses-box { text-align: left; margin-top: var(--s1); }
+.ses-actions { margin-top: var(--s2); }
 .ro-tag { margin-left: var(--s2); vertical-align: middle; }
 @media (max-width: 480px) { .login-card { margin: var(--s3) 0; } }
 .app-foot { margin-top: var(--s5); text-align: center; }

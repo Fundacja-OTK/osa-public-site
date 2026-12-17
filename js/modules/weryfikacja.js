@@ -5,11 +5,12 @@
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // „Samosprawdzenie codzienne”: wyniki sond odczytu z crona (05:30, ≤ 15 zapytań do Selly) i wyłącznik (verify:config { autoDaily }).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=40bb519a';
-import { api, ctx } from '../core/client.js?v=40bb519a';
-import { go } from '../core/router.js?v=40bb519a';
-import { listView } from '../core/listView.js?v=40bb519a';
-import { confirmDialog } from '../core/confirm.js?v=40bb519a';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=d68ea09d';
+import { sortRows } from '../core/listLogic.js?v=d68ea09d';
+import { api, ctx } from '../core/client.js?v=d68ea09d';
+import { go } from '../core/router.js?v=d68ea09d';
+import { listView } from '../core/listView.js?v=d68ea09d';
+import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
@@ -144,7 +145,54 @@ function autoCard(d) {
         ' ', x.title, x.ms ? el('span', { class: 'muted' }, ' · ' + when(x.ms)) : null, x.note ? el('span', { class: 'muted' }, ' · ' + x.note) : null)))) : null);
 }
 
-function renderHead() { if (S.head && S.data) S.head.replaceChildren(seasonCard(S.data), ...[autoCard(S.data)].filter(Boolean), testCard(S.data)); }
+// ─── Czasy ekranów u użytkowników (perf:summary — próbka sesji, same liczby) ──
+const PERF = { days: '7', sort: 'n', dir: 'desc', data: null, box: null };
+const msTxt = v => (v == null ? '' : v >= 15000 ? '> 15 s' : v < 1000 ? v + ' ms' : (v / 1000).toFixed(1).replace('.', ',') + ' s');
+const pair = (a, b) => (a == null ? '' : msTxt(a) + ' / ' + msTxt(b));
+const PERF_COLS = [
+  { sort: 'route', label: 'Ekran', tipHeader: true, tip: 'Trasa panelu bez numerów rekordów („:id” = karta rekordu, „inne” = trasa spoza listy ekranów)' },
+  { sort: 'n', label: 'Pomiary', num: true, tipHeader: true, tip: 'Ile wejść na ekran zmierzono w próbce sesji (domyślnie co piąta sesja); w nawiasie pierwsze wejścia z wczytaniem strony' },
+  { sort: 'f50', label: 'Rama', num: true, tipHeader: true, tip: 'Czas do pokazania ramy ekranu (kod wczytany, ekran zamontowany): mediana / 95. percentyl. Pierwsze wejście liczy się od otwarcia strony' },
+  { sort: 'c50', label: 'Treść', num: true, tipHeader: true, tip: 'Czas do pokazania treści (koniec wywołań API ekranu): mediana / 95. percentyl — to czuje użytkownik' },
+  { sort: 'apiAvg', label: 'API', num: true, tipHeader: true, tip: 'Średnia liczba wywołań API przed pokazaniem treści' },
+  { sort: 'a50', label: 'Czas API', num: true, tipHeader: true, tip: 'Łączny czas wywołań API przed treścią (suma, także równoległych): mediana / 95. percentyl' },
+  { sort: 'mobPct', label: 'Telefon', num: true, tipHeader: true, tip: 'Odsetek pomiarów z wąskiego ekranu (telefon)' },
+  { sort: 'slowNetPct', label: 'Wolne łącze', num: true, tipHeader: true, tip: 'Odsetek pomiarów na łączu 3g lub wolniejszym (wg przeglądarki; Safari tego nie podaje)' },
+];
+function perfTable() {
+  const d = PERF.data;
+  if (!d) return el('p', { class: 'small muted' }, 'Wczytuję…');
+  if (!d.rows.length) return el('p', { class: 'small muted', id: 'verPerfEmpty' }, 'Brak pomiarów z tego okresu. Pomiary zbiera co piąta sesja; serwer zapisuje je co około 10 minut.');
+  const col = PERF_COLS.find(c => c.sort === PERF.sort) || PERF_COLS[1];
+  const rows = sortRows(d.rows, { value: col.sort, num: !!col.num, dir: PERF.dir });
+  const onSort = (sort, dir) => { PERF.sort = sort; PERF.dir = dir; renderPerf(); };
+  return el('div', { class: 'table-wrap' }, el('table', { class: 'ver-perf', id: 'verPerfTable' },
+    el('thead', null, el('tr', null, PERF_COLS.map(c => sortTh(c, PERF, onSort)))),
+    el('tbody', null, rows.map(r => el('tr', null, el('td', null, r.route), el('td', { class: 'n' }, String(r.n) + (r.cold ? ' (' + r.cold + ')' : '')),
+      el('td', { class: 'n' }, pair(r.f50, r.f95)), el('td', { class: 'n' }, pair(r.c50, r.c95)), el('td', { class: 'n' }, String(r.apiAvg).replace('.', ',')),
+      el('td', { class: 'n' }, pair(r.a50, r.a95)), el('td', { class: 'n' }, r.mobPct + '%'), el('td', { class: 'n' }, r.slowNetPct + '%'))))));
+}
+function renderPerf() { if (PERF.box) PERF.box.replaceChildren(perfTable()); }
+async function loadPerf() {
+  PERF.data = null; renderPerf();
+  try { PERF.data = await api('perf:summary', { days: Number(PERF.days) }); renderPerf(); }
+  catch (e) { if (PERF.box) PERF.box.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać czasów ekranów: ' + ((e && e.message) || 'błąd'))); }
+}
+function perfCard() {
+  PERF.box = el('div', { id: 'verPerfBox' });
+  const days = el('select', { id: 'verPerfDays', title: 'Z ilu ostatnich dni liczyć (serwer trzyma 14 dni)' },
+    [['1', 'dziś'], ['7', '7 dni'], ['14', '14 dni']].map(([v, t]) => el('option', { value: v, selected: v === PERF.days ? true : null }, t)));
+  days.onchange = () => { PERF.days = days.value; loadPerf(); };
+  const det = el('details', { class: 'card', id: 'verPerf' },
+    el('summary', { title: 'Jak szybko ekrany panelu otwierają się u prawdziwych użytkowników (co piąta sesja, bez danych osobowych: trasa bez numerów, czasy, liczba wywołań API)' },
+      el('strong', null, 'Czasy ekranów u użytkowników')),
+    el('p', { class: 'small' }, el('label', { class: 'field-inline', for: 'verPerfDays' }, 'Okres: ', days)), PERF.box);
+  det.ontoggle = () => { if (det.open && !PERF.data) loadPerf(); };   // wczytanie dopiero po rozwinięciu (bez żądania przy otwarciu ekranu)
+  if (PERF.data) renderPerf();
+  return det;
+}
+
+function renderHead() { if (S.head && S.data) S.head.replaceChildren(seasonCard(S.data), ...[autoCard(S.data)].filter(Boolean), testCard(S.data), perfCard()); }
 
 // ─── Karta wpisu ────────────────────────────────────────────────────────────
 function resultTable(fields, run) {

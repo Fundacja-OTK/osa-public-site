@@ -1,10 +1,10 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=40bb519a';
-import { api } from '../core/client.js?v=40bb519a';
-import { listView } from '../core/listView.js?v=40bb519a';
-import { go } from '../core/router.js?v=40bb519a';
-import { stepper } from './magazynyKrok.js?v=40bb519a';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=40bb519a';
+import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=d68ea09d';
+import { api } from '../core/client.js?v=d68ea09d';
+import { listView } from '../core/listView.js?v=d68ea09d';
+import { go } from '../core/router.js?v=d68ea09d';
+import { stepper } from './magazynyKrok.js?v=d68ea09d';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=d68ea09d';
 
 const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
 

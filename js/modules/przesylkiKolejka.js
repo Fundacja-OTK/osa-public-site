@@ -1,10 +1,10 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=40bb519a';
-import { ctx } from '../core/client.js?v=40bb519a';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=40bb519a';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=40bb519a';
-import { startManual, startInspect } from './przesylkiReczne.js?v=40bb519a';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=d68ea09d';
+import { ctx } from '../core/client.js?v=d68ea09d';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=d68ea09d';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d68ea09d';
+import { startManual, startInspect } from './przesylkiReczne.js?v=d68ea09d';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -144,7 +144,7 @@ export function columns(key) {
 }
 
 /** Małe menu „▾” w wierszu: linki (<a>, działa Ctrl+klik) i akcje. items: [{ label, href?, ext?, run?, tip, write? }] */
-function rowMenu(r, items) {
+export function rowMenu(r, items) {
   const btn = el('button', { type: 'button', class: 'ghost small-btn ship-more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Więcej akcji dla zamówienia ' + (r.number || r.id),
     title: 'Więcej akcji: zamówienie w panelu i w Selly, śledzenie, zmiana statusu' }, '▾');
   const pop = el('div', { class: 'menu-pop', role: 'menu', hidden: true }, items.filter(Boolean).map(it => (it.href

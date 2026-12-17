@@ -19,7 +19,7 @@
 
 function createRouter() {
   const modules = new Map();
-  const hooks = { container: null, onRoute: null, onLoading: null, loading: null, fallback: null, failed: null };
+  const hooks = { container: null, onRoute: null, onLoading: null, loading: null, fallback: null, failed: null, onNav: null, onMounted: null };
   let current = null; // { mod, el }
   let leaveGuard = null, lastHash = null;
   const extraGuards = [];
@@ -139,12 +139,14 @@ function createRouter() {
     const seq = ++resolveSeq;
     if (lastHash !== null && location.hash !== lastHash) {
       const msg = guardMessage(location.hash);
-      if (msg && !await (await import('./confirm.js?v=40bb519a')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' })) { if (seq === resolveSeq) history.replaceState(null, '', lastHash); return; }
+      if (msg && !await (await import('./confirm.js?v=d68ea09d')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' })) { if (seq === resolveSeq) history.replaceState(null, '', lastHash); return; }
     }
     const prevHash = lastHash, fromApp = appNav;
     appNav = false;
     if (prevHash != null && pathOf(prevHash) !== pathOf(location.hash)) scrollMem.set(prevHash, scrollY);
     lastHash = location.hash;
+    // pomiar czasów ekranów (core/sellyExits.js → perf): start przejścia tylko przy zmianie ścieżki (same filtry „?…” to nie nowy ekran)
+    if (hooks.onNav && (prevHash == null || pathOf(prevHash) !== pathOf(location.hash))) { try { hooks.onNav(); } catch (e) { /* tylko pomiar */ } }
     const { id, parts, query } = parseHash(location.hash);
     const params = { parts, view: parts[0] || '', query };
     let mod = modules.get(id);
@@ -176,6 +178,7 @@ function createRouter() {
     try {
       const r = mod.mount(el, params);
       if (r && typeof r.then === 'function') r.then(null, failed);   // async mount: błąd po pierwszym await też kończy się komunikatem
+      if (hooks.onMounted) { try { hooks.onMounted(mod, params, r); } catch (e) { /* tylko pomiar */ } }
     } catch (e) { failed(e); }
     if (seq === resolveSeq) placeScroll(prevHash, location.hash, fromApp);
   }
@@ -183,6 +186,7 @@ function createRouter() {
   function startRouter(o) {
     hooks.container = o.container; hooks.fallback = o.fallback; hooks.onRoute = o.onRoute || null;
     hooks.onLoading = o.onLoading || null; hooks.loading = o.loading || null; hooks.failed = o.failed || null;
+    hooks.onNav = o.onNav || null; hooks.onMounted = o.onMounted || null;
     window.addEventListener('hashchange', resolve);
     resolve();
   }
@@ -228,5 +232,6 @@ export const leaveMessage = () => R.leaveMessage();
  *   fallback — trasa domyślna (np. '/licencje'), gdy hash jest pusty albo nieznany
  *   loading  — () => element szkieletu na czas wczytywania kodu modułu; onLoading(stub, params) — np. tytuł strony od razu
  *   failed   — ({ mod, err, phase: 'load'|'mount', retry }) => element komunikatu o błędzie (z przyciskiem wołającym retry)
+ *   onNav    — () => void: początek przejścia na inną ścieżkę; onMounted(mod, params, wynikMount) — ekran zamontowany (pomiar czasów ekranów)
  */
 export const startRouter = o => R.startRouter(o);

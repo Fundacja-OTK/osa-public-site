@@ -6,60 +6,60 @@
   <!-- CSP: skrypty tylko z tej strony (bez inline), połączenia tylko do serwera głównego (Cloudflare Workers) i zapasowego (Apps Script) -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://osa-panel.osa-panel.workers.dev https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
   <title>Panel OSA</title>
-  <link rel="icon" href="favicon.svg?v=40bb519a" type="image/svg+xml">
-  <link rel="icon" href="icons/icon-32.png?v=40bb519a" type="image/png" sizes="32x32">
-  <link rel="icon" href="icons/icon-16.png?v=40bb519a" type="image/png" sizes="16x16">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=40bb519a">
-  <link rel="manifest" href="manifest.webmanifest?v=40bb519a">
+  <link rel="icon" href="favicon.svg?v=d68ea09d" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-32.png?v=d68ea09d" type="image/png" sizes="32x32">
+  <link rel="icon" href="icons/icon-16.png?v=d68ea09d" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=d68ea09d">
+  <link rel="manifest" href="manifest.webmanifest?v=d68ea09d">
   <meta name="theme-color" content="#2f2318" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#120e0a" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="css/base.css?v=40bb519a">
-  <link rel="stylesheet" href="css/shell.css?v=40bb519a">
-  <link rel="stylesheet" href="css/pulpit.css?v=40bb519a">
-  <link rel="stylesheet" href="css/przesylki.css?v=40bb519a">
-  <link rel="stylesheet" href="css/zasob.css?v=40bb519a">
-  <link rel="stylesheet" href="css/zasoby.css?v=40bb519a">
-  <link rel="stylesheet" href="css/klienci.css?v=40bb519a">
-  <link rel="stylesheet" href="css/produkt.css?v=40bb519a">
-  <link rel="stylesheet" href="css/raporty.css?v=40bb519a"><link rel="stylesheet" href="css/raporty-rodziny.css?v=40bb519a"><link rel="stylesheet" href="css/masowe.css?v=40bb519a"><link rel="stylesheet" href="css/dropshipping.css?v=40bb519a"><link rel="stylesheet" href="css/wplaty.css?v=40bb519a">
-  <link rel="stylesheet" href="css/feedback.css?v=40bb519a">
-  <link rel="stylesheet" href="css/konfsklepu.css?v=40bb519a">
-  <link rel="stylesheet" href="css/palette.css?v=40bb519a">
-  <link rel="stylesheet" href="css/natywne.css?v=40bb519a">
-  <link rel="stylesheet" href="css/zamowienie-nowe.css?v=40bb519a">
-  <link rel="stylesheet" href="css/faktury.css?v=40bb519a">
-  <link rel="stylesheet" href="css/speedmail.css?v=40bb519a">
-  <link rel="stylesheet" href="css/mobile.css?v=40bb519a">
+  <link rel="stylesheet" href="css/base.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/shell.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/pulpit.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/przesylki.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/zasob.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/zasoby.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/klienci.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/produkt.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/raporty.css?v=d68ea09d"><link rel="stylesheet" href="css/raporty-rodziny.css?v=d68ea09d"><link rel="stylesheet" href="css/masowe.css?v=d68ea09d"><link rel="stylesheet" href="css/dropshipping.css?v=d68ea09d"><link rel="stylesheet" href="css/wplaty.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/feedback.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/konfsklepu.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/palette.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/natywne.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/zamowienie-nowe.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/faktury.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/speedmail.css?v=d68ea09d">
+  <link rel="stylesheet" href="css/mobile.css?v=d68ea09d">
   <!-- config.js generuje scripts/deploy-panel.ps1: window.OSA_CONFIG = { backendUrl, version, backends } -->
   <!-- modulepreload: scripts/preload.js -->
-  <link rel="preload" as="script" href="config.js?v=40bb519a">
-  <link rel="preload" as="script" href="js/preboot.js?v=40bb519a">
-  <link rel="modulepreload" href="js/main.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/shell.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/ui.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/confirm.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/client.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/auth.js?v=40bb519a">
-  <link rel="modulepreload" href="js/lib/panelAuth.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/router.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/errors.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/sellyExits.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/errorHook.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/feedback.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/update.js?v=40bb519a">
-  <link rel="modulepreload" href="js/modules/_placeholder.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/nav.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/palette.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/shortcuts.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/recents.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/preload.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/datepicker.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/api.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/delivery.js?v=40bb519a">
-  <link rel="modulepreload" href="js/core/search.js?v=40bb519a">
-  <script src="config.js?v=40bb519a"></script>
-  <script src="js/preboot.js?v=40bb519a"></script>
-  <script type="module" src="js/main.js?v=40bb519a"></script>
+  <link rel="preload" as="script" href="config.js?v=d68ea09d">
+  <link rel="preload" as="script" href="js/preboot.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/main.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/shell.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/ui.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/confirm.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/client.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/auth.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/lib/panelAuth.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/router.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/errors.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/sellyExits.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/errorHook.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/feedback.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/update.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/modules/_placeholder.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/nav.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/palette.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/shortcuts.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/recents.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/preload.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/datepicker.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/api.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/delivery.js?v=d68ea09d">
+  <link rel="modulepreload" href="js/core/search.js?v=d68ea09d">
+  <script src="config.js?v=d68ea09d"></script>
+  <script src="js/preboot.js?v=d68ea09d"></script>
+  <script type="module" src="js/main.js?v=d68ea09d"></script>
 </head>
 <body>
 <div class="app">
