@@ -2,10 +2,10 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, flash, toggleSwitch } from '../core/ui.js?v=d68ea09d';
-import { api } from '../core/client.js?v=d68ea09d';
-import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
-import { badge } from './cenyFormat.js?v=d68ea09d';
+import { el, flash, toggleSwitch } from '../core/ui.js?v=adcd9500';
+import { api } from '../core/client.js?v=adcd9500';
+import { confirmDialog } from '../core/confirm.js?v=adcd9500';
+import { badge } from './cenyFormat.js?v=adcd9500';
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */

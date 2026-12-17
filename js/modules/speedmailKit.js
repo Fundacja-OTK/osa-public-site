@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, flash, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=d68ea09d';
-import { api, ctx } from '../core/client.js?v=d68ea09d';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=d68ea09d';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=d68ea09d';
-import { SM } from '../lib/speedmailLogic.js?v=d68ea09d';
+import { $, el, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=adcd9500';
+import { api, ctx } from '../core/client.js?v=adcd9500';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=adcd9500';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=adcd9500';
+import { SM } from '../lib/speedmailLogic.js?v=adcd9500';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -256,6 +256,7 @@ export const hooks = { batchChanged: () => {} };
  */
 export async function batchState(no, state, quiet) {
   if (!canWrite(WRITE)) return false;
+  if (isOffline()) { if (!quiet) { S.err = NO_NET; S.rerender(); } return false; }   // SpeedMail poza kolejką offline
   try {
     const r = await api('sm:state', { no, state });
     if (r && r.changed) { hooks.batchChanged(no); await reload('list', 'init'); }

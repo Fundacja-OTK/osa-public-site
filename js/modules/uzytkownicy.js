@@ -1,10 +1,10 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=d68ea09d';
-import { api, ctx } from '../core/client.js?v=d68ea09d';
-import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=d68ea09d';
-import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
-import { sessionsBox } from './sesje.js?v=d68ea09d';
+import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=adcd9500';
+import { api, ctx } from '../core/client.js?v=adcd9500';
+import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=adcd9500';
+import { confirmDialog } from '../core/confirm.js?v=adcd9500';
+import { sessionsBox } from './sesje.js?v=adcd9500';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
@@ -21,7 +21,22 @@ const COLS = [
 ];
 const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly) — z terminem wybranym obok zestawu. Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku. Ręczna zmiana = „Własny zestaw”.';
 
-const S = { root: null, rows: null, sort: 'lastMs', dir: 'desc', seq: 0, body: null };
+const S = { root: null, rows: null, sort: 'lastMs', dir: 'desc', seq: 0, body: null, alert: null };
+
+const ALERT_TIP = 'Gdy konto zaloguje się do panelu z sieci, z której nie logowało się w ostatnich 90 dniach, administrator dostaje e-mail (login, czas, znacznik sieci, liczba aktywnych sesji — bez adresu). Pierwsze logowanie konta nie wysyła maila. Najwyżej 20 maili na dobę.';
+
+/** Przełącznik „Mail o logowaniu z nowej sieci” (logins:alertSet — serwer sprawdza administratora). */
+function alertToggle(on) {
+  const box = el('input', { type: 'checkbox', id: 'usrLoginAlert', checked: on ? true : null });
+  box.onchange = async () => {
+    const want = box.checked;
+    box.disabled = true;
+    try { await api('logins:alertSet', { on: want }); flash('', want ? 'Mail o logowaniu z nowej sieci: włączony.' : 'Mail o logowaniu z nowej sieci: wyłączony.', 'info'); }
+    catch (e) { box.checked = !want; flash('', 'Nie udało się zapisać ustawienia: ' + (e.message || 'błąd'), 'error'); }
+    box.disabled = false;
+  };
+  return el('label', { class: 'check tip', title: ALERT_TIP }, box, ' Mail o logowaniu z nowej sieci');
+}
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const when = ms => (ms ? dateStr(new Date(Number(ms)).toISOString()) : '');
 const permsText = r => (r.perms || []).map(p => TITLES[p] || p).sort((a, b) => a.localeCompare(b, 'pl'));
@@ -166,6 +181,7 @@ async function load() {
     const r = await api('logins:list');
     if (my !== S.seq) return;
     S.rows = r.logins || [];
+    if (S.alert && typeof r.loginAlert === 'boolean') S.alert.replaceChildren(alertToggle(r.loginAlert));
     render();
   } catch (e) {
     if (my !== S.seq) return;
@@ -185,13 +201,14 @@ export default {
       return;
     }
     S.body = el('div', { id: 'usrBody' });
+    S.alert = el('div', { class: 'sub', id: 'usrAlert' });
     host.replaceChildren(el('div', { class: 'card' },
       el('div', { class: 'card-head' }, el('h2', null, 'Kto się logował'),
         el('div', { class: 'sub' }, 'Konta Selly, które korzystały z panelu OSA. Bez haseł — panel ich nie zna.')),
       el('div', { class: 'notice info', id: 'usrPermsNote', title: PERMS_TIP }, 'Dostęp do panelu nadajesz w Selly: każdy loguje się swoim kontem Selly i widzi to, na co pozwalają jego uprawnienia w Selly.'),
       el('div', { class: 'sub', id: 'usrLrNote', title: 'Stary raport licencji (osobna strona) nadal korzysta z listy w arkuszu „whitelista”, zakładka „Raport licencji” — edytowanej ręcznie w arkuszu.' },
         'Dostęp do starego raportu licencji: arkusz „whitelista”, zakładka „Raport licencji”.'),
-      S.body));
+      S.alert, S.body));
     S.rows = null;
     load();
   },

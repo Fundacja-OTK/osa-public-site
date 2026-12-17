@@ -1,7 +1,7 @@
 // Zbieranie na telefonie (#/zamowienia/kompletacja?ids=…&view=zbieranie): pozycje wg lokalizacji, duże pola odhaczania.
 // Stan odhaczeń: tylko w tej przeglądarce (localStorage), wyłącznie klucze pozycji (ID produktu + cechy wariantu) — bez adresów i nazw
 // klientów; kasowany po „Zakończ zbieranie”. Zero zapytań do serwera (dane przyszły z kopii D1 w zamowieniaKompletacja.js).
-import { el, plural } from '../core/ui.js?v=d68ea09d';
+import { el, plural } from '../core/ui.js?v=adcd9500';
 
 const KEY = 'osa.pick.';
 const store = {

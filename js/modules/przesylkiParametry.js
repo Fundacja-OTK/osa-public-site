@@ -1,7 +1,7 @@
 // Przesyłki — parametry listu przewozowego wg przewoźnika (usługa, gabaryt, sposób nadania…): definicje, zapamiętanie w przeglądarce,
 // budowa parametrów dla shipping:create i panel ustawień schowany w „Więcej ▾” na pasku kolejki (wzorzec ustawień raportu).
-import { el, store, today, dateInput, segmented, toggleSwitch } from '../core/ui.js?v=d68ea09d';
-import { courierName } from './przesylkiStan.js?v=d68ea09d';
+import { el, store, today, dateInput, segmented, toggleSwitch } from '../core/ui.js?v=adcd9500';
+import { courierName } from './przesylkiStan.js?v=adcd9500';
 
 // ─── Parametry listu wg przewoźnika ─────────────────────────────────────────
 // type: select | checks | flag | text | date; adv — schowane w „Więcej opcji”. Wartości: select/text/date → tekst, checks → tablica, flag → bool.

@@ -3,12 +3,12 @@
 // usuwanie) i „Porządki” (nieużywane grupy panelu, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
 // (zmiana grupy ręcznej albo używanej przez > 1 produkt, usuwanie i scalanie — tylko administrator; usunięcie tylko po potwierdzeniu w Selly,
 // że grupy nikt nie używa). Treść z Selly wyłącznie przez el() / textContent.
-import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=d68ea09d';
-import { listView } from '../core/listView.js?v=d68ea09d';
-import { confirmDialog } from '../core/confirm.js?v=d68ea09d';
-import { api, ctx } from '../core/client.js?v=d68ea09d';
-import { go } from '../core/router.js?v=d68ea09d';
-import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=d68ea09d';
+import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=adcd9500';
+import { listView } from '../core/listView.js?v=adcd9500';
+import { confirmDialog } from '../core/confirm.js?v=adcd9500';
+import { api, ctx } from '../core/client.js?v=adcd9500';
+import { go } from '../core/router.js?v=adcd9500';
+import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=adcd9500';
 
 const FIELDS = ['price', 'discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'];
 const COL = { price: 'Detal', discount_price_level_1: 'Poziom 1', discount_price_level_2: 'Poziom 2', discount_price_level_3: 'Poziom 3' };

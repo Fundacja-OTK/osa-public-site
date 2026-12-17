@@ -1,32 +1,38 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=d68ea09d';
-import { freshStamp } from '../core/liveRefresh.js?v=d68ea09d';
-import { showWhenDirty } from '../core/dirty.js?v=d68ea09d';
-import { listView } from '../core/listView.js?v=d68ea09d';
-import { api, ctx } from '../core/client.js?v=d68ea09d';
-import { go, setLeaveGuard } from '../core/router.js?v=d68ea09d';
-import { noteVisit } from '../core/recents.js?v=d68ea09d';
-import { listHashOf, backLabel } from '../core/recents.js?v=d68ea09d';
-import { registerListKeys } from '../core/listKeys.js?v=d68ea09d';
-import { clientForm } from './klienciForm.js?v=d68ea09d';
-import { mountBlockToggle } from './klienciBlokada.js?v=d68ea09d';
-import { askConfirm } from '../core/confirm.js?v=d68ea09d';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=d68ea09d';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=d68ea09d';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=d68ea09d';
-import { renderImport } from './klienciImport.js?v=d68ea09d';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=d68ea09d';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=adcd9500';
+import { freshStamp } from '../core/liveRefresh.js?v=adcd9500';
+import { showWhenDirty } from '../core/dirty.js?v=adcd9500';
+import { listView } from '../core/listView.js?v=adcd9500';
+import { api, ctx } from '../core/client.js?v=adcd9500';
+import { go, setLeaveGuard } from '../core/router.js?v=adcd9500';
+import { noteVisit } from '../core/recents.js?v=adcd9500';
+import { listHashOf, backLabel } from '../core/recents.js?v=adcd9500';
+import { registerListKeys } from '../core/listKeys.js?v=adcd9500';
+import { clientForm } from './klienciForm.js?v=adcd9500';
+import { mountBlockToggle } from './klienciBlokada.js?v=adcd9500';
+import { askConfirm } from '../core/confirm.js?v=adcd9500';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=adcd9500';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=adcd9500';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=adcd9500';
+import { renderImport } from './klienciImport.js?v=adcd9500';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=adcd9500';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
-const FILTERS = ['registered', 'nip', 'level', 'group', 'country', 'type', 'newsletter', 'blocked'];
+const FILTERS = ['registered', 'nip', 'level', 'group', 'country', 'type', 'newsletter', 'blocked', 'lapsed'];
 const SIZES = [25, 50, 100, 200];
 // Gotowe widoki „Widoki ▾”: [nazwa, parametry adresu, opis] (bez wyszukiwanej frazy — to dane osób)
+// Sezon 1.07–30.06 (jak w licencjach); etykieta „2026/27” liczona z daty — nazwy widoków zależą od bieżącego sezonu
+const seasonYearNow = (d = new Date()) => d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear();
+const seasonLbl = y => (y - 1) + '/' + String(y).slice(2);
+const CUR_SEASON = seasonLbl(seasonYearNow()), PREV_SEASON = seasonLbl(seasonYearNow() - 1);
 const CLI_VIEWS = [
   ['Najnowsi klienci', '', 'Wszyscy klienci, od ostatnio zarejestrowanych (widok domyślny)'],
   ['Firmy (z NIP)', 'nip=yes', 'Klienci z wpisanym NIP — zwykle firmy kupujące na fakturę'],
+  ['Firmy bez poziomu cen', 'nip=yes&level=0&group=none', 'Konta z NIP na cenniku detalicznym (poziom 0, bez rabatu) i bez grupy — firmy do przeglądu: nadaj im poziom cen i grupę hurtową'],
+  ['Nie kupili w sezonie ' + CUR_SEASON, 'lapsed=yes', 'Mają ostatnie zamówienie w poprzednim sezonie (' + PREV_SEASON + ', od 1.07 do 30.06), a w bieżącym (od 1.07) jeszcze żadnego — do kontaktu. Liczone z kopii zamówień panelu'],
   ['Zarejestrowani', 'registered=yes', 'Klienci z kontem (loginem) w sklepie'],
   ['Goście (bez konta)', 'registered=no', 'Dane z zamówień bez zakładania konta'],
   ['Zapisani na newsletter', 'newsletter=yes', 'Klienci, którzy zgodzili się na newsletter'],
@@ -92,7 +98,8 @@ const COLS = [
   { key: 'country', label: 'Państwo', def: false, tip: 'Państwo z adresu klienta', tipHeader: false },
   { key: 'login', label: 'Ostatnie logowanie', sort: true, firstDir: 'desc', def: false, cls: 'nw', tip: 'Kiedy klient ostatnio zalogował się do sklepu', tipHeader: false, cell: r => dayStr(r.lastLogin) },
   { key: 'level', label: 'Poziom cen', def: false, tip: 'Cennik klienta: detaliczny, poziom rabatów 1–3 albo indywidualny rabat procentowy', cell: r => levelLabel(r.level, r.discount) },
-  { key: 'lastOrder', label: 'Ostatnie zamówienie', def: false, cls: 'nw', tip: 'Data najnowszego zamówienia klienta w kopii zamówień panelu', cell: r => dayStr(r.lastOrder) },
+  { key: 'lastOrder', label: 'Ostatnie zamówienie', sort: true, firstDir: 'desc', cls: 'nw', tip: 'Data najnowszego zamówienia klienta w kopii zamówień panelu', cell: r => dayStr(r.lastOrder) },
+  { key: 'prevValue', label: 'Wartość ' + PREV_SEASON, sort: true, num: true, cls: 'nw', tip: 'Suma wartości zamówień klienta z poprzedniego sezonu (' + PREV_SEASON + ', 1.07–30.06), bez zamówień o statusach nieliczonych jako zakup (anulowane itp.). Kolumna tylko w widoku „Nie kupili w sezonie ' + CUR_SEASON + '”', cell: r => (r.prevValue == null ? '—' : money(r.prevValue) + ' zł') },
   { key: 'orders', label: 'Zamówień', sort: true, num: true, tip: 'Liczba zamówień klienta w kopii zamówień panelu (dopasowanie po koncie klienta lub e-mailu)', cell: r => String(r.orders == null ? 0 : r.orders) },
   { key: 'created', label: 'Utworzony', sort: true, firstDir: 'desc', cls: 'nw', tip: 'Data założenia konta klienta w sklepie', tipHeader: false, cell: r => dayStr(r.created) },
 ];
@@ -145,6 +152,7 @@ const FILTER_DEFS = [
   fsel('country', 'Państwo', 'Państwo z adresu klienta', [['', 'wszystkie']]),
   fsel('type', 'Rodzaj konta', 'Konto podstawowe albo subkonto (podrzędne konto firmy)', [['', 'wszystkie'], ['CLIENT', 'konta podstawowe'], ['SUBACCOUNT_CLIENT', 'subkonta']]),
   fsel('blocked', 'Blokada zamówień', 'Klienci z włączoną blokadą składania zamówień w sklepie (pole „Zablokowane składanie zamówień przez klienta” w Selly; blokadę ustawisz na karcie klienta)', [['', 'bez ograniczeń'], ['yes', 'zablokowani'], ['no', 'bez blokady']]),
+  fsel('lapsed', 'Sezon', 'Klienci z ostatnim zamówieniem w poprzednim sezonie (' + PREV_SEASON + ', 1.07–30.06) i bez zamówień w bieżącym (' + CUR_SEASON + ', od 1.07); liczone z kopii zamówień', [['', 'bez ograniczeń'], ['yes', 'nie kupili w sezonie ' + CUR_SEASON]]),
   fsel('newsletter', 'Newsletter', 'Czy klient zapisał się na newsletter', [['', 'bez ograniczeń'], ['yes', 'zapisani'], ['no', 'niezapisani']]),
 ];
 const groupOpts = () => mergeGroups((S.meta && S.meta.groups) || [], S.groupOpts || []);
@@ -231,6 +239,7 @@ function buildList() {
   S.lv = listView({
     id: 'cli', route: '/klienci', title: 'Klienci', storeKey: 'klienci',
     intro: [el('div', { class: 'sub' }, 'Klienci sklepu (kopia odświeżana w tle). Kliknij klienta, aby zobaczyć dane, zamówienia i notatkę.')],
+    hideCol: c => c.key === 'prevValue' && !(S.lv && S.lv.state.filters && S.lv.state.filters.lapsed),
     columns: COLS, columnsStore: 'osa-cli-cols', defaultSort: { key: 'created', dir: 'desc' }, sizes: SIZES, defaultSize: 50, sizeStore: 'osa-cli-size',
     search: { fields: CLI_SEARCH_IN, placeholder: 'Szukaj: nazwisko, e-mail, telefon, firma, miasto, NIP, notatka', label: 'Szukaj klientów', tip: 'Szuka w nazwie, e-mailu, telefonie, firmie, mieście wysyłki, NIP, notatce klienta i numerze ID' },
     filters: FILTER_DEFS, filtersTip: 'Dodatkowe filtry: rejestracja, NIP, poziom cen, grupa, kraj, rodzaj konta, blokada zamówień, newsletter',

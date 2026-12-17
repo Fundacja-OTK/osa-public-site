@@ -325,6 +325,71 @@ export function cleanCode(raw) {
   return String(raw == null ? '' : raw).replace(/[^\w\-/ .]/g, '').trim().slice(0, MAX_CODE).trim();
 }
 
+// ─── Klasyfikacja kodu (czysta; tu, bo shortcuts.js ładuje się od startu — paleta i scan.js korzystają z jednej definicji) ───
+
+/** Poprawna suma kontrolna GTIN (EAN-8, UPC-A 12, EAN-13, GTIN-14). */
+export function gtinOk(d) {
+  const s = String(d == null ? '' : d);
+  if (!/^(\d{8}|\d{12,14})$/.test(s)) return false;
+  let sum = 0;
+  for (let i = s.length - 2, k = 0; i >= 0; i--, k++) sum += Number(s[i]) * (k % 2 === 0 ? 3 : 1);
+  return (10 - (sum % 10)) % 10 === Number(s[s.length - 1]);
+}
+
+/** Tekst do wyszukania EAN: zera wiodące obcięte do 12 cyfr — wyszukiwanie „zawiera” trafia wtedy i w zapis 12-, i 13-cyfrowy. */
+const eanQuery = d => { let v = d; while (v.length > 12 && v[0] === '0') v = v.slice(1); return v; };
+
+/**
+ * Co to za kod? → { kind: 'ean' | 'order' | 'parcel' | 'text', value }.
+ *  order  — numer zamówienia: „261/2022”, „#261”, sam numer do 7 cyfr (dłuższe cyfry to już EAN / list przewozowy);
+ *  ean    — 8 / 12 / 13 / 14 cyfr z poprawną sumą kontrolną (value bez zbędnych zer wiodących);
+ *  parcel — list przewozowy: UPS 1Z…, DHL JJD…, UPU (AB123456789PL), DPD (13–14 cyfr + litera), 10–30 cyfr bez sumy EAN;
+ *  text   — reszta (kod produktu, nazwa) → zwykłe wyszukiwanie.
+ */
+export function classify(raw) {
+  const v = cleanCode(raw);
+  const c = v.replace(/\s+/g, '');
+  if (!c) return { kind: 'text', value: '' };
+  let m = /^#?(\d{1,9})\/(\d{4})$/.exec(c);
+  if (m) return { kind: 'order', value: String(Number(m[1])) + '/' + m[2] };
+  m = /^#?(\d{1,7})$/.exec(c);
+  if (m && Number(m[1]) > 0) return { kind: 'order', value: String(Number(m[1])) };
+  if (/^\d+$/.test(c) && gtinOk(c)) return { kind: 'ean', value: eanQuery(c) };
+  if (/^1Z[0-9A-Z]{16}$/i.test(c) || /^JJD\d{8,}$/i.test(c) || /^[A-Z]{2}\d{9}[A-Z]{2}$/i.test(c) || /^\d{13,14}[A-Z]$/i.test(c) || /^\d{10,30}$/.test(c))
+    return { kind: 'parcel', value: c.toUpperCase() };
+  return { kind: 'text', value: v };
+}
+
+const NIP_W = [6, 5, 7, 2, 3, 4, 5, 6, 7];
+/** NIP z poprawną sumą kontrolną (10 cyfr; „PL”, spacje i myślniki ignorowane) → same cyfry albo ''. */
+export function nipOf(raw) {
+  const m = /^(?:PL)?[\s-]*(\d{3})[\s-]?(\d{3})[\s-]?(\d{2})[\s-]?(\d{2})$/i.exec(String(raw == null ? '' : raw).trim());
+  if (!m) return '';
+  const d = m.slice(1).join('');
+  const sum = NIP_W.reduce((x, w, i) => x + w * Number(d[i]), 0) % 11;
+  return sum === Number(d[9]) ? d : '';
+}
+
+/**
+ * To, co ktoś wkleja do palety Ctrl+K → { kind: 'email' | 'nip' | 'invoice' | 'order' | 'ean' | 'parcel' | 'text', value }.
+ * Rozszerza classify (zamówienie / EAN / list przewozowy) o e-mail, NIP i numer faktury (np. „FV 12/03/2026”).
+ * 10 cyfr z poprawną sumą NIP, które pasują też na list przewozowy, dostaje dodatkowo `alt` (wynik classify).
+ * E-mail i NIP to dane osobowe — wołający nie zapisuje ich do historii.
+ */
+export function classifyPaste(raw) {
+  const t = String(raw == null ? '' : raw).trim();
+  if (!t || t.length > 120) return { kind: 'text', value: '' };
+  if (/^[^\s@]{1,64}@[^\s@]+\.[^\s@.]{2,}$/.test(t)) return { kind: 'email', value: t };
+  const base = classify(t), nip = nipOf(t);
+  if (nip) return base.kind === 'parcel' ? { kind: 'nip', value: nip, alt: base } : { kind: 'nip', value: nip };
+  if (base.kind === 'text') {
+    const v = t.replace(/\s+/g, ' ');
+    if (/^[A-Za-z]{1,5}[ /-]?\d{1,9}(?:\/\d{1,2})?\/\d{4}(?:[ /-][A-Za-z]{1,5})?$/.test(v) || /^\d{1,9}\/\d{1,2}\/\d{4}$/.test(v))
+      return { kind: 'invoice', value: cleanCode(v) };
+  }
+  return base;
+}
+
 /** Czy szybka seria znaków wygląda jak kod z czytnika (a nie jak skróty klawiszowe J / K / X / G…)? Musi mieć cyfrę
  *  i składać się tylko ze znaków kodu, a pierwszy znak to litera lub cyfra. Same litery (np. „axkx”) nigdy nie są kodem. */
 export function looksLikeCode(s) {

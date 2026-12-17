@@ -174,6 +174,10 @@ export function progressToast(text) {
  * ma własny wygląd, zostaje dłużej (9 s; odliczanie stoi, gdy kursor / fokus jest na nim) i da się go zamknąć — zwykły znika po 2,8 s.
  */
 const ERR_TOAST = /^(Nie udało|Nie pobrano|Nie zapisano|Nie usunięto|Nie dodano|Nie znaleziono|Nie można|Zapis nie|Błąd|Uzupełnianie przerwane)/;
+/** Brak sieci wg przeglądarki (pewne tylko „offline”; „online” bywa nieprawdziwe) — zapisy poza kolejką (core/saveQueue.js) pokazują wtedy NO_NET zamiast wysyłać. */
+export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+export const NO_NET = 'Brak zasięgu — spróbuj ponownie po powrocie sieci (wpisane dane zostają).';
+
 export function flash(_id, text, kind) {
   const host = $('toasts');
   if (!host) return;
@@ -1010,7 +1014,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=d68ea09d';   // pole daty i zakres dat
+export * from './datepicker.js?v=adcd9500';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

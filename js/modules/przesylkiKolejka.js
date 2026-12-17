@@ -1,10 +1,10 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=d68ea09d';
-import { ctx } from '../core/client.js?v=d68ea09d';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=d68ea09d';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d68ea09d';
-import { startManual, startInspect } from './przesylkiReczne.js?v=d68ea09d';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=adcd9500';
+import { ctx, api } from '../core/client.js?v=adcd9500';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=adcd9500';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=adcd9500';
+import { startManual, startInspect } from './przesylkiReczne.js?v=adcd9500';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -13,7 +13,7 @@ export const SIZES = [10, 25, 50, 100], DEF_SIZE = 25;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const numStr = s => (s !== '' && Number.isFinite(Number(s)) ? s : '');
 const csvIds = s => String(s || '').split(',').map(x => x.trim()).filter(x => /^\d{1,12}$/.test(x)).slice(0, 50).join(',');
-export const activeFilters = Q => ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker'].filter(k => Q[k]).length + (Q.label !== 'none' ? 1 : 0);
+export const activeFilters = Q => ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn'].filter(k => Q[k]).length + (Q.label !== 'none' ? 1 : 0);
 
 /** Filtry kolejki poza wyszukiwarką, sortowaniem i stronami (wspólny listView: `extra`) — walidacja wartości z adresu. */
 export const EXTRA = {
@@ -23,12 +23,13 @@ export const EXTRA = {
       status: csvIds(g('status')), from: DAY.test(g('from')) ? g('from') : '', to: DAY.test(g('to')) ? g('to') : '',
       vmin: numStr(g('vmin')), vmax: numStr(g('vmax')), deliv: csvIds(g('deliv')),
       label: ['with', 'all'].includes(g('label')) ? g('label') : 'none', locker: ['bad', 'missing'].includes(g('locker')) ? g('locker') : '',
+      warn: g('warn') === 'only' ? 'only' : '',   // „Z ostrzeżeniami” (Sprawdź przed nadaniem)
       scope: ['all', 'mapped'].includes(g('scope')) ? g('scope') : '',   // '' = domyślnie (serwer: „wszystkie”, gdy nic nie przypisano)
       inspect: /^\d{1,12}$/.test(g('inspect')) ? g('inspect') : '',     // jednorazowo: „Sprawdź budowę formularza” z karty zamówienia
     };
   },
-  write: (Q, p) => { for (const k of ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'scope']) if (Q[k]) p.set(k, Q[k]); if (Q.label && Q.label !== 'none') p.set('label', Q.label); },
-  clear: { status: '', from: '', to: '', vmin: '', vmax: '', deliv: '', locker: '', label: 'none' },
+  write: (Q, p) => { for (const k of ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'scope']) if (Q[k]) p.set(k, Q[k]); if (Q.label && Q.label !== 'none') p.set('label', Q.label); },
+  clear: { status: '', from: '', to: '', vmin: '', vmax: '', deliv: '', locker: '', warn: '', label: 'none' },
   active: activeFilters,
 };
 /** Gotowe widoki kolejki („Widoki ▾”): [nazwa, parametry adresu, opis]. Kolejka domyślnie = zamówienia bez etykiety, najstarsze pierwsze. */
@@ -73,6 +74,7 @@ export function queueParams(Q, key, searchIn) {
   if (Q.vmax) p.valueMax = Number(Q.vmax);
   if (Q.deliv) p.deliveryIds = Q.deliv.split(',');
   if (Q.locker) p.locker = Q.locker;
+  if (Q.warn) p.warn = Q.warn;
   if (!COUNT_CHECKED.has(key)) { COUNT_CHECKED.add(key); p.checkCounts = true; }   // raz na przewoźnika w sesji: liczniki zakładek vs świeży odczyt kopii D1
   return p;
 }
@@ -91,6 +93,7 @@ export function localPage(all, Q, searchIn) {
     && (!Q.from || String(r.date).slice(0, 10) >= Q.from) && (!Q.to || String(r.date).slice(0, 10) <= Q.to)
     && (!Q.vmin || Number(r.total) >= Number(Q.vmin)) && (!Q.vmax || Number(r.total) <= Number(Q.vmax))
     && (Q.locker !== 'bad' || (lockerOf(r) && !LOCKER_RE.test(lockerOf(r)))) && (Q.locker !== 'missing' || !lockerOf(r))
+    && (!Q.warn || activeWarns(r).length)
     && (!q || matchSearch(shipSearchText(r, searchIn), q)));
   const f = SORT_VAL[Q.sort] || SORT_VAL.date, k = (Q.dir === 'asc' ? 1 : -1) * (Q.sort === 'age' ? -1 : 1);
   rows.sort((a, b) => {
@@ -107,6 +110,38 @@ const ageDays = d => { const t = Date.parse(String(d || '').replace(' ', 'T')); 
 const ageText = n => (n == null ? '—' : n === 0 ? 'dziś' : cnt(n, 'dzień', 'dni', 'dni'));
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
+// ─── „Sprawdź przed nadaniem”: ostrzeżenia z kopii zamówień (Worker, lib/orderChecks.js) — tylko informacja, nadania nie blokują ───
+/** Aktywne (niepominięte) ostrzeżenia wiersza kolejki. */
+export const activeWarns = r => (Array.isArray(r && r.warns) ? r.warns.filter(w => w && !w.skipped) : []);
+/** Znacznik ⚠ w wierszu: liczba ostrzeżeń, w podpowiedzi ich treść (kody reguł bez danych osobowych). */
+export function warnMark(r) {
+  const w = activeWarns(r);
+  if (!w.length) return null;
+  return el('div', { class: 'cell-sub ship-warn tip', 'data-warn': w.map(x => x.code).join(','),
+    title: 'Sprawdź przed nadaniem (nie blokuje nadania):\n' + w.map(x => '• ' + x.text).join('\n') + '\nPominąć ostrzeżenie możesz w karcie zamówienia.' },
+    '⚠ ' + (w.length === 1 ? w[0].text : cnt(w.length, 'ostrzeżenie', 'ostrzeżenia', 'ostrzeżeń')));
+}
+
+/** Ustawienia Przesyłek → „Sprawdź przed nadaniem”: które reguły są włączone (domyślnie wszystkie). rules: [{ code, label, tip, on }] z shipping:meta. */
+export function checksCard(rules, onSaved) {
+  const res = el('span', { class: 'muted small', id: 'shipChkRes', role: 'status' });
+  const boxes = (rules || []).map(r => el('input', { type: 'checkbox', value: r.code, checked: r.on || null, id: 'shipChk-' + r.code }));
+  const save = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipChkSave', title: 'Zapisuje, które sprawdzenia panel wykonuje przed nadaniem — wspólne dla wszystkich użytkowników', onclick: async () => {
+    save.disabled = true; res.textContent = 'Zapisuję…';
+    try {
+      const r = await api('shipping:checksSet', { off: boxes.filter(b => !b.checked).map(b => b.value) });
+      res.textContent = 'Zapisano.'; if (onSaved) onSaved(r && r.rules);
+    } catch (e) { res.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + ' — spróbuj ponownie.'; }
+    save.disabled = false;
+  } }, 'Zapisz sprawdzenia');
+  return el('div', { class: 'card', id: 'shipChkCard' },
+    el('div', { class: 'card-head' }, el('h2', null, 'Sprawdź przed nadaniem'),
+      el('div', { class: 'sub' }, 'Panel ostrzega znakiem ⚠ w kolejce i w karcie zamówienia o możliwych pomyłkach. To tylko podpowiedź — nadania nie blokuje. Wyłącz sprawdzenie, które daje fałszywe alarmy.')),
+    boxes.length ? el('div', { class: 'ship-chk-list', id: 'shipChkList' }, (rules || []).map((r, i) => el('label', { class: 'ship-chk tip', title: r.tip, for: 'shipChk-' + r.code }, boxes[i], ' ', r.label)))
+      : el('p', { class: 'muted' }, 'Lista sprawdzeń jest niedostępna (serwer zapasowy).'),
+    boxes.length ? el('div', { class: 'ord-actions' }, save, res) : null);
+}
+
 /** Kolumny kolejki dla wspólnej listy (core/listView.js): komórki zwracają <td>, nagłówki mają tooltipy i sortowanie jak w adresie (`sort=`). */
 export function columns(key) {
   const manual = !!manualOf(key), isIn = key === 'inpost';
@@ -118,6 +153,7 @@ export function columns(key) {
         return el('td', { class: 'ship-no' }, el('a', { href: '#/zamowienia/' + encodeURIComponent(r.id), class: 'cell-name', title: 'Otwórz zamówienie ' + (r.number || r.id) }, r.number || r.id),
           el('div', { class: 'cell-sub nw' }, dateStr(r.date), age == null ? null : el('span', { class: 'ship-age' + (age >= 3 ? ' ship-old' : ''), title: 'Złożone ' + (age === 0 ? 'dziś' : ageText(age) + ' temu') + (age >= 3 ? ' — czeka długo' : '') }, ' · ' + ageText(age))),
           r.productsText ? el('div', { class: 'cell-sub ship-prods', title: r.productsText }, short(r.productsText, 60)) : null,
+          warnMark(r),
           notes ? el('div', { class: 'cell-sub ship-notes' + (r.attention ? ' ship-attn' : ''), title: 'Uwaga do zamówienia (⚑) i komentarz klienta: ' + notes }, short(notes, 80)) : null);
       } },
     { key: 'client', label: 'Odbiorca', sort: true, tip: 'Dane do wysyłki z zamówienia: imię i nazwisko lub firma, ulica, kod pocztowy i miejscowość', tipHeader: true,
@@ -247,6 +283,8 @@ export function buildFilters(key, set) {
   f.deliv = multiSelect({ id: 'shipDelivF', all: 'Wszystkie sposoby dostawy', short: 'Dostawa', noun: 'Sposób dostawy', none: false, tip: 'Tylko wybrane sposoby dostawy spośród przypisanych do tego przewoźnika', onChange: csv => set({ deliv: csv }) });
   f.locker = key === 'inpost' ? el('select', { id: 'shipLockerF', 'aria-label': 'Paczkomat', title: 'Znajdź zamówienia z błędnym kodem paczkomatu (np. literówka) albo bez paczkomatu — przed utworzeniem listów', onchange: ev => set({ locker: ev.target.value }) },
     el('option', { value: '' }, 'wszystkie'), el('option', { value: 'bad' }, 'nieprawidłowy kod paczkomatu'), el('option', { value: 'missing' }, 'bez paczkomatu')) : null;
+  f.warn = el('select', { id: 'shipWarnF', 'aria-label': 'Ostrzeżenia', title: '„Z ostrzeżeniami” — tylko zamówienia ze znakiem ⚠: możliwy dubel, opłacone a pobranie, zły kod pocztowy / telefon, paczkomat bez punktu, licencja bez danych orszaku',
+    onchange: ev => set({ warn: ev.target.value }) }, el('option', { value: '' }, 'wszystkie'), el('option', { value: 'only' }, 'z ostrzeżeniami ⚠'));
   const nodes = [
     filterSection('Etykieta', f.label, { tip: 'Czy zamówienie ma już list przewozowy (numer przesyłki)' }),
     filterSection('Status zamówienia', f.status.node),
@@ -254,6 +292,7 @@ export function buildFilters(key, set) {
     filterSection('Wartość zamówienia', el('div', { class: 'ship-vrange' }, f.vmin, el('span', { class: 'muted' }, '–'), f.vmax), { tip: 'Zakres wartości zamówienia z dostawą, w złotych' }),
     filterSection('Sposób dostawy', f.deliv.node),
     f.locker ? filterSection('Paczkomat', f.locker, { tip: 'Sprawdzenie kodów paczkomatów odbiorców (InPost)' }) : null,
+    filterSection('Sprawdź przed nadaniem', f.warn, { tip: 'Ostrzeżenia liczone z kopii zamówień panelu (bez zapytań do Selly); które sprawdzenia działają — w „Ustawieniach przewoźników”' }),
   ].filter(Boolean);
   return { f, nodes };
 }
@@ -266,6 +305,7 @@ export function syncControls(f, Q, key) {
   f.vmin.value = Q.vmin; f.vmax.value = Q.vmax;
   f.deliv.set(((S.meta && S.meta.deliveries) || []).filter(d => d.courier === key).map(d => ({ key: String(d.id), label: d.name })), Q.deliv);
   if (f.locker) f.locker.value = Q.locker;
+  f.warn.value = Q.warn || '';
 }
 
 /** Pusta kolejka (bez filtrów): co się stało, co dalej i jedna akcja-link (listView: empty / emptyHint / emptyAction). */

@@ -6,18 +6,18 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=d68ea09d';
-import { listView } from '../core/listView.js?v=d68ea09d';
-import { api, ctx, canWriteSection } from '../core/client.js?v=d68ea09d';
-import { registerListKeys } from '../core/listKeys.js?v=d68ea09d';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=d68ea09d';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=d68ea09d';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=d68ea09d';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d68ea09d';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=d68ea09d';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg } from './przesylkiProtokol.js?v=d68ea09d';
-import { sortByPickup } from './przesylkiZegar.js?v=d68ea09d';
-import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=d68ea09d';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=adcd9500';
+import { listView } from '../core/listView.js?v=adcd9500';
+import { api, ctx, canWriteSection } from '../core/client.js?v=adcd9500';
+import { registerListKeys } from '../core/listKeys.js?v=adcd9500';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=adcd9500';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=adcd9500';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=adcd9500';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=adcd9500';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=adcd9500';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg } from './przesylkiProtokol.js?v=adcd9500';
+import { sortByPickup } from './przesylkiZegar.js?v=adcd9500';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=adcd9500';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -181,7 +181,7 @@ function lvFor(key) {
       el('div', null, el('button', { type: 'button', class: 'secondary', id: 'shipRetry', onclick: retry }, 'Spróbuj ponownie'))),
     load: async st => {
       const r = await api('shipping:queue', queueParams(st, key, st.q ? lv.searchIn() : null));
-      S.note = r.note || ''; if (Array.isArray(r.countsDrift)) S.drift = r.countsDrift; S.scope = r.scope || ''; S.mapped = r.mapped;
+      S.note = r.note || (r.warnCapped ? 'Filtr „Z ostrzeżeniami” sprawdził 500 najstarszych zamówień kolejki — zawęź datę lub status, aby zobaczyć resztę.' : ''); if (Array.isArray(r.countsDrift)) S.drift = r.countsDrift; S.scope = r.scope || ''; S.mapped = r.mapped;
       let rows, total;
       if (r.total == null) {   // zapas / starszy backend: cała kolejka naraz
         const v = localPage(r.rows || [], st, lv.searchIn());
@@ -291,7 +291,8 @@ function renderSettings(msg) {
           rows.map(row)))) : null),
     el('div', { class: 'ord-actions' }, save, pending, res)),
     S.meta && S.meta.pickup !== undefined ? pickupCard() : null,
-    S.meta && S.meta.watch !== undefined ? watchCard() : null);
+    S.meta && S.meta.watch !== undefined ? watchCard() : null,
+    S.meta && Array.isArray(S.meta.checks) ? checksCard(S.meta.checks, rules => { if (Array.isArray(rules)) S.meta.checks = rules; }) : null);
 }
 
 function renderOther(key) {

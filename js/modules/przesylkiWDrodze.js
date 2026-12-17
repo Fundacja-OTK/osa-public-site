@@ -2,11 +2,11 @@
 // do Selly i przewoźników; spec .plan/spec/wysylka.md §1). Dane: shipping:watch (dziennik ship_log + status zamówienia z kopii
 // + doręczenie z „Statusów przesyłek FedEx”, gdy jest), ręczny stan paczki: shipping:watchMark, ustawienia: shipping:watchSet.
 // Wiadomość dla klienta składa przeglądarka (numer zamówienia, przewoźnik, link śledzenia) — bez danych osobowych z serwera.
-import { el, flash, cnt, isUnavailable, copyToClipboard } from '../core/ui.js?v=d68ea09d';
-import { listView } from '../core/listView.js?v=d68ea09d';
-import { api } from '../core/client.js?v=d68ea09d';
-import { S, MSG_UNAVAILABLE, TRACK_URL, courierName, couriers, manuals, statuses, statusName } from './przesylkiStan.js?v=d68ea09d';
-import { rowMenu } from './przesylkiKolejka.js?v=d68ea09d';
+import { el, flash, cnt, isUnavailable, copyToClipboard } from '../core/ui.js?v=adcd9500';
+import { listView } from '../core/listView.js?v=adcd9500';
+import { api } from '../core/client.js?v=adcd9500';
+import { S, MSG_UNAVAILABLE, TRACK_URL, courierName, couriers, manuals, statuses, statusName } from './przesylkiStan.js?v=adcd9500';
+import { rowMenu } from './przesylkiKolejka.js?v=adcd9500';
 
 export const RULE_TIP = 'Liczone od utworzenia listu w panelu, w dniach roboczych (pon–pt, bez świąt); paczki nadane poza panelem nie są tu widoczne.';
 const STATE = {
@@ -14,7 +14,7 @@ const STATE = {
   checking: ['wyjaśniam', 'Ktoś już to wyjaśnia (u przewoźnika albo z klientem) — paczka zostaje na liście, dopóki nie oznaczysz jej jako doręczonej lub zwróconej'],
 };
 const daysOf = () => (S.meta && S.meta.watchDays) || 3;
-const trackUrl = r => (r.tracking && TRACK_URL[r.carrier] ? TRACK_URL[r.carrier] + encodeURIComponent(r.tracking) : '');
+const trackUrl = r => (r.tracking && Object.hasOwn(TRACK_URL, r.carrier) ? TRACK_URL[r.carrier] + encodeURIComponent(r.tracking) : '');
 const plDate = ms => new Date(ms).toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
 /** Treść wiadomości dla klienta (do wklejenia w e-mail / SMS). */

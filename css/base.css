@@ -513,6 +513,10 @@ tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .ord-num:hover, .ord-num:focus-visible { border-bottom-color: currentColor; }
 .ord-split { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: 0 0 var(--s2); font-weight: 600; }
 .ord-split:empty { display: none; }
+.ord-checks:empty { display: none; }
+.ord-checks .notice { margin: 0 0 var(--s2); }
+.ord-checks-list { margin: var(--s1) 0 0; padding-left: 1.2em; }
+.ord-checks-list li { margin: 2px 0; }
 .ord-split-item { background: var(--accent-soft); border-radius: var(--r2); padding: 2px var(--s2); }
 .ord-split-inv { margin-top: var(--s2); }
 .ord-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 var(--s4); }

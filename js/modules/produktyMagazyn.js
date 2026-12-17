@@ -4,13 +4,13 @@
 // z ponawianiem tym samym opId i wyraźnym stanem „Nie zapisano”. Wpisane wartości są w szkicu (sessionStorage) — przeładowanie ich nie gubi.
 // Tryby: „Szukaj / skanuj” (?q=), „Regał” (?tryb=regal&lok=H), „Braki” (?tryb=braki&brak=loc|weight|dims|ean); bieżący produkt: &id=.
 // Backend: products:list (q / location / missing, sort 'loc'), products:update (pola + opId), products:setStock (stan w jednym magazynie + opId).
-import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=d68ea09d';
-import { api, canWriteSection } from '../core/client.js?v=d68ea09d';
-import { dirtyTracker, normValue } from '../core/dirty.js?v=d68ea09d';
-import { addLeaveGuard } from '../core/router.js?v=d68ea09d';
-import { registerListKeys } from '../core/shortcuts.js?v=d68ea09d';
-import { createSaveQueue } from '../core/saveQueue.js?v=d68ea09d';
-import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=d68ea09d';
+import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=adcd9500';
+import { api, canWriteSection, ctx } from '../core/client.js?v=adcd9500';
+import { dirtyTracker, normValue } from '../core/dirty.js?v=adcd9500';
+import { addLeaveGuard } from '../core/router.js?v=adcd9500';
+import { registerListKeys } from '../core/shortcuts.js?v=adcd9500';
+import { createSaveQueue } from '../core/saveQueue.js?v=adcd9500';
+import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=adcd9500';
 
 const HASH = '#/produkty/tryb-magazynowy';
 const QKEY = 'osa-pwm-queue', DKEY = 'osa-pwm-draft:', RKEY = 'osa-pwm-recent';
@@ -43,7 +43,8 @@ const readJson = (k, d) => { try { const v = JSON.parse(ssGet(k) || ''); return 
 let Q = null, LIVE = null;
 const onQ = new Set(), onSaved = new Set();
 function queue() {
-  if (!Q) Q = createSaveQueue({ key: QKEY,
+  if (!Q) Q = createSaveQueue({ key: QKEY, owner: (ctx.boot && ctx.boot.login) || '', allow: ['products:update', 'products:setStock'],
+    label: 'Tryb magazynowy', href: HASH,
     send: async it => { const r = await api(it.action, it.params); for (const f of onSaved) { try { f(it); } catch (e) { /* widok zamknięty */ } } return r; },
     onChange: q => { for (const f of onQ) { try { f(q); } catch (e) { /* widok zamknięty */ } } } });
   return Q;
@@ -57,7 +58,7 @@ addLeaveGuard(hash => {
     (n ? 'Zapisy czekające na zasięg (' + n + ') są bezpieczne w kolejce — wyślą się po powrocie zasięgu, a po zamknięciu strony — po ponownym otwarciu Trybu magazynowego.' : '');
 });
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', ev => {
-  if ((LIVE && LIVE.dirtyCount()) || (Q && Q.pending().length)) { ev.preventDefault(); ev.returnValue = ''; }
+  if (LIVE && LIVE.dirtyCount()) { ev.preventDefault(); ev.returnValue = ''; }   // niewysłane zapisy z kolejki — ostrzeżenie w core/saveQueue.js (netStatus)
 });
 
 // ─── Pomocnicze ────────────────────────────────────────────────────────────────────────────────

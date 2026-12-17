@@ -6,11 +6,11 @@
 // Bezpieczeństwo: kod przycinany do 64 znaków i znaków [\w\-/ .] (`cleanCode`) przed użyciem w adresie (encodeURIComponent);
 // do DOM tylko przez el() / textContent; nic nie logujemy (numer listu przewozowego to pośrednio dane klienta).
 // Strumień aparatu zawsze zatrzymywany: zamknięcie, Esc, zmiana trasy, ukrycie karty (visibilitychange).
-import { el, flash } from './ui.js?v=d68ea09d';
-import { go } from './router.js?v=d68ea09d';
-import { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon } from './shortcuts.js?v=d68ea09d';
+import { el, flash } from './ui.js?v=adcd9500';
+import { go } from './router.js?v=adcd9500';
+import { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify } from './shortcuts.js?v=adcd9500';
 // Czytnik-klawiatura, czyszczenie kodu i ikona są w core/shortcuts.js (ładowany przy starcie) — ten plik powłoka wczytuje dopiero przy skanie.
-export { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon };
+export { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify };
 
 export const REPEAT_MS = 1500;          // keepOpen: ten sam kod nie częściej niż co 1,5 s
 export const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'];
@@ -20,43 +20,10 @@ const NO_CAMERA_LONG = 'Ta przeglądarka nie skanuje kodów aparatem (np. iPhone
 // ─── Czyste funkcje (testy jednostkowe) ────────────────────────────────────────────────────────
 
 
-/** Poprawna suma kontrolna GTIN (EAN-8, UPC-A 12, EAN-13, GTIN-14). */
-export function gtinOk(d) {
-  const s = String(d == null ? '' : d);
-  if (!/^(\d{8}|\d{12,14})$/.test(s)) return false;
-  let sum = 0;
-  for (let i = s.length - 2, k = 0; i >= 0; i--, k++) sum += Number(s[i]) * (k % 2 === 0 ? 3 : 1);
-  return (10 - (sum % 10)) % 10 === Number(s[s.length - 1]);
-}
-
 /** Klucz porównania EAN: bez zer wiodących (EAN-13 „0…” = UPC-A; GTIN-14 „00…” = EAN-13), ale zawsze ≥ 8 cyfr. */
 export const eanKey = v => String(v == null ? '' : v).trim().replace(/^0+(?=\d{8})/, '');
 /** Ten sam towar? (porównanie po obcięciu zer wiodących) */
 export const sameEan = (a, b) => { const x = eanKey(a); return /^\d{8,14}$/.test(x) && x === eanKey(b); };
-/** Tekst do wyszukania EAN: zera wiodące obcięte do 12 cyfr — wyszukiwanie „zawiera” trafia wtedy i w zapis 12-, i 13-cyfrowy. */
-const eanQuery = d => { let v = d; while (v.length > 12 && v[0] === '0') v = v.slice(1); return v; };
-
-/**
- * Co to za kod? → { kind: 'ean' | 'order' | 'parcel' | 'text', value }.
- *  order  — numer zamówienia: „261/2022”, „#261”, sam numer do 7 cyfr (dłuższe cyfry to już EAN / list przewozowy);
- *  ean    — 8 / 12 / 13 / 14 cyfr z poprawną sumą kontrolną (value bez zbędnych zer wiodących);
- *  parcel — list przewozowy: UPS 1Z…, DHL JJD…, UPU (AB123456789PL), DPD (13–14 cyfr + litera), 10–30 cyfr bez sumy EAN;
- *  text   — reszta (kod produktu, nazwa) → zwykłe wyszukiwanie.
- */
-export function classify(raw) {
-  const v = cleanCode(raw);
-  const c = v.replace(/\s+/g, '');
-  if (!c) return { kind: 'text', value: '' };
-  let m = /^#?(\d{1,9})\/(\d{4})$/.exec(c);
-  if (m) return { kind: 'order', value: String(Number(m[1])) + '/' + m[2] };
-  m = /^#?(\d{1,7})$/.exec(c);
-  if (m && Number(m[1]) > 0) return { kind: 'order', value: String(Number(m[1])) };
-  if (/^\d+$/.test(c) && gtinOk(c)) return { kind: 'ean', value: eanQuery(c) };
-  if (/^1Z[0-9A-Z]{16}$/i.test(c) || /^JJD\d{8,}$/i.test(c) || /^[A-Z]{2}\d{9}[A-Z]{2}$/i.test(c) || /^\d{13,14}[A-Z]$/i.test(c) || /^\d{10,30}$/.test(c))
-    return { kind: 'parcel', value: c.toUpperCase() };
-  return { kind: 'text', value: v };
-}
-
 /** Bramka powtórzeń dla keepOpen: true = przepuść; ten sam kod w ciągu `ms` od poprzedniego przepuszczonego = false. */
 export function repeatGuard(ms, now) {
   const clock = now || (() => Date.now());
@@ -161,7 +128,7 @@ export async function routeCode(raw) {
   if (c.kind === 'ean') { go('/produkty/tryb-magazynowy?q=' + q); return; }
   if (c.kind === 'order') {
     try {
-      const { api } = await import('./client.js?v=d68ea09d');   // leniwie: czyste funkcje tego pliku działają bez przeglądarki (testy)
+      const { api } = await import('./client.js?v=adcd9500');   // leniwie: czyste funkcje tego pliku działają bez przeglądarki (testy)
       const r = await api('orders:resolve', { q: c.value });
       if (r && r.found && r.id != null) { go('/zamowienia/' + encodeURIComponent(String(r.id))); return; }
       flash('', 'Nie znaleziono zamówienia o numerze ' + c.value + ' — pokazuję wyszukiwanie.', 'error');
@@ -170,7 +137,7 @@ export async function routeCode(raw) {
     return;
   }
   if (c.kind === 'parcel') { go('/zamowienia?q=' + q); return; }
-  const { openPalette } = await import('./palette.js?v=d68ea09d');
+  const { openPalette } = await import('./palette.js?v=adcd9500');
   openPalette(c.value);
 }
 

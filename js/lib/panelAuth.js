@@ -107,6 +107,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'price:promoEnded',   // kreator „Przełącz okresy na Selly”: miejsca na automatyzacje i lista zakończonych (sesja Selly administratora; modules/priceCompat.js)
     'price:compatGet',   // kto przełącza okresy cen: Selly (automatyzacje) czy automat panelu + powody (modules/priceCompat.js; odczyt z D1, bez Selly)
     'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:protocol', 'shipping:manualForm', 'shipping:inspect',
+    'orders:checks',   // „Sprawdź przed nadaniem”: ostrzeżenia z kopii zamówień D1 (modules/orderChecks.js) — karta zamówienia
     'shipping:watch',   // „W drodze”: paczki z dziennika ship_log bez statusu końcowego ponad próg dni (tylko D1, modules/shipWatch.js)
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates', 'payments:seen', 'payments:history',   // dziennik importów wpłat: skróty pozycji (HMAC w D1, bez treści wyciągu) i historia
@@ -121,6 +122,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'shipTrack:list',   // statusy przesyłek FedEx krajowy: numery z zamówień + zapisany stan (bez danych odbiorcy)
     // stany wg Selly per magazyn (kopia D1) i podgląd startu; mag:sellyRefresh — jak orders:invoiceScan: tylko odczyt w Selly, porcja ≤ 15, budżet minutowy
     'mag:sellyStock', 'mag:sellyPreview', 'mag:sellyRefresh', 'mag:sellyLive',
+    'mag:stocktake',   // spis z natury na dzień: rejestr magazynowy D1 × koszt zakupu (finanse) — tylko odczyt, tylko administrator, tylko Worker
     'res:list', 'res:get', 'res:options',
     'native:read',
     // edytor uprawnień grup Selly (Konto → Uprawnienia): lista grup i macierz modułów — strony Selly sesją użytkownika, tylko administrator panelu
@@ -144,6 +146,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   const WRITE_ACTIONS = [
     // zakończenie sesji: jednej (sid) albo wszystkich loginu; reguła ANY — handler: nie-administrator tylko własny login (cudzy → 403)
     'sessions:end',
+    // mail do administratora o logowaniu z nowej sieci: wł. / wył. (panel/worker/src/lib/loginAlert.js) — tylko administrator
+    'logins:alertSet',
     'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'perf:note', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
     'orders:setStatus', 'orders:update', 'orders:addItem', 'orders:updateItem', 'orders:create', 'orders:invoiceUpdate',
     // ustawienia listy zamówień wspólne dla sklepu (kolory komentarzy, nazwy poziomów cen) — tylko D1, tylko administrator
@@ -183,6 +187,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
     'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
     'shipping:create', 'shipping:setMap', 'shipping:pickupSet', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
+    'orders:checkSkip', 'shipping:checksSet',   // „Sprawdź przed nadaniem”: pominięcie ostrzeżenia dla zamówienia (D1, opId) i reguły wyłączone w ustawieniach Przesyłek
     'shipping:watchMark', 'shipping:watchSet',   // „W drodze”: ręczny stan paczki (doręczona / wróciła / wyjaśniam) i ustawienia progu i statusów końcowych
     // Furgonetka (tryb dwuetapowy): wycena POST getPrices na sesji Selly — nic nie zamawia, ale to krok przed płatnym utworzeniem (prawo zmian Przesyłek)
     'shipping:manualQuote',
@@ -254,9 +259,9 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   const NATIVE = 'native';
   const SELLY_APPS = ['automatyzacje', 'integrator'];   // = klucze APPS w panel/worker/src/lib/sellyApps.js (test: tests/unit/sellyApps.test.js)
   // Wejście awaryjne (docs/auth.md → „Wejście awaryjne”): sesja bez ciasteczek Selly — akcje, które otwierają strony Selly sesją użytkownika
-  // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu), a także lista sesji loginu i kończenie sesji (sessions:list / end; własne wylogowanie — auth:logout).
+  // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu), a także lista sesji loginu i kończenie sesji (sessions:list / end; własne wylogowanie — auth:logout) oraz wyłączanie maila o logowaniu z nowej sieci (logins:alertSet).
   // Odczyty i zapisy przez REST API (token sklepu) działają wg uprawnień z ostatniego zwykłego logowania.
-  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:\w+|perms:\w+|accounts:\w+|sessions:(list|end))$/;
+  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:\w+|perms:\w+|accounts:\w+|sessions:(list|end)|logins:alertSet)$/;
   const EMERGENCY_MSG = 'Niedostępne w trybie awaryjnym — ten ekran działa na Twojej sesji w Selly, a w trybie awaryjnym jej nie ma. Skorzystaj z panelu Selly albo poczekaj, aż zwykłe logowanie znowu zadziała.';
 
   const ORD = ['zamowienia', 'dropshipping', 'przesylki', 'wplaty', 'klienci', 'raporty', 'magazyny', 'licencje'];
@@ -275,14 +280,15 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // i 1 wysyłka / min / sesję — panel/worker/src/modules/perf.js); perf:summary — tylko administrator
     [/^perf:note$/, ANY],
     [/^perf:summary$/, ADMIN],
-    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:list|sessions:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
+    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:(list|alertSet)|sessions:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
     // edytor uprawnień grup Selly: tylko administrator panelu (Konta administratorów w Selly); zapis i tak sprawdza Selly (sesja użytkownika)
     [/^perms:(groups|read|cached|save)$/, ADMIN],
     [/^accounts:(list|get|save|create|block|delete|groupCreate|groupRename|groupDelete)$/, ADMIN],   // konta i grupy Selly (modules/sellyAccounts.js) — eskalacja uprawnień w sklepie
     [/^guard:(status|reset|checkShip)$/, ADMIN],   // Strażnik Selly (panel/worker/src/modules/sellyGuard.js)
     // orders:stamp (znacznik wersji, 1 wiersz D1) i orders:refresh (synchronizacja zamówień teraz — pisze tylko do kopii panelu w D1, nigdy do Selly;
     // limit globalny i budżet Selly: panel/worker/src/lib/liveSync.js) — jak odczyt listy
-    [/^orders:(list|resolve|split|get|meta|sellyMeta|invoices|stamp|refresh)$/, ORD],
+    [/^orders:(list|resolve|split|get|meta|sellyMeta|invoices|stamp|refresh|checks)$/, ORD],
+    [/^orders:checkSkip$/, ['zamowienia', 'przesylki']],   // „Pomiń dla tego zamówienia” (ostrzeżenie przed nadaniem) — z karty zamówienia albo z kolejki
     [/^orders:prefsSave$/, ADMIN],   // ustawienia listy wspólne dla sklepu (panel/worker/src/modules/orders.js)
     [/^orders:setStatus$/, ['zamowienia', 'przesylki']],
     // wystawianie faktur: tylko sekcja „faktury” (pochodna zamówień); zapis wymaga prawa zmian tej sekcji (administrator albo zgoda)
@@ -304,6 +310,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^verify:(list|preview|run|mark|config)$/, ADMIN],   // Centrum weryfikacji (modules/verifyCenter.js): tylko rekordy testowe (serwer wymusza), administrator panelu   // potwierdzenie sprawdzenia zapisu cen na prawdziwym Selly (bramka weryfikacji) — tylko administrator panelu
     [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)
+    // ustawienia wspólne dla całego sklepu: reguły „Sprawdź przed nadaniem” (wyłączenie zabezpieczenia) i próg „W drodze” — tylko administrator
+    [/^shipping:(checksSet|watchSet)$/, ADMIN],
     [/^shipping:\w+$/, ['przesylki']],
     [/^shipTrack:(fgMark|reset)$/, ADMIN],   // dodanie do śledzenia w furgonetka.pl, zerowanie stanu (też „doręczona”): jawne akcje administratora (modules/shipTrack.js)
     [/^shipTrack:(list|save)$/, ['przesylki']],
@@ -319,6 +327,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // kroki, wstrzymanie, cofanie istniejącej partii: dowolna z trzech + kontrola rodzaju partii w module (bulk.js needBatchWrite)
     [/^bulk:(start|preview)$/, p => { const s = bulkSection(p && p.op && p.op.kind); return s ? [s] : BULK; }],
     [/^bulk:\w+$/, BULK],
+    [/^mag:stocktake$/, ADMIN],   // spis z natury z wyceną (wartość zapasu = finanse) — v1 tylko administrator panelu
     [/^mag:\w+$/, ['magazyny']],
     // nadzór stanów SpeedMail (Worker + D1): ustawienia wspólne dla wszystkich i przeliczenie sum — tylko administrator panelu
     [/^sm:(configSave|recount)$/, ADMIN],

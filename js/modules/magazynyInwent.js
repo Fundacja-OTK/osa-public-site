@@ -1,15 +1,23 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput } from '../core/ui.js?v=d68ea09d';
-import { api } from '../core/client.js?v=d68ea09d';
-import { listView } from '../core/listView.js?v=d68ea09d';
-import { go } from '../core/router.js?v=d68ea09d';
-import { stepper } from './magazynyKrok.js?v=d68ea09d';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=d68ea09d';
+import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=adcd9500';
+import { api } from '../core/client.js?v=adcd9500';
+import { listView } from '../core/listView.js?v=adcd9500';
+import { go } from '../core/router.js?v=adcd9500';
+import { stepper } from './magazynyKrok.js?v=adcd9500';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=adcd9500';
 
 const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
+// Wpisane ilości (ID produktu → liczba; bez danych osobowych) przetrwają przeładowanie karty — np. po utracie zasięgu w trakcie liczenia
+const COUNTS_KEY = 'osa-mag-inv-counts';
+const keepCounts = iv => { try { sessionStorage.setItem(COUNTS_KEY, JSON.stringify(iv.counts)); } catch (e) { /* bez magazynu */ } };
+function restoreCounts(iv) {
+  if (Object.keys(iv.counts).length) return;
+  try { const v = JSON.parse(sessionStorage.getItem(COUNTS_KEY) || 'null'); if (v && typeof v === 'object' && !Array.isArray(v)) iv.counts = v; } catch (e) { /* uszkodzony wpis */ }
+}
 
 export function magInwent() {
   const d = mag.data, iv = mag.inv, box = el('div'), msg = el('div'), info = el('div');
+  restoreCounts(iv);
   if (!iv.startDate) { const t = new Date(); iv.startDate = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
   const counts = () => (iv.counts[iv.wh] = iv.counts[iv.wh] || {});
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null; };
@@ -27,7 +35,7 @@ export function magInwent() {
       { key: 'now', label: 'Teraz (wg panelu)', sort: true, num: true, tip: 'Stan tego magazynu wg panelu: ruchy wpisane od startu ewidencji', value: now, cell: p => nf(now(p)) },
       { key: 'cnt', label: 'Policzono', sort: true, num: true, tip: 'Ile faktycznie naliczyłeś. Puste pole = nie liczyłeś tego produktu (bez zmian)', value: cnt,
         cell: p => { const i = el('input', { type: 'number', step: 'any', inputmode: 'decimal', 'aria-label': 'Policzono: ' + p.name, value: counts()[p.id] == null ? '' : counts()[p.id] });
-          i.addEventListener('input', () => { counts()[p.id] = i.value; i.closest('tr').querySelector('.cor').replaceChildren(corNode(p)); upd(); }); return stepper(i, { label: p.name, base: () => now(p) }); } },
+          i.addEventListener('input', () => { counts()[p.id] = i.value; keepCounts(iv); i.closest('tr').querySelector('.cor').replaceChildren(corNode(p)); upd(); }); return stepper(i, { label: p.name, base: () => now(p) }); } },
       { key: 'cor', label: 'Korekta', sort: true, num: true, tip: 'Policzono − Teraz. Tyle panel doda (+) albo odejmie (−) po zapisie', value: cor, cell: p => el('span', { class: 'cor' }, corNode(p)) },
     ],
     defaultSort: { key: 'name', dir: 'asc' }, local: { searchFields: p => [p.name, p.code] }, load: () => ({ rows: d.products }), rowId: p => p.id,
@@ -64,12 +72,13 @@ export function magInwent() {
   save.addEventListener('click', async () => {
     const list = diffs();
     if (!list.length && !first) return;
+    if (isOffline()) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert', id: 'magInvNoNet' }, NO_NET)); return; }   // inwentaryzacja poza kolejką offline
     let startMs;
     if (first) { startMs = new Date(iv.startDate + 'T00:00:00').getTime(); if (!isFinite(startMs)) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Wpisz poprawną datę startu ewidencji.')); return; } }
     const moves = list.map(x => ({ type: 'korekta', productId: x.p.id, productName: x.p.name, qty: x.d, from: '', to: iv.wh, orderId: '', productOrderId: '', note: 'Inwentaryzacja' }));
     if (moves.length <= CHUNK) {   // zwykły przypadek: jeden zapis, jak dotąd
       const done = await magSave(moves, msg, save, startMs);
-      if (done) { delete iv.counts[iv.wh]; iv.unmatched = []; iv.paste = ''; }
+      if (done) { delete iv.counts[iv.wh]; keepCounts(iv); iv.unmatched = []; iv.paste = ''; }
       return;
     }
     // dużo pozycji (telefon, długie liczenie): porcje po CHUNK; zapisane pozycje znikają z formularza, żeby ponowienie ich nie dublowało
@@ -83,6 +92,7 @@ export function magInwent() {
         const r = await api('mag:moves', params);
         saved += part.length;
         for (const m of part) delete counts()[m.productId];
+        keepCounts(iv);
         if (r && r.skipped) iv.skipped = (iv.skipped || 0) + r.skipped;
       }
       flash('', 'Zapisano w ewidencji: ' + saved + ' z ' + moves.length);
@@ -132,6 +142,7 @@ export function magInwent() {
 // ── Start ewidencji ze stanów Selly (#/magazyny/start) ──────────────────────
 export async function magLoadPreview() {
   mag.pvLoading = true; mag.pvErr = '';
+  if (isOffline()) { mag.pvLoading = false; mag.pv = null; mag.pvErr = NO_NET; magRender(); return; }
   try { mag.pv = await api('mag:sellyPreview', {}); } catch (e) { mag.pv = null; mag.pvErr = e.message || 'Nie udało się przygotować podglądu.'; }
   mag.pvLoading = false;
   magRender();
@@ -177,6 +188,7 @@ export function magStart() {
   };
   confirm.addEventListener('change', () => { mag.pvConfirm = confirm.checked; upd(); });
   startBtn.addEventListener('click', async () => {
+    if (isOffline()) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, NO_NET)); return; }
     msg.replaceChildren(); startBtn.disabled = true;
     if (mag.pvOpKey !== pv.key) { mag.pvOp = 'sellystart-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); mag.pvOpKey = pv.key; }   // ten sam opId przy ponowieniu
     try {

@@ -250,3 +250,28 @@
   #magBody .lv-toolbar input[type=search], #magBody .lv-toolbar input[type=text] { width: 100%; }
   #magInvTable td:has(> .mag-step) { display: block; }
 }
+
+/* Magazyny → Spis z natury (modules/magazynySpis.js): sumy na ekranie + arkusz A4 do podpisu (body.stk-printing) */
+.stk-grid { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s3); }
+.stk-sum { border-collapse: collapse; min-width: 280px; }
+.stk-sum caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.stk-sum th, .stk-sum td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.stk-sum .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#stkPrint { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.stk-printing > *:not(#stkPrint) { display: none !important; }
+  body.stk-printing { background: #fff !important; }
+  body.stk-printing #stkPrint { display: block; color: #000; background: #fff; font: 9pt/1.3 var(--font, sans-serif); }
+  body.stk-printing #stkPrint * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
+  .stk-doc h1 { font-size: 15pt; margin: 0 0 4pt; }
+  .stk-doc table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; }
+  .stk-doc th, .stk-doc td { border: 1px solid #888; padding: 2pt 4pt; text-align: left; vertical-align: top; }
+  .stk-doc thead { display: table-header-group; }
+  .stk-doc tr { break-inside: avoid; }
+  .stk-doc .n { text-align: right; white-space: nowrap; }
+  .stk-doc .stk-blank { min-width: 18mm; }
+  .stk-doc .stk-tot { width: auto; margin-left: auto; }
+  .stk-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 18mm 12mm; margin-top: 16mm; break-inside: avoid; }
+  .stk-sign .stk-line { border-bottom: 1px solid #000; height: 12mm; margin-bottom: 2pt; }
+}

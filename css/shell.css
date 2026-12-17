@@ -31,6 +31,16 @@ body { background: var(--bg); }
 .tb-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 260px; display: grid; gap: var(--s2); padding: var(--s3);
   background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r2); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
 .tb-menu-label { margin-top: var(--s1); }
+/* Pigułka stanu sieci / kolejki zapisu (core/shell.js setupNet) */
+.tb-net { border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; }
+.tb-net-dot { width: 8px; height: 8px; border-radius: 50%; background: #e5a561; }
+.tb-net.is-off .tb-net-dot, .tb-net.is-bad .tb-net-dot { background: #e0705f; }
+.tb-net-menu { min-width: 300px; max-width: min(420px, 92vw); max-height: 70vh; overflow: auto; }
+.tb-net-list { list-style: none; margin: var(--s1) 0 0; padding: 0; display: grid; gap: var(--s1); }
+.tb-net-list li { display: grid; gap: 2px; padding: var(--s1) 0; border-top: 1px solid var(--border); }
+.tb-net-list li.is-bad .tb-net-name { color: var(--no); }
+.tb-net-name { font-weight: 600; overflow-wrap: anywhere; }
+.tb-net-acts { display: flex; gap: var(--s1); flex-wrap: wrap; }
 .navtoggle { display: none; font-size: 20px; }
 
 /* Boczne menu */

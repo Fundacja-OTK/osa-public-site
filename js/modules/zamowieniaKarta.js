@@ -1,16 +1,16 @@
 // Karta zamówienia z edycją (moduł Zamówienia) — nagłówek „w jednym spojrzeniu”, „Następny krok”, „Więcej ▾”, uwagi, zamówienia rozdzielone, historia zdarzeń, układ sekcji.
 // Pozycje i sumy: zamowieniaKartaPozycje.js; dostawa, płatność, adresy, faktury i wspólne pola formularza: zamowieniaKartaDostawa.js; pola z formularza Selly: zamowieniaKartaSelly.js.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural, loadingBox } from '../core/ui.js?v=d68ea09d';
-import { photoSrc } from '../core/photo.js?v=d68ea09d';
-import { neighborRecord } from '../core/shortcuts.js?v=d68ea09d';
-import { payState, orderSteps } from '../lib/payState.js?v=d68ea09d';
-import { PN } from '../lib/paymentNote.js?v=d68ea09d';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=d68ea09d';
-import { askConfirm } from '../core/confirm.js?v=d68ea09d';
-import { api, ctx, canWriteSection } from '../core/client.js?v=d68ea09d';
-import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=d68ea09d';
-import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=d68ea09d';
+import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural, loadingBox } from '../core/ui.js?v=adcd9500';
+import { photoSrc } from '../core/photo.js?v=adcd9500';
+import { neighborRecord } from '../core/shortcuts.js?v=adcd9500';
+import { payState, orderSteps } from '../lib/payState.js?v=adcd9500';
+import { PN } from '../lib/paymentNote.js?v=adcd9500';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=adcd9500';
+import { askConfirm } from '../core/confirm.js?v=adcd9500';
+import { api, ctx, canWriteSection } from '../core/client.js?v=adcd9500';
+import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=adcd9500';
+import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=adcd9500';
 
 /** Sekcja „Meta (Selly)”: <details> zwinięte; treść (zamowieniaMeta.js) i zapytanie do Selly dopiero po pierwszym rozwinięciu. */
 function orderMetaCard(C) {
@@ -24,7 +24,7 @@ function orderMetaCard(C) {
     if (!d.open || done) return;
     done = true;
     body.replaceChildren(loadingBox('Pobieram meta z Selly…'));
-    import('./zamowieniaMeta.js?v=d68ea09d').then(m => m.fillOrderMeta(C, body), () => {
+    import('./zamowieniaMeta.js?v=adcd9500').then(m => m.fillOrderMeta(C, body), () => {
       done = false;
       body.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać tej sekcji — zwiń ją i rozwiń ponownie albo odśwież stronę.'));
     });
@@ -32,8 +32,8 @@ function orderMetaCard(C) {
   return d;
 }
 // dotychczasowe eksporty karty (zamowienia.js, zamowieniaFakturyKit.js) — bez zmian adresów importu
-export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=d68ea09d';
-export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=d68ea09d';
+export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=adcd9500';
+export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=adcd9500';
 
 // ─── Nagłówek karty: najważniejsze w jednym spojrzeniu, oznaczenia, „Następny krok”, „Więcej ▾”, sąsiednie zamówienia ─────────
 
@@ -75,7 +75,7 @@ function cardMenu(C, card) {
   const close = focus => { det.open = false; if (focus) sum.focus(); };
   const onDoc = ev => { if (!det.isConnected || !det.contains(ev.target)) close(false); };
   det.addEventListener('toggle', () => { if (det.open) document.addEventListener('mousedown', onDoc, true); else document.removeEventListener('mousedown', onDoc, true); });
-  det.addEventListener('toggle', () => { if (det.open && !afterSale.dataset.on) { afterSale.dataset.on = '1'; import('./zamowieniaKartaAkcje.js?v=d68ea09d').then(m => m.printDocs().then(docs => afterSale.replaceChildren(...m.afterSaleItems(C, item, docs)))).catch(() => { afterSale.dataset.on = ''; }); } });
+  det.addEventListener('toggle', () => { if (det.open && !afterSale.dataset.on) { afterSale.dataset.on = '1'; import('./zamowieniaKartaAkcje.js?v=adcd9500').then(m => m.printDocs().then(docs => afterSale.replaceChildren(...m.afterSaleItems(C, item, docs)))).catch(() => { afterSale.dataset.on = ''; }); } });
   pop.addEventListener('click', ev => { if (ev.target.closest('.menu-item')) close(false); });
   det.addEventListener('keydown', ev => {
     if (!det.open) return;
@@ -262,9 +262,13 @@ export function buildOrderCard(deps) {
   const splitHost = el('div', { id: 'ordSplit', class: 'ord-split' });
   C.onSplit.push(() => splitHost.replaceChildren(...splitLinks(C)));
   loadSplit(C);
+  const checksHost = el('div', { id: 'ordChecks', class: 'ord-checks' });
+  loadChecks(C, checksHost);
+  const refreshChecks = C.refresh;
+  C.refresh = async () => { await refreshChecks(); loadChecks(C, checksHost); };
   const hero = mk(heroCard);
   const card = { C, toggle, notes: notes.host, grid: [contact.host, ship.host, inv.host, delivery.host], items: items.host, totals: totals.host, invoices: invoices.host,
-    sellyFields: sellyFields.host, sellyOnly: sellyOnlyCard(C), sellyMeta: orderMetaCard(C), split: splitHost, facts: hero.host, marks: hero.marks, next: hero.next, dock: hero.dock, layout: null };
+    sellyFields: sellyFields.host, sellyOnly: sellyOnlyCard(C), sellyMeta: orderMetaCard(C), split: splitHost, checks: checksHost, facts: hero.host, marks: hero.marks, next: hero.next, dock: hero.dock, layout: null };
   card.menu = cardMenu(C, card);
   // Układ karty (kolejność i zwijanie sekcji, numer w nagłówku, historia zdarzeń): po wstawieniu węzłów przez zamowienia.js (ta sama ramka zadania)
   queueMicrotask(() => { try { arrangeDetail(card); } catch (e) { /* karta działa w układzie domyślnym */ } });
@@ -285,6 +289,30 @@ export function loadSplit(C) {
     for (const f of C.onSplit) { try { f(); } catch (e) { /* jeden fragment nie psuje reszty */ } }
   }, () => {});
 }
+// ─── „Sprawdź przed nadaniem”: ostrzeżenia z kopii panelu (orders:checks — bez zapytań do Selly); tylko informacja, nadania nie blokują ───
+/** Wczytuje ostrzeżenia zamówienia do host (pusty = brak ostrzeżeń / zamówienie nadane / starszy backend). */
+export function loadChecks(C, host) {
+  if (String((C.o && C.o.tracking_code) || '').trim()) { host.replaceChildren(); return Promise.resolve(); }
+  return api('orders:checks', { ids: [C.id] }).then(r => renderChecks(C, host, (r && r.warns && r.warns[C.id]) || []), () => host.replaceChildren());
+}
+function renderChecks(C, host, list) {
+  if (!Array.isArray(list) || !list.length) { host.replaceChildren(); return; }
+  const act = list.filter(w => !w.skipped), skipped = list.filter(w => w.skipped);
+  const res = el('span', { class: 'muted small', role: 'status' });
+  const btn = (w, undo) => gateWrite(el('button', { type: 'button', class: 'ghost small-btn ord-check-btn', 'data-code': w.code, 'data-undo': undo ? '1' : null,
+    title: undo ? 'Przywraca to ostrzeżenie dla tego zamówienia' : 'Ukrywa to ostrzeżenie tylko dla tego zamówienia (np. klient naprawdę zamówił drugi raz) — znika też znak ⚠ w kolejce Przesyłek',
+    onclick: async ev => {
+      const b = ev.currentTarget; b.disabled = true;
+      try { const r = await api('orders:checkSkip', { orderId: C.id, code: w.code, undo }); renderChecks(C, host, (r && r.warns) || []); }
+      catch (e) { res.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd'); b.disabled = false; }
+    } }, undo ? 'Przywróć' : 'Pomiń dla tego zamówienia'), ['zamowienia', 'przesylki']);
+  host.replaceChildren(el('div', { class: 'notice ' + (act.length ? 'warn' : ''), id: 'ordChecksBox', role: 'note' },
+    el('strong', { class: 'tip', title: 'Panel sprawdza zamówienie z kopii danych (bez zapytań do Selly): dubel, opłacone a pobranie, kod pocztowy, telefon, paczkomat, licencja. To tylko ostrzeżenie — nadania nie blokuje. Sprawdzenia włączasz w Przesyłki → Ustawienia przewoźników.' },
+      act.length ? '⚠ Sprawdź przed nadaniem' : 'Sprawdź przed nadaniem — pominięte ostrzeżenia'),
+    el('ul', { class: 'ord-checks-list' }, act.map(w => el('li', { 'data-code': w.code }, w.text, ' ', btn(w, false))),
+      skipped.map(w => el('li', { class: 'muted', 'data-code': w.code, 'data-skipped': '1' }, el('s', { title: 'Pominięte dla tego zamówienia' }, w.text), ' ', btn(w, true)))), res));
+}
+
 export const orderLink = (x, id) => el('a', { href: x.id ? '#/zamowienia/' + encodeURIComponent(x.id) : '#/zamowienia?q=' + encodeURIComponent(x.number), id: id || null,
   title: x.id ? 'Otwiera zamówienie ' + x.number : 'Szuka zamówienia ' + x.number + ' na liście (nie ma go jeszcze w kopii panelu)' }, x.number);
 
@@ -333,7 +361,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=d68ea09d').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=adcd9500').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────
@@ -446,7 +474,7 @@ export function arrangeDetail(card) {
   const order = mergeOrder(saved.order, [...tiles.keys()]);
   container.replaceChildren(...order.map(k => tiles.get(k)));
   const mine = n => (n && n.parentNode === box ? n : null);
-  box.replaceChildren(...[header, mine(card.next), container, mine(card.dock)].filter(Boolean));
+  box.replaceChildren(...[header, mine(card.next), card.checks, container, mine(card.dock)].filter(Boolean));   // ostrzeżenia „Sprawdź przed nadaniem” pod paskiem kroku
   syncButtons();
   enhanceEvents(tiles.get('events'));
 

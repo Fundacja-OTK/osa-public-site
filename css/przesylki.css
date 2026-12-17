@@ -72,6 +72,10 @@
 .ship-prods { max-width: 240px; }
 .ship-notes { max-width: 220px; font-size: var(--fs-sm); }
 .ship-attn { color: var(--warn); }
+/* „Sprawdź przed nadaniem”: znacznik ⚠ w wierszu kolejki i lista reguł w ustawieniach */
+.ship-warn { color: var(--warn); font-weight: 600; }
+.ship-chk-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
+.ship-chk { display: flex; align-items: center; gap: 6px; }
 td.ship-old { color: var(--no); font-weight: 700; }
 .ship-trk { font-variant-numeric: tabular-nums; }
 .ship-st { font-weight: 600; color: var(--accent); }

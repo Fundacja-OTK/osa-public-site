@@ -2,7 +2,7 @@
 // (#cardSignIn); hasło idzie wyłącznie do serwera głównego (Worker), który przekazuje je do Selly i nigdzie go nie zapisuje.
 // Po zalogowaniu: token sesji (256 bitów) w localStorage — wspólny dla kart (nowa karta otwiera panel od razu; zalogowanie / wylogowanie
 // w jednej karcie dociera do pozostałych przez zdarzenie „storage”) + krótki token dla serwera zapasowego (Apps Script), odświeżany w tle.
-import { $ } from './ui.js?v=d68ea09d';
+import { $ } from './ui.js?v=adcd9500';
 
 const ENV = () => window.OSA_CONFIG || {};
 export const SESSION_KEY = 'osa-sess';
@@ -38,6 +38,8 @@ if (typeof window !== 'undefined') window.addEventListener('storage', ev => {
 });
 
 const NOTE_KEY = 'osa-login-note', ACT_KEY = 'osa-act';
+/** Klucze kolejek zapisu (core/saveQueue.js): Tryb magazynowy, „Zmień stan” w Magazynach — kasowane przy wylogowaniu. */
+export const QUEUE_KEYS = ['osa-pwm-queue', 'osa-mag-queue'];
 const MSG_EXPIRED = 'Sesja wygasła — zaloguj się ponownie.';
 const IDLE_MS = () => Number(ENV().idleMs) || 12 * 3600e3;   // jak na serwerze: 12 h bezczynności
 
@@ -82,7 +84,10 @@ if (typeof window !== 'undefined') {
   setTimeout(() => { guardSession(); noteActivity(); }, 0);
 }
 
-function flush() { const w = waiters; waiters = []; w.forEach(f => f(sess.t)); }
+function flush() {
+  const w = waiters; waiters = []; w.forEach(f => f(sess.t));
+  try { const n = globalThis.__osaNet; if (n) n.retryAll(); } catch (e) { /* bez kolejek */ }   // kolejki zapisu wstrzymane przez 401 ruszają po zalogowaniu
+}
 
 /** Serwer główny (Cloudflare Worker) — tylko on loguje do Selly. */
 export function authUrl(config = ENV()) {
@@ -321,6 +326,8 @@ export async function signOut() {
   save(null);
   // dane startowe i „Ostatnie” (nazwy klientów, numery zamówień) nie zostają w przeglądarce po wylogowaniu
   wipeLocal();
+  // kolejki zapisu (core/saveQueue.js) nie przechodzą na następną osobę na tym urządzeniu — przy samym wygaśnięciu sesji zostają (wyślą się po zalogowaniu tej samej osoby)
+  try { const n = globalThis.__osaNet; if (n) n.clearAll(); for (const k of QUEUE_KEYS) { localStorage.removeItem(k); localStorage.removeItem(k + '-who'); } } catch (e) { /* bez magazynu */ }
   if (t) { try { await authCall('auth:logout', {}, t, { timeoutMs: 4000 }); } catch (e) { /* sesja i tak wygaśnie */ } }
   location.reload();
 }
