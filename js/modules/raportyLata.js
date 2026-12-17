@@ -1,11 +1,11 @@
 // Widok „Lata” raportów sprzedaży — odpowiednik „Analizy OSA” z rozszerzenia (extension/content/reportsAnalysis.js), ale z danych D1:
 // kilka okresów (lat, sezonów albo tych samych dni w każdym roku) obok siebie. Ostatni okres = „bieżący”, przedostatni = „porównanie”.
 // Kolory jak w widoku „Okres”: bieżący = pełna brązowa linia, porównanie = przerywana niebieska, wcześniejsze = cienkie.
-import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=d4332d9d';
-import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=d4332d9d';
-import { variantsBox } from './raportyWarianty.js?v=d4332d9d';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=91ba067e';
+import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=91ba067e';
+import { variantsBox } from './raportyWarianty.js?v=91ba067e';
 
-import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=d4332d9d';
+import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=91ba067e';
 export { lataPeriods, partialMonth };
 const nfCompact = new Intl.NumberFormat('pl-PL', { notation: 'compact', maximumFractionDigits: 1 });
 const pad = n => String(n).padStart(2, '0');
@@ -78,14 +78,30 @@ const swatch = (i, n) => { const s = style(i, n); return el('i', { class: 'rp-sw
 // ─── Wykres liniowy (rok do roku) ───────────────────────────────────────────
 
 export function lineChart({ labels, series, fmt, id, aria, titleOf, partial }) {
-  const W = 760, H = 280, L = 64, R = 14, T = 12, B = 30, iw = W - L - R, ih = H - T - B, N = labels.length;
+  const tip = el('div', { class: 'rp-tip', hidden: true });
+  const wrap = el('div', { class: 'rp-chart-wrap', id }, build(760, 280), tip);
+  // Szerokość = szerokość kontenera; wysokość skaluje się z oknem (przy zoomie 50% okno ma 2x więcej px CSS, ale wykres ma górną granicę)
+  let cw0 = 0, ch0 = 0, raf = 0;
+  const fit = () => {
+    const w = Math.round(wrap.clientWidth);
+    if (!w) return;
+    const h = wrap.closest('.rp-zoom-body') ? Math.round(wrap.clientHeight) || 280 : Math.min(480, Math.max(220, Math.round(window.innerHeight * 0.4)));
+    if (w === cw0 && h === ch0) return;
+    cw0 = w; ch0 = h;
+    wrap.replaceChild(build(Math.max(w, 320), Math.max(h, 160)), wrap.firstChild);
+  };
+  const onWin = () => { if (!wrap.isConnected) { if (!wrap.dataset.mounted) return; window.removeEventListener('resize', onWin); return; } wrap.dataset.mounted = '1'; cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+  window.addEventListener('resize', onWin);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); }).observe(wrap);
+  return wrap;
+  function build(W, H) {
+  const L = 64, R = 14, T = 12, B = 30, iw = W - L - R, ih = H - T - B, N = labels.length;
   const max = niceMax(Math.max(0, ...series.flatMap(s => s.values.filter(v => v != null))));
   const x = k => L + (N > 1 ? iw * k / (N - 1) : iw / 2), y = v => T + ih - (max ? ih * v / max : 0);
   const s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'rp-svg', role: 'img', 'aria-label': aria });
   for (let i = 0; i <= 4; i++) s.append(svg('line', { x1: L, x2: W - R, y1: T + ih - ih * i / 4, y2: T + ih - ih * i / 4, class: 'rp-grid' }), svg('text', { x: L - 6, y: T + ih - ih * i / 4 + 4, class: 'rp-axis', 'text-anchor': 'end' }, fmt(max * i / 4)));
   const every = Math.max(1, Math.ceil(N / 12));
   labels.forEach((l, k) => { if (k % every === 0) s.append(svg('text', { x: x(k), y: H - 9, class: 'rp-axis', 'text-anchor': 'middle' }, l)); });
-  const tip = el('div', { class: 'rp-tip', hidden: true });
   for (const se of series) {
     let seg = [];
     const flush = () => { if (seg.length > 1) s.append(svg('polyline', { points: seg.join(' '), class: 'rp-line', 'data-p': se.name, stroke: se.color, 'stroke-width': se.w, 'stroke-dasharray': se.dash || null })); seg = []; };
@@ -112,7 +128,8 @@ export function lineChart({ labels, series, fmt, id, aria, titleOf, partial }) {
     g.addEventListener('mouseleave', () => { tip.hidden = true; });
     s.append(g);
   }
-  return el('div', { class: 'rp-chart-wrap', id }, s, tip);
+  return s;
+  }
 }
 
 // ─── Sortowanie tabel w adresie (so=<tabela>_<kolumna>:<kierunek>) ──────────

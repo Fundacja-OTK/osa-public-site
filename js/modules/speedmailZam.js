@@ -1,23 +1,25 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: tabela wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji). Sortowanie po każdej kolumnie, filtry i wyszukiwanie zapisane w adresie, zaznaczanie zbiorcze, ręczna zmiana
 // decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=d4332d9d';
-import { registerListKeys } from '../core/shortcuts.js?v=d4332d9d';
-import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=d4332d9d';
-import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=d4332d9d';
-import { PN } from '../lib/paymentNote.js?v=d4332d9d';
-import { askConfirm } from '../core/confirm.js?v=d4332d9d';
-import { go } from '../core/router.js?v=d4332d9d';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=d4332d9d';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=d4332d9d';
-import { bindU, DEC, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, rowEl, dialog, batchDone } from './speedmailZamRows.js?v=d4332d9d';
+import { payState, payMatches, PAY_FILTERS } from '../lib/payState.js?v=91ba067e';
+import { registerListKeys } from '../core/shortcuts.js?v=91ba067e';
+import { el, cnt, norm, sortTh, multiSelect, filterLayout, filterSection, dateRange, statusPill, menuButton, store, columnMenu, colWidths } from '../core/ui.js?v=91ba067e';
+import { itemsCell, commentsCell, commentColumns, commentsOf, deliveryTag, paymentTag, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=91ba067e';
+import { PN } from '../lib/paymentNote.js?v=91ba067e';
+import { askConfirm } from '../core/confirm.js?v=91ba067e';
+import { go } from '../core/router.js?v=91ba067e';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=91ba067e';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, liveCtl, save, reload, runStatus, jobBusy, downloadBatch, zlPill, ZL_OPTS } from './speedmailKit.js?v=91ba067e';
+import { bindU, DEC, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, rowEl, dialog, batchDone } from './speedmailZamRows.js?v=91ba067e';
 
-const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'q'];
+const KEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'nr', 'q'];
 const SORTS = ['num', 'date', 'status', 'delivery', 'items', 'stock', 'dec', 'reason', 'client'];
 // Bez stronicowania: cała lista pasująca do filtrów to jeden zbiór roboczy. Wiersze rysujemy porcjami (kolejne przy przewijaniu),
 // żeby przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień.
 const CHUNK = 300;
 const DEC_ORDER = { sm: 0, my: 1, sent: 2 }, STOCK_ORDER = { ok: 0, brak: 1, '': 2 };
+/** Nr zlecenia (paczki): tylko cyfry, oddzielone przecinkami lub spacjami; krótki wzorzec, najwyżej 40 znaków. */
+const nrSet = t => new Set(/^[0-9][0-9 ,]*$/.test(String(t || '').slice(0, 40)) ? String(t).slice(0, 40).split(/[ ,]+/).filter(Boolean).map(n => String(parseInt(n, 10))) : []);
 const set = csv => new Set(String(csv || '').split(',').filter(Boolean));
 
 function readQ(q) {
@@ -64,13 +66,13 @@ function rowsOf(p, base) {
     // status zlecenia: czynne przekazanie — jego status; zlecenie anulowane (zamówienie wróciło na listę) — „anulowane”
     const zl = sent ? (sent.cancelled ? 'anulowane' : sent.state || 'przygotowane') : '';
     return { r, id, num: r.o.orderNumber, day: String(r.o.date || '').slice(0, 10), statusId: r.o.statusId, status: statusName(r.o.statusId), delivery: r.o.delivery || '—',
-      items: r.o.items.filter(i => i.qty > 0).map(i => i.name + ' × ' + nf(i.qty)).join(', '), result: r.result, code: r.code, reason: r.reason, stock: r.stock, presale: r.presale, prev, zl,
+      items: r.o.items.filter(i => i.qty > 0).map(i => i.name + ' × ' + nf(i.qty)).join(', '), result: r.result, code: r.code, reason: r.reason, stock: r.stock, presale: r.presale, prev, zl, no: sent ? sent.no : 0,
       cm: cmOf(r.o), client: custText(r.o),
       b: b0.get(id) || { result: r.result, code: r.code, stock: r.stock, reason: r.reason } };
   });
 }
 function match(x, Q, f) {
-  if (f.dec.size && !f.dec.has(x.b.result)) return false;
+  if (f.dec.size && !(f.dec.has(x.b.result) || (f.dec.has('unsent') && x.b.result !== 'sent'))) return false;
   if (f.reason.size && !f.reason.has(x.b.code)) return false;
   if (f.status.size && !f.status.has(String(x.statusId))) return false;
   if (f.delivery.size && !f.delivery.has(x.delivery)) return false;
@@ -84,6 +86,7 @@ function match(x, Q, f) {
   if (Q.cmc && (Q.cmc === '1') !== x.cm.client) return false;
   if (Q.cmi && (Q.cmi === '1') !== x.cm.internal) return false;
   if (f.zl.size && !f.zl.has(x.zl)) return false;
+  if (f.nr.size && !f.nr.has(String(x.no))) return false;
   if (f.q && !matchSearch([x.num], f.q)) return false;
   return true;
 }
@@ -117,9 +120,11 @@ function build() {
     s.addEventListener('change', () => setQ({ [field]: s.value }));
     return s;
   };
-  u.dec = pick('smFDec', 'Decyzja', 'Kto pakuje zamówienie wg podpowiedzi (albo ręcznego oznaczenia)', 'dec', [['', 'Każda decyzja'], ['sm', 'Do SpeedMail'], ['my', 'Pakujemy sami'], ['sent', 'Już przekazane']]);
+  u.dec = pick('smFDec', 'Decyzja', 'Kto pakuje zamówienie wg podpowiedzi (albo ręcznego oznaczenia). „Nieprzekazane” = jeszcze nie w żadnej paczce zleceń SpeedMail (do SpeedMail i pakowane u nas); „Już przekazane” = zapisane w paczce', 'dec', [['', 'Każda decyzja'], ['sm', 'Do SpeedMail'], ['my', 'Pakujemy sami'], ['sent', 'Już przekazane'], ['unsent', 'Nieprzekazane']]);
   u.stock = pick('smFStock', 'Towar w SpeedMail', 'Czy SpeedMail ma towar na całe zamówienie (po odjęciu wcześniejszych zamówień)', 'stock', [['', 'Bez znaczenia'], ['ok', 'Towar jest'], ['brak', 'Towaru brakuje']]);
   u.pre = pick('smFPre', 'Przedsprzedaż', 'Zamówienia z produktami z przedsprzedaży (korony, śpiewniki OTK, naklejki, identyfikatory) — SpeedMail wysyła je od dnia startu przedsprzedaży', 'pre', [['', 'Bez znaczenia'], ['1', 'Z przedsprzedażą'], ['0', 'Bez przedsprzedaży']]);
+  u.nr = el('input', { type: 'search', id: 'smFNr', maxlength: '40', inputmode: 'numeric', placeholder: 'np. 12 albo 12, 15', 'aria-label': 'Nr zlecenia', title: 'Numer zlecenia = numer paczki zleceń, w której zamówienie przekazano do SpeedMail (jest też w nazwie pliku). Można wpisać kilka numerów po przecinku. Zamówienia nieprzekazane nie mają numeru; przy anulowanym zleceniu pokazujemy numer anulowanej paczki.' });
+  u.nr.addEventListener('input', () => setQ({ nr: u.nr.value.trim().slice(0, 40) }, true));
   u.cmc = pick('smFCmc', 'Komentarz klienta', 'Czy klient wpisał komentarz przy składaniu zamówienia', 'cmc', [['', 'Bez znaczenia'], ['1', 'Jest komentarz klienta'], ['0', 'Bez komentarza klienta']]);
   u.cmi = pick('smFCmi', 'Notatka wewnętrzna', 'Czy obsługa dopisała notatkę wewnętrzną (albo notatkę dla grup administratorów) — klient ich nie widzi', 'cmi', [['', 'Bez znaczenia'], ['1', 'Jest notatka wewnętrzna'], ['0', 'Bez notatki wewnętrznej']]);
   u.cmSec = filterSection('Komentarze', el('div', { class: 'sm-fcm' }, u.cmc, u.cmi), { tip: 'Komentarz klienta i notatka wewnętrzna (uwagi do zamówienia dla obsługi)' });
@@ -140,6 +145,7 @@ function build() {
       filterSection('Decyzja', u.dec), filterSection('Powód decyzji', u.reason.node, { tip: 'Która reguła zdecydowała' }), filterSection('Towar w SpeedMail', u.stock),
       filterSection('Status w Selly', u.status.node), filterSection('Forma dostawy', u.delivery.node), filterSection('Płatność', u.pay.node, { tip: 'Opłacone, nieopłacone, niedopłata, nadpłata — wg kwoty wpłaconej w Selly' }), filterSection('Data zamówienia', u.range.node),
       filterSection('Produkt', u.product.node, { tip: 'Pozycje zamówienia (nie składniki licencji ani zestawów kilku produktów)' }), filterSection('Przedsprzedaż', u.pre), u.cmSec,
+      filterSection('Nr zlecenia', u.nr, { tip: 'Numer paczki zleceń SpeedMail, w której jest zamówienie' }),
       filterSection('Status zlecenia', u.zl.node, { tip: 'Dla zamówień przekazanych do SpeedMail: przygotowane → pobrane → przesłane; zmienione (zaktualizowane przed pobraniem pliku); anulowane' })] });
   u.root = el('div', { id: 'smOrders' });
 }
@@ -166,7 +172,7 @@ export function viewOrders() {
     extra: [{ keys: ['w'], label: 'W', desc: 'Przekaż zaznaczone do SpeedMail (otwiera potwierdzenie)', id: 'smSend' }] }), 0);
   if (!u) build();
   const v = S.d.v, Q = readQ(S.query);
-  const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), zl: set(Q.zl), pay: new Set([...set(Q.pay)].filter(k => PAY_FILTERS.some(p => p.key === k))), q: String(Q.q || '').trim() };
+  const base = plan(), f = { dec: set(Q.dec), reason: set(Q.reason), status: set(Q.status), delivery: set(Q.delivery), product: set(Q.product), zl: set(Q.zl), nr: nrSet(Q.nr), pay: new Set([...set(Q.pay)].filter(k => PAY_FILTERS.some(p => p.key === k))), q: String(Q.q || '').trim() };
   // Zbiór roboczy = zamówienia pasujące do filtrów (cała lista, bez stron). Zaznaczenie jest zawsze jego podzbiorem: po zmianie filtrów,
   // odświeżeniu albo przekazaniu reszta jest odznaczana (z krótką notką) — liczba w pasku = zaznaczone pola wyboru.
   const pickable = new Set(rowsOf(base, base).filter(x => x.b.result !== 'sent' && match(x, Q, f)).map(x => x.id));
@@ -178,6 +184,7 @@ export function viewOrders() {
 
   // filtry: wartości z adresu + listy z liczbą zamówień
   if (u.search.value.trim() !== Q.q) u.search.value = Q.q;
+  if (u.nr.value.trim() !== Q.nr) u.nr.value = Q.nr;
   u.dec.value = Q.dec; u.stock.value = Q.stock; u.pre.value = Q.pre; u.cmc.value = Q.cmc; u.cmi.value = Q.cmi;
   u.cmSec.hidden = v.notesOk === false;
   if (u.range.from.value !== Q.from) u.range.from.value = Q.from;

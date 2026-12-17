@@ -127,6 +127,9 @@ code { font: var(--fs-xs) ui-monospace, SFMono-Regular, Consolas, monospace; col
 /* „Kto się logował” — zgody na zmiany; znacznik „tylko podgląd” w nagłówku strony */
 .usr-grants summary { cursor: pointer; white-space: nowrap; }
 .usr-grant { display: block; padding: 2px 0; white-space: nowrap; }
+.usr-grow { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.usr-gcell select { max-width: 12em; }
+.usr-expired { white-space: nowrap; }
 .ro-tag { margin-left: var(--s2); vertical-align: middle; }
 @media (max-width: 480px) { .login-card { margin: var(--s3) 0; } }
 .app-foot { margin-top: var(--s5); text-align: center; }
@@ -1683,6 +1686,19 @@ td.empty.error::before, td.empty.nobadge::before { content: none; }
 @media (max-width: 640px) { .stick-bar:not(.stick-collapsed) { max-height: 25vh; overflow-y: auto; } }
 /* telefon: „▴ zwiń” w rogu nachodził na pola i przyciski paska (szukanie, Eksport, zakładki) — rozwinięty pasek go nie pokazuje; zwinięty nadal ma „▾ Widoki i filtry” */
 @media (max-width: 640px) { .stick-bar:not(.stick-collapsed) > .stick-toggle { display: none; } .stick-bar:not(.stick-collapsed) { padding-right: 0; } }
+
+/* ═══ Raport licencji — „Stan odnowień na sezon …” (licencjeOrszaki.js cycleTiles, pigułka w liście orszaków) ═══ */
+#orsCycle { margin-top: var(--s4); }
+.cyc-head { font-size: var(--fs-md, 15px); margin: 0 0 var(--s2); font-weight: 600; }
+a.tab.cyc-tile { text-decoration: none; }
+a.tab.cyc-tile[aria-current=true] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+a.tab.cyc-tile[aria-current=true]::before, a.tab.cyc-tile.yes::before { background: var(--ok); }
+a.tab.cyc-tile.warn::before { background: var(--warn); }
+a.tab.cyc-tile.no::before { background: var(--no); }
+.pill.cyc { white-space: nowrap; cursor: help; }
+.pill.cyc.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.cyc.no { background: var(--no-soft); color: var(--no); }
+.cyc-filter { display: inline-flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 
 /* ─── Widok „lista + podgląd” (core/splitView.js; opt-in w Zamówieniach i Produktach) ─────────────────
    Przycisk „Widok: …” tylko na szerokim ekranie (≥ 1100 px) i tablecie poziomo — ten sam warunek co SPLIT_MQ w JS. Telefon: bez zmian. */

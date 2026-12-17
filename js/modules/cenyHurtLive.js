@@ -1,9 +1,9 @@
 // „Sprawdź, czy Selly samo przełączy ceny (detal + hurt)” — przycisk administratora w Ustawieniach cennika → „Kto przełącza okresy cen”.
-// Serwer (Worker: modules/priceHurtLive.js, akcja price:hurtLiveTest) prowadzi przebieg krokami; tu tylko: potwierdzenie, wołanie kroków (z przerwą,
+// Serwer (Worker: modules/priceHurtLive.js, akcja price:hurtLiveTest) prowadzi przebieg krokami (kontrola widoku, sposoby na hurt, automatyzacja); tu tylko: potwierdzenie, wołanie kroków (z przerwą,
 // gdy serwer czeka na Selly), postęp (krok, czas), „Przerwij i posprzątaj” oraz wynik: jeden wniosek + tabele. Treści z serwera wstawiane przez el().
-import { el, flash } from '../core/ui.js?v=d4332d9d';
-import { confirmDialog } from '../core/confirm.js?v=d4332d9d';
-import { api } from '../core/client.js?v=d4332d9d';
+import { el, flash } from '../core/ui.js?v=91ba067e';
+import { confirmDialog } from '../core/confirm.js?v=91ba067e';
+import { api } from '../core/client.js?v=91ba067e';
 
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const zl = gr => (Number.isSafeInteger(gr) ? (gr / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
@@ -13,7 +13,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const GROUP_NAME = 'OSA TEST hurt grupa';
 const GROUP_WHY = { used: 'Selly pokazuje, że grupa jest jeszcze używana', unknown: 'nie dało się potwierdzić w Selly, że nikt jej nie używa', nodel: 'Selly nie pokazało przycisku usuwania', still: 'grupa nadal jest na liście Selly' };
 const OUTCOME = { error: 'Sprawdzenie przerwał błąd — panel posprzątał (szczegóły niżej).', aborted: 'Sprawdzenie przerwano — panel posprzątał.' };
-const MODE_CLASS = { levels: 'info', group: 'info', no: 'warn', unknown: 'warn' };
+const MODE_CLASS = { levels: 'info', cand: 'info', no: 'warn', view: 'warn', unknown: 'warn' };
 
 /** Sekcja (tylko administrator). → { node } */
 export function hurtLiveBox() {
@@ -42,17 +42,18 @@ export function hurtLiveBox() {
     body: el('div', null,
       el('p', null, 'Panel na Twojej sesji Selly, wyłącznie na produkcie testowym (ukrytym w sklepie):'),
       el('ul', null,
-        el('li', null, 'sprawdzi, czy formularz „Dodaj zamówienie” pokazuje cenę klienta „Test Test” (tylko podgląd — zamówienie NIE powstaje); jeśli tak, na chwilę przełączy produkt na puste ceny poziomów i grupę „' + GROUP_NAME + '” (rabat od detalu: poziom 1 −5 %, 2 −8 %, 3 −12 %) i odczyta ceny klienta na każdym poziomie;'),
-        el('li', null, 'założy jedną automatyzację „OSA TEST hurt −10%” (tylko ten produkt) i poczeka, aż Selly samo ją uruchomi; potem odczyta ceny jeszcze raz;'),
-        el('li', null, 'zawsze — także po błędzie lub przerwaniu — usunie automatyzację, przywróci ceny i grupę produktu oraz poziom klienta, a grupę testową usunie.')),
-      el('p', { class: 'muted small' }, 'Trwa zwykle kilka minut (najdłużej ok. 15) — postęp i czas widać na bieżąco; nie zamykaj tej strony. Twoich automatyzacji i grup panel nie rusza; gdy w Selly nie ma wolnego miejsca na automatyzację, nic nie zapisze. Można uruchomić raz na 10 minut.')),
+        el('li', null, 'sprawdzi, czy wyszukiwarka produktów „Dodaj zamówienie” pokazuje cenę poziomu klienta „Test Test” (tylko podgląd — zamówienie NIE powstaje); jeśli nie, na tym skończy;'),
+        el('li', null, 'po kolei, każdy na chwilę i z przywróceniem: „Indywidualny rabat” 10 % na karcie klienta testowego, jego rabat „[ dowolny producent ]” 10 %, grupę „' + GROUP_NAME + '” typu „Rabaty wg zamówień” oraz (tylko producent z „test” w nazwie) rabat producenta „cena hurtowa 1” — i odczyta cenę klienta;'),
+        el('li', null, 'gdy któryś sposób zadziała, założy jedną automatyzację „OSA TEST hurt −10%” (tylko ten produkt), poczeka, aż Selly ją uruchomi, i sprawdzi te sposoby jeszcze raz;'),
+        el('li', null, 'zawsze — także po błędzie lub przerwaniu — usunie automatyzację, przywróci kartę klienta, jego rabaty, rabat producenta, ceny i grupę produktu oraz poziom klienta, a grupę testową usunie.')),
+      el('p', { class: 'muted small' }, 'Trwa zwykle kilka minut (najdłużej ok. 15) — postęp i czas widać na bieżąco; nie zamykaj tej strony. Twoich automatyzacji i grup panel nie rusza; gdy w Selly nie ma wolnego miejsca na automatyzację, nic nie zapisze. Panel nigdy nie wysyła maili do klienta.')),
     onConfirm: async () => {
       try { seen(await api('price:hurtLiveTest', { mode: 'start', confirm: true, opId: opId() })); }
       catch (e) { err = (e && e.message) || 'błąd'; render(); return; }
       loop();
     } });
   const abortDlg = () => confirmDialog({ id: 'cuHurtLiveAbortDlg', title: 'Przerwać sprawdzenie i posprzątać?', confirmLabel: 'Przerwij i posprzątaj', write: 'produkty',
-    body: 'Panel usunie automatyzację testową „OSA TEST hurt …”, przywróci poziom cen klienta testowego oraz ceny i grupę rabatową produktu testowego (grupę testową usunie, gdy nikt jej nie używa). Twoich automatyzacji nie rusza.',
+    body: 'Panel usunie automatyzację testową „OSA TEST hurt …”, przywróci kartę (poziom cen, „Indywidualny rabat”) i rabaty klienta testowego, rabat producenta testowego oraz ceny i grupę rabatową produktu testowego (grupę testową usunie, gdy nikt jej nie używa). Twoich automatyzacji nie rusza.',
     onConfirm: async () => {
       try { seen(await api('price:hurtLiveTest', { mode: 'cleanup', confirm: true, opId: opId() })); }
       catch (e) { err = (e && e.message) || 'błąd'; render(); return; }
@@ -69,43 +70,60 @@ export function hurtLiveBox() {
       el('tbody', null, (last.rows || []).map(r => el('tr', { 'data-field': r.field }, el('th', { scope: 'row' }, r.label), el('td', null, zl(r.base)),
         el('td', null, zl(r.auto), r.shifted != null ? ' ' : null, tag(r.shifted, 'przesunięte', 'bez zmian', 'Cena inna niż przed testem', 'Cena taka sama jak przed testem')), el('td', null, zl(r.exp))))));
   }
-  function groupTable(last) {
-    const p = last.autoPct, r = last.retail || {};
-    const cell = c => el('td', { title: 'Oczekiwane: ' + zl(c && c.exp) }, zl(c && c.read), c && c.ok != null ? ' ' : null,
-      tag(c && c.ok, 'zgodne', 'inne', 'Odczyt zgodny z ceną detaliczną pomniejszoną o rabat grupy (±1 gr)', 'Odczyt inny niż cena detaliczna pomniejszona o rabat grupy'));
-    return el('table', { class: 'cu-tbl', id: 'cuHurtGroupTbl' },
-      el('thead', null, el('tr', null, th('Poziom klienta', 'Poziom cen klienta testowego i rabat grupy testowej od ceny detalicznej'),
-        th('Przed: oczekiwane', 'Cena detaliczna przed testem pomniejszona o rabat grupy'), th('Przed: odczyt', 'Cena, jaką Selly liczyło klientowi testowemu (formularz „Dodaj zamówienie”)'),
-        th('Przy −' + p + '%: oczekiwane', 'Cena detaliczna przy automatyzacji pomniejszona o rabat grupy'), th('Przy −' + p + '%: odczyt', 'Cena, jaką Selly liczyło klientowi testowemu przy działającej automatyzacji'))),
-      el('tbody', null,
-        el('tr', { 'data-level': '0' }, el('th', { scope: 'row' }, 'Cena detaliczna'), el('td', null, '—'), el('td', null, zl(r.pre)), el('td', null, '—'), el('td', null, zl(r.post))),
-        (last.group || []).map(x => el('tr', { 'data-level': String(x.level) }, el('th', { scope: 'row' }, x.label + ' (−' + x.pct + ' %)'),
-          el('td', null, zl(x.pre && x.pre.exp)), cell(x.pre), el('td', null, zl(x.post && x.post.exp)), cell(x.post)))));
+  function viewLine(last) {
+    const v = last.view;
+    if (!v) return null;
+    const txt = v.ok === true ? 'Kontrola widoku: wyszukiwarka produktów „Dodaj zamówienie” pokazała cenę poziomu 1 klienta testowego (' + zl(v.read) + ') — wyniki sposobów niżej są wiarygodne.'
+      : v.ok === false ? 'Kontrola widoku: wyszukiwarka pokazała ' + zl(v.read) + ' zamiast ceny poziomu 1 (' + zl(v.set) + ') — tym widokiem nie da się ocenić sposobów na hurt.'
+      : 'Kontrola widoku: nie odczytano ceny klienta testowego.';
+    return el('p', { class: 'small', id: 'cuHurtView' }, el('span', { class: 'tip', title: 'Klient testowy na chwilę na poziomie 1, produkt z ceną poziomu 1 = 80 % detalu: jeśli wyszukiwarka ją pokaże, widok liczy cenę dla klienta' }, txt));
   }
+  const VERDICT = { follows: ['ok', 'idzie za automatyzacją'], fixed: ['warn', 'nie idzie za automatyzacją'], preonly: ['info', 'działa (bez automatyzacji)'], retail: ['warn', 'detal'], other: ['warn', 'inna cena'], unread: ['warn', 'nie odczytano'], skip: ['', 'pominięto'] };
+  function candTable(last) {
+    const p = last.autoPct;
+    const cell = c => el('td', { title: 'Oczekiwane: ' + zl(c && c.exp) }, zl(c && c.read), c && c.ok != null ? ' ' : null,
+      tag(c && c.ok, 'zgodne', 'inne', 'Odczyt = cena detaliczna pomniejszona o rabat (±1 gr)', 'Odczyt inny niż cena detaliczna pomniejszona o rabat'));
+    return el('table', { class: 'cu-tbl', id: 'cuHurtCandTbl' },
+      el('thead', null, el('tr', null, th('Sposób na hurt', 'Ustawienie w Selly sprawdzane na chwilę na kliencie / produkcie testowym (potem przywrócone)'),
+        th('Bez automatyzacji', 'Cena klienta testowego w wyszukiwarce produktów „Dodaj zamówienie”; oczekiwana: detal pomniejszony o rabat sposobu'),
+        th('Przy −' + p + '%', 'Ta sama cena przy działającej automatyzacji „OSA TEST hurt −' + p + '%”; oczekiwana: nowy detal pomniejszony o rabat'),
+        th('Wynik', 'Czy sposób daje cenę hurtową, która sama idzie za automatyzacją zmian cen'))),
+      el('tbody', null, (last.cands || []).map(x => {
+        const [cls, label] = VERDICT[x.verdict] || ['', x.verdict];
+        return el('tr', { 'data-cand': x.key }, el('th', { scope: 'row' }, x.label + (x.pct ? ' (−' + x.pct + ' %)' : '')),
+          x.verdict === 'skip' ? el('td', { colspan: '2', class: 'muted' }, x.why || 'pominięto') : cell(x.pre), x.verdict === 'skip' ? null : cell(x.post),
+          el('td', null, el('span', { class: 'badge ' + cls, title: x.text }, label)));
+      })));
+  }
+
   function result(last) {
     if (!last) return null;
     const notes = [], cl = last.cleanup || {};
-    if (last.client && !last.client.used) notes.push('Ceny klienta: ' + last.client.why + ' — części „hurt z grupy rabatowej” nie sprawdzono (pola produktu z API sprawdzono).');
+    if (last.client && !last.client.used) notes.push('Ceny klienta: ' + last.client.why + ' — sposobów na hurt nie sprawdzono.');
+    const rest = last.cardRest != null ? last.cardRest : ((last.cands || []).find(x => x.rest != null) || {}).rest;
+    if (rest != null) notes.push('API klientów przy „Indywidualnym rabacie” podaje poziom cen: ' + rest + ' (raport licencji i panel dzielą klientów wg tego poziomu).');
+    if (cl.discZero) notes.push('Selly nie pokazało przycisku usuwania rabatu klienta — rabat testowy „[ dowolny producent ]” klienta „Test Test” ustawiono na 0 %; można go usunąć w Selly.');
     if (last.inactive) notes.push('Automatyzacja nie uruchomiła się w Selly w czasie testu (12 min) — nie rozstrzygnięto.');
     else if (last.autoS != null) notes.push('Selly uruchomiło automatyzację po ' + mmss(last.autoS * 1e3) + ' min od założenia.');
     if (cl.selfRestored === false) notes.push('Po usunięciu automatyzacji Selly nie przywróciło od razu ceny — panel wpisał ceny sprzed testu.');
     if (cl.groupLeft) notes.push('Grupa testowa „' + GROUP_NAME + '” została w Selly (' + (GROUP_WHY[cl.groupWhy] || 'nie usunięto') + ') — usuń ją ręcznie, gdy nie będzie używana.');
-    if (cl.left || !cl.clientRestored || !cl.pricesRestored || !cl.groupRestored) notes.push('UWAGA: ' + [cl.left ? 'w Selly zostało ' + cl.left + ' automatyzacji „OSA TEST hurt …” — usuń je ręcznie' : '', !cl.clientRestored ? 'sprawdź poziom cen klienta „Test Test”' : '', !cl.pricesRestored || !cl.groupRestored ? 'sprawdź ceny, ceny poziomów i grupę rabatową produktu testowego ' + last.product : ''].filter(Boolean).join('; ') + '.');
+    if (cl.left || !cl.clientRestored || cl.cardRestored === false || cl.discRemoved === false || cl.marzeRestored === false || !cl.pricesRestored || !cl.groupRestored) notes.push('UWAGA: ' + [cl.left ? 'w Selly zostało ' + cl.left + ' automatyzacji „OSA TEST hurt …” — usuń je ręcznie' : '', !cl.clientRestored || cl.cardRestored === false ? 'sprawdź poziom cen i „Indywidualny rabat” klienta „Test Test”' : '', cl.discRemoved === false ? 'usuń rabat „[ dowolny producent ]” klienta „Test Test”' : '', cl.marzeRestored === false ? 'sprawdź „cena hurtowa 1” producenta testowego (Producenci – rabaty)' : '', !cl.pricesRestored || !cl.groupRestored ? 'sprawdź ceny, ceny poziomów i grupę rabatową produktu testowego ' + last.product : ''].filter(Boolean).join('; ') + '.');
     const k = last.conclusion || {};
     return el('div', { id: 'cuHurtLiveOut', 'data-outcome': last.outcome, 'data-mode': k.mode || '' },
       el('p', { class: 'notice ' + (last.outcome === 'ok' ? MODE_CLASS[k.mode] || 'info' : 'warn'), id: 'cuHurtLiveLine' }, el('strong', null, last.line)),
       last.detail ? el('p', { class: 'small', id: 'cuHurtLiveDetail' }, last.detail) : null,
       OUTCOME[last.outcome] ? el('p', { class: 'small' }, OUTCOME[last.outcome]) : null,
-      last.outcome !== 'noslot' && last.detail && (last.rows || []).length ? apiTable(last) : null,
-      last.client && last.client.used ? el('h5', null, el('span', { class: 'tip', title: 'Produkt na chwilę bez cen poziomów, w grupie rabatowej z rabatem % od detalu: czy Selly liczy hurt od detalu i czy automatyzacja (zmiana detalu) przesuwa wtedy hurt' }, 'Hurt z grupy rabatowej (ceny klienta testowego)')) : null,
-      last.client && last.client.used ? groupTable(last) : null,
+      viewLine(last),
+      (last.cands || []).length ? el('h5', null, el('span', { class: 'tip', title: 'Każdy sposób: ustawienie na chwilę, odczyt ceny klienta testowego, przywrócenie — raz bez automatyzacji, raz przy niej' }, 'Sposoby na hurt (ceny klienta testowego)')) : null,
+      (last.cands || []).length ? candTable(last) : null,
+      last.active && (last.rows || []).length ? apiTable(last) : null,
       ...notes.map(t => el('p', { class: 'muted small' }, t)),
       el('p', { class: 'muted small' }, 'Sprawdzono ' + when(last.ms) + (last.by ? ' (' + last.by + ')' : '') + ' w ' + mmss((last.durationS || 0) * 1e3) + ' min, produkt testowy ' + last.product + '. Automatyzacji utworzono: ' + (cl.made || 0) + ', usunięto: ' + (cl.removed || 0) + (cl.groupUsed ? '; grupa testowa: ' + (cl.groupDeleted ? 'usunięta' : cl.groupLeft ? 'została' : '—') : '') + '.'));
   }
   function render() {
     const running = !!(st && st.running), restore = !!(st && st.needsRestore);
     const btn = el('button', { type: 'button', class: 'secondary small', id: 'cuHurtLiveRun', write: 'produkty', disabled: running || busy || restore,
-      title: running ? 'Sprawdzenie już trwa' : restore ? 'Najpierw przywróć produkt testowy' : 'Na produkcie testowym zakłada na chwilę automatyzację −10% (i grupę testową) i sprawdza, czy Selly samo przesuwa cenę sklepową i hurt — zwykle kilka minut', onclick: startDlg },
+      title: running ? 'Sprawdzenie już trwa' : restore ? 'Najpierw przywróć produkt testowy' : 'Na kliencie i produkcie testowym sprawdza po kolei sposoby na hurt (rabat klienta, grupa, rabat producenta) i — gdy któryś działa — czy idzie za automatyzacją −10% — zwykle kilka minut', onclick: startDlg },
     'Sprawdź, czy Selly samo przełączy ceny (detal + hurt)');
     node.replaceChildren(
       el('h4', null, el('span', { class: 'tip', title: 'Odpowiada na pytanie: czy tryb Selly (okresy cen przełączane automatyzacjami Selly) może działać bez automatu panelu — także dla cen hurtowych (poziomy 1–3)' }, 'Czy Selly samo przełączy ceny hurtowe?')),

@@ -1,12 +1,13 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=d4332d9d';
-import { api } from './client.js?v=d4332d9d';
-import { go } from './router.js?v=d4332d9d';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=d4332d9d';
-import { highlightParts, matchScreens, parseQuery, PREFIXES } from './search.js?v=d4332d9d';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=d4332d9d';
-import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=d4332d9d';
+import { el } from './ui.js?v=91ba067e';
+import { api } from './client.js?v=91ba067e';
+import { go } from './router.js?v=91ba067e';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=91ba067e';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=91ba067e';
+import { openScan, scanIcon } from './scan.js?v=91ba067e';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=91ba067e';
+import { shortcuts, GOTO, saveCurrent, neighborRecord } from './shortcuts.js?v=91ba067e';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -44,6 +45,11 @@ const REC = {
     row: r => ({ id: r.id, label: r.name || ('Produkt ' + r.id), sub: [r.code, r.ean].filter(Boolean).join(' · ') }) },
 };
 
+// Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => openScan(),
+  tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
+const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
+
 function screenRows(q, limit) {
   const ok = i => (!i.admin || cfg.isAdmin()) && cfg.canSee(i.id);
   const vis = ITEMS.filter(ok);
@@ -72,7 +78,7 @@ export function openPalette(initial) {
   const rowEl = (r, idx) => el('a', { class: 'pal-row' + (idx === active ? ' on' : ''), role: 'option', 'aria-selected': String(idx === active), 'data-i': String(idx), href: r.href || '#', title: r.tip || (r.ext ? 'Otwiera panel Selly w nowej karcie' : null),
     target: r.ext ? '_blank' : null, rel: r.ext ? 'noopener' : null, onmousemove: () => { if (active !== idx) { active = idx; paintActive(); } },
     onclick: e => { e.preventDefault(); activate(r); } },
-    icon(r.icon || 'box'), el('span', { class: 'pal-label' }, hl(r.label, r.q)), r.sub ? el('span', { class: 'pal-sub' }, hl(r.sub, r.q)) : null,
+    r.iconEl ? r.iconEl() : icon(r.icon || 'box'), el('span', { class: 'pal-label' }, hl(r.label, r.q)), r.sub ? el('span', { class: 'pal-sub' }, hl(r.sub, r.q)) : null,
     r.ext ? el('span', { class: 'pal-ext', title: 'Tylko w panelu Selly — nowa karta', 'aria-hidden': 'true' }, '↗') : null,
     r.hint ? el('span', { class: 'pal-hint', title: 'Skrót klawiszowy przejścia do tego ekranu' }, r.hint.split(' ').map(kbd)) : null);
 
@@ -112,8 +118,10 @@ export function openPalette(initial) {
       groups.push({ title: 'Ostatnio otwierane', rows: recentRows() });
       groups.push({ title: 'Wskazówki', rows: [], tips: el('div', null, el('div', { class: 'pal-group' }, 'Wskazówki'), tips(), el('div', { class: 'pal-note' }, 'Wpisz prefiks, aby szukać tylko w jednej grupie. Skrót ? pokazuje wszystkie skróty klawiszowe.')) });
       groups.push({ title: 'Menu główne', rows: screenRows('', 12).map(r => ({ ...r, q: '' })) });
+      groups.push({ title: 'Działania', rows: [{ ...SCAN_ROW, q: '' }] });
     } else {
       if (!scope || scope === 'screens') groups.push({ title: 'Ekrany', rows: screenRows(q, 8).map(r => ({ ...r, q })) });
+      if ((!scope || scope === 'screens') && q.length >= 3 && score(SCAN_WORDS, q) > 0) groups.push({ title: 'Działania', rows: [{ ...SCAN_ROW, q }] });
       for (const k of ['orders', 'clients', 'products']) {
         if (scope && scope !== k) continue;
         const st = recGroups[k];
@@ -152,6 +160,7 @@ export function openPalette(initial) {
   function activate(r) {
     if (!r) return;
     close();
+    if (r.run) { r.run(); return; }
     if (r.ext) { window.open(r.href, '_blank', 'noopener'); return; }
     if (r.recent) noteVisit(r.recent);
     go(r.href.replace(/^#/, ''));

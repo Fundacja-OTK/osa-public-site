@@ -2,12 +2,14 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails } from './ui.js?v=d4332d9d';
-import { go } from './router.js?v=d4332d9d';
-import { cachedRead } from './cache.js?v=d4332d9d';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=d4332d9d';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=d4332d9d';
-import * as LL from './listLogic.js?v=d4332d9d';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails } from './ui.js?v=91ba067e';
+import { go } from './router.js?v=91ba067e';
+import { cachedRead } from './cache.js?v=91ba067e';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=91ba067e';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=91ba067e';
+import * as LL from './listLogic.js?v=91ba067e';
+import { rememberList } from './listBack.js?v=91ba067e';
+import { listViewsMenu } from './listViews.js?v=91ba067e';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -99,7 +101,9 @@ export function listView(o) {
       title: o.filtersTip || 'Pokaż lub ukryj panel filtrów', onclick: () => setPanel(!u.layout.isOpen()) }, 'Filtry') : null;
     u.results = el('div', { id: p + 'Results' });
     u.bar = o.select ? el('div', { class: 'save-bar lv-bar', id: p + 'Bulk', role: 'region', 'aria-label': 'Akcje dla zaznaczonych', hidden: true }) : null;
-    u.toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.searchBox, u.filtersBtn, u.cols && u.cols.node, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
+    // `views: { storeKey, presets, dropQ, id?, example? }` — „Widoki ▾” (gotowe + zapisane w tej przeglądarce); bez opcji brak przycisku
+    u.views = o.views ? listViewsMenu({ id: o.views.id || p, route: o.route, hrefOf: () => hrefOf(S.st), ...o.views }) : [];
+    u.toolbar = el('div', { class: 'toolbar lv-toolbar' }, u.searchBox, u.filtersBtn, u.cols && u.cols.node, ...u.views, ...(o.actions || []), el('span', { class: 'spacer' }), u.live && u.live.node, u.fresh && u.fresh.node, o.info || null);
     buildMore();
     // `filterSheet`: na wąskim ekranie panel filtrów jest arkuszem nad listą (nagłówek z „×”, tło, „Pokaż wyniki”) — CSS .lv-sheet; na szerokim te węzły są ukryte
     u.sheetDone = o.filterSheet ? el('button', { type: 'button', class: 'primary', id: p + 'FiltersDone', title: 'Zamknij filtry i wróć do listy', onclick: () => { setPanel(false); if (u.filtersBtn) u.filtersBtn.focus({ preventScroll: true }); } }, 'Pokaż wyniki') : null;
@@ -408,6 +412,7 @@ export function listView(o) {
     mount(query) {
       if (!S.built) build();
       S.st = LL.readState(k => (query && query.get(k)) || '', spec, o.sizeStore ? store(o.sizeStore) : undefined);
+      if (/^\/[a-z0-9-]+$/.test(o.route || '')) rememberList(o.route.slice(1), location.hash);   // „← Wróć do listy” po F5 i z karty rekordu
       sync();
       syncSearchIn();
       // skróty listy (F C / R N J K Enter X) — te same litery na każdej liście; moduł może dopisać swoje (registerListKeys), `keys: false` wyłącza

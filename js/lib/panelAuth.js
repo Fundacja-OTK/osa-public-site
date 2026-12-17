@@ -52,6 +52,26 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // Sekcje, na które administrator może nadać zgodę na zmiany (zapisy przez API Selly tokenem sklepu); reszta to odczyty / natywne ekrany
   const GRANTABLE = ['zamowienia', 'dropshipping', 'klienci', 'przesylki', 'produkty', 'magazyny', 'zmiana-cen', 'zmiana-danych', 'zmiana-kategorii',
     'subskrypcje', 'zwroty', 'zestawy', 'kategorie', 'producenci', 'atrybuty', 'tagi', 'opinie', 'blog', 'wplaty', 'faktury'];
+  // Zestawy zgód (grants:setMany, ekran „Kto się logował”): PODPOWIEDŹ dla administratora — serwer zapisuje przysłaną listę sekcji, nie rozwija
+  // zestawu (id tylko do audytu). Nazwa zestawu w komórce = porównanie zbiorów. „faktury” i „zmiana-cen” tylko ręcznie (Dostosuj ▾).
+  const GRANT_PRESETS = [
+    { id: 'pakowanie', label: 'Pakowanie', tip: 'Zmiany w zamówieniach, przesyłkach i magazynach — dla osób pakujących i wysyłających paczki.', sections: ['zamowienia', 'przesylki', 'magazyny'] },
+    { id: 'obsluga', label: 'Obsługa klienta', tip: 'Zmiany w zamówieniach, klientach, zwrotach, opiniach i wpłatach — dla osób odpowiadających klientom.', sections: ['zamowienia', 'klienci', 'zwroty', 'opinie', 'wplaty'] },
+    { id: 'magazyn', label: 'Magazyn', tip: 'Zmiany w magazynach, produktach i zestawach — dla osób prowadzących stany i asortyment.', sections: ['magazyny', 'produkty', 'zestawy'] },
+  ];
+  // Termin zgody (grants:set / grants:setMany): datę liczy serwer z nazwy terminu; domyślnie bez terminu (decyzja właściciela 2026-12-15)
+  const GRANT_TERMS = ['none', 'season', '7d', '30d'];
+  /** Koniec terminu zgody (ms) albo null (bez terminu); nieznany termin → undefined. season = najbliższy 31.01 23:59 czasu polskiego (zima: UTC+1). */
+  function grantUntil(term, now) {
+    if (term === 'none') return null;
+    if (term === '7d') return now + 7 * 86400e3;
+    if (term === '30d') return now + 30 * 86400e3;
+    if (term === 'season') {
+      const y = new Date(now).getUTCFullYear(), end = yy => Date.UTC(yy, 0, 31, 22, 59, 0);
+      return end(y) > now ? end(y) : end(y + 1);
+    }
+    return undefined;
+  }
   // Strona sekcji przekierowuje w Selly na stronę tego samego modułu, która też jest podglądem (potwierdzone na prawdziwym Selly)
   const VIEW_REDIRECTS = { kategorie: ['kategorie.edycja'] };
   // Sekcje tylko z odczytami (zapis nieszkodliwy, np. „Odśwież dane” = synchronizacja) — zapis = podgląd
@@ -70,6 +90,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'orders:presets',
     // trasy wydruków zamówienia („Drukuj …”) odkryte przez strażnika na karcie zamówienia — same nazwy (D1 guard_routes), bez Selly
     'orders:printRoutes',
+    // meta zamówienia z Selly (klucz–wartość, GET /api/orders/{id}/meta): odczyt na żądanie z karty, 1 zapytanie do Selly (modules/orders.js)
+    'orders:sellyMeta',
     'clients:list', 'clients:get', 'clients:meta', 'clients:addresses', 'clients:affiliate', 'clients:extra', 'clients:groups', 'clients:prices', 'clients:emailsExist',
     'products:list', 'products:get', 'products:facets', 'products:dicts', 'products:extra', 'products:warehouses',
     'products:runway',   // „Kończy się”: starczy na N dni wg sprzedaży z kopii D1 (modules/productsRunway.js)
@@ -84,9 +106,10 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'price:autoLog',
     'price:promoEnded',   // kreator „Przełącz okresy na Selly”: miejsca na automatyzacje i lista zakończonych (sesja Selly administratora; modules/priceCompat.js)
     'price:compatGet',   // kto przełącza okresy cen: Selly (automatyzacje) czy automat panelu + powody (modules/priceCompat.js; odczyt z D1, bez Selly)
-    'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:manualForm', 'shipping:inspect',
+    'shipping:meta', 'shipping:queue', 'shipping:label', 'shipping:protocol', 'shipping:manualForm', 'shipping:inspect',
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates', 'payments:seen', 'payments:history',   // dziennik importów wpłat: skróty pozycji (HMAC w D1, bez treści wyciągu) i historia
+    'payments:monthClose',   // uzgodnienie miesiąca: sumy i różnice z D1 (ID, numery, kwoty), bez Selly i bez zapisu
     'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare', 'reports:variants', 'reports:stockAt',
     'reports:voucherProbe',   // L4: sonda „gdzie są vouchery” (lib/voucherProbe.js) — tylko odczyt, tylko administrator, wynik bez danych osobowych
     'vouchers:report',   // L4: raport licencji → „Vouchery wg województw” (lista kuponów Selly z kopii ≤ 15 min, użycia z kopii zamówień)
@@ -94,6 +117,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'bulk:list', 'bulk:get', 'bulk:meta', 'bulk:preview', 'bulk:select',
     'mag:init', 'mag:orders', 'mag:settled',
     'sm:init', 'sm:list', 'sm:get', 'sm:pace', 'sm:history', 'sm:shipMatch', 'sm:overdue',
+    'shipTrack:list',   // statusy przesyłek FedEx krajowy: numery z zamówień + zapisany stan (bez danych odbiorcy)
     // stany wg Selly per magazyn (kopia D1) i podgląd startu; mag:sellyRefresh — jak orders:invoiceScan: tylko odczyt w Selly, porcja ≤ 15, budżet minutowy
     'mag:sellyStock', 'mag:sellyPreview', 'mag:sellyRefresh', 'mag:sellyLive',
     'res:list', 'res:get', 'res:options',
@@ -103,6 +127,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // konta administratorów i grupy Selly (Konto → Konta i uprawnienia): lista kont / grup, karta konta / grupy — strony Selly sesją administratora
     'accounts:list', 'accounts:get',
     'feedback:list', 'client:errors:list', 'client:exits:list', 'health:get', 'integr:health', 'logins:list', 'map:latest', 'map:history',
+    // Dziennik zmian (#/dziennik): odczyt tabeli audit — tylko administrator (panel/worker/src/modules/auditLog.js; allowlista parametrów)
+    'audit:list',
     // Strażnik Selly: stan pilnowanych stron i znalezione trasy (same nazwy) — tylko administrator
     'guard:status',
     // ekrany Selly budowane skryptem (Automatyzacje zadań, Integrator — API JSON na sesji użytkownika, panel/worker/src/modules/sellyAppScreens.js)
@@ -111,7 +137,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'verify:list', 'verify:preview',
   ];
   const WRITE_ACTIONS = [
-    'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'grants:set', 'map:report', 'map:retry',
+    'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
     'orders:setStatus', 'orders:update', 'orders:addItem', 'orders:updateItem', 'orders:create', 'orders:invoiceUpdate',
     // ustawienia listy zamówień wspólne dla sklepu (kolory komentarzy, nazwy poziomów cen) — tylko D1, tylko administrator
     'orders:prefsSave',
@@ -149,7 +175,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'price:hurtLiveTest',
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
     'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
-    'shipping:create', 'shipping:setMap', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
+    'shipping:create', 'shipping:setMap', 'shipping:pickupSet', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
     // Furgonetka (tryb dwuetapowy): wycena POST getPrices na sesji Selly — nic nie zamawia, ale to krok przed płatnym utworzeniem (prawo zmian Przesyłek)
     'shipping:manualQuote',
     'dropshipping:save', 'dropshipping:delete', 'dropshipping:productsAdd', 'dropshipping:productSave', 'dropshipping:productDelete',
@@ -157,6 +183,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'bulk:start', 'bulk:step', 'bulk:pause', 'bulk:resume', 'bulk:stop', 'bulk:undo',
     'mag:moves', 'mag:packs', 'mag:confirm',
     'sm:configSave', 'sm:recount', 'sm:mark', 'sm:keep', 'sm:batch', 'sm:cancel', 'sm:move', 'sm:state', 'sm:update', 'sm:overdueSave',
+    'shipTrack:save', 'shipTrack:fgMark', 'shipTrack:reset',   // wynik sprawdzenia FedEx z rozszerzenia (≤ 50 numerów, opId); dodanie do furgonetka.pl i zerowanie stanu — tylko administrator
     'mag:sellyStart',
     'res:save', 'res:delete', 'res:itemSave', 'res:itemDelete', 'res:marginsSave',
     // wgranie logo (plik obrazka, lib/imageUpload.js): typ z zawartości, limit rozmiaru i wgrań; tylko Worker
@@ -198,7 +225,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     faktury: ['zamowienia'],
   };
   // Sekcje tylko dla administratora panelu
-  const ADMIN_SECTIONS = ['uzytkownicy', 'selly-zmiany', 'straznik-selly', 'zgloszenia-osa', 'uprawnienia', 'admini', 'grupy'];
+  const ADMIN_SECTIONS = ['uzytkownicy', 'selly-zmiany', 'straznik-selly', 'zgloszenia-osa', 'uprawnienia', 'admini', 'grupy', 'dziennik'];
   // Słowniki (res:*) czytelne dla każdego zalogowanego — potrzebne w formularzach innych sekcji
   const DICTS = ['kategorie', 'producenci', 'tagi', 'atrybuty', 'statusy', 'dostawy', 'platnosci-formy'];
 
@@ -221,7 +248,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // Wejście awaryjne (docs/auth.md → „Wejście awaryjne”): sesja bez ciasteczek Selly — akcje, które otwierają strony Selly sesją użytkownika
   // (natywne ekrany, formularze przesyłek przewoźników bez API), są niedostępne; nadawanie zgód też (decyzje o uprawnieniach tylko po zwykłym logowaniu).
   // Odczyty i zapisy przez REST API (token sklepu) działają wg uprawnień z ostatniego zwykłego logowania.
-  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:set|perms:\w+|accounts:\w+)$/;
+  const EMERGENCY_BLOCKED = /^(native:\w+|app:\w+|shipping:manual\w+|invoices:(issue\w*|batch\w+|delete)|orders:(cardForm|cardSave|itemDelete)|grants:\w+|perms:\w+|accounts:\w+)$/;
   const EMERGENCY_MSG = 'Niedostępne w trybie awaryjnym — ten ekran działa na Twojej sesji w Selly, a w trybie awaryjnym jej nie ma. Skorzystaj z panelu Selly albo poczekaj, aż zwykłe logowanie znowu zadziała.';
 
   const ORD = ['zamowienia', 'dropshipping', 'przesylki', 'wplaty', 'klienci', 'raporty', 'magazyny', 'licencje'];
@@ -236,14 +263,14 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // [wzorzec akcji, sekcje (dowolna z nich wystarcza) | ANY | ADMIN | funkcja(params) → sekcje]
   const RULES = [
     [/^(whoami|init|auth:(logout|refresh|perms)|feedback:send|client:errors|client:exits)$/, ANY],
-    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:list|grants:set|users:\w+)$/, ADMIN],
+    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
     // edytor uprawnień grup Selly: tylko administrator panelu (Konta administratorów w Selly); zapis i tak sprawdza Selly (sesja użytkownika)
     [/^perms:(groups|read|cached|save)$/, ADMIN],
     [/^accounts:(list|get|save|create|block|delete|groupCreate|groupRename|groupDelete)$/, ADMIN],   // konta i grupy Selly (modules/sellyAccounts.js) — eskalacja uprawnień w sklepie
     [/^guard:(status|reset|checkShip)$/, ADMIN],   // Strażnik Selly (panel/worker/src/modules/sellyGuard.js)
     // orders:stamp (znacznik wersji, 1 wiersz D1) i orders:refresh (synchronizacja zamówień teraz — pisze tylko do kopii panelu w D1, nigdy do Selly;
     // limit globalny i budżet Selly: panel/worker/src/lib/liveSync.js) — jak odczyt listy
-    [/^orders:(list|resolve|split|get|meta|invoices|stamp|refresh)$/, ORD],
+    [/^orders:(list|resolve|split|get|meta|sellyMeta|invoices|stamp|refresh)$/, ORD],
     [/^orders:prefsSave$/, ADMIN],   // ustawienia listy wspólne dla sklepu (panel/worker/src/modules/orders.js)
     [/^orders:setStatus$/, ['zamowienia', 'przesylki']],
     // wystawianie faktur: tylko sekcja „faktury” (pochodna zamówień); zapis wymaga prawa zmian tej sekcji (administrator albo zgoda)
@@ -266,6 +293,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)
     [/^shipping:\w+$/, ['przesylki']],
+    [/^shipTrack:(fgMark|reset)$/, ADMIN],   // dodanie do śledzenia w furgonetka.pl, zerowanie stanu (też „doręczona”): jawne akcje administratora (modules/shipTrack.js)
+    [/^shipTrack:(list|save)$/, ['przesylki']],
     [/^dropshipping:\w+$/, ['dropshipping']],
     [/^payments:\w+$/, ['wplaty']],
     // rodziny produktów w raportach: zmiana wspólna dla wszystkich — tylko administrator panelu (Selly „Konta administratorów” albo ADMIN_LOGINS)
@@ -419,11 +448,11 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     return { login: p.l, perms: p.p.map(String), write: Array.isArray(p.w) ? p.w.map(String) : [], admin: p.a === true, sid: p.s, iat: p.iat || 0 };
   }
 
-  const api = { EMERGENCY_BLOCKED, EMERGENCY_MSG, bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, VIEW_REDIRECTS, READONLY_SECTIONS, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, RULES, TITLES, ANY, ADMIN, NATIVE, SELLY_APPS, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS,
+  const api = { EMERGENCY_BLOCKED, EMERGENCY_MSG, bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, GRANT_PRESETS, GRANT_TERMS, grantUntil, VIEW_REDIRECTS, READONLY_SECTIONS, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, RULES, TITLES, ANY, ADMIN, NATIVE, SELLY_APPS, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS,
     sectionsFromProbe, computeWrite, isWriteAction, isAdminLogin, ruleFor, denyReason, canSee, probeRoutes, gasPayload, checkPayload };
   globalThis.OSA_PANEL_AUTH = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
 
 const _pa = globalThis.OSA_PANEL_AUTH;
-export const { bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, VIEW_REDIRECTS, READONLY_SECTIONS, computeWrite, isWriteAction, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, TITLES, ANY, ADMIN, NATIVE, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS, sectionsFromProbe, isAdminLogin, ruleFor, denyReason, canSee, probeRoutes, gasPayload, checkPayload } = _pa;
+export const { bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, GRANT_PRESETS, GRANT_TERMS, grantUntil, VIEW_REDIRECTS, READONLY_SECTIONS, computeWrite, isWriteAction, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, TITLES, ANY, ADMIN, NATIVE, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS, sectionsFromProbe, isAdminLogin, ruleFor, denyReason, canSee, probeRoutes, gasPayload, checkPayload } = _pa;

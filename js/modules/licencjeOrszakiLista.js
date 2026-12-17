@@ -1,7 +1,10 @@
 // Raport licencji — sekcja 2 widoku orszaków: lista orszaków wybranego województwa (liczone / pozostałe), filtry, eksport.
-import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=d4332d9d';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=d4332d9d';
-import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards } from './licencjeWspolne.js?v=d4332d9d';
+import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=91ba067e';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=91ba067e';
+import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards, cycleInfo, cyclePill, cycleTip } from './licencjeWspolne.js?v=91ba067e';
+
+// Kolejność stanów przy sortowaniu kolumny „Stan” (od najlepszego do utraconych)
+const CYC_ORDER = ['odnowil', 'pozno', 'odzyskany', 'nowy', 'czeka', 'zagrozony', 'utracony1', 'utracony2'];
 
 // Filtry listy orszaków (menu „Filtry”) — zapamiętywane
 const DETAIL_FILTERS = [
@@ -21,9 +24,15 @@ export function renderDetail(C) {
   const unlinkedView = ors.woj === UNLINKED;
   const inWoj = e => ors.woj === null || wojGroup(e) === ors.woj;
   const excl = new Set(ors.excl);
-  const activeAll = unlinkedView ? C.unlinked : [...C.activeSet].filter(inWoj);
-  const inactiveAll = unlinkedView ? [] : state.orszaki.orszaki.filter(e => isOrszak(e) && inWoj(e) && !C.activeSet.has(e) && !(e.tags || []).some(t => excl.has(t)));
-  if (unlinkedView) ors.list = 'active';
+  // Filtr stanu odnowienia (kafel „Stan odnowień”, ?stan=…): wszystkie orszaki w tym stanie, bez podziału na liczone / pozostałe
+  const stan = !unlinkedView && ors.stan ? ors.stan : null;
+  const cyc = e => C.cycle.of.get(e) || null;
+  const activeAll = unlinkedView ? C.unlinked
+    : stan ? state.orszaki.orszaki.filter(e => inWoj(e) && (cyc(e) || {}).key === stan)
+    : [...C.activeSet].filter(inWoj);
+  const inactiveAll = unlinkedView || stan ? [] : state.orszaki.orszaki.filter(e => isOrszak(e) && inWoj(e) && !C.activeSet.has(e) && !(e.tags || []).some(t => excl.has(t)));
+  if (unlinkedView || stan) ors.list = 'active';
+  const stanInfo = stan ? cycleInfo(C.Y, C.late)[stan] : null;
   const fOn = DETAIL_FILTERS.filter(f => ors.filt[f.key]);
   const pass = e => !fOn.some(f => f.test(e));
   const active = activeAll.filter(pass), inactive = inactiveAll.filter(pass);
@@ -31,9 +40,10 @@ export function renderDetail(C) {
   const names = C.names;
   const list = ors.list === 'inactive' ? inactive : active;
   const wojName = (C.groups.find(g => g.key === ors.woj) || {}).label;
-  const label = ors.woj === null ? 'cała Polska'
+  const place = ors.woj === null ? 'cała Polska'
     : unlinkedView ? 'kupujący bez przypisanego orszaku'
     : WOJ_LABEL[ors.woj] ? 'województwo ' + wojName : wojName;
+  const label = stanInfo ? place + ' — ' + stanInfo.label.charAt(0).toLowerCase() + stanInfo.label.slice(1) : place;
 
   const search = el('input', { type: 'search', placeholder: 'Szukaj: nazwa, miejscowość, e-mail…', 'aria-label': 'Szukaj orszaku', title: SEARCH_TIP });
   search.value = ors.query;
@@ -46,7 +56,8 @@ export function renderDetail(C) {
   const visible = () => {
     const q = norm(ors.query).trim();
     const { key, dir } = ors.dsort;
-    const txt = e => norm(key === 'name' ? e.name || e.email : key === 'tags' ? (e.tags || []).join(' ') : e.town || e.name || e.email);
+    const txt = e => norm(key === 'name' ? e.name || e.email : key === 'tags' ? (e.tags || []).join(' ')
+      : key === 'stan' ? (cyc(e) ? String(CYC_ORDER.indexOf(cyc(e).key)) : '') : e.town || e.name || e.email);
     const num = e => (key === 'lic' ? licYears.filter(y => (e.lic || []).indexOf(y) >= 0).length : (e.ord || []).indexOf(Y) >= 0 ? 1 : 0);
     // Puste wartości zawsze na końcu, niezależnie od kierunku
     const cmp = key === 'lic' || key === 'ord'
@@ -89,12 +100,14 @@ export function renderDetail(C) {
       dHead('lic', packsActive(licYears) ? 'Licencja lub pakiet' : 'Licencje', (packsActive(licYears) ? 'Licencje i pakiety startowe z lat ' : 'Licencje z lat ') + yearsLabel(licYears) + ': ✓ kupiona, — brak' +
         (packsActive(licYears) ? '; „pakiet” = pakiet startowy (najedź, by zobaczyć składniki)' : '') + '. Sortowanie wg liczby kupionych.', -1),
       dHead('ord', 'Zam. ' + seasonLabel(Y), 'Czy orszak złożył dowolne zamówienie w sezonie ' + seasonLabel(Y) + ' (1 lipca ' + (Y - 1) + ' – 30 czerwca ' + Y + ')', -1),
+      dHead('stan', 'Stan', 'Stan w cyklu odnowienia licencji ' + Y + ' (jak kafle „Stan odnowień na sezon ' + seasonLabel(Y) + '” wyżej). Najedź na stan, by zobaczyć daty zakupów i regułę. Próg spóźnienia: ' + C.late + ' dni.'),
       dHead('tags', 'Tagi', 'Tagi z notatki klienta w Selly (np. #nieaktywny)'));
     const body = el('tbody');
     if (!rows.length) {
-      body.append(el('tr', null, el('td', { colspan: 5, class: 'empty' },
+      body.append(el('tr', null, el('td', { colspan: 6, class: 'empty' },
         ors.query ? 'Nic nie pasuje do wyszukiwania „' + ors.query + '”.'
           : hidden ? 'Wszystkie ukryte filtrami (menu „Filtry”).'
+          : stanInfo ? 'Brak orszaków w stanie „' + stanInfo.label + '”' + (ors.woj === null ? '.' : ' w tym wierszu tabeli.')
           : 'Brak orszaków: ' + (ors.list === 'inactive' ? names.no : names.yes) + '.')));
     }
     for (const e of rows.slice(0, 2000)) {
@@ -107,9 +120,10 @@ export function renderDetail(C) {
           e.org || e.kind ? el('div', { class: 'cell-sub', title: 'Podmiot i rodzaj podmiotu z zamówienia licencji' }, [e.org, e.kind].filter(Boolean).join(' · ')) : null),
         el('td', null, licPills(licYears.map(y => (e.lic || []).indexOf(y) >= 0), licYears, licYears.map(y => (e.packs || []).find(p => p.y === y)))),
         el('td', null, el('span', { class: 'lp' + (hasOrd ? ' yes' : ''), title: hasOrd ? 'Zamówienie w sezonie' : 'Bez zamówień w sezonie' }, hasOrd ? '✓' : '—')),
+        el('td', null, cyclePill(cyc(e), C.late, C.today)),
         el('td', null, (e.tags || []).map(t => el('span', { class: 'tag', title: 'Tag z notatki klienta w Selly — można go pominąć w opcjach zaawansowanych' }, '#' + t)))));
     }
-    if (rows.length > 2000) body.append(el('tr', null, el('td', { colspan: 5, class: 'muted small' }, 'Pokazano 2000 z ' + rows.length + ' — zawęź wyszukiwaniem albo pobierz CSV.')));
+    if (rows.length > 2000) body.append(el('tr', null, el('td', { colspan: 6, class: 'muted small' }, 'Pokazano 2000 z ' + rows.length + ' — zawęź wyszukiwaniem albo pobierz CSV.')));
     table.replaceChildren(el('thead', null, head), body);
     asCards(table, [...head.children].map(th => th.textContent.replace(/[↑↓]/g, '').trim()));
   }
@@ -127,6 +141,9 @@ export function renderDetail(C) {
           'Województwo wybierasz kliknięciem w tabelę w sekcji 1.')),
     el('div', { class: 'detail-head' },
       unlinkedView ? el('span', { class: 'small muted' }, 'Wyszukaj ich w Selly po e-mailu lub telefonie i uzupełnij notatkę u właściwego klienta.')
+        : stanInfo ? el('span', { class: 'cyc-filter' },
+          el('span', { class: 'chip', 'aria-pressed': 'true', title: stanInfo.tip }, 'Stan: ' + stanInfo.label + ' (' + active.length + ')'),
+          el('a', { href: '#/licencje/orszaki', class: 'btn-quiet small', title: 'Pokaż znowu listę orszaków liczonych / pozostałych (bez filtra stanu)' }, '✕ pokaż wszystkie'))
         : el('span', { class: 'seg', role: 'group', 'aria-label': 'Które orszaki pokazać' },
           tab('active', active.length, names.yes, C.defText),
           tab('inactive', inactive.length, names.no, 'Inne znane orszaki — nie spełniają warunków')),
@@ -143,12 +160,14 @@ function detailTable(rows, licYears, label, C) {
   const yn = b => (b ? 'tak' : 'nie');
   const T = h => ({ header: h, type: 'text' }), Cn = h => ({ header: h, type: 'center' });
   const columns = [T('Orszak / klient'), T('Miejscowość orszaku'), T('Województwo'), T('Podmiot'), T('Rodzaj podmiotu'), T('Źródło danych'), T('Email'), T('Telefon')]
-    .concat(licYears.map(y => Cn(LIC_WORD([y]) + ' ' + y)), [Cn('Zamówienie w sezonie ' + seasonLabel(Y)), T('Tagi'), Cn(cap(C.names.yes))]);
+    .concat(licYears.map(y => Cn(LIC_WORD([y]) + ' ' + y)), [Cn('Zamówienie w sezonie ' + seasonLabel(Y)), T('Stan odnowienia ' + seasonLabel(Y)), T('Stan — szczegóły'), T('Tagi'), Cn(cap(C.names.yes))]);
+  const info = cycleInfo(Y, C.late), st = e => C.cycle.of.get(e) || null;
   const data = rows.map(e => [e.name, e.town, WOJ_LABEL[e.woj] || e.wojLabel || '',
     e.org || '', e.kind || '', srcText(e), e.email, e.phone]
     .concat(licYears.map(y => { const p = (e.packs || []).find(x => x.y === y); return p ? (p.lic ? 'licencja + pakiet' : 'pakiet') : yn((e.lic || []).indexOf(y) >= 0); }),
-      [yn((e.ord || []).indexOf(Y) >= 0), (e.tags || []).map(t => '#' + t).join(' '), ors.list === 'inactive' ? 'nie' : 'tak']));
+      [yn((e.ord || []).indexOf(Y) >= 0), st(e) ? info[st(e).key].label : '', st(e) ? cycleTip(st(e), C.late, C.today).split('\n')[0] : '',
+        (e.tags || []).map(t => '#' + t).join(' '), ors.stan ? (C.activeSet.has(e) ? 'tak' : 'nie') : ors.list === 'inactive' ? 'nie' : 'tak']));
   const slug = norm(label).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const kind = ors.list === 'inactive' ? 'pozostale' : 'liczone';
-  return { file: 'orszaki-' + slug + '-' + kind + '-' + Y, sheet: ('Orszaki ' + (ors.list === 'inactive' ? 'pozostałe' : 'liczone') + ' ' + Y), columns, rows: data };
+  const kind = ors.stan ? 'stan-' + ors.stan : ors.list === 'inactive' ? 'pozostale' : 'liczone';
+  return { file: 'orszaki-' + slug + '-' + kind + '-' + Y, sheet: ('Orszaki ' + (ors.stan ? 'stan odnowienia' : ors.list === 'inactive' ? 'pozostałe' : 'liczone') + ' ' + Y), columns, rows: data };
 }

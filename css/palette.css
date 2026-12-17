@@ -88,3 +88,25 @@ tr.kb-hl { outline: 2px solid var(--focus); outline-offset: -2px; scroll-margin:
 .sb-scrolled .sb-search-wrap { box-shadow: 0 8px 10px -8px rgba(0, 0, 0, .45); }
 @media (prefers-reduced-motion: reduce) { .sb-search-wrap { transition: none; } }
 .rc-item.on { background: var(--nav-bg-2); color: #fff; box-shadow: inset 2px 0 0 var(--accent); }
+
+/* Skanuj (core/scan.js): przycisk w górnym pasku tylko na telefonie / tablecie; arkusz = okno palety (na telefonie od dołu, na całą szerokość) */
+.tb-scanbtn { display: none; margin-left: auto; }
+@media (pointer: coarse) { .tb-scanbtn { display: inline-flex; } }
+@media (max-width: 900px) { .tb-scanbtn { display: inline-flex; margin-left: 0; } }
+.scan-sheet { max-height: 92vh; }
+.scan-head strong { flex: 1; min-width: 0; color: var(--text); }
+.scan-x { font-size: 22px; line-height: 1; }
+.scan-body { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); overflow-y: auto; }
+.scan-video { width: 100%; max-height: 45vh; background: var(--text); border-radius: var(--r2); object-fit: cover; }
+.scan-msg { margin: 0; font-size: var(--fs-md); }
+.scan-msg.err { color: var(--no); font-weight: 600; }
+.scan-tools { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.scan-tools:not(:has(> :not([hidden]))) { display: none; }
+.scan-form { display: grid; gap: var(--s1); }
+.scan-lab { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+.scan-row { display: flex; gap: var(--s2); }
+.scan-input { flex: 1 1 auto; min-width: 0; font-size: 16px; }   /* 16 px: iOS nie powiększa strony przy fokusie */
+@media (max-width: 640px) {
+  .scan-overlay { align-items: flex-end; padding: 0; }
+  .scan-sheet { width: 100%; border-radius: var(--r3) var(--r3) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}

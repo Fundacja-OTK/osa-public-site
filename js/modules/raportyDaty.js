@@ -62,6 +62,7 @@ export function lataPeriods(E) {
   const cur = out.find(p => p.from <= E.today && E.today <= p.fullTo);
   if (cur) for (const p of out) {
     if (p === cur) { p.to = E.today; p.partial = partialMonth(E.today); }
+    else if (E.group === 'day') { /* widok dzienny: zakończone lata idą do końca okresu (p.to = fullTo) */ }
     else if (E.ytd) { const t = addYears(E.today, p.Y - cur.Y); p.to = t > p.fullTo ? p.fullTo : t < p.from ? p.from : t; }
     else {
       // pełne okresy: miesiąc, w którym jest dziś, wcześniejsze lata liczymy tylko do tego samego dnia (reszta miesięcy zostaje pełna)

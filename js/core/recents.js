@@ -28,6 +28,18 @@ export function recordTitle(modId, parts, list) {
   return t === 'order' ? 'Zamówienie ' + e.label : e.label;
 }
 
+/**
+ * Tytuł karty przeglądarki: ekran + rekord. Klient: tylko „Klient nr N” (nazwisko nie trafia do historii przeglądarki,
+ * której wylogowanie nie czyści). `screenTitle` — tytuł ekranu, gdy to nie karta rekordu. Do 80 znaków.
+ */
+export function tabTitle(modId, parts, list, screenTitle) {
+  const id = parts && parts[0];
+  const own = modId === 'klienci' ? (id && /^\d{1,12}$/.test(String(id)) ? 'Klient nr ' + id : '') : recordTitle(modId, parts, list);
+  const base = own || String(screenTitle || '').trim();
+  const t = base ? base + ' — Panel OSA' : 'Panel OSA';
+  return t.length > 80 ? t.slice(0, 79) + '…' : t;
+}
+
 /** Nowa lista po wejściu w `entry` { t, id, label, path? } — bez duplikatów, najnowszy pierwszy, max `max`. */
 export function addRecent(list, entry, max, now) {
   if (!entry || !TYPES[entry.t] || entry.id == null || entry.id === '') return list || [];

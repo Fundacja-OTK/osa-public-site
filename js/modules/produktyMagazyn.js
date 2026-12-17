@@ -4,12 +4,13 @@
 // z ponawianiem tym samym opId i wyraźnym stanem „Nie zapisano”. Wpisane wartości są w szkicu (sessionStorage) — przeładowanie ich nie gubi.
 // Tryby: „Szukaj / skanuj” (?q=), „Regał” (?tryb=regal&lok=H), „Braki” (?tryb=braki&brak=loc|weight|dims|ean); bieżący produkt: &id=.
 // Backend: products:list (q / location / missing, sort 'loc'), products:update (pola + opId), products:setStock (stan w jednym magazynie + opId).
-import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=d4332d9d';
-import { api, canWriteSection } from '../core/client.js?v=d4332d9d';
-import { dirtyTracker, normValue } from '../core/dirty.js?v=d4332d9d';
-import { addLeaveGuard } from '../core/router.js?v=d4332d9d';
-import { registerListKeys } from '../core/shortcuts.js?v=d4332d9d';
-import { createSaveQueue } from '../core/saveQueue.js?v=d4332d9d';
+import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=91ba067e';
+import { api, canWriteSection } from '../core/client.js?v=91ba067e';
+import { dirtyTracker, normValue } from '../core/dirty.js?v=91ba067e';
+import { addLeaveGuard } from '../core/router.js?v=91ba067e';
+import { registerListKeys } from '../core/shortcuts.js?v=91ba067e';
+import { createSaveQueue } from '../core/saveQueue.js?v=91ba067e';
+import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=91ba067e';
 
 const HASH = '#/produkty/tryb-magazynowy';
 const QKEY = 'osa-pwm-queue', DKEY = 'osa-pwm-draft:', RKEY = 'osa-pwm-recent';
@@ -31,7 +32,6 @@ const FIELDS = [
   { k: 'ean', api: 'ean', row: 'ean', label: 'EAN', tip: 'Kod kreskowy produktu — zwykle 8 lub 13 cyfr' },
 ];
 const BY_API = Object.fromEntries(FIELDS.map(f => [f.api, f]));
-const NO_CAMERA = 'Ta przeglądarka nie skanuje kodów — wpisz kod ręcznie albo użyj czytnika';
 
 // ─── Pamięć przeglądarki (zawsze w try — tryb prywatny / zablokowane dane) ──────────────────────────
 const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
@@ -69,7 +69,6 @@ const isEan = s => /^\d{8,14}$/.test(s);
 const baseOf = (f, r) => (f.k === 'loc' ? str(r.location) : f.k === 'ean' ? str(r.ean) : n0(r[f.row]));
 const stockBaseOf = r => (r.stockWh == null || r.stockWh === '' ? '' : String(Number(r.stockWh)));
 const pid = r => String(r.id);
-const scanSupported = () => typeof window !== 'undefined' && 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 /** Wiersz z naniesionymi zapisami czekającymi w kolejce (żeby karta i lista od razu pokazywały nowe wartości, a odrzucone wracały do starych). */
 function applyItem(row, it) {
   if (!it || it.id !== pid(row)) return row;
@@ -147,8 +146,8 @@ export function mount(box, o0) {
     if (v === 'braki') load(); else if (v === 'regal' && S.lok) load(); else if (v === 'szukaj' && S.q) load();
   }
   function scanBtn(label, onclick, id, cls) {
-    const ok = scanSupported();
-    return el('button', { type: 'button', id, class: cls || 'secondary pwm-btn', disabled: !ok, title: ok ? 'Zeskanuj kod kreskowy aparatem' : NO_CAMERA, onclick }, label);
+    // bez BarcodeDetector (iPhone / iPad, Firefox, zwykle komputer) przycisk aparatu znika — zostaje pole, w które wpisuje też czytnik kodów
+    return el('button', { type: 'button', id, class: cls || 'secondary pwm-btn', hidden: !scanSupported(), title: 'Zeskanuj kod kreskowy aparatem', onclick }, label);
   }
   function paintCtrl() {
     modeSeg.set(S.mode);
@@ -432,47 +431,24 @@ export function mount(box, o0) {
     S.mode = 'szukaj'; S.q = ''; S.wantId = it.id; S.list = []; S.cur = null; S.idx = -1; paintCtrl(); load();
   }
 
-  // ── Skaner kodów (BarcodeDetector + kamera; strumień zawsze zatrzymywany) ──
+  // ── Skaner kodów (core/scan.js: BarcodeDetector + kamera; strumień zawsze zatrzymywany) — podgląd w ramce .pwm-scan nad kartą ──
   function closeScan() {
     const sc = S.scan; S.scan = null;
-    if (sc) { clearInterval(sc.timer); if (sc.stream) for (const t of sc.stream.getTracks()) { try { t.stop(); } catch (e) { /* ok */ } } }
-    try { video.pause(); } catch (e) { /* ok */ }
-    try { video.srcObject = null; } catch (e) { /* ok */ }
+    if (sc) sc.close();
     scanBox.hidden = true;
   }
-  async function openScan(onCode) {
+  function openScan(onCode) {
     if (!scanSupported()) { flash('', NO_CAMERA, 'error'); return; }
     closeScan();
-    scanBox.hidden = false; scanMsg.textContent = 'Uruchamiam aparat…'; scanMsg.className = 'pwm-scan-msg';
-    const sc = S.scan = { stream: null, timer: 0 };
-    try {
-      let det; try { det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128'] }); } catch (e) { det = new window.BarcodeDetector(); }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      if (S.scan !== sc || S.dead) { for (const t of stream.getTracks()) t.stop(); return; }
-      sc.stream = stream; video.srcObject = stream;
-      try { const pr = video.play(); if (pr && pr.catch) pr.catch(() => { /* automatyczne odtwarzanie zablokowane — podgląd i tak działa po dotknięciu */ }); } catch (e) { /* ok */ }
-      scanMsg.textContent = 'Skieruj aparat na kod kreskowy.';
-      let busy = false;
-      sc.timer = setInterval(async () => {
-        if (busy || S.scan !== sc) return;
-        busy = true;
-        try {
-          const codes = await det.detect(video);
-          const hit = codes && codes.find(c => c && c.rawValue);
-          if (hit && S.scan === sc) {
-            try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ok */ }
-            closeScan(); onCode(String(hit.rawValue).trim());
-          }
-        } catch (e) { /* klatka bez obrazu — próbujemy dalej */ }
-        busy = false;
-      }, 250);
-    } catch (e) {
-      if (S.scan !== sc) return;
-      closeScan(); scanBox.hidden = false; scanBox.classList.add('err');
-      scanMsg.textContent = e && /NotAllowed|Permission|Security/i.test(e.name + ' ' + e.message) ? 'Brak zgody na użycie aparatu — zezwól na aparat w ustawieniach przeglądarki albo wpisz kod ręcznie.' :
-        e && /NotFound|Overconstrained/i.test(e.name) ? 'Nie znaleziono aparatu w tym urządzeniu — wpisz kod ręcznie.' : 'Nie udało się uruchomić aparatu — wpisz kod ręcznie.';
-      scanMsg.className = 'pwm-scan-msg err'; scanMsg.setAttribute('role', 'alert');
-    }
+    scanBox.hidden = false; scanBox.classList.remove('err'); scanMsg.textContent = 'Uruchamiam aparat…'; scanMsg.className = 'pwm-scan-msg'; scanMsg.setAttribute('role', 'status');
+    const sc = S.scan = cameraScan({ video, formats: ['ean_13', 'ean_8', 'upc_a', 'code_128'],
+      onCode: code => { if (S.scan === sc) closeScan(); if (!S.dead) onCode(code); },
+      onState: s => {
+        if (S.scan !== sc || s.state === 'stopped') return;
+        if (s.state !== 'error') { scanMsg.textContent = s.msg; return; }
+        closeScan(); scanBox.hidden = false; scanBox.classList.add('err');
+        scanMsg.textContent = s.msg; scanMsg.className = 'pwm-scan-msg err'; scanMsg.setAttribute('role', 'alert');
+      } });
   }
 
   // ── Podłączenie ──

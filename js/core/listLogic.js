@@ -124,3 +124,26 @@ export function rangeBetween(a, b) {
 export const isMoreAction = (id, label, flag) => flag === '1' || (flag !== '0' && (/Export$/.test(str(id)) || /^\s*Eksport\b/.test(str(label))));
 /** „Więcej ▾” ma sens dopiero od dwóch schowanych kontrolek (jedna zostaje w pasku). */
 export const useMore = n => n >= 2;
+
+// ─── Zapisane widoki listy (core/listViews.js): logika bez DOM ──────────────
+export const VIEWS_MAX = 20, VIEW_NAME_MAX = 40;
+/** Parametry adresu do porównania: bez numeru i rozmiaru strony, (opcjonalnie) bez `q`, w stałej kolejności. */
+export const normQs = (qs, dropQ) => String(qs || '').replace(/^[?#]+/, '').split('&').filter(x => x && !/^(page|size)=/.test(x) && !(dropQ && /^q=/.test(x))).sort().join('&');
+/** Parametry bieżącego widoku z adresu listy (`#/trasa?…`) — w kolejności adresu. */
+export function qsOfHref(href, dropQ) {
+  const h = String(href || ''), i = h.indexOf('?');
+  return i < 0 ? '' : h.slice(i + 1).split('&').filter(x => x && !/^(page|size)=/.test(x) && !(dropQ && /^q=/.test(x))).join('&');
+}
+/** Odczyt zapisu z localStorage: zepsuty JSON / obce kształty → [] ; maks. 20; bez `#` w adresie; z `dropQ` wycina stare `q`. */
+export function parseViews(raw, dropQ) {
+  let v; try { v = JSON.parse(raw || '[]'); } catch (e) { return []; }
+  if (!Array.isArray(v)) return [];
+  return v.filter(x => x && typeof x.name === 'string' && x.name.trim() && typeof x.qs === 'string' && !x.qs.includes('#'))
+    .map(x => ({ name: x.name.slice(0, VIEW_NAME_MAX), qs: dropQ ? qsOfHref('?' + x.qs, true) : x.qs })).slice(0, VIEWS_MAX);
+}
+/** Dopisanie widoku na początek; ta sama nazwa = nadpisanie; limit 20 (najstarsze odpadają). */
+export function upsertView(list, name, qs) {
+  const nm = String(name || '').trim().slice(0, VIEW_NAME_MAX);
+  if (!nm) return list;
+  return [{ name: nm, qs }].concat(list.filter(v => v.name !== nm)).slice(0, VIEWS_MAX);
+}

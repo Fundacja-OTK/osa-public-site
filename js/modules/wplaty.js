@@ -5,17 +5,17 @@
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
 // Dziennik importów (wplatyLedger.js): po wczytaniu pliku panel liczy skróty pozycji (SHA-256, bez treści) i pyta Worker (payments:seen), które
 // zaksięgowano wcześniej — te są odznaczone i oznaczone pigułką „zaksięgowano dd.mm”. Suma kontrolna: wpływy w pliku = suma kategorii wierszy.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=d4332d9d';
-import { confirmDialog } from '../core/confirm.js?v=d4332d9d';
-import { listView } from '../core/listView.js?v=d4332d9d';
-import { sortRows } from '../core/listLogic.js?v=d4332d9d';
-import { api } from '../core/client.js?v=d4332d9d';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=d4332d9d';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=d4332d9d';
-import { orderDue } from '../lib/payState.js?v=d4332d9d';
-import { dalejPanel } from './wplatyDalej.js?v=d4332d9d';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=d4332d9d';
-import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=d4332d9d';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=91ba067e';
+import { confirmDialog } from '../core/confirm.js?v=91ba067e';
+import { listView } from '../core/listView.js?v=91ba067e';
+import { sortRows } from '../core/listLogic.js?v=91ba067e';
+import { api } from '../core/client.js?v=91ba067e';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=91ba067e';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=91ba067e';
+import { orderDue } from '../lib/payState.js?v=91ba067e';
+import { dalejPanel } from './wplatyDalej.js?v=91ba067e';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=91ba067e';
+import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=91ba067e';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';
@@ -431,14 +431,22 @@ function historyCard() {
 export default {
   id: 'wplaty',
   title: 'Import wpłat bankowych',
-  routes: [''],
-  mount(root, params) {
+  routes: ['', 'miesiac'],
+  async mount(root, params) {
     S.query = params && params.query;
+    if (params && params.parts && params.parts[0] === 'miesiac') {   // #/wplaty/miesiac — uzgodnienie miesiąca (osobny plik, wczytywany dopiero tu)
+      S.root = null; S.month = true; lv.stop();
+      const m = await import('./wplatyMiesiac.js?v=91ba067e');
+      m.mountMonth(root, S.query);
+      return;
+    }
+    if (S.month) { S.month = false; import('./wplatyMiesiac.js?v=91ba067e').then(m => { if (!S.month) m.unmountMonth(); }); }
     if (S.root === root && root.firstChild) { if (S.rows.length && lv.node.isConnected) lv.mount(S.query); return; }
     S.root = root; S.days = Number(store(DKEY)) || 120;
-    root.replaceChildren(pageToolbar({ title: 'Import wpłat bankowych', sub: 'Wczytaj wyciąg z banku (CSV) i oznacz zamówienia jako opłacone — dopasowanie po numerze, kwocie i nazwisku' }),
+    root.replaceChildren(pageToolbar({ title: 'Import wpłat bankowych', sub: 'Wczytaj wyciąg z banku (CSV) i oznacz zamówienia jako opłacone — dopasowanie po numerze, kwocie i nazwisku',
+      actions: [el('a', { class: 'btn-secondary', id: 'wpMonthLink', href: '#/wplaty/miesiac', title: 'Porównaj wpływy z importu, zamówienia i faktury z jednego miesiąca — co się nie zgadza (tylko podgląd)' }, 'Uzgodnienie miesiąca')] }),
       fileCard(), rulesCard(), el('div', { id: 'wpReview' }), el('div', { id: 'wpResult' }), historyCard());
     if (S.parsed) { paintInfo(); paintReview(); }
   },
-  unmount() { S.seq++; lv.stop(); },
+  unmount() { S.seq++; lv.stop(); if (S.month) { S.month = false; import('./wplatyMiesiac.js?v=91ba067e').then(m => { if (!S.month) m.unmountMonth(); }); } },
 };

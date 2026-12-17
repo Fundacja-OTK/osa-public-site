@@ -194,3 +194,35 @@ td.ship-old { color: var(--no); font-weight: 700; }
 
 /* G2: komunikat po pobraniu partii etykiet z przyciskiem „Pobierz jako ZIP / jeden PDF” (toasty mają pointer-events: none) */
 .toast-item.ship-lbl-toast { pointer-events: auto; display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+
+/* Zegar odbioru kuriera (pasek nad kolejką) i ustawienia godzin odbioru */
+.ship-pickup { display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s3); margin-bottom: var(--s3); border: 1px solid var(--border); border-radius: 8px; background: var(--surface, transparent); }
+.ship-pickup.warn { border-color: var(--warn-border); background: var(--warn-soft); color: var(--warn); }
+.ship-pickup.alarm { border-color: var(--no); background: var(--no-soft); color: var(--no); font-weight: 600; }
+.ship-pickup.late { color: var(--muted); border-style: dashed; }
+.ship-pickup[hidden] { display: none; }
+.ship-pick { display: grid; gap: var(--s2); margin: var(--s3) 0; }
+.ship-pick-row { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+.ship-pick-name { min-width: 120px; font-weight: 600; }
+.ship-pick-days { display: inline-flex; gap: var(--s2); flex-wrap: wrap; }
+.ship-pick-day { display: inline-flex; gap: 4px; align-items: center; }
+
+/* Protokół nadania: podgląd w oknie i wydruk A4 (body.ship-printing) */
+.ship-proto-doc h2 { margin: 0 0 var(--s2); }
+.ship-proto-meta { display: flex; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s3); }
+.ship-proto-tbl { width: 100%; border-collapse: collapse; margin-bottom: var(--s4); }
+.ship-proto-tbl th, .ship-proto-tbl td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
+.ship-proto-tbl .n { width: 48px; text-align: right; }
+.ship-proto-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s4); margin-top: var(--s5); font-size: .85em; color: var(--muted); }
+.ship-proto-line { display: block; border-bottom: 1px solid currentColor; height: 28px; margin-bottom: 4px; }
+#shipPrint { display: none; }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body.ship-printing > *:not(#shipPrint) { display: none !important; }
+  body.ship-printing { background: #fff !important; }
+  body.ship-printing #shipPrint { display: block; color: #000; background: #fff; font: 11pt/1.4 var(--font, sans-serif); }
+  body.ship-printing #shipPrint * { color: #000 !important; background: transparent !important; }
+  body.ship-printing .ship-proto-tbl th, body.ship-printing .ship-proto-tbl td { border: 1px solid #888; }
+  body.ship-printing .ship-proto-tbl tr { break-inside: avoid; }
+  body.ship-printing .ship-proto-line { border-bottom-color: #000; height: 36px; }
+}

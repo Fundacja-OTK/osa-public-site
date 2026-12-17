@@ -1,10 +1,10 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=d4332d9d';
-import { ctx } from '../core/client.js?v=d4332d9d';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=d4332d9d';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d4332d9d';
-import { startManual, startInspect } from './przesylkiReczne.js?v=d4332d9d';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=91ba067e';
+import { ctx } from '../core/client.js?v=91ba067e';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=91ba067e';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=91ba067e';
+import { startManual, startInspect } from './przesylkiReczne.js?v=91ba067e';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -31,6 +31,13 @@ export const EXTRA = {
   clear: { status: '', from: '', to: '', vmin: '', vmax: '', deliv: '', locker: '', label: 'none' },
   active: activeFilters,
 };
+/** Gotowe widoki kolejki („Widoki ▾”): [nazwa, parametry adresu, opis]. Kolejka domyślnie = zamówienia bez etykiety, najstarsze pierwsze. */
+export const SHIP_VIEWS = [
+  ['Do wysyłki dziś', '', 'Zamówienia bez etykiety, od najstarszego — to, co trzeba nadać (widok domyślny, bez filtrów)'],
+  ['Najnowsze najpierw', 'sort=date&dir=desc', 'Zamówienia do nadania od najnowszego'],
+  ['Nadane (z etykietą)', 'label=with', 'Zamówienia, dla których etykieta już jest wygenerowana'],
+  ['Wszystkie (z etykietą i bez)', 'label=all', 'Cała kolejka, niezależnie od tego, czy etykieta już jest'],
+];
 /** Zakładki przewoźników niosą filtry wspólne (status, daty, etykieta, rozmiar strony) — reszta dotyczy jednego przewoźnika. */
 export const tabQs = () => {
   const Q = S.Q, p = new URLSearchParams();

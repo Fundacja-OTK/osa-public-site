@@ -34,6 +34,7 @@ export const SECTIONS = [
     { id: 'przesylki-suus', title: 'Przesyłki — Rohlig Suus', label: 'Rohlig Suus', parent: 'przesylki', to: '/przesylki/suus', kind: 'osa', menu: false /* Suus nieużywany (właściciel) — trasa zostaje */, tip: 'Kolejka i przesyłki przewoźnika Rohlig Suus (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-poczta', title: 'Przesyłki — Poczta Polska', label: 'Poczta Polska', parent: 'przesylki', to: '/przesylki/poczta', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Poczta Polska (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-fedex', title: 'Przesyłki — FedEx', label: 'FedEx', parent: 'przesylki', to: '/przesylki/fedex', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika FedEx (zakładka w ekranie Przesyłki)' },
+    { id: 'statusy-przesylek', title: 'Statusy przesyłek FedEx', kind: 'osa', perm: 'przesylki', tip: 'Statusy przesyłek FedEx krajowego z zamówień albo z pliku — sprawdzane przez rozszerzenie OSA w Chrome; niedoręczone można dodać do śledzenia w furgonetka.pl' },
     '-',
     { id: 'reklamacje', title: 'Reklamacje', a: 'reklamacje', kind: 'osa', tip: 'Reklamacje z Selly: lista, filtry, karta i zmiana statusu, pracownika, RMA i uwag (na Twojej sesji Selly)' },
     { id: 'reklamacje-zdarzenia', title: 'Reklamacje — zdarzenia', a: 'reklamacje.zdarzenia', kind: 'osa', menu: false, tip: 'Historia zdarzeń wszystkich reklamacji z Selly (tylko podgląd)' },
@@ -197,6 +198,7 @@ export const SECTIONS = [
   { id: 'konto', title: 'Konto', icon: 'user', items: [
     { id: 'pomoc', title: 'Pomoc', kind: 'osa', tip: 'Krótkie instrukcje: zamówienie od przyjęcia do wysyłki, ceny i okresy, zapisane filtry i skróty, Centrum weryfikacji, alarmy — z szukaniem' },
     { id: 'uzytkownicy', title: 'Kto się logował', kind: 'osa', admin: true, tip: 'Konta Selly, które logowały się do panelu OSA, i do czego mają dostęp (tylko administrator; dostęp nadaje się w Selly)' },
+    { id: 'dziennik', title: 'Dziennik zmian', kind: 'osa', admin: true, tip: 'Kto i kiedy zmieniał dane przez panel OSA: zapisy, zgody, logowania — z filtrem osoby, części panelu i dat (tylko administrator)' },
     { id: 'selly-zmiany', title: 'Zmiany w Selly', kind: 'osa', admin: true, tip: 'Co zmieniło się w panelu Selly po jego aktualizacjach (wykrywa rozszerzenie; tylko administrator)' },
     { id: 'straznik-selly', title: 'Strażnik Selly', kind: 'osa', admin: true, tip: 'Stan stron Selly, na których opiera się panel — serwer sprawdza je sam; zmiana wstrzymuje tylko tę funkcję (tylko administrator)' },
     { id: 'weryfikacja', title: 'Centrum weryfikacji', kind: 'osa', admin: true, tip: 'Które zapisy panelu sprawdzono na prawdziwym Selly: sprawdzenie jednym kliknięciem na rekordzie testowym albo instrukcja i oznaczenie (tylko administrator)' },
@@ -280,7 +282,7 @@ export const SYNONYMS = {
   integrator: 'import XML CSV hurtownia', 'integracje-ind': 'import XML', 'import-allegro': 'import', migracja: 'przeniesienie sklepu', eksport: 'eksport XML CSV',
   'int-porownywarki': 'Ceneo porównywarki eksport', 'int-przesylki': 'Apaczka kurier', 'int-fk': 'faktury wFirma księgowość', 'int-dodatkowe': 'Google Analytics GA4 GTM remarketing',
   api: 'klucze API tokeny', frontapi: 'agentic commerce',
-  uzytkownicy: 'logowania konta panel OSA', 'selly-zmiany': 'aktualizacje Selly', 'straznik-selly': 'strażnik formularze zmiany uprawnienia konto techniczne', weryfikacja: 'weryfikacja sprawdzenie zapisów test rekord testowy', 'zgloszenia-osa': 'uwagi błędy feedback', zgloszenia: 'support pomoc wsparcie',
+  uzytkownicy: 'logowania konta panel OSA', dziennik: 'audyt historia zmian kto co zrobił log', 'selly-zmiany': 'aktualizacje Selly', 'straznik-selly': 'strażnik formularze zmiany uprawnienia konto techniczne', weryfikacja: 'weryfikacja sprawdzenie zapisów test rekord testowy', 'zgloszenia-osa': 'uwagi błędy feedback', zgloszenia: 'support pomoc wsparcie',
   platnosci: 'faktury Selly abonament rachunki', zlecenia: 'godziny pracy rozliczenia', admini: 'użytkownicy konta pracownicy administratorzy grupy uprawnienia dostęp role hasło blokada', grupy: 'grupy kont uprawnienia', uprawnienia: 'dostęp role macierz',
   odo: 'RODO dane osobowe', grafika: 'szablon graficzny', rozszerzenia: 'dodatki moduły', uslugi: 'dodatki', 'uslugi-partnerow': 'partnerzy Selly',
 };

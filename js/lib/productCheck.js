@@ -18,6 +18,15 @@
   const LEVEL_LABEL = { wazne: 'ważne', uwaga: 'uwaga', info: 'informacja' };
   /** Progi różnicy względem odpowiednika (w % wartości odpowiednika): poniżej INFO_MAX = informacja, do WARN_MAX = uwaga, powyżej = ważne. */
   const DIFF = { INFO_MAX: 5, WARN_MAX: 25, EPS: 0.05 };
+  /** Progi SEO (znaki) — te same liczby co w podpowiedziach karty produktu. */
+  const SEO = { TITLE_MAX: 60, DESC_MAX: 160 };
+  /**
+   * Wskaźnik kompletności: 100 − Σ wag uwag (dół 0). Uwagi porównawcze (cmp) liczą się połową wagi.
+   * Puste SEO (seoTitle / seoDesc) obniża wynik tylko, gdy sklep NIE tworzy tytułu sam (SCORE.SEO_BLANK); Selly bierze puste = nazwa produktu,
+   * więc domyślnie nie obniża (wpis w docs/verification.md).
+   */
+  const SCORE_W = { wazne: 20, uwaga: 8, info: 2 };
+  const SCORE = { SEO_BLANK: false, SEO_BLANK_KEYS: ['seoTitle', 'seoDesc'] };
 
   /** Kolejność = kolejność grup w widoku. unit: jednostka do pokazania wartości. cmp: grupa z porównania z odpowiednikiem. */
   const ISSUES = {
@@ -37,6 +46,14 @@
     diffWeight: { label: 'Waga inna niż u odpowiednika', tip: 'Waga różni się od wagi odpowiednika z poprzedniego roku. Ważność zależy od skali różnicy: do 5% informacja, 5–25% uwaga, powyżej 25% ważne.', unit: 'kg', cmp: true },
     diffDims: { label: 'Wymiary inne niż u odpowiednika', tip: 'Wymiary paczki różnią się od wymiarów odpowiednika (porównanie bez względu na kolejność boków). Do 5% informacja, 5–25% uwaga, powyżej 25% ważne.', unit: 'cm', cmp: true },
     diffVat: { label: 'VAT inny niż u odpowiednika', tip: 'Stawka VAT jest inna niż u odpowiednika z poprzedniego roku — sprawdź, która jest poprawna.', unit: '%', cmp: true },
+    // Wyszukiwarki (SEO) — grupa 'seo'; powtórzenia (seoDup*) liczy Worker na całym zbiorze produktów
+    seoTitle: { label: 'Brak tytułu SEO', group: 'seo', tip: 'Tytuł strony (SEO) jest pusty — sklep użyje nazwy produktu. Własny tytuł pozwala lepiej kontrolować wynik w wyszukiwarce.' },
+    seoDesc: { label: 'Brak opisu SEO', group: 'seo', tip: 'Opis strony (SEO) jest pusty — wyszukiwarka sama wybierze fragment strony.' },
+    seoTitleLong: { label: 'Tytuł SEO za długi', group: 'seo', tip: 'Tytuł dłuższy niż ' + SEO.TITLE_MAX + ' znaków bywa ucinany w wynikach wyszukiwarki.', unit: 'znaków' },
+    seoDescLong: { label: 'Opis SEO za długi', group: 'seo', tip: 'Opis dłuższy niż ' + SEO.DESC_MAX + ' znaków bywa ucinany w wynikach wyszukiwarki.', unit: 'znaków' },
+    seoDupTitle: { label: 'Tytuł SEO powtórzony', group: 'seo', tip: 'Ten sam tytuł SEO (bez względu na wielkość liter i spacje) mają inne produkty — wyszukiwarka może je mylić.' },
+    seoDupUrl: { label: 'Adres powtórzony', group: 'seo', tip: 'Ten sam adres (końcówka URL) mają inne produkty — adresy powinny być unikalne.' },
+    seoOldYear: { label: 'Stary rok w tytule lub adresie', group: 'seo', tip: 'Tytuł SEO albo adres zawiera rok starszy niż rocznik z nazwy produktu — prawdopodobnie został po poprzednim roczniku.' },
   };
   /** Pola, których brak sprawdzamy także względem odpowiednika („odpowiednik ma, a ten produkt nie” podnosi ważność o stopień). */
   const REF_FIELDS = ['weight', 'dims', 'loc', 'ean', 'photo', 'desc', 'cat', 'purchase', 'vat'];
@@ -46,6 +63,12 @@
   const on = v => v === true || v === 1 || v === '1' || v === 'true';
   const r3 = n => Math.round(n * 1000) / 1000;
   const fmt = n => String(r3(n)).replace('.', ',');
+  /** Rok (2000–2099) z nazwy: pierwszy, który nie jest częścią dłuższej liczby; 0 = brak. */
+  const yearOf = name => { const m = /(?<![\d.,])(20\d\d)(?!\d)/.exec(String(name || '')); return m ? Number(m[1]) : 0; };
+  /** Lata (2000–2099) występujące w tekście. */
+  const yearsIn = t => (String(t || '').match(/(?<!\d)20\d\d(?!\d)/g) || []).map(Number);
+  /** Klucz porównania tytułów / adresów: małe litery, spacje zwinięte. */
+  const seoKey = v => txt(v).toLowerCase().replace(/\s+/g, ' ');
 
   /** Fakty z wiersza (kolumny zapytania Workera albo pola produktu Selly — obie pisownie). */
   function facts(r) {
@@ -61,6 +84,10 @@
       vat: vatRaw == null || txt(vatRaw) === '' || !isFinite(Number(vatRaw)) ? null : Number(vatRaw),
       price: num(r.price), purchase: num(r.purchase != null ? r.purchase : r.price_purchase),
       qty: num(r.qty != null ? r.qty : r.quantity), visible: on(r.visible), virtual: on(r.virtual),
+      // SEO: null = nie znamy pól (brak ich w danych — kontrola pomijana); rok = rocznik z nazwy (Worker podaje go z rodzin produktów)
+      seo: r.html_title == null && r.html_description == null && r.product_rewrite == null ? null
+        : { title: txt(r.html_title), desc: txt(r.html_description), url: txt(r.product_rewrite) },
+      year: Number(r.year) > 0 ? Number(r.year) : yearOf(r.name),
     };
   }
 
@@ -116,7 +143,28 @@
     if (!has(f, 'desc')) add('desc', f.visible ? 'uwaga' : 'info');
     if (!has(f, 'ean')) add('ean', 'info');
     if (!has(f, 'purchase')) add('purchase', 'info');
+    if (f.seo) {
+      const { title, desc, url } = f.seo;
+      if (!title) add('seoTitle', 'info');
+      else if (title.length > SEO.TITLE_MAX) out.push({ k: 'seoTitleLong', lv: 'info', cur: String(title.length), ref: String(SEO.TITLE_MAX) });
+      if (!desc) add('seoDesc', 'info');
+      else if (desc.length > SEO.DESC_MAX) out.push({ k: 'seoDescLong', lv: 'info', cur: String(desc.length), ref: String(SEO.DESC_MAX) });
+      // stary rok: w tytule albo w adresie wszystkie lata są starsze niż rocznik z nazwy (sezon „2025/2026” przy nazwie 2026 nie jest błędem)
+      const olds = [yearsIn(title), yearsIn(url)].filter(ys => ys.length && ys.every(y => y < f.year)).flat();
+      if (f.year > 0 && olds.length) out.push({ k: 'seoOldYear', lv: 'uwaga', cur: String(Math.max(...olds)), ref: String(f.year) });
+    }
     return out;
+  }
+
+  /** Wskaźnik kompletności 0–100 (całkowity) z listy uwag — jedno miejsce prawdy dla Workera i karty produktu. */
+  function score(issues) {
+    let lost = 0;
+    for (const it of issues || []) {
+      if (!SCORE.SEO_BLANK && SCORE.SEO_BLANK_KEYS.includes(it.k)) continue;
+      const w = SCORE_W[it.lv] || 0;
+      lost += (ISSUES[it.k] || {}).cmp ? w / 2 : w;
+    }
+    return Math.max(0, Math.round(100 - lost));
   }
 
   /**
@@ -168,6 +216,9 @@
   function describe(it, refName) {
     const d = ISSUES[it.k] || { label: it.k }, u = d.unit ? ' ' + d.unit : '';
     if (it.k.indexOf('diff') === 0) return d.label + ': ' + it.cur + u + ' — odpowiednik ' + it.ref + u + (it.pct != null ? ' (różnica ' + String(it.pct).replace('.', ',') + '%)' : '');
+    if (it.k === 'seoOldYear') return d.label + ': ' + it.cur + ' (w nazwie ' + it.ref + ')';
+    if (it.k === 'seoTitleLong' || it.k === 'seoDescLong') return d.label + ': ' + it.cur + ' znaków (zalecane do ' + it.ref + ')';
+    if (it.n > 1) return d.label + ' u ' + it.n + ' produktów';
     if (it.ref) return d.label.replace(/ \(odpowiednik go ma\)$/, '') + ' — odpowiednik' + (refName ? ' „' + refName + '”' : '') + ' ma: ' + it.ref + (it.ref === 'jest' ? '' : u);
     return d.label;
   }
@@ -209,7 +260,7 @@
   const COPY_FIELDS = ['category_id', 'producer_id', 'vat_rate', 'weight', 'length', 'width', 'height', 'overall_dimensions', 'warehouse_id', 'warehouse_localisation',
     'unit_of_measure', 'availability_id', 'delivery', 'price_purchase', 'content_html', 'content_html_short', 'product_code', 'provider_code'];
 
-  const api = { LEVELS, LEVEL_LABEL, DIFF, ISSUES, REF_FIELDS, REQUIRED_NEW, COPY_FIELDS, facts, has, shown, own, check, worst, pickRef, diffLevel, pctDiff, describe, missingRequired, num, fmt };
+  const api = { LEVELS, LEVEL_LABEL, DIFF, SEO, SCORE_W, SCORE, ISSUES, score, seoKey, yearOf, REF_FIELDS, REQUIRED_NEW, COPY_FIELDS, facts, has, shown, own, check, worst, pickRef, diffLevel, pctDiff, describe, missingRequired, num, fmt };
   globalThis.OSA_PRODUCT_CHECK = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

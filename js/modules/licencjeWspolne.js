@@ -1,7 +1,8 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=d4332d9d';
+import { $, el, plural, store } from '../core/ui.js?v=91ba067e';
+import { LATE_DAYS_DEFAULT } from '../lib/licCycle.js?v=91ba067e';
 
 export let BOOT = null;          // z backendu: { email, year, codePrefix, statuses, products, sync }
 export const setBoot = b => { BOOT = b; };
@@ -140,14 +141,63 @@ export const isOrszak = e => !!(e.reg || (e.lic && e.lic.length));
 export const ORS_PREFS = 'otk-orszaki-v2';
 export const MAX_SPAN = 10; // najwyżej tyle lat wstecz w zakresie „od–do”
 export const ors = Object.assign(
-  { lic: true, span: 0, ord: false, mode: 'any', reg: true, excl: [], stEx: [], cols: { u: false, known: true }, filt: {} },
+  { lic: true, span: 0, ord: false, mode: 'any', reg: true, excl: [], stEx: [], cols: { u: false, known: true }, filt: {}, late: LATE_DAYS_DEFAULT },
   store(ORS_PREFS) || {},
-  { woj: null, list: 'active', query: '', sort: 'main', sortDir: 0, dsort: { key: 'town', dir: 1 }, stOpen: false, reopen: null });
+  // stan — filtr listy wg stanu w cyklu odnowienia (z adresu #/licencje/orszaki?stan=…, nie zapamiętywany)
+  { woj: null, list: 'active', query: '', sort: 'main', sortDir: 0, dsort: { key: 'town', dir: 1 }, stOpen: false, reopen: null, stan: null });
 
 export function saveOrs() {
   store(ORS_PREFS, { lic: ors.lic, span: ors.span, ord: ors.ord, mode: ors.mode, reg: ors.reg, excl: ors.excl, stEx: ors.stEx,
-    cols: ors.cols, filt: ors.filt });
+    cols: ors.cols, filt: ors.filt, late: ors.late });
 }
+
+// ─── Stan w cyklu odnowienia (lib/licCycle.js): nazwy zależne od roku, reguły w tooltipach ───
+const ddmm = iso => (iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '');
+const days = n => n + ' ' + plural(n, 'dzień', 'dni', 'dni');
+/** Etykiety i dokładne reguły stanów dla roku licencji Y i progu N dni (kolejność kafli = CYCLE_KEYS). */
+export function cycleInfo(Y, N) {
+  const L = 'licencję', rule = ' Termin liczymy wg dnia sezonu (dni od 1 lipca), np. zakup 12.11 rok po roku = 0 dni różnicy.';
+  return {
+    odnowil: { label: 'Odnowili ' + Y + ' w terminie', short: 'odnowił w terminie', cls: 'yes',
+      tip: 'Mieli ' + L + ' ' + (Y - 1) + ' i kupili ' + Y + ' najpóźniej ' + days(N) + ' później niż rok temu (albo wcześniej).' + rule },
+    pozno: { label: 'Odnowili ' + Y + ' później niż rok temu', short: 'odnowił później', cls: 'yes',
+      tip: 'Mieli ' + L + ' ' + (Y - 1) + ' i kupili ' + Y + ', ale o więcej niż ' + days(N) + ' później niż rok temu.' + rule },
+    czeka: { label: 'Jeszcze mają czas (' + (Y - 1) + ', bez ' + Y + ')', short: 'jeszcze ma czas', cls: '',
+      tip: 'Mieli ' + L + ' ' + (Y - 1) + ', nie mają ' + Y + ', ale dziś jest najwyżej ' + days(N) + ' po dniu, w którym kupili rok temu.' + rule },
+    zagrozony: { label: 'Spóźnieni — mieli ' + (Y - 1) + ', brak ' + Y, short: 'spóźniony', cls: 'warn',
+      tip: 'Mieli ' + L + ' ' + (Y - 1) + ', nie mają ' + Y + ', a dziś jest już ponad ' + days(N) + ' po dniu, w którym kupili rok temu — warto się odezwać.' + rule },
+    utracony1: { label: 'Nie ma ich 1 sezon (ostatnia ' + (Y - 2) + ')', short: 'brak 1 sezon', cls: 'no',
+      tip: 'Ostatnia licencja z roku ' + (Y - 2) + ': nie kupili ' + (Y - 1) + ' ani ' + Y + '.' },
+    utracony2: { label: 'Nie ma ich 2+ sezony (ostatnia ' + (Y - 3) + ' lub wcześniej)', short: 'brak 2+ sezony', cls: 'no',
+      tip: 'Ostatnia licencja z roku ' + (Y - 3) + ' lub starsza: nie kupili ' + (Y - 2) + ', ' + (Y - 1) + ' ani ' + Y + '.' },
+    odzyskany: { label: 'Wrócili w ' + Y + ' po przerwie', short: 'wrócił po przerwie', cls: 'yes',
+      tip: 'Kupili ' + L + ' ' + Y + ', nie mieli ' + (Y - 1) + ', ale mieli starszą (' + (Y - 2) + ' lub wcześniej).' },
+    nowy: { label: 'Nowi w ' + Y, short: 'nowy', cls: 'yes',
+      tip: 'Pierwsza licencja w danych to ' + Y + ' — wcześniej nie kupowali (w zakresie danych ze sklepu).' },
+  };
+}
+/** Tooltip pigułki stanu: daty zakupów i wynik, np. „licencja 2026: kupiona 12.11.2025; 2027: brak; dziś 15.12.2026 → spóźniony 19 dni”. */
+export function cycleTip(st, N, todayIso) {
+  if (!st) return '';
+  const Y = st.y, info = cycleInfo(Y, N)[st.key];
+  const bought = (y, d) => (d ? 'kupiona ' + ddmm(d) : 'kupiona (data nieznana)');
+  const parts = [];
+  if (st.key === 'utracony1' || st.key === 'utracony2' || st.key === 'odzyskany') parts.push('ostatnia licencja przed ' + Y + ': ' + st.last);
+  else if (st.key !== 'nowy') parts.push('licencja ' + (Y - 1) + ': ' + bought(Y - 1, st.dPrev));
+  parts.push(Y + ': ' + (st.dY ? 'kupiona ' + ddmm(st.dY) : st.key === 'odnowil' || st.key === 'pozno' || st.key === 'odzyskany' || st.key === 'nowy' ? 'kupiona' : 'brak'));
+  if (st.key === 'czeka' || st.key === 'zagrozony') parts.push('dziś ' + ddmm(todayIso));
+  const res = st.key === 'zagrozony' ? 'spóźniony ' + days(st.late)
+    : st.key === 'czeka' && st.left != null ? 'termin za ' + days(st.left)
+    : st.key === 'pozno' ? 'o ' + days(st.late) + ' później niż rok temu'
+    : info.short;
+  return parts.join('; ') + ' → ' + res + '\n\n' + info.tip;
+}
+/** Pigułka stanu w liście orszaków (tooltip z datami i regułą). */
+export const cyclePill = (st, N, todayIso) => (st
+  ? el('span', { class: 'pill cyc ' + (cycleInfo(st.y, N)[st.key].cls || ''), title: cycleTip(st, N, todayIso) }, cycleInfo(st.y, N)[st.key].short)
+  : el('span', { class: 'muted', title: 'Bez licencji do roku wybranego u góry strony — stan odnowienia nie dotyczy' }, '—'));
+/** Dzisiejsza data lokalna 'YYYY-MM-DD'. */
+export const todayIso = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 /**
  * Status licencji orszaka z lat `years`: status najnowszego liczonego zamówienia licencji
  * (licOrders są posortowane po dacie); '?' gdy brak szczegółów zamówienia; null gdy brak licencji.

@@ -2,10 +2,12 @@
 // lista orszaków (licencjeOrszakiLista.js) i „Dane do poprawienia w Selly” (licencjePoprawki.js).
 // Serwer zwraca fakty o każdym orszaku (lata licencji, sezony z zamówieniem, notatka, tagi); kryteria liczymy tutaj, więc przełączanie
 // opcji działa od razu. Każdy orszak liczy się w zestawieniu raz — także gdy spełnia kilka kryteriów naraz (nie sumujemy kryteriów).
-import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=d4332d9d';
-import { hooks, state, seasonLabel, yearsLabel, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=d4332d9d';
-import { renderDetail } from './licencjeOrszakiLista.js?v=d4332d9d';
-import { renderAnomalies } from './licencjePoprawki.js?v=d4332d9d';
+import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=91ba067e';
+import { hooks, state, seasonLabel, yearsLabel, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=91ba067e';
+import { renderDetail } from './licencjeOrszakiLista.js?v=91ba067e';
+import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=91ba067e';
+import { cycleInfo, todayIso } from './licencjeWspolne.js?v=91ba067e';
+import { renderAnomalies } from './licencjePoprawki.js?v=91ba067e';
 
 /**
  * Warunki zestawienia = kolumny tabeli województw: każdy rok licencji z zakresu osobno, potem
@@ -154,6 +156,11 @@ export function renderOrszaki() {
   }
   const C = computeOrszaki();
   C.names = countedName(C); C.defText = definitionText(C);   // dla listy orszaków (licencjeOrszakiLista.js)
+  // Stan w cyklu odnowienia: orszaki (bez pominiętych tagami), wspólny stan dla kont jednego orszaku (ok); zależy od „dziś”
+  const exclTags = new Set(ors.excl);
+  C.late = cleanLateDays(ors.late); C.today = todayIso();
+  C.cycle = licCycle(state.orszaki.orszaki.filter(e => isOrszak(e) && !(e.tags || []).some(t => exclTags.has(t))), C.Y, C.today, C.late);
+  if (ors.stan && CYCLE_KEYS.indexOf(ors.stan) < 0) ors.stan = null;
   const { Y, U } = C;
   const set = patch => { Object.assign(ors, patch); saveOrs(); hooks.updateTexts(); renderOrszaki(); };
   advancedPanel(C, set); // treść w panelu „Ustawienia zaawansowane” u góry strony
@@ -182,7 +189,7 @@ export function renderOrszaki() {
   // replaceChildren zamienia null na tekst „null” — puste sekcje odfiltrowujemy
   const result = sectionCard(1, 'Orszaki ' + (what ? what + ' ' : '') + 'wg województw',
     'Każda kolumna liczona osobno. Kliknij wiersz, żeby w sekcji 2 zobaczyć listę orszaków z tego województwa.', '',
-    ...[summaryTiles(C), missing, renderWojTable(C)].filter(Boolean));
+    ...[summaryTiles(C), cycleTiles(C), missing, renderWojTable(C)].filter(Boolean));
   wrap.replaceChildren(result, renderDetail(C), renderAnomalies(Y));
   afterRender();
 }
@@ -191,6 +198,11 @@ export function renderOrszaki() {
 function afterRender() {
   const r = ors.reopen;
   ors.reopen = null;
+  // Wejście z kafla stanu odnowień — przewiń do listy (po ustawieniu przewinięcia przez router)
+  if (ors.scrollDetail && ors.stan) {
+    ors.scrollDetail = false;
+    setTimeout(() => { const d = $('detail'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0);
+  }
   if (r && $(r.id) && $(r.id).menuOpen) $(r.id).menuOpen(r.idx);
 }
 
@@ -203,6 +215,34 @@ function summaryTiles(C) {
   if (ors.cols.known) tiles.push(tile(stats.known, 'w bazie (wszystkie znane)', KNOWN_TITLE));
   return el('div', { id: 'orsSummary' }, el('div', { class: 'tabs' }, tiles));
 }
+
+/**
+ * Kafle „Stan odnowień na sezon …”: liczba orszaków w każdym stanie (lib/licCycle.js). Każdy kafel to link filtrujący listę
+ * (#/licencje/orszaki?stan=…); ponowny klik w wybrany kafel zdejmuje filtr. Tooltip = dokładna reguła dla bieżącego roku i progu.
+ */
+function cycleTiles(C) {
+  const { Y, cycle } = C, info = cycleInfo(Y, C.late);
+  if (!cycle.groups) return null;
+  const tiles = CYCLE_KEYS.map(k => {
+    const on = ors.stan === k;
+    return el('a', { class: 'tab cyc-tile' + (info[k].cls ? ' ' + info[k].cls : ''), href: on ? '#/licencje/orszaki' : '#/licencje/orszaki?stan=' + k,
+      'aria-current': on ? 'true' : null, 'data-stan': k,
+      title: info[k].tip + '\n\n' + (on ? 'Kliknij, aby pokazać znowu całą listę.' : 'Kliknij, aby pokazać ich na liście orszaków poniżej.') },
+      el('b', null, String(cycle.counts[k])), el('span', { class: 'tip' }, info[k].label));
+  });
+  const dupes = state.report && state.report.dupesTotal;
+  const warn = coverageWarning(Y - 3, state.orszaki.dataFrom, 'stanów „nowi”, „wrócili” i „nie ma ich 2+ sezony”');
+  return el('div', { id: 'orsCycle', class: 'cyc' },
+    el('h3', { class: 'cyc-head' }, 'Stan odnowień na sezon ' + seasonLabel(Y),
+      el('span', { class: 'muted small tip', title: 'Każdy orszak liczony raz — kilka kont jednego orszaku (rozpoznanych jak w „Przedłużeniach”) to jeden orszak. ' +
+        'Liczba orszaków z licencją do roku ' + Y + ': ' + cycle.groups + '. Próg spóźnienia: ' + C.late + ' dni (zmienisz w „⚙ Ustawienia zaawansowane”).' },
+        ' · ' + orszakowN(cycle.groups) + ', próg ' + C.late + ' dni')),
+    el('div', { class: 'tabs' }, tiles),
+    warn ? el('div', { class: 'hint warn' }, warn) : null,
+    dupes ? el('div', { class: 'hint small muted' }, 'Możliwe duplikaty orszaków: ' + dupes + ' ' + plural(dupes, 'para', 'pary', 'par') +
+      ' (lista w „Przedłużeniach”) — nierozpoznany duplikat zawyża „nowych” i „nie ma ich”.') : null);
+}
+const orszakowN = n => n + ' ' + plural(n, 'orszak', 'orszaki', 'orszaków');
 
 /** „Kogo liczymy” w panelu „Ustawienia zaawansowane” (widok orszaków): szybkie wybory, warunki, łączenie, zawężenie. */
 function advancedPanel(C, set) {
@@ -260,11 +300,23 @@ function advancedPanel(C, set) {
         title: n + ' ' + plural(n, 'orszak', 'orszaki', 'orszaków') + ' z tagiem #' + t,
         onclick: () => set({ excl: ors.excl.indexOf(t) >= 0 ? ors.excl.filter(x => x !== t) : ors.excl.concat(t) }) }, '#' + t))) : null);
 
+  // Próg „spóźnione odnowienie” (stan w cyklu odnowienia) — zapamiętywany w przeglądarce
+  const lateIn = el('input', { type: 'number', min: '0', max: String(LATE_DAYS_MAX), step: '1', value: String(C.late), id: 'orsLate', style: 'width:5.5em',
+    title: 'Ile dni po dniu zakupu sprzed roku orszak może kupić licencję ' + Y + ', zanim uznamy go za spóźnionego (0–' + LATE_DAYS_MAX + ')' });
+  lateIn.addEventListener('change', () => set({ late: cleanLateDays(lateIn.value) }));
+  const lateRow = el('div', { class: 'row' },
+    el('label', { for: 'orsLate', class: 'small tip', style: 'font-weight:600',
+      title: 'Dotyczy kafli „Stan odnowień”: orszak, który miał licencję ' + (Y - 1) + ', jest „spóźniony”, gdy minęło więcej dni niż próg od dnia, w którym kupił rok temu ' +
+        '(liczone wg dnia sezonu od 1 lipca); kupił ' + Y + ' po progu → „później niż rok temu”.' }, 'Spóźnione odnowienie: po'),
+    lateIn, el('span', { class: 'small' }, 'dniach od daty zakupu sprzed roku'),
+    el('span', { class: 'small muted' }, 'domyślnie 14'));
+
   $('orsOpts').replaceChildren(el('div', { id: 'orsOptsBody' },
     el('span', { class: 'label' }, 'Kogo liczymy w zestawieniu orszaków'),
     el('p', { class: 'muted small' }, definitionText(C)),
     el('fieldset', null, el('legend', { class: 'sr-only' }, 'Kogo liczymy'),
-      presets, el('div', { class: 'crit-grid' }, cards), modeRow, scope)));
+      presets, el('div', { class: 'crit-grid' }, cards), modeRow, scope),
+    el('span', { class: 'label' }, 'Stan odnowień'), lateRow));
 }
 
 /**

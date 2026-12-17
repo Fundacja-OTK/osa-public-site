@@ -1,8 +1,9 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=d4332d9d';
-import { api, ctx } from '../core/client.js?v=d4332d9d';
-import { TITLES, GRANTABLE } from '../lib/panelAuth.js?v=d4332d9d';
+import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=91ba067e';
+import { api, ctx } from '../core/client.js?v=91ba067e';
+import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=91ba067e';
+import { confirmDialog } from '../core/confirm.js?v=91ba067e';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
@@ -17,28 +18,95 @@ const COLS = [
   { key: 'perms', label: 'Dostępne części panelu', tip: PERMS_TIP, tipHeader: true, firstDir: 'desc' },
   { key: 'grants', label: 'Może zmieniać', tip: 'Gdzie ta osoba może zmieniać dane w panelu. Podgląd wynika z uprawnień w Selly; zmiany (zapisywane w Selly) — tylko administrator panelu albo za Twoją zgodą tutaj. Reklamacje i Oferty zapisują się kontem Selly tej osoby (sprawdza Selly).', tipHeader: true, firstDir: 'desc' },
 ];
-const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly). Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku.';
+const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly) — z terminem wybranym obok zestawu. Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku. Ręczna zmiana = „Własny zestaw”.';
 
 const S = { root: null, rows: null, sort: 'lastMs', dir: 'desc', seq: 0, body: null };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const when = ms => (ms ? dateStr(new Date(Number(ms)).toISOString()) : '');
 const permsText = r => (r.perms || []).map(p => TITLES[p] || p).sort((a, b) => a.localeCompare(b, 'pl'));
 
-/** Komórka „Może zmieniać”: administrator — wszędzie; inni — rozwijana lista sekcji z podglądem i polami „może zmieniać”. */
+const DAY = 86400e3;
+const day = ms => new Date(Number(ms)).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Warsaw' });
+const dayFull = ms => new Date(Number(ms)).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' });
+const opId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const TERMS = [   // kolejność = lista wyboru; domyślnie bez terminu (decyzja właściciela 2026-12-15)
+  { id: 'none', label: 'bez terminu', tip: 'Zgoda obowiązuje, dopóki jej nie odbierzesz.' },
+  { id: 'season', label: () => 'do końca sezonu (' + day(grantUntil('season', Date.now())) + ')', tip: 'Zgoda wygaśnie sama 31.01 o 23:59 — po sezonie trzeba ją przedłużyć.' },
+  { id: '7d', label: '7 dni', tip: 'Zgoda wygaśnie sama za 7 dni (np. zastępstwo).' },
+  { id: '30d', label: '30 dni', tip: 'Zgoda wygaśnie sama za 30 dni.' },
+];
+const termLabel = t => { const x = TERMS.find(y => y.id === t) || TERMS[0]; return typeof x.label === 'function' ? x.label() : x.label; };
+const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+/** Nazwa zestawu z porównania zbiorów (bez kolumny w bazie): '' = tylko podgląd, id zestawu albo 'custom'. */
+const presetOf = grants => (!grants.length ? '' : ((GRANT_PRESETS.find(p => sameSet(p.sections, grants)) || {}).id || 'custom'));
+const secNames = list => list.map(s => TITLES[s] || s).sort((a, b) => a.localeCompare(b, 'pl'));
+
+/** Zapis całego zbioru zgód (grants:setMany) po potwierdzeniu z listą sekcji; odświeża komórkę. */
+async function saveSet(r, sections, preset, term, cell) {
+  const names = secNames(sections);
+  const ok = await confirmDialog({ title: 'Zmienić zgody?', id: 'usrGrantConfirm', confirmLabel: 'Zapisz',
+    body: r.login + ': ' + (sections.length ? 'zmiany w ' + sections.length + ' ' + (sections.length === 1 ? 'sekcji' : 'sekcjach') + ', ' + termLabel(term) : 'tylko podgląd (odbierasz wszystkie zgody)') +
+      '.\n\nDotychczasowe zgody tej osoby zostaną zastąpione tą listą.', items: names });
+  if (!ok) { cell.replaceWith(grantsCell(r)); return; }
+  try {
+    const g = await api('grants:setMany', { login: r.login, sections, ...(preset && preset !== 'custom' ? { preset } : {}), term, opId: opId() });
+    r.grants = g.grants || []; r.grantsExpired = []; r.grantsUntil = {};
+    if (term !== 'none') { const u = grantUntil(term, Date.now()); for (const s of r.grants) r.grantsUntil[s] = u; }
+  } catch (e) { flash('', 'Nie udało się zapisać zgód: ' + (e.message || 'błąd'), 'error'); }
+  cell.replaceWith(grantsCell(r));
+}
+
+/** Komórka „Może zmieniać”: administrator — wszędzie; inni — zestaw (lista), termin, stan terminu, „Dostosuj ▾” z polami sekcji. */
 function grantsCell(r) {
   if (r.isAdmin) return el('span', { class: 'tip', title: 'Administrator panelu (dostęp do „Konta administratorów” w Selly) zmienia dane we wszystkich swoich sekcjach' }, 'wszędzie (administrator)');
   const sections = (r.perms || []).filter(p => GRANTABLE.includes(p)).sort((a, b) => (TITLES[a] || a).localeCompare(TITLES[b] || b, 'pl'));
-  if (!sections.length) return el('span', { class: 'muted' }, '—');
-  const on = new Set(r.grants || []);
-  const box = el('details', { class: 'usr-grants' }, el('summary', { title: GRANT_TIP }, on.size ? 'w ' + [...on].filter(x => sections.includes(x)).length + ' z ' + sections.length + ' ▾' : 'tylko podgląd ▾'),
+  const expired = r.grantsExpired || [];
+  if (!sections.length && !expired.length) return el('span', { class: 'muted', title: 'Konto Selly tej osoby nie ma podglądu żadnej sekcji, w której panel może dać zgodę na zmiany' }, '—');
+  const grants = r.grants || [];
+  const cur = presetOf(grants);
+  const cell = el('div', { class: 'usr-gcell', 'data-login': r.login });
+  const term = el('select', { class: 'usr-term', 'aria-label': 'Ważność zgody', title: 'Jak długo ważna ma być zgoda nadana zestawem lub przyciskiem „Przedłuż”. Domyślnie bez terminu.' },
+    TERMS.map(t => el('option', { value: t.id, title: t.tip }, termLabel(t.id))));
+  const pick = el('select', { class: 'usr-preset', 'aria-label': 'Zestaw zgód', title: 'Gotowy zestaw zgód na zmiany — podpowiedź; po wyborze zobaczysz listę sekcji do potwierdzenia. Szczegóły: „Dostosuj ▾”.',
+    onchange: () => {
+      const v = pick.value;
+      if (v === 'custom') { cell.querySelector('details').open = true; pick.value = cur; return; }
+      const p = GRANT_PRESETS.find(x => x.id === v);
+      saveSet(r, p ? p.sections.slice() : [], v, term.value, cell);
+    } },
+    el('option', { value: '', title: 'Bez zgód na zmiany — tylko podgląd z uprawnień Selly', selected: cur === '' }, 'Tylko podgląd'),
+    GRANT_PRESETS.map(p => el('option', { value: p.id, title: p.tip + ' Sekcje: ' + secNames(p.sections).join(', ') + '.', selected: cur === p.id }, p.label)),
+    el('option', { value: 'custom', title: 'Własny wybór sekcji — zaznacz je pod „Dostosuj ▾”', selected: cur === 'custom' }, 'Własny zestaw'));
+  // stan terminu: najbliższe wygaśnięcie ważnych zgód; po terminie — „wygasło” + Przedłuż (ten sam zbiór, nowy termin)
+  const untils = Object.values(r.grantsUntil || {}).filter(Boolean);
+  let status = null;
+  if (untils.length) {
+    const u = Math.min(...untils), d = Math.max(0, Math.ceil((u - Date.now()) / DAY));
+    status = el('span', { class: 'tip small usr-until', title: 'Zgoda wygaśnie ' + dayFull(u) + '. Kto ją nadał — Dziennik zmian („Co robił →” administratora).' }, d <= 1 ? 'wygasa jutro' : 'wygasa za ' + d + ' dni');
+  } else if (expired.length) {
+    status = el('span', { class: 'usr-expired' },
+      el('span', { class: 'tip small', title: 'Zgoda na zmiany w: ' + secNames(expired).join(', ') + ' wygasła — ta osoba ma w tych sekcjach tylko podgląd.' }, 'wygasło'), ' ',
+      el('button', { type: 'button', class: 'secondary', title: 'Nadaj ponownie te same zgody z terminem wybranym obok', onclick: () => {
+        const all = [...new Set([...grants, ...expired])];
+        saveSet(r, all, presetOf(all), term.value, cell);
+      } }, 'Przedłuż'));
+  }
+  const on = new Set(grants);
+  const custom = el('details', { class: 'usr-grants' }, el('summary', { title: GRANT_TIP }, 'Dostosuj ▾'),
     ...sections.map(sec => el('label', { class: 'usr-grant', title: GRANT_TIP },
       el('input', { type: 'checkbox', checked: on.has(sec), 'data-login': r.login, 'data-section': sec, onchange: async ev => {
         const cb = ev.target; cb.disabled = true;
-        try { const g = await api('grants:set', { login: r.login, section: sec, allow: cb.checked }); r.grants = g.grants || []; }
-        catch (e) { cb.checked = !cb.checked; flash('', 'Nie udało się zapisać zgody: ' + (e.message || 'błąd'), 'error'); }
-        cb.disabled = false;
+        try {
+          const g = await api('grants:set', { login: r.login, section: sec, allow: cb.checked, ...(cb.checked ? { term: term.value } : {}) });
+          r.grants = g.grants || [];
+          if (cb.checked && term.value !== 'none') (r.grantsUntil = r.grantsUntil || {})[sec] = grantUntil(term.value, Date.now());
+          else if (r.grantsUntil) delete r.grantsUntil[sec];
+          r.grantsExpired = (r.grantsExpired || []).filter(x => x !== sec);
+          const next = grantsCell(r); cell.replaceWith(next); const d = next.querySelector('details'); if (d) d.open = true;
+        } catch (e) { cb.checked = !cb.checked; cb.disabled = false; flash('', 'Nie udało się zapisać zgody: ' + (e.message || 'błąd'), 'error'); }
       } }), ' ' + (TITLES[sec] || sec))));
-  return box;
+  cell.append(el('div', { class: 'usr-grow' }, pick, ' ', term), status ? el('div', null, status) : null, custom);
+  return cell;
 }
 
 function sorted() {
@@ -66,7 +134,8 @@ function render() {
     body.append(el('tr', { 'data-login': r.login },
       el('td', null, el('span', { class: 'cell-name' }, r.login),
         r.isAdmin ? el('span', { class: 'tag tip', title: ADMIN_TIP }, 'admin') : null,
-        r.login === me ? el('span', { class: 'tag', title: 'To Twoje konto' }, 'Ty') : null),
+        r.login === me ? el('span', { class: 'tag', title: 'To Twoje konto' }, 'Ty') : null,
+        ' ', el('a', { href: '#/dziennik?login=' + encodeURIComponent(r.login), class: 'btn-quiet usr-log', title: 'Dziennik zmian: co ta osoba zmieniała przez panel OSA (ostatnie 7 dni)' }, 'Co robił →')),
       el('td', { class: 'nw' }, when(r.lastMs)), el('td', { class: 'nw' }, when(r.lastLoginMs)),
       el('td', { class: 'num' }, String(r.sessions || 0)), el('td', { class: 'num' }, String(r.logins || 0)),
       el('td', { class: 'small', title: names.join(', ') || 'Brak dostępu do sekcji panelu OSA' }, names.length > 4 ? names.slice(0, 4).join(', ') + ' i ' + (names.length - 4) + ' więcej' : (names.join(', ') || '—')),

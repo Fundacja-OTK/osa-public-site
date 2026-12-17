@@ -956,3 +956,17 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .gr-ed .gr-cell select { width: auto; margin-right: 2px; }
 .gr-ed .gr-cell input { width: 5.5em; }
 .cw-group-pick { max-width: 100%; min-width: 0; }
+
+/* Wskaźnik kompletności produktu (lista, „Co nie gra”): pasek + procent */
+.kmp { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; cursor: help; }
+.kmp-bar { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.kmp-bar i { display: block; height: 100%; background: var(--muted); }
+.kmp-ok .kmp-bar i { background: var(--ok); }
+.kmp-warn .kmp-bar i { background: var(--warn); }
+.kmp-bad .kmp-bar i { background: var(--no); }
+.kmp b { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }
+.pcg-ready { display: inline-flex; flex-direction: column; gap: 2px; padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--r-md, 8px); background: var(--surface); cursor: help; }
+.pcg-ready b { font-size: var(--fs-lg, 1.25rem); font-variant-numeric: tabular-nums; }
+.pcg-ready small { color: var(--muted); }
+.pk-score { font-weight: 700; font-size: var(--fs-xs); color: var(--muted); cursor: help; }
+.pcg-sec { margin: 18px 0 6px; font-size: var(--fs-md, 1rem); }

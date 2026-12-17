@@ -5,11 +5,11 @@
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // „Samosprawdzenie codzienne”: wyniki sond odczytu z crona (05:30, ≤ 15 zapytań do Selly) i wyłącznik (verify:config { autoDaily }).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=d4332d9d';
-import { api, ctx } from '../core/client.js?v=d4332d9d';
-import { go } from '../core/router.js?v=d4332d9d';
-import { listView } from '../core/listView.js?v=d4332d9d';
-import { confirmDialog } from '../core/confirm.js?v=d4332d9d';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar } from '../core/ui.js?v=91ba067e';
+import { api, ctx } from '../core/client.js?v=91ba067e';
+import { go } from '../core/router.js?v=91ba067e';
+import { listView } from '../core/listView.js?v=91ba067e';
+import { confirmDialog } from '../core/confirm.js?v=91ba067e';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],

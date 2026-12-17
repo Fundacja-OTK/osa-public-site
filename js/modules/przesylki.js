@@ -6,15 +6,17 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=d4332d9d';
-import { listView } from '../core/listView.js?v=d4332d9d';
-import { api, ctx, canWriteSection } from '../core/client.js?v=d4332d9d';
-import { registerListKeys } from '../core/listKeys.js?v=d4332d9d';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=d4332d9d';
-import { SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=d4332d9d';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=d4332d9d';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d4332d9d';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=d4332d9d';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=91ba067e';
+import { listView } from '../core/listView.js?v=91ba067e';
+import { api, ctx, canWriteSection } from '../core/client.js?v=91ba067e';
+import { registerListKeys } from '../core/listKeys.js?v=91ba067e';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=91ba067e';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo } from './przesylkiKolejka.js?v=91ba067e';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=91ba067e';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=91ba067e';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=91ba067e';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg } from './przesylkiProtokol.js?v=91ba067e';
+import { sortByPickup } from './przesylkiZegar.js?v=91ba067e';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -49,9 +51,13 @@ function renderSegs() {
   const seg = (id, label, tip, n) => el('a', { class: 'ship-seg', id: 'shipSeg-' + id, href: '#/przesylki/' + id + (OTHER[id] ? '' : qs), 'aria-current': S.view === id ? 'page' : null, title: tip },
     MONO[id] ? el('span', { class: 'ship-ico', 'aria-hidden': 'true' }, MONO[id]) : null, el('span', { class: 'ship-seg-l' }, label),
     n != null ? el('span', { class: 'ord-n', title: cnt(n, 'zamówienie', 'zamówienia', 'zamówień') + ' bez etykiety (numeru przesyłki)' + (withSt ? ' w wybranych statusach / datach' : '') + ' ze sposobem dostawy przypisanym do ' + label }, String(n)) : null);
+  const tabs = [
+    ...couriers().map(c => [c.key, seg(c.key, c.name, 'Kolejka do nadania przez ' + c.name + ' — listy przewozowe tworzysz stąd (przez integrację w Selly). Liczba = zamówienia bez etykiety.', S.counts[c.key])]),
+    ...shownManuals().map(c => [c.key, seg(c.key, c.name, c.name + ': kolejka zamówień do nadania; przesyłkę tworzymy formularzem panelu Selly (jak przycisk w Selly — ten przewoźnik nie ma tego w API Selly)', S.counts[c.key])])];
+  // zakładki wg najbliższego odbioru kuriera (tylko przewoźnicy z ustawioną godziną; reszta w dotychczasowej kolejności)
+  const byKey = new Map(tabs);
   S.ui.segs.replaceChildren(
-    ...couriers().map(c => seg(c.key, c.name, 'Kolejka do nadania przez ' + c.name + ' — listy przewozowe tworzysz stąd (przez integrację w Selly). Liczba = zamówienia bez etykiety.', S.counts[c.key])),
-    ...shownManuals().map(c => seg(c.key, c.name, c.name + ': kolejka zamówień do nadania; przesyłkę tworzymy formularzem panelu Selly (jak przycisk w Selly — ten przewoźnik nie ma tego w API Selly)', S.counts[c.key])),
+    ...sortByPickup(tabs.map(t => t[0]), pickupCfg(), Date.now()).map(k => byKey.get(k)),
     seg('fedex', 'FedEx', 'FedEx idzie przez magazyn SpeedMail — poza Selly'));
   S.ui.setLink.setAttribute('aria-current', S.view === 'ustawienia' ? 'page' : 'false');
 }
@@ -86,7 +92,7 @@ function renderStep() {
     actions = [skip(day.labels), act('Pobierz etykiety (' + day.labels.length + ')', 'Pobierz etykiety PDF list utworzonych dziś (kilka — jeden PDF; gdy się nie da połączyć, archiwum ZIP)', b => downloadLabels(day.labels.map(id => ({ id })), b))];
   } else if (cur === 'mark') {
     text = m ? 'Przesyłki utworzone. Po oddaniu paczek oznacz zamówienia jako wysłane (zmiana statusu w Selly).' : 'Etykiety pobrane. Po oddaniu paczek kurierowi oznacz zamówienia jako wysłane (zmiana statusu w Selly).';
-    actions = [skip(day.mark), act('Oznacz wysłane (' + day.mark.length + ')…', 'Zmień status nadanych dziś zamówień (np. na „Nadane”) — najpierw wybierzesz status', () => startStatus(day.mark, 'Oznaczyć ' + cnt(day.mark.length, 'zamówienie', 'zamówienia', 'zamówień') + ' jako wysłane?'), ['przesylki', 'zamowienia'])];
+    actions = [protocolBtn(key), skip(day.mark), act('Oznacz wysłane (' + day.mark.length + ')…', 'Zmień status nadanych dziś zamówień (np. na „Nadane”) — najpierw wybierzesz status', () => startStatus(day.mark, 'Oznaczyć ' + cnt(day.mark.length, 'zamówienie', 'zamówienia', 'zamówień') + ' jako wysłane?'), ['przesylki', 'zamowienia'])];
   } else if (cur === 'create') {
     const what = m ? 'przesyłki' : 'listy przewozowe';
     if (selN) text = 'Zaznaczono ' + selN + ' — „Utwórz ' + what + '” jest na dole, na pasku zaznaczonych.';
@@ -98,7 +104,11 @@ function renderStep() {
       actions = [act('Utwórz ' + what + ' (' + pageNoT.length + ')…', 'Dla zamówień bez listu na tej stronie (' + pageNoT.length + ') — pokażemy podsumowanie do potwierdzenia; może to naliczyć opłaty u przewoźnika',
         () => (m ? startManual(pageNoT, 'create') : startCreate(pageNoT)), 'przesylki')];
     }
-  } else text = 'Wszystko nadane — nic nie czeka na list przewozowy.' + (day.made ? ' Dziś nadano stąd: ' + day.made + '.' : '');
+  } else {
+    text = 'Wszystko nadane — nic nie czeka na list przewozowy.' + (day.made ? ' Dziś nadano stąd: ' + day.made + '.' : '');
+    if (day.made) actions = [protocolBtn(key)];
+  }
+  actions = actions.filter(Boolean);
   if (S.ui.dlg && S.ui.dlg.childElementCount && actions.length) { actions = []; text += ' (najpierw dokończ otwarte okno poniżej)'; }
   box.className = 'ship-next' + (cur === 'done' ? ' done' : '');
   box.replaceChildren(
@@ -107,6 +117,13 @@ function renderStep() {
     el('div', { class: 'ship-next-row' }, el('p', { class: 'ship-next-txt' }, text), actions.length ? el('div', { class: 'ship-next-act' }, actions) : null));
 }
 S.refreshStep = () => renderStep();
+
+/** „Protokół nadania…” (drugorzędny): tylko gdy backend zwraca godziny odbioru (shipping:meta.pickup) — zapasowy backend nie ma dziennika przesyłek. */
+function protocolBtn(key) {
+  if (!S.meta || S.meta.pickup === undefined) return null;
+  return el('button', { type: 'button', class: 'secondary', id: 'shipProtoBtn', title: 'Wydruk protokołu nadania dla kuriera: paczki utworzone w panelu w wybranym dniu (numery zamówień i listów), z polami na podpis',
+    onclick: () => startProtocol(key) }, 'Protokół nadania…');
+}
 
 // ─── „Więcej ▾”: parametry listu przewozowego (przewoźnicy z API) ────────────
 
@@ -140,10 +157,11 @@ function lvFor(key) {
     columns: columns(key), defaultSort: { key: 'date', dir: 'asc' }, sizes: SIZES, defaultSize: DEF_SIZE,
     search: { fields: SHIP_SEARCH_IN, placeholder: 'Szukaj: numer, nazwisko, miasto, paczkomat, nr przesyłki', label: 'Szukaj w kolejce',
       tip: 'Szuka w numerze zamówienia, imieniu i nazwisku odbiorcy, firmie, mieście, kodzie pocztowym, paczkomacie, numerze przesyłki i sposobie dostawy' },
+    views: { storeKey: 'osa-ship-views-' + key, dropQ: true, example: 'np. Rano — InPost', presets: SHIP_VIEWS },
     extra: EXTRA, panelActive: activeFilters, panelNodes: nodes, filterSheet: true,
     filtersTip: 'Pokaż lub ukryj filtry: etykieta, status, data, wartość, sposób dostawy' + (key === 'inpost' ? ', nieprawidłowy paczkomat' : '') + '. Liczba w nawiasie = aktywne filtry. Wybór jest zapamiętywany.',
     actions: [scopeSwitch(name), more, el('button', { type: 'button', class: 'secondary', id: 'shipReload', title: 'Wczytaj kolejkę ponownie (z kopii zamówień panelu — bez zapytań do Selly)', onclick: () => lv.reload() }, '↻ Odśwież')].filter(Boolean),
-    top: [step, pBox, hint, note, dlg].filter(Boolean),
+    top: [pickupBarNode(), step, pBox, hint, note, dlg].filter(Boolean),
     noun: ['zamówienie', 'zamówienia', 'zamówień'], loadingText: 'Pobieram zamówienia do nadania…',
     get empty() { return emptyInfo(key).text; }, get emptyHint() { return emptyInfo(key).hint; }, emptyAction: () => emptyInfo(key).action,
     emptyFiltered: 'Brak zamówień pasujących do wyszukiwania i filtrów.',
@@ -164,7 +182,7 @@ function lvFor(key) {
       return { rows, total };
     },
     onSync: st => { S.Q = st; syncControls(f, st, key); syncScope(); },
-    onData: d => { renderSegs(); syncNote(); syncScope(); renderStep(); openPendingCreate(key, d); },
+    onData: d => { renderSegs(); syncNote(); syncScope(); renderStep(); renderPickup(); openPendingCreate(key, d); },
     select: { noun: ['zamówienie', 'zamówienia', 'zamówień'], label: r => 'zamówienie ' + (r.number || r.id), actions: rows => { queueMicrotask(renderStep); return barActions(key, rows); } },
   });
   lv.node.id = 'shipCard';
@@ -259,7 +277,8 @@ function renderSettings(msg) {
             MONO[c.key] ? el('span', { class: 'ship-ico', 'aria-hidden': 'true' }, MONO[c.key]) : null, ' ', el('span', null, c.name),
             el('span', { class: 'sum' }, ' — ' + cnt(rows.length, 'sposób dostawy', 'sposoby dostawy', 'sposobów dostawy') + ': ' + short(rows.map(d => d.name), 3))),
           rows.map(row)))) : null),
-    el('div', { class: 'ord-actions' }, save, pending, res)));
+    el('div', { class: 'ord-actions' }, save, pending, res)),
+    S.meta && S.meta.pickup !== undefined ? pickupCard() : null);
 }
 
 function renderOther(key) {
@@ -267,7 +286,8 @@ function renderOther(key) {
   S.ui.body.replaceChildren(el('div', { class: 'card', id: 'shipOther' },
     el('div', { class: 'card-head' }, el('h2', null, o.title)),
     el('p', null, o.text),
-    o.external ? sellyLink(o.link, href, o.tip) : el('a', { href, class: 'btn-link', title: o.tip }, o.link)));
+    o.external ? sellyLink(o.link, href, o.tip) : el('a', { href, class: 'btn-link', title: o.tip }, o.link),
+    o.more ? [' ', el('a', { href: o.more.href, class: 'btn-link', id: 'shipOtherMore', title: o.more.tip }, o.more.link)] : null));
 }
 
 // ─── Trasa ──────────────────────────────────────────────────────────────────
@@ -313,7 +333,8 @@ export default {
     if (!S.root) { S.root = el0; build(); }
     S.route = (params && params.parts && params.parts[0]) || '';
     S.routeQuery = params && params.query;
+    if (!S.clockTimer) S.clockTimer = setInterval(() => { renderPickup(); if (S.meta) renderSegs(); }, 30000);   // zegar odbioru: odliczanie co 30 s
     mountRoute();
   },
-  unmount() { S.seq++; S.routeSeq++; if (S.lv) S.lv.stop(); },
+  unmount() { S.seq++; S.routeSeq++; clearInterval(S.clockTimer); S.clockTimer = null; if (S.lv) S.lv.stop(); },
 };

@@ -1,32 +1,42 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=d4332d9d';
-import { freshStamp } from '../core/liveRefresh.js?v=d4332d9d';
-import { showWhenDirty } from '../core/dirty.js?v=d4332d9d';
-import { listView } from '../core/listView.js?v=d4332d9d';
-import { api, ctx } from '../core/client.js?v=d4332d9d';
-import { go, setLeaveGuard } from '../core/router.js?v=d4332d9d';
-import { noteVisit } from '../core/recents.js?v=d4332d9d';
-import { registerListKeys } from '../core/listKeys.js?v=d4332d9d';
-import { clientForm } from './klienciForm.js?v=d4332d9d';
-import { mountBlockToggle } from './klienciBlokada.js?v=d4332d9d';
-import { askConfirm } from '../core/confirm.js?v=d4332d9d';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=d4332d9d';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=d4332d9d';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=d4332d9d';
-import { renderImport } from './klienciImport.js?v=d4332d9d';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=d4332d9d';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=91ba067e';
+import { freshStamp } from '../core/liveRefresh.js?v=91ba067e';
+import { showWhenDirty } from '../core/dirty.js?v=91ba067e';
+import { listView } from '../core/listView.js?v=91ba067e';
+import { api, ctx } from '../core/client.js?v=91ba067e';
+import { go, setLeaveGuard } from '../core/router.js?v=91ba067e';
+import { noteVisit } from '../core/recents.js?v=91ba067e';
+import { listHashOf, backLabel } from '../core/listBack.js?v=91ba067e';
+import { registerListKeys } from '../core/listKeys.js?v=91ba067e';
+import { clientForm } from './klienciForm.js?v=91ba067e';
+import { mountBlockToggle } from './klienciBlokada.js?v=91ba067e';
+import { askConfirm } from '../core/confirm.js?v=91ba067e';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=91ba067e';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=91ba067e';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=91ba067e';
+import { renderImport } from './klienciImport.js?v=91ba067e';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=91ba067e';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
 const FILTERS = ['registered', 'nip', 'level', 'group', 'country', 'type', 'newsletter', 'blocked'];
 const SIZES = [25, 50, 100, 200];
+// Gotowe widoki „Widoki ▾”: [nazwa, parametry adresu, opis] (bez wyszukiwanej frazy — to dane osób)
+const CLI_VIEWS = [
+  ['Najnowsi klienci', '', 'Wszyscy klienci, od ostatnio zarejestrowanych (widok domyślny)'],
+  ['Firmy (z NIP)', 'nip=yes', 'Klienci z wpisanym NIP — zwykle firmy kupujące na fakturę'],
+  ['Zarejestrowani', 'registered=yes', 'Klienci z kontem (loginem) w sklepie'],
+  ['Goście (bez konta)', 'registered=no', 'Dane z zamówień bez zakładania konta'],
+  ['Zapisani na newsletter', 'newsletter=yes', 'Klienci, którzy zgodzili się na newsletter'],
+  ['Z blokadą zamówień', 'blocked=yes', 'Klienci, którym wyłączono składanie zamówień w sklepie'],
+];
 // Eksport czyta z bazy panelu (nie z Selly — nie zużywa limitu API); górna granica tylko jako bezpiecznik
 const EXPORT_MAX = 50000;
 const MSG_UNAVAILABLE = 'Moduł Klienci wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 
-const S = { groupOpts: null, facets: null, meta: null, root: null, lv: null, ui: {}, detailBox: null, listHash: '#/klienci', routeSeq: 0, route: null };
+const S = { groupOpts: null, facets: null, meta: null, root: null, lv: null, ui: {}, detailBox: null, listHash: listHashOf('klienci') || '#/klienci', routeSeq: 0, route: null };
 
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
 const sellyClientUrl = id => adminUrl() + '?a=klienci.view&id=' + encodeURIComponent(id);
@@ -224,6 +234,7 @@ function buildList() {
     columns: COLS, columnsStore: 'osa-cli-cols', defaultSort: { key: 'created', dir: 'desc' }, sizes: SIZES, defaultSize: 50, sizeStore: 'osa-cli-size',
     search: { fields: CLI_SEARCH_IN, placeholder: 'Szukaj: nazwisko, e-mail, telefon, firma, miasto, NIP, notatka', label: 'Szukaj klientów', tip: 'Szuka w nazwie, e-mailu, telefonie, firmie, mieście wysyłki, NIP, notatce klienta i numerze ID' },
     filters: FILTER_DEFS, filtersTip: 'Dodatkowe filtry: rejestracja, NIP, poziom cen, grupa, kraj, rodzaj konta, blokada zamówień, newsletter',
+    views: { storeKey: 'osa-cli-views', dropQ: true, example: 'np. Firmy z NIP', presets: CLI_VIEWS },
     extra: { read: readOsa, write: writeOsa, clear: OSA_CLEAR, active: osaActive },
     headActions: [u.addBtn], actions: [u.exportBtn, u.moreBtn], top: [u.quick, u.osaWrap, u.dlg, u.find], panelNodes: [u.fpDone],
     noun: ['klient', 'klienci', 'klientów'], loadingText: 'Pobieram klientów…', errorText: 'Nie udało się pobrać klientów',
@@ -376,7 +387,7 @@ async function renderDetail(id) {
   const last = orders[0];
   const hero = el('div', { class: 'card cli-hero' },
     el('div', { class: 'ord-detail-top cli-top' },
-      el('a', { href: S.listHash, class: 'btn-secondary', id: 'cliBack', title: S.split ? 'Zamknij podgląd klienta (lista zostaje)' : 'Wróć do listy z zachowanym wyszukiwaniem i stroną' }, S.split ? '× Zamknij podgląd' : '← Wróć do listy'),
+      el('a', { href: S.listHash, class: 'btn-secondary', id: 'cliBack', title: S.split ? 'Zamknij podgląd klienta (lista zostaje)' : 'Wróć do listy z zachowanym wyszukiwaniem i stroną' }, S.split ? '× Zamknij podgląd' : '← ' + backLabel('Klienci', S.listHash)),
       el('span', { class: 'spacer' }), fresh.node),
     el('div', { class: 'cli-id' },
       el('h2', { id: 'cliTitle' }, name),

@@ -3,11 +3,11 @@
 // w Selly na sesji zalogowanego użytkownika (Worker: orders:cardForm / orders:cardSave / orders:itemDelete; ekran `zamowienie-karta`).
 // Przebieg: dane z Selly dopiero po rozwinięciu sekcji (jedna strona Selly) → zmiany → podgląd z serwera (dryRun, nic nie wysyła) → potwierdzenie
 // → zapis z kluczem opId (powtórka po zerwanym połączeniu nie wysyła drugi raz) → weryfikacja. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=d4332d9d';
-import { confirmDialog } from '../core/confirm.js?v=d4332d9d';
-import { dateInput } from '../core/datepicker.js?v=d4332d9d';
-import { api } from '../core/client.js?v=d4332d9d';
-import { newOpId } from '../core/api.js?v=d4332d9d';
+import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=91ba067e';
+import { confirmDialog } from '../core/confirm.js?v=91ba067e';
+import { dateInput } from '../core/datepicker.js?v=91ba067e';
+import { api } from '../core/client.js?v=91ba067e';
+import { newOpId } from '../core/api.js?v=91ba067e';
 
 const gw = e => gateWrite(e, 'zamowienia');
 const GROUP = /^notatki_grupy\[\d+\]$/;

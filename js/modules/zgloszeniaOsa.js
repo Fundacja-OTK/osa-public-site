@@ -1,9 +1,9 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=d4332d9d';
-import { api, ctx } from '../core/client.js?v=d4332d9d';
-import { sellyExitsCard } from './sellyExitsCard.js?v=d4332d9d';
-import { intHealthCard } from './intHealthCard.js?v=d4332d9d';
+import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=91ba067e';
+import { api, ctx } from '../core/client.js?v=91ba067e';
+import { sellyExitsCard } from './sellyExitsCard.js?v=91ba067e';
+import { intHealthCard } from './intHealthCard.js?v=91ba067e';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
@@ -50,9 +50,20 @@ function renderEvents(items) {
     el('ul', { class: 'small' }, items.map(e => el('li', null, el('span', { class: 'tag' }, e.issue), ' ' + (e.level === 'broken' ? 'awaria' : 'ostrzeżenie') + ' od ' + ms(e.openMs) + (e.closeMs ? ' — ustąpiło po ' + dur(e) : ' — trwa')))));
 }
 
+// „Co zrobić” pod problemem (todo / link / who z Workera, lib/healthActions.js): #/… → link w panelu, scripts/… → polecenie tekstem
+function renderTodo(i) {
+  if (!i.todo) return null;
+  const self = i.who === 'self';
+  return el('div', { class: 'small fbk-todo', 'data-who': self ? 'self' : 'owner' },
+    self ? el('span', { class: 'tag tip', title: 'Ten problem minie sam — nie trzeba nic robić poza ewentualnym czekaniem.' }, 'minie samo') : el('strong', null, 'Co zrobić: '),
+    ' ' + i.todo + ' ',
+    typeof i.link === 'string' && /^#\/[a-z0-9\-\/]*$/.test(i.link) ? el('a', { class: 'btn-quiet', href: i.link, title: 'Przejdź do miejsca, gdzie to zrobisz' }, 'Otwórz →')
+      : (i.link ? el('code', { title: 'Polecenie do uruchomienia na komputerze administratora' }, i.link) : null));
+}
+
 function renderHealth(h, events) {
   if (!h) return el('div', { class: 'small muted' }, 'Stan Workera jeszcze nie został oceniony (ocena co 10 minut).');
-  const lines = (h.issues || []).map(i => el('div', { class: 'notice ' + (i.level === 'broken' ? 'error' : 'warn') }, el('strong', null, i.title), ' — ' + i.detail));
+  const lines = (h.issues || []).map(i => el('div', { class: 'notice ' + (i.level === 'broken' ? 'error' : 'warn'), 'data-issue': i.id }, el('strong', null, i.title), ' — ' + i.detail, renderTodo(i)));
   return el('div', { class: 'fbk-health' }, ...(lines.length ? lines : [el('div', { class: 'notice ok' }, 'Worker: wszystko działa (sprawdzono ' + ms(h.checkedMs) + ').')]),
     h.notifyFailedMs ? el('div', { class: 'notice warn' }, 'Ostatnie powiadomienie e-mail nie dotarło (Apps Script nie odpowiedział) — sprawdź wyzwalacze i wdrożenie backendu Apps Script.') : null,
     renderEvents(events));

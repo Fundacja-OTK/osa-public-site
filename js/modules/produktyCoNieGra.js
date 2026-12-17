@@ -2,10 +2,10 @@
 // Dane: products:issues (Worker liczy wg shared/productCheck.js — słownik w lib/productCheck.js), bez parametrów; filtry działają w przeglądarce.
 // Stan widoku w adresie: ?q=&lv=wazne,uwaga&all=1&cmp=1&g=<klucz otwartej grupy> (tylko wartości różne od domyślnych).
 // Pasek zakładek (Lista / Co nie gra / Tryb magazynowy) rysuje produkty.js.
-import { el, pageToolbar, loadingBox, emptyState, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel } from '../core/ui.js?v=d4332d9d';
-import { cachedRead } from '../core/cache.js?v=d4332d9d';
-import { go } from '../core/router.js?v=d4332d9d';
-import { PC } from '../lib/productCheck.js?v=d4332d9d';
+import { el, pageToolbar, loadingBox, emptyState, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel } from '../core/ui.js?v=91ba067e';
+import { cachedRead } from '../core/cache.js?v=91ba067e';
+import { go } from '../core/router.js?v=91ba067e';
+import { PC } from '../lib/productCheck.js?v=91ba067e';
 
 const PATH = '/produkty/co-nie-gra';
 const PAGE = 100;
@@ -14,8 +14,9 @@ const LV_TIP = { wazne: 'uwagi, które najpewniej wymagają poprawy (np. brak wa
 const LV_NAME = { wazne: 'Ważne', uwaga: 'Uwaga', info: 'Informacje' };
 // zakładka karty produktu, w której poprawia się dany rodzaj uwagi
 const FIX_TAB = { weight: 'wysylka', dims: 'wysylka', diffWeight: 'wysylka', diffDims: 'wysylka', loc: 'magazyn', negStock: 'magazyn', hiddenStock: 'magazyn',
-  ean: 'podstawowe', cat: 'podstawowe', prd: 'podstawowe', price: 'ceny', vat: 'ceny', purchase: 'ceny', diffVat: 'ceny', desc: 'opisy', photo: 'zdjecia' };
-const LIST_UW = ['diffWeight', 'diffDims', 'diffVat', 'negStock', 'hiddenStock'];
+  ean: 'podstawowe', cat: 'podstawowe', prd: 'podstawowe', price: 'ceny', vat: 'ceny', purchase: 'ceny', diffVat: 'ceny', desc: 'opisy', photo: 'zdjecia',
+  seoTitle: 'seo', seoDesc: 'seo', seoTitleLong: 'seo', seoDescLong: 'seo', seoDupTitle: 'seo', seoDupUrl: 'seo', seoOldYear: 'seo' };
+const LIST_UW = ['diffWeight', 'diffDims', 'diffVat', 'negStock', 'hiddenStock', 'seoTitle', 'seoDesc', 'seoTitleLong', 'seoDescLong', 'seoDupTitle', 'seoDupUrl', 'seoOldYear'];
 const LIST_BRAK = { weight: 'weight', dims: 'dims', loc: 'loc', ean: 'ean', photo: 'photo', desc: 'desc', vat: 'vat', purchase: 'purchase', price: 'price', cat: 'category' };
 const WM_BRAK = ['weight', 'dims', 'loc', 'ean'];
 const RODZINY = '#/raporty?v=rodziny';
@@ -93,11 +94,17 @@ export function mount(box, o0) {
       tip: 'Pokazuje tylko uwagi wynikające z odpowiednika z poprzedniego roku: różnice (waga, wymiary, VAT) oraz braki, które odpowiednik ma uzupełnione.', onChange: v => setState({ cmp: v }) });
     ui.res = el('div', { id: 'pcgRes', class: 'pcg-res' });
     const found = d.found != null ? d.found : (d.rows || []).length;
+    const rd = d.ready || null, rdOk = rd && rd.avg != null;
+    ui.ready = rdOk ? el('div', { class: 'pcg-ready tip', id: 'pcgReady', 'data-avg': String(rd.avg),
+      title: 'Średnia kompletność (zdjęcie, opis, waga, wymiary, EAN, VAT, SEO…) ' + (rd.year ? 'widocznych produktów z rocznika ' + rd.year + ' (najnowszy rocznik widoczny w sklepie)' : 'widocznych produktów (w nazwach nie ma roku)')
+        + ': ' + rd.n + ' ' + plural(rd.n, 'produkt', 'produkty', 'produktów') + '. Wynik odświeża się co 10 minut, więc po zapisie zmienia się z opóźnieniem.' },
+      el('b', null, 'Gotowość katalogu' + (rd.year ? ' ' + rd.year : '') + ': ' + rd.avg + '%'),
+      el('small', null, 'średnia z ' + rd.n + ' ' + plural(rd.n, 'widocznego produktu', 'widocznych produktów', 'widocznych produktów') + (rd.year ? ' z rocznika ' + rd.year : ''))) : null;
     root.replaceChildren(el('div', { class: 'card' },
       pageToolbar({ title: 'Co nie gra w produktach',
         sub: 'Braki i różnice w danych produktów (waga, wymiary, lokalizacja, EAN, zdjęcia…) oraz zmiany względem tego samego produktu z poprzedniego roku.',
         actions: [ui.refresh, ui.dl] }),
-      how,
+      ui.ready, how,
       d.capped ? el('div', { class: 'notice info', id: 'pcgCapped' }, 'Pokazano pierwsze ' + (d.rows || []).length + ' z ' + found + ' produktów z uwagami — zacznij od najważniejszych (lista jest posortowana od najważniejszych).') : null,
       ui.tabs,
       el('div', { class: 'toolbar pcg-bar' }, ui.search, ui.sale, ui.cmp), ui.res));
@@ -146,7 +153,12 @@ export function mount(box, o0) {
       ui.res.replaceChildren(emptyState({ text: 'Żaden produkt nie pasuje do wybranych filtrów.', hint: 'Zmień poziom ważności, wyszukiwanie albo wyłącz przełączniki.', action: { href: '#' + PATH, label: 'Wyczyść filtry' } }));
       return;
     }
-    ui.res.replaceChildren(...cur.keys.map(group));
+    let seoHead = false;
+    ui.res.replaceChildren(...cur.keys.flatMap(k => {
+      const first = PC.ISSUES[k].group === 'seo' && !seoHead;
+      if (first) seoHead = true;
+      return first ? [el('h3', { class: 'pcg-sec', id: 'pcgSeoHead' }, el('span', { class: 'tip', title: 'Tytuł, opis i adres strony produktu — to, co widać w wynikach wyszukiwarek. Poprawia się w zakładce „SEO” karty produktu.' }, 'Wyszukiwarki (SEO)')), group(k)] : [group(k)];
+    }));
     syncOpen();
   }
   function syncOpen() {

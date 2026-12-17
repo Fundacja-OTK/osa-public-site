@@ -2,8 +2,8 @@
 // i stan automatu cen; „Co nie gra” i odpowiednik z poprzedniego roku (counterpartStatus) oraz opcje tworzenia (bez wysyłki / cena później).
 // Reguły i progi: lib/productCheck.js (ładowany po pokazaniu karty — nie wydłuża startu); odpowiednik: products:counterpart (odczyt z kopii panelu).
 // Przeniesione z produktKarta.js bez zmian zachowania (k = stan karty); jeden plik = jedno żądanie przy otwarciu karty (budżet perf).
-import { el, money, flash, cnt } from '../core/ui.js?v=d4332d9d';
-import { api } from '../core/client.js?v=d4332d9d';
+import { el, money, flash, cnt } from '../core/ui.js?v=91ba067e';
+import { api } from '../core/client.js?v=91ba067e';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -120,13 +120,18 @@ export function cardHead(k) {
 
 /** k: { creating, id, p, reg, refresh, updNet, live, tabBtns, navBtns, fix, getBody, ISSUE_TAB, FIX, TAB_GROUP } */
 export function counterpartStatus(k) {
-  const { creating, id, p, reg, refresh, updNet, live, tabBtns, navBtns, fix, getBody, ISSUE_TAB, FIX, TAB_GROUP } = k;
+  const { creating, id, p, reg, refresh, updNet, live, tabBtns, navBtns, fix, getBody, FIX, TAB_GROUP } = k;
+  // uwagi SEO poprawia się w zakładce „SEO” (mapa z karty nie zna nowych kluczy)
+  const SEO_KEYS = ['seoTitle', 'seoDesc', 'seoTitleLong', 'seoDescLong', 'seoDupTitle', 'seoDupUrl', 'seoOldYear'];
+  const ISSUE_TAB = { ...k.ISSUE_TAB, ...Object.fromEntries(SEO_KEYS.map(x => [x, 'seo'])) };
+  const goSeo = () => { const b = tabBtns.get('seo'); if (b) b.click(); };
   const createOp = newOp();   // jeden klucz operacji na formularz: ponowione „Utwórz” nie założy drugiego produktu
   const RS = { PC: null, ref: null, cands: [], virtual: false, seq: 0, looked: false, timer: 0, open: false };
   const optVirtual = el('input', { type: 'checkbox', id: 'prodNewVirtual' }), optLater = el('input', { type: 'checkbox', id: 'prodNewLater' });
   const newOpts = () => ({ ...(optVirtual.checked ? { virtual: true } : {}), ...(optLater.checked ? { priceLater: true } : {}) });
   const valOf = k => { const e = reg.get(k); return e ? e.value() : ''; };
-  const curFields = () => ({ name: valOf('name'), category_id: valOf('category_id'), producer_id: valOf('producer_id'), price: valOf('price'), vat_rate: valOf('vat_rate'), price_purchase: valOf('price_purchase'),
+  const seoVal = k => (reg.get(k) ? valOf(k) : str(p[k]));   // pola SEO: z formularza, a gdy zakładka jeszcze nie powstała — z danych produktu
+  const curFields = () => ({ html_title: seoVal('html_title'), html_description: seoVal('html_description'), product_rewrite: seoVal('product_rewrite'), name: valOf('name'), category_id: valOf('category_id'), producer_id: valOf('producer_id'), price: valOf('price'), vat_rate: valOf('vat_rate'), price_purchase: valOf('price_purchase'),
     weight: valOf('weight'), length: valOf('length'), width: valOf('width'), height: valOf('height'), warehouse_id: valOf('warehouse_id'), warehouse_localisation: valOf('warehouse_localisation'), ean: valOf('ean'),
     content_html: valOf('content_html'), photo: creating ? true : isUrl(p.main_photo) || Number(p.photo_nr) > 0, quantity: creating ? 0 : p.quantity, visible: !!valOf('visible'), virtual: creating ? optVirtual.checked : RS.virtual });
   const refBox = el('div', { class: 'pk-ref', id: 'prodRefBox', hidden: true });
@@ -199,6 +204,7 @@ export function counterpartStatus(k) {
     refBox.replaceChildren(
       el('div', { class: 'pk-ref-head' },
         el('strong', { class: 'tip', title: 'Automatyczne sprawdzenie danych produktu: braki oraz różnice względem odpowiednika z poprzedniego roku. Samo niczego nie zmienia.' }, 'Co nie gra'),
+        el('span', { class: 'pk-score tip', id: 'prodScore', title: 'Kompletność: ile potrzebnych danych produkt ma uzupełnione (zdjęcie, opis, waga, wymiary, EAN…). Liczona na bieżąco z formularza, więc zmienia się przed zapisem; bez porównania powtórzeń tytułów i adresów SEO między produktami (to widać w „Co nie gra” i na liście).' }, 'Kompletność ' + PC.score(issues) + '%'),
         issues.length ? el('span', { class: 'pk-cnts', id: 'prodIssueCounts' }, order.filter(lv => by(lv).length).map(lv => el('span', { class: 'pk-lv ' + lv, 'data-lv': lv, title: LV_TIP[lv] }, cnt(by(lv).length, ...LV_CNT[lv]))))
           : el('span', { class: 'pk-allok', id: 'prodRefOk' }, 'Wszystko gra ✓'),
         top ? el('span', { class: 'pk-first', id: 'prodIssueFirst', title: (PC.ISSUES[top.k] || {}).tip || null }, PC.describe(top, ref ? ref.name : '')) : null,
@@ -211,7 +217,8 @@ export function counterpartStatus(k) {
         issues.length ? el('ul', { class: 'pk-issues', id: 'prodIssues' }, sorted.map(it => el('li', { 'data-k': it.k, 'data-lv': it.lv },
           el('span', { class: 'pk-lv ' + it.lv, title: LV_TIP[it.lv] }, LV_LABEL[it.lv]),
           el('span', { title: (PC.ISSUES[it.k] || {}).tip || null }, PC.describe(it, ref ? ref.name : '')),
-          FIX[it.k] && (tabBtns.has(ISSUE_TAB[it.k]) || it.k === 'hiddenStock') ? el('button', { type: 'button', class: 'linkbtn', title: 'Przechodzi do pola i je podświetla', onclick: () => fix(it.k) }, 'popraw') : null))) : null));
+          SEO_KEYS.includes(it.k) ? (tabBtns.has('seo') ? el('button', { type: 'button', class: 'linkbtn', title: 'Otwiera zakładkę „SEO” (tytuł, opis i adres strony)', onclick: goSeo }, 'popraw') : null)
+            : FIX[it.k] && (tabBtns.has(ISSUE_TAB[it.k]) || it.k === 'hiddenStock') ? el('button', { type: 'button', class: 'linkbtn', title: 'Przechodzi do pola i je podświetla', onclick: () => fix(it.k) }, 'popraw') : null))) : null));
     if (hadFocus) { const again = document.getElementById(hadFocus); if (again) again.focus({ preventScroll: true }); }
     // liczniki uwag przy sekcjach nawigacji
     for (const [g, a] of navBtns) {
@@ -223,7 +230,7 @@ export function counterpartStatus(k) {
   async function lookupRef(refId) {
     const seq = ++RS.seq, name = String(valOf('name')).trim();
     try {
-      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=d4332d9d')).PC;
+      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=91ba067e')).PC;
       let d = { ref: null, candidates: [] };
       if (!creating || name.length >= 3) d = await api('products:counterpart', { ...(creating ? { name } : { id }), ...(refId ? { refId } : {}) });
       if (seq !== RS.seq || !live()) return;

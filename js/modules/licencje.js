@@ -1,12 +1,12 @@
 // Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw — licencjeOrszaki.js, wczytywany przy pierwszym wejściu),
 // #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js). Ten plik: szablon, ustawienia, pobieranie i kontrakt modułu.
-import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=d4332d9d';
-import { api } from '../core/client.js?v=d4332d9d';
-import { loadingBox } from '../core/ui.js?v=d4332d9d';
-import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=d4332d9d';
-import { render } from './licencjeLista.js?v=d4332d9d';
-import { initChanges } from './licencjeZmiany.js?v=d4332d9d';
+import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=91ba067e';
+import { api } from '../core/client.js?v=91ba067e';
+import { loadingBox } from '../core/ui.js?v=91ba067e';
+import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=91ba067e';
+import { render } from './licencjeLista.js?v=91ba067e';
+import { initChanges } from './licencjeZmiany.js?v=91ba067e';
 
 const TEMPLATE = `
 <div id="notices"></div>
@@ -333,7 +333,7 @@ function renderHealth(h, box) {
 
 const scheduleRun = debounce(run, 400);
 let orsP = null;
-const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=d4332d9d').catch(e => { orsP = null; throw e; }));
+const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=91ba067e').catch(e => { orsP = null; throw e; }));
 function run() {
   const view = state.view;
   const params = commonParams();
@@ -402,13 +402,16 @@ export default {
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=d4332d9d').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=91ba067e').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }
     stopVouchers();
     const el = licHost;
     pendingView = params && params.view === 'orszaki' ? 'orszaki' : 'list';
+    // #/licencje/orszaki?stan=… — filtr listy orszaków wg stanu w cyklu odnowienia (kafle „Stan odnowień”); nieznany stan odrzuca renderOrszaki
+    const stan = pendingView === 'orszaki' && params.query ? params.query.get('stan') : null;
+    if (stan !== ors.stan) { ors.stan = stan && /^[a-z0-9]{1,12}$/.test(stan) ? stan : null; ors.scrollDetail = !!ors.stan; }
     if (BOOT) { setView(pendingView); return; }
     if (root) return;   // trwa wczytywanie — widok ustawi się po nim
     root = el;
