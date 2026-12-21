@@ -1,7 +1,7 @@
 // Raport licencji — widok „Przedłużenia licencji” (#/licencje): kafelki, wyszukiwarka, tabela osób (telefon: karty), duplikaty, eksport.
-import { $, el, plural, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=0b5b31f1';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=0b5b31f1';
-import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, licPills, contactLines, WOJ, asCards } from './licencjeWspolne.js?v=0b5b31f1';
+import { $, el, plural, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=57c66959';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=57c66959';
+import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, licPills, contactLines, WOJ, asCards } from './licencjeWspolne.js?v=57c66959';
 
 // ─── Widok: przedłużenia licencji ──────────────────────────────────────────
 

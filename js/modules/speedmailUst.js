@@ -5,8 +5,8 @@
 // Zmiana pola nie przerysowuje widoku — przerysowuje się tylko zmieniona część (dodanie / usunięcie produktu, rozbicia, wybór lat szczytów).
 // Wspólne dla wszystkich (D1); zapis tylko administrator panelu (sm:configSave z wersją — dwie osoby nie nadpiszą sobie zmian). Walidacja: shared/speedmail.js.
 // W „Prognoza sprzedaży”: propozycje szczytów sprzedaży z poprzednich sezonów (sm:history, SM.peaks) — „Użyj” wstawia punkty prognozy do szkicu.
-import { el, dateInput, flash, toggleSwitch } from '../core/ui.js?v=0b5b31f1';
-import { S, SM, nf, dmy, notice, statusName, fold, save, reload, jobBusy, loadError } from './speedmailKit.js?v=0b5b31f1';
+import { el, dateInput, flash, toggleSwitch } from '../core/ui.js?v=57c66959';
+import { S, SM, nf, dmy, notice, statusName, fold, save, reload, jobBusy, loadError } from './speedmailKit.js?v=57c66959';
 
 let draft = null;   // { of: wersja, cfg: kopia robocza, info: '' }
 let peakYears = null;   // lata wybrane do propozycji szczytów (null = wszystkie z danymi)
@@ -214,8 +214,7 @@ export function viewSettings() {
     s.addEventListener('change', () => { c.statuses[fieldName] = s.value; markDirty(); }); return field(label, tip, s); };
   const T = c.thresholds, numF = (fieldName, label, tip, text) => field(label, tip, inp(T, fieldName, { label, num: true }), text);
   const sw = (fieldName, label, tip) => toggleSwitch({ label, tip, checked: !!c.file[fieldName], onChange: on => { c.file[fieldName] = on; markDirty(); } });
-  const addr = toggleSwitch({ label: 'Dane do wysyłki (adres, telefon) — wyłączone', tip: 'Wyłączone do czasu potwierdzenia szablonu SpeedMail: nie wiemy jeszcze, czy SpeedMail wymaga danych adresowych w tabeli i w jakim układzie (pytanie otwarte nr 1 ze specyfikacji). Panel nie eksportuje danych osobowych klientów, dopóki tego nie ustalimy.', checked: false, onChange: () => {} });
-  addr.input.disabled = true;
+  const addr = sw('address', 'Dane klienta do wysyłki', 'Kolumny: imię i nazwisko, firma, ulica i numer, kod pocztowy, miejscowość, kraj, telefon i e-mail — z adresu wysyłki zamówienia. To dane osobowe: włącz tylko, gdy SpeedMail ich potrzebuje. Plik z tymi kolumnami pobierze tylko osoba z dostępem do Zamówień.');
   const grp = (title, tip, ...nodes) => el('div', { class: 'sm-grp' }, el('h4', { class: 'sm-gh tip', title: tip }, title), ...nodes);
   const more = fold('smSetMore', ['Więcej opcji', ' — rozbicia zestawów, statusy, alerty, plik dla SpeedMail, prognoza'],
     el('div', { class: 'sm-grps' },

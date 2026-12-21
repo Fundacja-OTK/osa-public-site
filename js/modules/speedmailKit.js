@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=0b5b31f1';
-import { api, ctx } from '../core/client.js?v=0b5b31f1';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=0b5b31f1';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=0b5b31f1';
-import { SM } from '../lib/speedmailLogic.js?v=0b5b31f1';
+import { $, el, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=57c66959';
+import { api, ctx } from '../core/client.js?v=57c66959';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=57c66959';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=57c66959';
+import { SM } from '../lib/speedmailLogic.js?v=57c66959';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -245,6 +245,7 @@ export async function save(action, params, okMsg) {
 /** Paczka z serwera → tabela zleceń w stałym układzie kolumn (bez anulowanych zamówień). */
 export async function batchTable(no) {
   const r = await api('sm:get', { no });
+  if (r && r.shipDenied) throw new Error('Plik tej paczki zawiera dane klientów do wysyłki (Ustawienia → Plik dla SpeedMail) — pobierze go tylko osoba z dostępem do Zamówień.');
   return { t: SM.smTable(S.d.v.cfg, r.orders.filter(o => !o.cancelled), r.batch), r };
 }
 const partialWarn = t => { if (t.partial.length) flash('', 'Uwaga: ' + t.partial.length + ' pozycji to niepełne opakowania — sprawdź przeliczniki w Ustawieniach'); };

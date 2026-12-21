@@ -100,7 +100,7 @@
       locationWord: 'lokalizacj',
       statuses: { open: [], sm: '', acc: '', otk: '' },
       thresholds: { greenDays: 7, redDays: 3, typicalFactor: 2, presalePct: 90, pacePct: 15 },
-      file: { orderNo: true, date: true, batch: false, total: true },
+      file: { orderNo: true, date: true, batch: false, total: true, address: false },
       pace: { from: '2026-10-01', to: '2027-01-06', points: [] },
       products: SEED.map(([key, name, ids, pack, packName, unit, a, b, fl], i) => ({
         key, name, unit, pack, packName, col: pack > 1 ? name + ' ' + nf(pack) + ' ' + unit : name, pos: (i + 1) * 10,
@@ -156,8 +156,8 @@
       pacePct: num(t.pacePct, 'próg tempa (%)', { min: 1, max: 1000 }) };
     if (thresholds.redDays > thresholds.greenDays) throw fail(400, 'Próg czerwony (dni) nie może być większy niż zielony.');
     const f = only(c.file || {}, ['orderNo', 'date', 'batch', 'total', 'address'], 'plik dla SM');
-    if (f.address) throw fail(400, 'Dane adresowe w pliku dla SM są wyłączone do czasu potwierdzenia szablonu SpeedMail.');
-    const file = { orderNo: f.orderNo !== false, date: !!f.date, batch: !!f.batch, total: f.total !== false };
+    if (f.address != null && typeof f.address !== 'boolean') throw fail(400, 'Plik dla SM: „Dane klienta do wysyłki” musi być włączone albo wyłączone.');
+    const file = { orderNo: f.orderNo !== false, date: !!f.date, batch: !!f.batch, total: f.total !== false, address: f.address === true };
     const pc = only(c.pace || {}, ['from', 'to', 'points'], 'tempo sprzedaży');
     const pace = { from: day(pc.from, 'początek sprzedaży'), to: day(pc.to, 'koniec sezonu'),
       points: list(pc.points || [], LIMITS.points, 'punkty prognozy').map((p, i) => { only(p, ['day', 'pct'], 'punkt prognozy'); return { day: day(p.day, 'punkt prognozy ' + (i + 1)), pct: num(p.pct, 'punkt prognozy ' + (i + 1) + ' (%)', { max: 100 }) }; })
@@ -471,9 +471,11 @@
 
   /**
    * Tabela zleceń (format downloadXlsx): jeden wiersz = jedno zamówienie, produkty w kolumnach, ilości w OPAKOWANIACH SM (jednostki ÷ opakowanie).
-   * orders: [{ orderNumber, date, need: { key: ilość } }]; batch: { no, day }. Bez danych osobowych (kolumny adresowe wyłączone — szablon SM niepotwierdzony).
+   * orders: [{ orderNumber, date, need: { key: ilość }, ship? }]; batch: { no, day }. Dane klienta do wysyłki (ship: imię i nazwisko, firma, adres, telefon, e-mail)
+   * tylko z cfg.file.address — serwer dołącza je wyłącznie osobom z dostępem do Zamówień.
    * → { file, sheet, columns, rows, partial: [{ orderNumber, name }] — niepełne opakowania (sygnał złego przelicznika) }
    */
+  const SHIP_COLS = [['name', 'Imię i nazwisko'], ['company', 'Firma'], ['street', 'Ulica i numer'], ['postcode', 'Kod pocztowy'], ['city', 'Miejscowość'], ['country', 'Kraj'], ['phone', 'Telefon'], ['email', 'E-mail']];
   function smTable(cfg, orders, batch) {
     const f = cfg.file || {}, prods = tableProducts(cfg), ref = batchRef(batch.no, batch.day);
     const lead = [];
@@ -481,6 +483,7 @@
     if (f.orderNo !== false) lead.push({ header: 'Nr zamówienia', type: 'text', get: o => String(o.orderNumber || '') });
     if (f.date) lead.push({ header: 'Data zamówienia', type: 'text', get: o => String(o.date || '').slice(0, 10) });
     if (!lead.length) lead.push({ header: 'Nr zamówienia', type: 'text', get: o => String(o.orderNumber || '') });
+    if (f.address) for (const [k, h] of SHIP_COLS) lead.push({ header: h, type: 'text', get: o => String((o.ship || {})[k] || '') });
     const partial = [], sum = {};
     const packs = (p, q) => r3(q / p.pack);
     const rows = (orders || []).map(o => lead.map(c => c.get(o)).concat(prods.map(p => {

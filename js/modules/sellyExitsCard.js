@@ -1,7 +1,7 @@
 // Karta administratora „Czego wciąż szukasz w Selly”: najczęściej otwierane ekrany Selly z linków „↗” (client:exits:list, 30 dni).
-import { el, loadingBox, copyToClipboard } from '../core/ui.js?v=0b5b31f1';
-import { api } from '../core/client.js?v=0b5b31f1';
-import { ITEMS } from '../core/nav.js?v=0b5b31f1';
+import { el, loadingBox, copyToClipboard } from '../core/ui.js?v=57c66959';
+import { api } from '../core/client.js?v=57c66959';
+import { ITEMS } from '../core/nav.js?v=57c66959';
 
 /** Przyjazna nazwa ekranu Selly: pozycja menu o tej trasie, inaczej ekran nadrzędny (przed kropką) albo sama trasa. */
 export function screenName(route) {

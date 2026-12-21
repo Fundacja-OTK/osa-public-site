@@ -6,19 +6,19 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0b5b31f1';
-import { showWhenDirty } from '../core/dirty.js?v=0b5b31f1';
-import { T } from './cenyTeksty.js?v=0b5b31f1';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=0b5b31f1';
-import { confirmDialog } from '../core/confirm.js?v=0b5b31f1';
-import { api, ctx } from '../core/client.js?v=0b5b31f1';
-import { addLeaveGuard } from '../core/router.js?v=0b5b31f1';
-import { createHistory } from './cenyHistoria.js?v=0b5b31f1';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=0b5b31f1';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=0b5b31f1';
-import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=0b5b31f1';
-import { compatLine, compatSync } from './cenyZgodnosc.js?v=0b5b31f1';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=0b5b31f1';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=57c66959';
+import { showWhenDirty } from '../core/dirty.js?v=57c66959';
+import { T } from './cenyTeksty.js?v=57c66959';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=57c66959';
+import { confirmDialog } from '../core/confirm.js?v=57c66959';
+import { api, ctx, canWriteSection } from '../core/client.js?v=57c66959';
+import { addLeaveGuard } from '../core/router.js?v=57c66959';
+import { createHistory } from './cenyHistoria.js?v=57c66959';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=57c66959';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=57c66959';
+import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=57c66959';
+import { compatLine, compatSync } from './cenyZgodnosc.js?v=57c66959';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=57c66959';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -659,14 +659,14 @@ export function mountPriceView(host, id, o = {}) {
   }
   function groupBlock() {
     const l = list(), packs = l.tiers.filter(x => !x.implicit);
-    if (!packs.length) return fold('group', 'cwGroup', 'Rabaty za ilość — pakiety', 'brak progów', 'Progi ilościowe („od 50 szt.”) tego produktu — dodaj próg albo wczytaj gotową grupę', [groupPicker(), packageEditor()], () => renderLive());
+    if (!packs.length) return fold('group', 'cwGroup', 'Rabaty za ilość — pakiety', 'brak progów', 'Progi ilościowe („od 50 szt.”) tego produktu — dodaj próg albo wczytaj gotową grupę', [groupPicker(), packageEditor(), singleBlock()], () => renderLive());
     const gid = S.data.product.discountGroupId;
     const chosen = packs.filter(x => !S.groupOff[String(x.qty)]).map(x => Number(x.qty));
     const plan = S.folds.group && PS.groupPlan ? PS.groupPlan(l, S.cfg, S.data.mapping, curMonth(), chosen) : null;   // zwinięta sekcja = bez liczenia planu
     return fold('group', 'cwGroup', 'Rabaty za ilość — grupa rabatowa', chosen.length + ' z ' + packs.length + ' ' + (packs.length === 1 ? 'progu' : 'progów'),
       'Progi ilościowe („od 50 szt.”) Selly trzyma w grupie rabatowej, nie przy produkcie — tu zmieniasz progi tego produktu, wybierasz progi do grupy i widzisz, jakie rabaty dadzą ceny z kalkulacji', [
         groupPicker(), loadedGroupNote(),
-        packageEditor(),
+        packageEditor(), singleBlock(),
         el('p', { class: 'cw-hint' }, 'Rabat za ilość Selly bierze z ', el('a', { href: '#/grupy-rabatowe', title: 'Grupy rabatowe: lista, progi, produkty w grupach, porządki (w Selly: Asortyment → Sprzedaż hurtowa)' }, 'grupy rabatowej'), gid ? ' — ten produkt jest w grupie nr ' + gid + '. ' : ' — ten produkt nie ma jeszcze grupy. ',
           tipSpan('Grupa jest wspólna dla produktów', 'Grupa typu „Rabaty wg ilości”: próg × (klient detaliczny, poziomy 1–3). Jest wspólna dla wszystkich produktów, które do niej należą — zmiana jej progów zmienia ceny każdego z nich.'), '.'),
         el('div', { class: 'cw-opts', id: 'cwGroupTiers' }, el('span', { class: 'cw-in-l' }, 'Progi do grupy:'), packs.map(x => toggleSwitch({ id: 'cwGroupT_' + x.qty, label: qtyLabel(x.qty), checked: !S.groupOff[String(x.qty)], tip: 'Czy próg „od ' + x.qty + ' szt.” ma trafić do grupy rabatowej w Selly',
@@ -677,6 +677,40 @@ export function mountPriceView(host, id, o = {}) {
             '−' + zl(c.amountGr), el('span', { class: 'cw-l2' }, bpPct(c.pctBp) + (c.pctDiffGr ? ' · ' + delta(c.pctDiffGr) : ''))))))))),
         el('p', { class: 'cw-hint' }, tipSpan('W komórce: rabat na sztuce w zł, pod spodem w %', 'Rabat kwotowy trafia w cenę z kalkulacji co do grosza; pod spodem ten sam rabat w % i różnica groszowa, gdyby Selly zaokrąglał do grosza.'), '. Proponowana nazwa grupy: ', el('strong', { id: 'cwGroupName' }, plan.name), '.')] : el('p', { class: 'cw-hint' }, 'Nie wybrano żadnego progu.'),
         groupWrite(chosen)], () => renderLive());
+  }
+  /** „Bez sprzedaży pojedynczych sztuk”: pole Selly „Minimalna ilość w zamówieniu” (karta produktu → Magazyn) = najmniejszy pakiet; wyłączenie = 1 szt.
+   *  Zapis od razu (z potwierdzeniem), osobno od zapisu cen — cena 1 szt. dalej trafia do Selly, bo od niej Selly liczy rabaty za ilość. */
+  function singleBlock() {
+    const p = S.data.product, min = Number(p.qtyMin) || 0, packs = list().tiers.filter(x => !x.implicit).map(x => Number(x.qty)).filter(q => q > 1);
+    const first = packs.length ? Math.min(...packs) : 0, on = min > 1, n = v => String(v).replace('.', ',');
+    if (!on && !first) return null;
+    const canW = canWriteSection('produkty');
+    // zapis minimum w Selly (z potwierdzeniem); target 1 = sprzedaż od 1 szt.
+    const setMin = (target, title, text) => confirmDialog({ id: 'cwNoSingleDlg', write: 'produkty', title, body: el('p', null, text),
+      confirmLabel: 'Zapisz w Selly: od ' + target + ' szt.',
+      onConfirm: async () => {
+        await api('products:update', { id, fields: { quantity_minimum: target } });
+        S.data.product.qtyMin = target > 1 ? target : 0;
+        flash('', target > 1 ? 'W Selly od ' + target + ' szt.' : 'Sprzedaż pojedynczych sztuk przywrócona');
+      } }).then(() => { if (alive) renderLive(); });
+    const sw = toggleSwitch({ id: 'cwNoSingle', label: 'Bez sprzedaży pojedynczych sztuk' + (on ? ' — w Selly od ' + n(min) + ' szt.' : ''), checked: on,
+      tip: 'Ustawia w Selly „Minimalną ilość w zamówieniu” (karta produktu → Magazyn) na najmniejszy pakiet' + (first ? ' (' + first + ' szt.)' : '') + '. Wyłączone: od 1 szt. Cena 1 szt. dalej trafia do Selly — od niej Selly liczy rabaty za ilość.',
+      onChange: () => (on ? setMin(1, 'Przywrócić sprzedaż pojedynczych sztuk?', 'W Selly minimalna ilość w zamówieniu wróci do 1 szt.')
+        : setMin(first, 'Wyłączyć sprzedaż pojedynczych sztuk?', 'W Selly minimalna ilość w zamówieniu będzie ' + first + ' szt. (najmniejszy pakiet). Klient nie kupi mniej; ceny się nie zmieniają.')) });
+    if (!canW) { sw.input.disabled = true; sw.title = 'Brak prawa zmian w Produktach'; }
+    // Pilnowanie, żeby po klikaniu (usunięty / zmieniony pakiet, próg wyłączony z grupy) produkt nie został bez sensownej ceny przy minimum
+    const fix = (label, target, title, text) => (canW ? el('button', { type: 'button', class: 'ghost small', write: 'produkty', onclick: () => setMin(target, title, text) }, label) : null);
+    let warn = null;
+    if (on && !first) warn = alertLine('cwNoSingleNoPack', 'warn', 'W Selly sprzedaż od ' + n(min) + ' szt., a kalkulacja nie ma już pakietów — klient zapłaci cenę 1 szt. przy każdej ilości.',
+      'Minimalna ilość w Selly zostaje, dopóki jej nie zmienisz. Bez pakietu nie ma ceny „od ' + n(min) + ' szt.”, więc obowiązuje cena 1 szt.',
+      fix('Przywróć od 1 szt.', 1, 'Przywrócić sprzedaż pojedynczych sztuk?', 'Kalkulacja nie ma pakietów — minimalna ilość w Selly wróci do 1 szt.'));
+    else if (on && min !== first) warn = alertLine('cwNoSingleMismatch', 'warn', 'W Selly sprzedaż od ' + n(min) + ' szt., a najmniejszy pakiet to ' + first + ' szt. — ' +
+      (min < first ? 'od ' + n(min) + ' do ' + (first - 1) + ' szt. klient zapłaci cenę 1 szt.' : 'pakiety poniżej ' + n(min) + ' szt. się nie sprzedadzą.'),
+      'Minimalna ilość w Selly nie zmienia się sama, gdy zmieniasz pakiety w kalkulacji.',
+      fix('Ustaw od ' + first + ' szt.', first, 'Dopasować minimum do najmniejszego pakietu?', 'W Selly minimalna ilość w zamówieniu będzie ' + first + ' szt.'));
+    else if (on && S.groupOff[String(first)]) warn = alertLine('cwNoSingleOff', 'warn', 'Próg „od ' + first + ' szt.” jest wyłączony z grupy rabatowej — przy minimalnej ilości klient zapłaci cenę 1 szt., nie cenę pakietu.',
+      'Włącz ten próg w „Progi do grupy” albo zmień minimum.');
+    return el('div', { id: 'cwNoSingleBox' }, el('div', { class: 'cw-opts' }, sw), warn);
   }
   /** Zapis progów do grupy rabatowej Selly: tryb rabatu, przycisk „Zapisz progi w Selly…” (bramka: potwierdzenie administratora + Strażnik Selly). */
   function groupWrite(chosen) {
@@ -1361,7 +1395,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=0b5b31f1').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=57c66959').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });
