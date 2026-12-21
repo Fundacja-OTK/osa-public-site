@@ -1,10 +1,10 @@
 // „Co dalej” po imporcie wpłat: dla właśnie opłaconych zamówień — skróty do faktur i kolejki „Do nadania” oraz PROPOZYCJA zmiany statusu
 // (np. „Opłacone”). Panel niczego nie zmienia sam: status zmienia dopiero kliknięcie + podgląd + potwierdzenie (istniejące orders:setStatus
 // przez lib/statusBatch.js; bez nowej akcji serwera). Wybór statusu do zaproponowania jest zapamiętany; domyślnie status o nazwie „Opłacone”.
-import { el, plural, store, flash, gateWrite } from '../core/ui.js?v=adcd9500';
-import { confirmDialog } from '../core/confirm.js?v=adcd9500';
-import { api } from '../core/client.js?v=adcd9500';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=adcd9500';
+import { el, plural, store, flash, gateWrite } from '../core/ui.js?v=66250e0b';
+import { confirmDialog } from '../core/confirm.js?v=66250e0b';
+import { api } from '../core/client.js?v=66250e0b';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=66250e0b';
 
 const KEY = 'osa-wplaty-nextstatus';   // '' = nie proponuj; brak wpisu = status „Opłacone”, jeśli istnieje
 const PREVIEW = 8;

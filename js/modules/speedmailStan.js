@@ -3,10 +3,10 @@
 // Tabela stanu i historia to listy z core/listView.js (sortowanie, filtr „Do uwagi”, wyszukiwanie, karty na telefonie).
 // Dosyłki i korekty (zwrot od klienta, uszkodzenie, inwentaryzacja) — formularz w zwijanym panelu; import dosyłki z pliku dostawcy
 // (speedmailImport.js); historia z sm:list.
-import { el, statusPill, store } from '../core/ui.js?v=adcd9500';
-import { listView } from '../core/listView.js?v=adcd9500';
-import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, save, reload, jobBusy } from './speedmailKit.js?v=adcd9500';
-import { deliveryCard } from './speedmailImport.js?v=adcd9500';
+import { el, statusPill, store } from '../core/ui.js?v=66250e0b';
+import { listView } from '../core/listView.js?v=66250e0b';
+import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, th, save, reload, jobBusy } from './speedmailKit.js?v=66250e0b';
+import { deliveryCard } from './speedmailImport.js?v=66250e0b';
 
 const LEVEL_ORDER = { stop: 0, red: 1, yellow: 2, green: 3, none: 4 };
 const form = { key: '', kind: 'dosylka', qty: '', note: '' };
@@ -82,8 +82,27 @@ export function viewStock() {
     el('label', { title: 'Pokazuje kolumny, z których wynika stan: wysłane, dosyłki, zlecone, korekty' }, partsCb, ' pokaż, z czego wynika stan'),
     el('span', { class: 'spacer' }), freshBar('init')), lv.node);
   lv.mount(S.query);
-  box.append(moveCard(v, all), deliveryCard(v), historyCard());
+  box.append(buildCard(v, all), moveCard(v, all), deliveryCard(v), historyCard());
   return box;
+}
+
+/** „Ile kompletów da się złożyć” — z bieżącego stanu (dane z sm:init, bez zapytań): minimum po składnikach pakietu. */
+function buildCard(v, all) {
+  const by = {}; for (const r of all) by[r.key] = r.stock;
+  const rows = SM.buildable(v.cfg, by);
+  const unit = key => (prodOf(key) || { unit: 'szt.' }).unit;
+  const body = rows.length ? el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl', id: 'smBuildTable' },
+    el('thead', null, el('tr', null,
+      th('Pakiet', 'Pakiet z rozbiciem na składniki (Ustawienia → Rozbicia pakietów)'),
+      th('Da się złożyć', 'Ile pełnych kompletów wystarczy składników w SpeedMail: najmniejszy wynik ze stanu składnika ÷ ilość w pakiecie, zaokrąglony w dół', true),
+      th('Ogranicza', 'Składnik, którego jest najmniej względem potrzeb pakietu — to on wyznacza wynik'))),
+    el('tbody', null, rows.map(r => el('tr', { 'data-id': r.id },
+      el('td', null, r.name),
+      el('td', { class: 'n' }, el('b', { class: r.n === 0 ? 'diffbad' : null, title: r.n === 0 ? 'Brakuje składnika — nie da się złożyć ani jednego kompletu' : null }, nf(r.n))),
+      el('td', { title: 'Zostało ' + nf(r.limit.have) + ' ' + unit(r.limit.key) + ', jeden komplet potrzebuje ' + nf(r.limit.per) }, r.limit.name + ' (zostało ' + nf(Math.max(0, r.limit.have)) + ' ' + unit(r.limit.key) + ')'))))))
+    : el('p', { class: 'muted small' }, 'Brak pakietów z rozbiciem na składniki — dodaj je w Ustawieniach.');
+  return el('div', { class: 'card sm-foldcard' }, fold('smBuild', ['Ile kompletów da się złożyć', ' — z bieżącego stanu, każdy pakiet osobno'], body,
+    el('p', { class: 'muted small' }, 'Wyniki nie sumują się: ten sam składnik wystarcza tylko raz (np. korony w pakiecie 150 i 300 to te same korony). Liczone z danych na ekranie, bez zapytań do Selly.')));
 }
 
 function moveCard(v, all) {

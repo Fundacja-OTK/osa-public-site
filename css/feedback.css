@@ -30,3 +30,10 @@
 .fbk-job-st.ok { color: var(--ok); }
 .fbk-job-st.warn, .fbk-job-st.error { color: var(--warn); font-weight: 600; }
 .fbk-job-err { flex-basis: 100%; overflow-wrap: anywhere; color: var(--muted); }
+.wn-item { padding: var(--s2) 0; border-bottom: 1px solid var(--line, rgba(0, 0, 0, .1)); }
+.wn-head { display: flex; gap: var(--s2); justify-content: space-between; align-items: baseline; }
+.mine-reply { margin-top: var(--s2); white-space: pre-wrap; }
+.tb-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #c0392b); margin-left: 6px; vertical-align: middle; }
+.fbk-replybox { display: flex; gap: var(--s2); align-items: flex-start; margin-top: var(--s2); }
+.fbk-reply { flex: 1; min-width: 0; }
+.avatar.has-news { box-shadow: 0 0 0 2px var(--danger, #c0392b); }

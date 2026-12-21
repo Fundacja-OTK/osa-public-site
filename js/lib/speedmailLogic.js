@@ -441,6 +441,28 @@
     });
   }
 
+  /**
+   * Ile kompletów (pakietów z rozbiciem na składniki) da się złożyć ze stanu SpeedMail: n = minimum po składnikach z floor(stan ÷ ilość w pakiecie);
+   * stan ujemny liczy się jak 0, brak produktu w stanie = 0. stockByKey: { klucz produktu: stan }. Tylko odczyt, bez zapytań.
+   * → [{ id, name, n, limit: { key, name, have, per } }] w kolejności ustawień (limit = składnik, który ogranicza; przy remisie pierwszy).
+   */
+  function buildable(cfg, stockByKey) {
+    const stock = stockByKey || {}, names = {};
+    for (const p of (cfg && cfg.products) || []) names[p.key] = p.name;
+    const out = [];
+    for (const b of (cfg && cfg.bundles) || []) {
+      const parts = (b.parts || []).filter(x => x && Number(x.qty) > 0);
+      if (!parts.length) continue;
+      let best = null;
+      for (const x of parts) {
+        const have = Number(stock[x.key]) || 0, n = Math.max(0, Math.floor(have / x.qty + 1e-9));
+        if (!best || n < best.n) best = { n, limit: { key: x.key, name: names[x.key] || x.key, have, per: x.qty } };
+      }
+      out.push({ id: b.id, name: b.name, n: best.n, limit: best.limit });
+    }
+    return out;
+  }
+
   // ─── Tabela zleceń dla SM (sekcja 7) ───────────────────────────────────────────────────────────────────
 
   const batchRef = (no, d) => 'SM-' + String(d).replace(/-/g, '') + '-' + String(no).padStart(3, '0');
@@ -743,7 +765,7 @@
   }
 
   const api = { MOVE_KINDS, ORDERED, LIMITS, REASONS, LEVELS, plain, isDay, dayNum, addDays, r3, nf, ddmm,
-    defaultConfig, checkConfig, index, explode, ZL, zlState, batchState, sameNeed, isCourier, stockOf, plan, selectionUse, stockRows, batchRef, tableProducts, smTable, curveAt, pace,
+    defaultConfig, checkConfig, index, explode, ZL, zlState, batchState, sameNeed, isCourier, stockOf, plan, selectionUse, stockRows, buildable, batchRef, tableProducts, smTable, curveAt, pace,
     HIST, shiftYear, seasons, seasonDays, historyAgg, histCurve, peaks, peakPoints,
     defaultStatuses, effectiveStatuses, orderIds, checkMoves, parseRef, shipInput };
   globalThis.OSA_SPEEDMAIL = api;

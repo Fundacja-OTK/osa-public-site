@@ -1,16 +1,16 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=adcd9500';
-import { dirtyTracker } from '../core/dirty.js?v=adcd9500';
-import { listView } from '../core/listView.js?v=adcd9500';
-import { api, ctx } from '../core/client.js?v=adcd9500';
-import { cachedRead } from '../core/cache.js?v=adcd9500';
-import { go, addLeaveGuard } from '../core/router.js?v=adcd9500';
-import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=adcd9500';
-import { warehousesScreen } from './produktMagazyny.js?v=adcd9500';
-import { WIDOKI_PRESETS } from './produktyWidoki.js?v=adcd9500';
-import { registerListKeys } from '../core/listKeys.js?v=adcd9500';
-import { listHashOf } from '../core/recents.js?v=adcd9500';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=66250e0b';
+import { dirtyTracker } from '../core/dirty.js?v=66250e0b';
+import { listView } from '../core/listView.js?v=66250e0b';
+import { api, ctx } from '../core/client.js?v=66250e0b';
+import { cachedRead } from '../core/cache.js?v=66250e0b';
+import { go, addLeaveGuard } from '../core/router.js?v=66250e0b';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=66250e0b';
+import { warehousesScreen } from './produktMagazyny.js?v=66250e0b';
+import { WIDOKI_PRESETS } from './produktyWidoki.js?v=66250e0b';
+import { registerListKeys } from '../core/listKeys.js?v=66250e0b';
+import { listHashOf } from '../core/recents.js?v=66250e0b';
 
 // Wskaźnik kompletności produktu (0–100%; dawniej produktKompletnosc.js): pasek + liczba. Wynik liczy Worker wg shared/productCheck.js (score) — tu tylko wygląd.
 /** Poziom do koloru: 100 = ok, od 80 = uwaga, poniżej = słabo. */
@@ -42,12 +42,12 @@ const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits:
 // (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
 const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=adcd9500').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=66250e0b').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
     render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
     clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
     dirty: productCardDirty,
-    confirmLeave: () => import('../core/confirm.js?v=adcd9500').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    confirmLeave: () => import('../core/confirm.js?v=66250e0b').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 /** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
@@ -207,6 +207,10 @@ function buildList() {
     const tip = 'Wszystkie produkty pasujące do bieżących filtrów, nie tylko ta strona';
     return [{ label: 'Cały wynik filtra — Excel (.xlsx)', count: tot, title: tip, run: () => exportAll('xlsx') }, { label: 'Cały wynik filtra — CSV (.csv)', count: tot, title: tip, run: () => exportAll('csv') }];
   } });
+  // „Edytuj w tabeli”: siatka z bieżącymi filtrami (modules/produktySiatka.js, ładowany dopiero po wejściu); adres odświeżany przed kliknięciem
+  const gridLink = el('a', { class: 'btn-secondary', id: 'prodGrid', href: '#/produkty/siatka',
+    title: 'Edycja EAN, wagi, wymiarów i pól SEO wielu produktów naraz, jak w arkuszu — z wklejaniem z Excela, podglądem zmian i cofaniem. Bierze do 200 produktów z bieżących filtrów.' }, 'Edytuj w tabeli');
+  for (const ev of ['pointerdown', 'focus', 'mouseenter']) gridLink.addEventListener(ev, () => { if (S.lv) gridLink.href = gridHref(listParams(S.lv.state)); });
   // „Widok: lista / lista + podgląd” — widoczny tylko na szerokim ekranie i tablecie poziomo (CSS .split-btn); tekst i podpowiedź ustawia core/splitView.js
   SPLIT.btn = el('button', { type: 'button', class: 'secondary split-btn', id: 'prodSplitBtn', 'aria-pressed': store(SPLIT.key) ? 'true' : 'false',
     title: 'Przełącz widok: sama lista albo lista i obok podgląd wybranego produktu (szeroki ekran, tablet poziomo). Wybór jest zapamiętywany.',
@@ -222,7 +226,7 @@ function buildList() {
         title: 'Otwiera formularz nowego produktu (powstaje jako ukryty, dopóki go nie włączysz). Pełny formularz Selly jest dostępny z jego poziomu.' }, '+ Dodaj produkt')],
     search: { fields: PROD_SEARCH_IN, placeholder: 'Szukaj: nazwa, kod, symbol, EAN, ID', label: 'Szukaj produktów', tip: 'Szuka w nazwie, kodzie producenta, symbolu, kodzie EAN i numerze ID produktu' },
     filtersTip: 'Pokaż lub ukryj panel filtrów (kategoria, producent, magazyn, lokalizacja, waga, stan, braki, porównanie z odpowiednikiem). Wybór jest zapamiętywany.',
-    views: VIEWS, actions: [exportBtn, SPLIT.btn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
+    views: VIEWS, actions: [gridLink, exportBtn, SPLIT.btn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
     sizes: SIZES, defaultSize: 50, sizeStore: 'osa-prod-size', extra: EXTRA,
     defaultSort: { key: 'name', dir: 'asc' },
     columns: [
@@ -414,10 +418,19 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=adcd9500'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=adcd9500'),
-  'konczy-sie': () => import('./produktyWidoki.js?v=adcd9500'),
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=66250e0b'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=66250e0b'),
+  'konczy-sie': () => import('./produktyWidoki.js?v=66250e0b'),
+  siatka: () => import('./produktySiatka.js?v=66250e0b'),   // „Edytuj w tabeli” (#/produkty/siatka?<parametry products:list>)
 };
+// Parametry products:list przenoszone do siatki (ta sama allowlista czyta produktySiatka.js → Q)
+const GRID_Q = ['q', 'searchIn', 'stock', 'lowBelow', 'visible', 'photo', 'categoryId', 'producerId', 'whId', 'location', 'weightFrom', 'weightTo', 'qtyFrom', 'qtyTo', 'issue', 'compl', 'missing', 'sort', 'dir'];
+function gridHref(params) {
+  const p = new URLSearchParams();
+  for (const k of GRID_Q) { const v = params && params[k]; if (v !== undefined && v !== null && v !== '') p.set(k, Array.isArray(v) ? v.join(',') : String(v)); }
+  const q = p.toString();
+  return '#/produkty/siatka' + (q ? '?' + q : '');
+}
 const NAV = [['', 'Lista', 'prodNavList', 'Lista produktów z filtrami, sortowaniem i edycją w tabeli'],
   ['konczy-sie', 'Kończy się', 'prodNavRunway', 'Na ile dni starczy towaru przy dotychczasowej sprzedaży (z 7 lub 14 dni) — najpilniejsze na górze, z eksportem'],
   ['co-nie-gra', 'Co nie gra', 'prodNavIssues', 'Dane do poprawienia: braki (waga, wymiary, lokalizacja, EAN, zdjęcie…) i różnice względem tego samego produktu z poprzedniego roku'],

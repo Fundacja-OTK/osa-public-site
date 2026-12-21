@@ -2,10 +2,10 @@
 // Dane: products:issues (Worker liczy wg shared/productCheck.js — słownik w lib/productCheck.js), bez parametrów; filtry działają w przeglądarce.
 // Stan widoku w adresie: ?q=&lv=wazne,uwaga&all=1&cmp=1&g=<klucz otwartej grupy> (tylko wartości różne od domyślnych).
 // Pasek zakładek (Lista / Co nie gra / Tryb magazynowy) rysuje produkty.js.
-import { el, pageToolbar, loadingBox, emptyState, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel } from '../core/ui.js?v=adcd9500';
-import { cachedRead } from '../core/cache.js?v=adcd9500';
-import { go } from '../core/router.js?v=adcd9500';
-import { PC } from '../lib/productCheck.js?v=adcd9500';
+import { el, pageToolbar, loadingBox, emptyState, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel } from '../core/ui.js?v=66250e0b';
+import { cachedRead } from '../core/cache.js?v=66250e0b';
+import { go } from '../core/router.js?v=66250e0b';
+import { PC } from '../lib/productCheck.js?v=66250e0b';
 
 const PATH = '/produkty/co-nie-gra';
 const PAGE = 100;
@@ -17,6 +17,8 @@ const FIX_TAB = { weight: 'wysylka', dims: 'wysylka', diffWeight: 'wysylka', dif
   ean: 'podstawowe', cat: 'podstawowe', prd: 'podstawowe', price: 'ceny', vat: 'ceny', purchase: 'ceny', diffVat: 'ceny', desc: 'opisy', photo: 'zdjecia',
   seoTitle: 'seo', seoDesc: 'seo', seoTitleLong: 'seo', seoDescLong: 'seo', seoDupTitle: 'seo', seoDupUrl: 'seo', seoOldYear: 'seo' };
 const LIST_UW = ['diffWeight', 'diffDims', 'diffVat', 'negStock', 'hiddenStock', 'seoTitle', 'seoDesc', 'seoTitleLong', 'seoDescLong', 'seoDupTitle', 'seoDupUrl', 'seoOldYear'];
+const GRID_UW = ['diffWeight', 'diffDims', 'seoTitle', 'seoDesc', 'seoTitleLong', 'seoDescLong', 'seoDupTitle', 'seoOldYear'];
+const GRID_BRAK = ['weight', 'dims', 'ean'];
 const LIST_BRAK = { weight: 'weight', dims: 'dims', loc: 'loc', ean: 'ean', photo: 'photo', desc: 'desc', vat: 'vat', purchase: 'purchase', price: 'price', cat: 'category' };
 const WM_BRAK = ['weight', 'dims', 'loc', 'ean'];
 const RODZINY = '#/raporty?v=rodziny';
@@ -190,6 +192,9 @@ export function mount(box, o0) {
     const out = [];
     if (LIST_UW.includes(k)) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty?uw=' + k, title: 'Ta sama uwaga na liście produktów (z filtrami, sortowaniem i edycją w tabeli)' }, 'Otwórz na liście'));
     else if (LIST_BRAK[k]) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty?brak=' + LIST_BRAK[k], title: 'Lista produktów z filtrem „brak” tej rzeczy (z edycją w tabeli)' }, 'Otwórz na liście'));
+    // „Popraw w tabeli”: siatka (#/produkty/siatka) z produktami z tą uwagą — tylko uwagi o polach, które siatka edytuje (EAN, waga, wymiary, SEO)
+    const grid = GRID_UW.includes(k) ? 'issue=' + k : GRID_BRAK.includes(k) ? 'missing=' + LIST_BRAK[k] : '';
+    if (grid) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty/siatka?' + grid, title: 'Edycja w tabeli: produkty z tą uwagą jeden pod drugim, z wklejaniem z Excela, podglądem zmian i cofaniem (do 200 naraz)' }, 'Popraw w tabeli'));
     if (WM_BRAK.includes(k)) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty/tryb-magazynowy?brak=' + k, title: 'Tryb magazynowy: poprawianie produkt po produkcie telefonem lub tabletem w magazynie' }, 'Popraw w trybie magazynowym'));
     return out;
   }

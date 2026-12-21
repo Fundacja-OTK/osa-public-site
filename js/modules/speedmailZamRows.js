@@ -1,10 +1,10 @@
 // „Wysyłka SpeedMail” → Zamówienia: kolumny i wiersze tabeli, pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy (przeniesione z speedmailZam.js — bez zmian logiki).
-import { payState } from '../lib/payState.js?v=adcd9500';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=adcd9500';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=adcd9500';
-import { askConfirm } from '../core/confirm.js?v=adcd9500';
-import { go } from '../core/router.js?v=adcd9500';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=adcd9500';
+import { payState } from '../lib/payState.js?v=66250e0b';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=66250e0b';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=66250e0b';
+import { askConfirm } from '../core/confirm.js?v=66250e0b';
+import { go } from '../core/router.js?v=66250e0b';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=66250e0b';
 
 // stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
 let u = null;

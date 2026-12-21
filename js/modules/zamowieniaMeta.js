@@ -1,8 +1,8 @@
 // Karta zamówienia → zwijana sekcja „Meta (Selly)”: pary klucz–wartość zapisane przy zamówieniu przez automatyzacje Selly i integracje API
 // (panel Selly ich nie pokazuje). Tylko odczyt: orders:sellyMeta (Worker → GET /api/orders/{id}/meta), pobierane dopiero po rozwinięciu
 // sekcji albo kliknięciu „Odśwież” — nie przy każdym otwarciu karty (limit zapytań Selly). Wartości to niezaufany tekst: tylko el() / textContent, obcięte.
-import { el, loadingBox } from '../core/ui.js?v=adcd9500';
-import { api } from '../core/client.js?v=adcd9500';
+import { el, loadingBox } from '../core/ui.js?v=66250e0b';
+import { api } from '../core/client.js?v=66250e0b';
 
 const SHOW = 200;   // znaków wartości w komórce; całość (≤ 2000 z serwera) w tooltipie
 const TYPE_NAMES = { int: 'liczba całkowita', float: 'liczba', string: 'tekst', bool: 'tak / nie', json: 'JSON (dane złożone)' };

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    { "id": "2026-12-16-skaner", "date": "2026-12-16", "title": "Skaner kodów", "text": "Ikona skanera w górnym pasku: zeskanuj kod aparatem, czytnikiem albo wpisz numer, a panel otworzy zamówienie lub produkt.", "route": "#/pomoc" },
+    { "id": "2026-12-16-spis", "date": "2026-12-16", "title": "Spis z natury", "text": "Stan magazynu na wybrany dzień wraz z wyceną po koszcie zakupu. Widoczny dla administratora.", "route": "#/magazyny/spis" },
+    { "id": "2026-12-15-sprawdz", "date": "2026-12-15", "title": "Sprawdź przed nadaniem", "text": "Przy zamówieniach do wysyłki panel ostrzega o brakach (np. adres, telefon, waga), zanim powstanie etykieta. Ostrzeżenie można pominąć dla jednego zamówienia.", "route": "#/przesylki" },
+    { "id": "2026-12-15-wdrodze", "date": "2026-12-15", "title": "W drodze", "text": "Lista paczek, które utknęły w transporcie, żeby było widać, którymi trzeba się zająć.", "route": "#/przesylki/w-drodze" },
+    { "id": "2026-12-14-dziennik", "date": "2026-12-14", "title": "Dziennik zmian", "text": "Kto, co i kiedy zmienił w panelu. Widoczny dla administratora.", "route": "#/dziennik" }
+  ]
+}

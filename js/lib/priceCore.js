@@ -1603,7 +1603,10 @@
    * saleDay = 1 → dawne zachowanie (same pierwsze dni miesięcy). Profil: mapping.saleDays (dzień osobno dla każdego przejścia); zatwierdzona migawka: snap.saleDays albo stare snap.saleDay (brak = 1).
    */
   const daysIn = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const isSaleStart = (cal, m) => cal[m] === P.SALE && cal[(m + 11) % 12] !== P.SALE;
+  // „Wyprzedaż” to WYPRZEDAŻ od kosztu (P.SALE) albo zwykły okres „Wyprzedaż” z procentem od szczytu, którym compatConfig zastępuje ją w ustawieniach zgodnych
+  // z Selly (id 'wyp', 'wyp2', …) — dzień startu (np. 7.01: szczyt obejmuje Orszak Trzech Króli 6.01) obowiązuje tak samo (2026-12-21, „Domyślny” zgodny z Selly)
+  const isSaleKind = id => id === P.SALE || /^wyp\d{0,2}$/.test(String(id || ''));
+  const isSaleStart = (cal, m) => isSaleKind(cal[m]) && !isSaleKind(cal[(m + 11) % 12]);
   /** Dzień miesiąca (y, m 0–11), od którego obowiązuje typ z kalendarza (1 albo dzień startu wyprzedaży). */
   function startDayOf(cal, y, m, saleDay) {
     const sd = saleDayAt(saleDay, m);
@@ -1747,6 +1750,11 @@
     return ((plan && plan.rows) || []).map(r => ({ min: r.qty, cells: Object.fromEntries(r.cells.filter(c => (pct ? c.pctBp : c.amountGr) > 0)
       .map(c => [c.field, { typ: pct ? 'procent' : 'kwota', val: ((pct ? c.pctBp : c.amountGr) / 100).toFixed(2) }])) }));
   }
+  /** Odcisk progów (kolejność bez znaczenia, rabat 0 pominięty) — podgląd = zapis (price:groupSave expectSig) i rejestr grup panelu (modules/priceGroups.js). */
+  const tierSig = tiers => {
+    const n = v => Math.round(Number(String(v == null ? '' : v).replace(',', '.')) * 100) || 0;
+    return JSON.stringify((tiers || []).map(t => [n(t.min), Object.entries(t.cells || {}).map(([k, c]) => [k, n(c && c.val), n(c && c.val) ? c.typ : '']).filter(x => x[1]).sort()]).sort((a, b) => a[0] - b[0]));
+  };
   /** Czy progi są identyczne (próg, typ i wartość w każdej kolumnie; brak komórki = rabat 0). Wartości z Selly mogą mieć przecinek. */
   function tiersEqual(a, b) {
     const n = v => Math.round(Number(String(v == null ? '' : v).replace(',', '.')) * 100) || 0;
@@ -1775,6 +1783,7 @@
     let mode = '';
     for (const t of (Array.isArray(tiers) ? tiers : []).slice().sort((a, b) => n(a.min) - n(b.min))) {
       const q = n(t && t.min), cells = (t && t.cells) || {};
+      if (q === 100 && !n(cells.price && cells.price.val)) continue;   // wiersz „od 1 szt.” trybu Selly hurtu (kwoty poziomów od detalu, sellyHurt) — to nie pakiet
       if (q % 100 || q < 200) { notes.add('nonint'); continue; }
       for (const c of Object.values(cells)) if (c && n(c.val)) typs.add(c.typ);
       const d = cells.price, dv = d ? n(d.val) : 0;
@@ -1840,19 +1849,78 @@
     }
     return { packages: best, matched: Math.max(0, bs), total: start.length };
   }
-  /** Czytelna nazwa nowej grupy (≤ 60 znaków): „OSA: ” + z planu; w trybie kwotowym z dopiskiem „zł”. */
+  /** Czytelna nazwa nowej grupy (≤ 60 znaków): „OSA: ” + z planu; w trybie kwotowym z dopiskiem „zł”; tryb Selly hurtu (sellyHurt) — „hurt od detalu”. */
   function groupName(plan, mode) {
     if (!plan || !plan.rows || !plan.rows.length) return '';
     // prefiks „OSA: ” = grupa utworzona przez panel (cykl życia: modules/priceGroups.js target 'auto' — usuwana, gdy nikt jej nie używa)
-    let name = 'OSA: ' + (mode === 'procent' ? plan.name : 'Pakiety ' + plan.rows.map(r => r.qty).join('/') + ' (rabat zł)');
+    const packs = plan.rows.map(r => r.qty).filter(q => q > 1);
+    let name = 'OSA: ' + (mode === 'selly' ? (packs.length ? 'Pakiety ' + packs.join('/') + ' — hurt od detalu (zł)' : 'Hurt od detalu (zł)')
+      : mode === 'procent' ? plan.name : 'Pakiety ' + plan.rows.map(r => r.qty).join('/') + ' (rabat zł)');
     if (name.length > 60) name = name.slice(0, 59) + '…';
     return name;
+  }
+  // ─── Tryb Selly hurtu (decyzja właściciela 2026-12-21, wzór: produkt 8928 + grupa rabatowa 14 „Rabaty wg ilości”) ───────────────────────
+  // Produkt NIE ma cen poziomów 1–3 (puste), a jego grupa rabatowa „wg ilości” ma RABATY KWOTOWE liczone OD CENY SKLEPOWEJ (detalu): wiersz „od 1 szt.”
+  // (detal 0, poziomy 1–3 = detal − cena poziomu) + progi pakietów (każda kolumna = detal 1 szt. − cena za sztukę klienta w progu). Cena hurtowa w sklepie =
+  // AKTUALNY detal − kwota, więc idzie za automatyzacjami detalu („jedna macierz dla wszystkich okresów”) — panel nie przełącza hurtu.
+  // Okres odniesienia kwot: okres szczytowy (compatTop — ta sama cena, którą produkt trzyma w Selly w trybie Selly, i od której liczą się automatyzacje).
+  // Konfiguracja jest „wyrażalna w Selly”, gdy w każdym okresie kalendarza różnica detal − hurt jest ta sama (± COMPAT.TOL_GR) — tak liczy tryb kwotowy
+  // rabatów kalkulatora (discountMode 'amount': jedna kwota na pakiet × klienta we wszystkich okresach). Rabaty procentowe dają w każdym okresie inną
+  // różnicę → Selly i tak odejmie JEDNĄ kwotę (z okresu odniesienia), więc w innych okresach hurt różni się od kalkulacji (issues 'gap').
+  const SELLY_HURT_TEXT = {
+    noretail: 'Żaden rodzaj klienta nie ma pola „Cena sklepowa” — tryb Selly odejmuje kwoty hurtu od ceny sklepowej.',
+    nolevels: 'Żaden rodzaj klienta nie ma pola ceny poziomu 1–3 — w trybie Selly nie ma czego ustawić dla hurtu.',
+    sale: 'WYPRZEDAŻ liczona od kosztu: w jej okresie ceny hurtu z kalkulacji nie są stałą kwotą od detalu — Selly odejmie tę samą kwotę co w okresie odniesienia.',
+    negative: 'Cena hurtu w kalkulacji jest wyższa niż detal — rabat ujemny nie istnieje w Selly, w tej komórce zapisze się 0 zł (cena = detal).',
+  };
+  /**
+   * Macierz grupy rabatowej trybu Selly z policzonego cennika. qtys — progi pakietów do zapisu (jak groupPlan; > 1 szt.). Kwoty BRUTTO (od ceny sklepowej).
+   * → { ref, refLabel, columns: [{ field, customerId }], rows: [{ qty, cells: [{ field, amountGr, unitGr, devGr }] }], tiers (format groupTiers, kwota, z wierszem 1 szt.),
+   *     gaps: [{ month, label, field, qty, diffGr }] (≤ 8, największe), maxDevGr, issues: [{ code, text }], ok (false tylko przy noretail / nolevels), exact (bez różnic > TOL) }
+   */
+  function sellyHurt(list, config, mapping, qtys) {
+    const issues = [], cal = (config.calendar || []).slice(0, 12), top = compatTop(config);
+    const months = [...new Set(cal)].filter(m => m !== P.SALE);
+    const ref = top || months[0] || P.monthIds(config)[0];
+    const retail = config.customers.find(c => mapping.customers[c.id] === 'price');
+    const columns = config.customers.filter(c => FIELDS.includes(mapping.customers[c.id])).map(c => ({ field: mapping.customers[c.id], customerId: c.id }))
+      .sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
+    if (!retail) issues.push({ code: 'noretail', text: SELLY_HURT_TEXT.noretail });
+    if (!columns.some(c => c.field !== 'price')) issues.push({ code: 'nolevels', text: SELLY_HURT_TEXT.nolevels });
+    if (cal.includes(P.SALE)) issues.push({ code: 'sale', text: SELLY_HURT_TEXT.sale });
+    if (!retail) return { ref, refLabel: monthLabel(config, ref), columns, rows: [], tiers: [], gaps: [], maxDevGr: 0, issues, ok: false, exact: false };
+    const want = new Set((Array.isArray(qtys) ? qtys : []).filter(q => Number.isSafeInteger(q) && q > 1).map(Number));
+    const qs = [1, ...list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)).filter(q => want.has(q)).sort((a, b) => a - b)];
+    const gross = (qty, cid, m) => { const r = list.rows.find(x => x.key === P.rowKey(BigInt(qty), cid, m)); if (!r) throw fail(500, 'Brak wiersza cennika dla klienta.'); return Number(r.grossUnit); };
+    const amountAt = (qty, col, m) => gross(1, retail.id, m) - gross(qty, col.customerId, m);
+    const gaps = [];
+    let maxDevGr = 0, negative = false;
+    const rows = qs.map(qty => ({ qty, cells: columns.map(col => {
+      let amountGr = amountAt(qty, col, ref);
+      if (amountGr < 0) { negative = true; amountGr = 0; }
+      let devGr = 0;
+      for (const m of months) {
+        if (m === ref) continue;
+        const d = Math.abs(Math.max(0, amountAt(qty, col, m)) - amountGr);
+        if (d > devGr) devGr = d;
+        if (d > COMPAT.TOL_GR) gaps.push({ month: m, label: monthLabel(config, m), field: col.field, qty, diffGr: d });
+      }
+      if (devGr > maxDevGr) maxDevGr = devGr;
+      return { field: col.field, amountGr, unitGr: gross(qty, col.customerId, ref), devGr };
+    }) }));
+    if (negative) issues.push({ code: 'negative', text: SELLY_HURT_TEXT.negative });
+    if (gaps.length) issues.push({ code: 'gap', text: 'Różnica detal − hurt nie jest w każdym okresie taka sama (np. ' + gaps.slice().sort((a, b) => b.diffGr - a.diffGr).slice(0, 1).map(g => g.label + ': ' + FIELD_LABEL[g.field].toLowerCase() + (g.qty > 1 ? ' od ' + g.qty + ' szt.' : '') + ' o ' + (g.diffGr / 100).toFixed(2).replace('.', ',') + ' zł')[0]
+      + ' względem okresu „' + monthLabel(config, ref) + '”). Selly odejmie jedną kwotę z okresu „' + monthLabel(config, ref) + '” — w pozostałych okresach hurt w sklepie będzie się różnił od kalkulacji. Żeby było dokładnie: rabaty klientów w zł (tryb kwotowy) albo tryb panelu (automat przełącza ceny poziomów).' });
+    const tiers = rows.map(r => ({ min: r.qty, cells: Object.fromEntries(r.cells.filter(c => c.amountGr > 0).map(c => [c.field, { typ: 'kwota', val: (c.amountGr / 100).toFixed(2) }])) }))
+      .filter(t => Object.keys(t.cells).length || t.min > 1);
+    return { ref, refLabel: monthLabel(config, ref), columns, rows, tiers, gaps: gaps.sort((a, b) => b.diffGr - a.diffGr).slice(0, 8), maxDevGr,
+      issues, ok: !issues.some(i => i.code === 'noretail' || i.code === 'nolevels'), exact: !gaps.length && !negative && !cal.includes(P.SALE) };
   }
   // ─── Zgodność ustawień kalkulatora z „Automatyzacjami zmian cen” Selly (tryb „nakładka”: okresy przełącza samo Selly) ───────────────
   // Selly (sonda priceautoprobe 2026-12-09): rekord automatyzacji ma JEDNĄ zmianę (procent albo kwota) ceny sklepowej dla listy produktów,
   // bez pól poziomów cen 1–3 → hurt (poziomy) ZAWSZE przełącza automat panelu. Limit rekordów na sklep (~20). Po końcu automatyzacji wraca cena
   // sprzed niej → produkt trzyma cenę okresu szczytowego, każdy inny okres = jedna automatyzacja „−X %” wspólna dla wszystkich produktów.
-  const COMPAT = Object.freeze({ PREFIX: 'OSA okresy: ', TOL_GR: 3, MAX_PRODUCTS: 150, HURT_NOTE: 'Ceny hurtowe (poziomy 1–3) zawsze przełącza automat panelu — automatyzacje Selly zmieniają tylko cenę sklepową.' });
+  const COMPAT = Object.freeze({ PREFIX: 'OSA okresy: ', TOL_GR: 3, MAX_PRODUCTS: 150, HURT_NOTE: 'Ceny hurtowe (poziomy 1–3): automatyzacje Selly zmieniają tylko cenę sklepową. W trybie Selly hurtu produkt nie ma cen poziomów, a hurt to grupa rabatowa z kwotami od detalu — idzie sam za ceną sklepową; poza nim hurt przełącza automat panelu.' });
   const COMPAT_NAME_RE = /^OSA okresy: −\d{1,2}(,\d{1,2})?% od \d{1,2}\.\d{2}\.\d{4} do \d{1,2}\.\d{2}\.\d{4}$/;
   /** Czy nazwa automatyzacji w Selly należy do panelu (tryb zgodny z Selly) — jedyne rekordy, które panel tworzy / usuwa. */
   const compatOurs = name => COMPAT_NAME_RE.test(String(name || ''));
@@ -1877,15 +1945,15 @@
    * → { current: { month, fromMs, toMs, pctBp } | null, future: [{ month, fromMs, toMs (wyłączny), pctBp, name }] } — future: tylko okresy tańsze od szczytu
    * zaczynające się po `now` (każdy = jedna automatyzacja Selly). Kalendarz bez zmian przez cały rok → current bez dat, future puste.
    */
-  function compatRuns(config, now) {
+  function compatRuns(config, now, saleDay = 1) {
     const cal = (config.calendar || []).slice(0, 12), ids = P.monthIds(config), top = compatTop(config);
     const p0 = plParts(now), horizon = plMidnight(p0.y, p0.m + 12, 1);
     const pctOf = id => (top && id !== P.SALE ? compatPct(config, id, top) : 0);
-    let t = now - 400 * 86400e3, cur = monthOf(cal, ids, t), start = null;
+    let t = now - 400 * 86400e3, cur = monthOf(cal, ids, t, saleDay), start = null;
     const runs = [];
     for (let i = 0; i < 40; i++) {
-      const n = nextChange(cal, t);
-      if (!n) return { current: { month: monthOf(cal, ids, now), fromMs: null, toMs: null, pctBp: pctOf(monthOf(cal, ids, now)) }, future: [] };
+      const n = nextChange(cal, t, saleDay);
+      if (!n) return { current: { month: monthOf(cal, ids, now, saleDay), fromMs: null, toMs: null, pctBp: pctOf(monthOf(cal, ids, now, saleDay)) }, future: [] };
       if (start != null) {
         // sąsiednie okresy z tą samą obniżką = jedna automatyzacja (mniej rekordów w Selly); łączenie nie zależy od `now` → nazwy stałe
         const last = runs[runs.length - 1], pct = pctOf(cur);
@@ -1897,7 +1965,7 @@
     }
     const current = runs.find(r => r.fromMs <= now && now < r.toMs) || null;
     const future = runs.filter(r => r.fromMs > now && r.fromMs < horizon && r.pctBp > 0).map(r => ({ ...r, name: compatName(r.pctBp, r.fromMs, r.toMs) }));
-    return { current: current ? { ...current, month: monthOf(cal, ids, now) } : null, future };
+    return { current: current ? { ...current, month: monthOf(cal, ids, now, saleDay) } : null, future };
   }
   /**
    * Czy tę konfigurację kalkulatora da się wykonać samym Selly (jedna automatyzacja procentowa na okres, wspólna dla wszystkich produktów).
@@ -1909,12 +1977,17 @@
     if (cal.includes(P.SALE)) reasons.push({ code: 'sale', text: 'WYPRZEDAŻ jest liczona od kosztu produktu (koszt × mnożnik), czyli dla każdego produktu to inna obniżka — Selly potrafi tylko obniżyć cenę o ten sam procent dla wszystkich produktów.' });
     if (!top) reasons.push({ code: 'top', text: 'W kalendarzu nie ma zwykłego okresu, od którego Selly mogłoby liczyć obniżki.' });
     const periods = top ? config.months.filter(m => cal.includes(m.id) && m.id !== top).map(m => ({ id: m.id, label: monthLabel(config, m.id), pctBp: compatPct(config, m.id, top) })) : [];
-    const need = top && Number.isFinite(ctx.now) ? compatRuns(config, ctx.now).future.length : null;
+    const need = top && Number.isFinite(ctx.now) ? compatRuns(config, ctx.now, ctx.saleDay || 1).future.length : null;
     if (ctx.enabled === false) reasons.push({ code: 'off', text: 'Przełączanie okresów przez Selly nie jest włączone (włącza je administrator w Ustawieniach cennika).' });
     if (Number.isFinite(ctx.limit) && Number.isFinite(ctx.free) && need != null && need > ctx.free) {
       reasons.push({ code: 'slots', text: 'W „Automatyzacjach zmian cen” Selly brakuje miejsca: potrzeba ' + need + ', wolnych ' + Math.max(0, ctx.free) + ' (limit sklepu: ' + ctx.limit + ').' });
     }
-    return { ok: !reasons.length, mode: reasons.length ? 'automat' : 'selly', reasons, top, periods, need, hurt: 'automat', hurtNote: COMPAT.HURT_NOTE };
+    // hurt w trybie Selly (sellyHurt): dokładny tylko przy rabatach klientów w zł (jedna kwota od detalu we wszystkich okresach) i bez wyprzedaży od kosztu
+    const hurtGroup = config && config.discountMode === 'amount' && !cal.includes(P.SALE)
+      ? { ok: true, text: 'Hurt: rabaty klientów w zł — ta sama kwota od detalu we wszystkich okresach, więc grupa rabatowa Selly (tryb Selly hurtu) da dokładnie ceny z kalkulacji.' }
+      : { ok: false, text: config && config.discountMode === 'amount' ? SELLY_HURT_TEXT.sale
+        : 'Hurt: rabaty klientów w % — różnica detal − hurt zmienia się z okresem. W trybie Selly hurtu Selly odejmie jedną kwotę (z okresu szczytowego), więc w tańszych okresach hurt będzie trochę inny niż w kalkulacji. Dokładnie: rabaty w zł (Zaawansowane → tryb kwotowy) albo tryb panelu.' };
+    return { ok: !reasons.length, mode: reasons.length ? 'automat' : 'selly', reasons, top, periods, need, hurt: 'automat', hurtNote: COMPAT.HURT_NOTE, hurtGroup };
   }
   /**
    * Czy zatwierdzone ceny produktu (migawka price:save) da się uzyskać procentem od ceny szczytowej — z dokładnością do COMPAT.TOL_GR groszy
@@ -1952,6 +2025,19 @@
     return { config: out, changes };
   }
 
+  /**
+   * „Domyślne ustawienia cennika” zgodne z Selly (wbudowany profil „Domyślny”, modules/priceHelper.js; „Przywróć domyślne” w ustawieniach): ustawienia fabryczne
+   * kalkulatora (P.DEFAULT_CONFIG — port 1:1, bez zmian), w których 1) wyprzedaż od kosztu = zwykły okres „Wyprzedaż” z procentem od szczytu (compatConfig —
+   * okresy detalu to same zmiany procentowe, wykonalne „Automatyzacjami zmian cen”), 2) rabaty klientów i pakietów w zł (discountMode 'amount' — kwoty
+   * liczone z tych samych procentów w szczycie, w każdym okresie ta sama kwota od detalu → grupa rabatowa trybu Selly hurtu bez ostrzeżeń).
+   */
+  function sellyDefaultConfig() {
+    const c = compatConfig(P.cloneConfig(P.DEFAULT_CONFIG)).config;
+    c.discountMode = 'amount';
+    return c;
+  }
+  const SELLY_DEFAULT_CONFIG = (() => { const f = o => { if (o && typeof o === 'object') { Object.values(o).forEach(f); Object.freeze(o); } return o; }; return f(sellyDefaultConfig()); })();
+
   const STATUS = {
     none: ['brak kalkulacji', 'Dla tego produktu nie zapisano jeszcze kalkulacji cen'],
     stale: ['do przeliczenia', 'Konfiguracja kalkulatora zmieniła się po zapisaniu tej kalkulacji — otwórz produkt, żeby przeliczyć'],
@@ -1962,7 +2048,7 @@
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
     currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName, packagesFromGroup, fitGroupPackages,
-    COMPAT, compatOurs, compatName, compatTop, compatPct, compatPrice, compatRuns, sellyCompat, compatProduct, compatConfig };
+    COMPAT, compatOurs, compatName, compatTop, compatPct, compatPrice, compatRuns, sellyCompat, compatProduct, compatConfig, sellyHurt, SELLY_DEFAULT_CONFIG, tierSig };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

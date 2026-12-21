@@ -1,8 +1,8 @@
 // Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
 // poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton } from '../core/ui.js?v=adcd9500';
-import { api } from '../core/client.js?v=adcd9500';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, checkMenu, AN_LIMIT, statusName, asCards } from './licencjeWspolne.js?v=adcd9500';
+import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=66250e0b';
+import { api } from '../core/client.js?v=66250e0b';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, asCards } from './licencjeWspolne.js?v=66250e0b';
 
 /**
  * „Licencje bez danych” — grupa w „Dane do poprawienia w Selly”: zamówienia licencji (liczone statusy), którym komentarze ani adres
@@ -361,6 +361,27 @@ function anomalyItem(it) {
     el('div', { class: 'an-action' }, it.action));
 }
 
+// Pisownia rozpoznawana przez parser komentarza zamówienia (shared/licences.js): etykiety z LIC_LABELS, województwa (LIC_WOJ_STEMS), rodzaje (LIC_KIND_STEMS → nazwa)
+const HOW_KINDS = ['parafia', 'kuria', 'inna organizacja religijna', 'fundacja', 'stowarzyszenie', 'instytucja kultury', 'jednostka samorządu terytorialnego i in.', 'szkoła', 'podmiot edukacyjny'];
+const HOW_TEMPLATE = 'Miejscowość: …; Województwo: …; Nazwa podmiotu: …; Rodzaj podmiotu: …';
+
+/** Zwijany panel „Jak wpisywać dane w zamówieniu licencji” (tylko podpowiedź, nic nie zapisuje). */
+function howToPanel() {
+  const chips = list => el('div', { class: 'how-list' }, list.map(x => el('code', { class: 'how-chip' }, x)));
+  return el('details', { class: 'an-group how-to', id: 'howTo' },
+    el('summary', null, el('span', { class: 'tip', title: 'Wzór komentarza zamówienia licencji, który raport czyta bezbłędnie — pomaga uniknąć grupy „Licencje bez danych”' }, 'Jak wpisywać dane w zamówieniu licencji')),
+    el('div', { class: 'an-body' },
+      el('p', { class: 'muted small' }, 'Wpisz w komentarzu pozycji licencji w Selly cztery dane, każdą z etykietą i średnikiem. Raport rozpozna je wtedy na pewno, a orszak trafi do właściwego województwa.'),
+      el('div', { class: 'toolbar', style: 'margin-top:0' },
+        el('code', { id: 'howTpl', class: 'how-tpl', title: 'Wzór do skopiowania — zamiast „…” wpisz dane orszaku' }, HOW_TEMPLATE),
+        el('button', { type: 'button', class: 'secondary small', id: 'howCopy', title: 'Kopiuje wzór do schowka', onclick: () => copyToClipboard(HOW_TEMPLATE, null, 'Skopiowano wzór', 'anToast') }, 'Kopiuj wzór')),
+      el('p', { class: 'small' }, el('b', { class: 'tip', title: 'Wielkość liter i polskie znaki nie mają znaczenia (łódzkie = lodzkie)' }, 'Województwo'), ' — jedno z 16:'),
+      chips(WOJ.filter(w => w[0] !== 'inne - zagranica').map(w => w[1])),
+      el('p', { class: 'small' }, el('b', { class: 'tip', title: 'Inny zapis zostanie odczytany jako wpisany, ale nie trafi do żadnej z kategorii' }, 'Rodzaj podmiotu'), ' — jeden z:'),
+      chips(HOW_KINDS),
+      el('p', { class: 'muted small' }, 'Miejscowość bez dopisków („Kraków”, nie „Kraków, ul. Długa 5”). Nie wstawiaj średnika ani znaku | w wartościach — rozdzielają pola.')));
+}
+
 export function renderAnomalies(Y) {
   loadFix(Y);
   const A = computeAnomalies(Y);
@@ -375,6 +396,7 @@ export function renderAnomalies(Y) {
         'Pokazujemy wszystko, niezależnie od ustawień zestawienia. Linki otwierają zamówienie lub klienta w panelu OSA. ' +
         'Pobierz wszystko jednym plikiem albo jedną grupę przyciskiem w jej środku.')),
     A.groups.length ? el('div', { class: 'toolbar', style: 'margin-top:0' }, anGroupsMenu(A), anDownload(A)) : null));
+  box.append(howToPanel());
   if (fix.loading || fix.error) {
     box.append(el('p', { class: 'muted small', id: 'fixState', title: fix.error ? 'Grupy „Klienci z licencją a poziom cen” i „Korony, śpiewniki, produkty zlokalizowane bez licencji” liczy serwer główny panelu (Cloudflare)' : null },
       fix.loading ? 'Sprawdzam poziomy cen klientów z licencją i zakupy koron, śpiewników i produktów zlokalizowanych bez licencji…'

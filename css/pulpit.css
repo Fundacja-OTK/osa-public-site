@@ -96,3 +96,19 @@ a.pl-tile:hover::before { background: var(--accent); }
 .pl-set-row { display: grid; gap: 4px; max-width: 640px; }
 .pl-set-hint { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
 @media (max-width: 640px) { .pl-set input[type=number] { min-height: 44px; } .pl-set.check { min-height: 44px; } }
+/* Zamknięcie dnia (#/zamkniecie-dnia, modules/zamkniecieDnia.js): kafle jak „Sezon” pulpitu (.pl-stile), okres numeracji, wydruk podsumowania */
+.dc-sec { margin-top: var(--s3); }
+.dc-sec .pl-head { flex-wrap: wrap; gap: var(--s2); }
+.dc-range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.dc-note { margin-top: var(--s3); }
+.dc-sec .table-wrap { margin-top: var(--s3); }
+.dc-det { margin-top: var(--s2); }
+.dc-det summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.dc-list { margin: var(--s2) 0 0; padding-left: 1.2em; font-size: var(--fs-sm); columns: 3 14em; }
+#dcPrint { display: none; }
+@media print {
+  body.dc-printing > *:not(#dcPrint) { display: none !important; }
+  body.dc-printing { background: #fff !important; }
+  body.dc-printing #dcPrint { display: block; color: #000; background: #fff; font: 11pt/1.4 var(--font, sans-serif); }
+  body.dc-printing #dcPrint td { padding: 2px 8px; border-bottom: 1px solid #ccc; }
+}

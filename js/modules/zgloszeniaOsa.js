@@ -1,15 +1,17 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=adcd9500';
-import { api, ctx } from '../core/client.js?v=adcd9500';
-import { sellyExitsCard } from './sellyExitsCard.js?v=adcd9500';
-import { intHealthCard } from './intHealthCard.js?v=adcd9500';
+import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=66250e0b';
+import { api, ctx } from '../core/client.js?v=66250e0b';
+import { sellyExitsCard } from './sellyExitsCard.js?v=66250e0b';
+import { intHealthCard } from './intHealthCard.js?v=66250e0b';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
 const TYPE = { blad: 'Błąd', pomysl: 'Pomysł', pytanie: 'Pytanie' };
 const KIND_TIP = { js: 'Błąd skryptu na stronie', promise: 'Nieobsłużony błąd operacji w tle', api: 'Nieudane wywołanie serwera (sieć, błąd 5xx)' };
 
+const REPLY_MAX = 2000;
+const newOp = () => 'fr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 const S = { root: null, ui: null, filter: '', seq: 0, loaded: false };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const ms = v => dateStr(new Date(Number(v)).toISOString());
@@ -29,9 +31,23 @@ function renderItems(items) {
       el('div', { class: 'fbk-head' }, el('span', { class: 'tag' }, TYPE[x.type] || x.type), el('span', null, x.email), el('span', { class: 'nw' }, ms(x.ms)),
         x.mailed ? null : el('span', { class: 'tag bad tip', title: 'E-mail do administratora jeszcze nie wyszedł — Worker ponawia próbę co kilkanaście minut' }, 'bez e-maila'), sel),
       el('div', { class: 'fbk-text' }, x.text),
+      replyBox(x),
       tech ? el('details', null, el('summary', { class: 'small muted', title: 'Trasa, wersja, przeglądarka i ostatnie błędy dołączone przez zgłaszającego' }, 'Informacje techniczne'),
         el('pre', { class: 'fb-preview' }, ['Trasa: ' + tech.route, 'Wersja: ' + tech.version, 'Przeglądarka: ' + tech.browser, ...(tech.errors || []).map(e => ' • ' + e.message + (e.count > 1 ? ' (×' + e.count + ')' : ''))].join('\n'))) : null);
   }));
+}
+
+// Odpowiedź do zgłaszającego: widzi ją w „Moje zgłoszenia” (menu konta). Zapis z opId; pusta treść usuwa odpowiedź.
+function replyBox(x) {
+  const ta = el('textarea', { class: 'fbk-reply', rows: '2', maxlength: String(REPLY_MAX), 'aria-label': 'Odpowiedź do zgłoszenia ' + x.id, placeholder: 'Odpowiedź dla zgłaszającego (widzi ją w „Moje zgłoszenia”)' });
+  ta.value = x.reply || '';
+  const save = el('button', { type: 'button', class: 'secondary small', title: 'Zapisuje odpowiedź; zgłaszający zobaczy plakietkę „nowa odpowiedź” w menu konta. Pusta treść usuwa odpowiedź.', onclick: async () => {
+    save.disabled = true;
+    try { await api('feedback:reply', { id: x.id, reply: ta.value, opId: newOp() }); x.reply = ta.value.trim(); flash('', 'Zapisano odpowiedź'); }
+    catch (e) { flash('', 'Nie udało się zapisać odpowiedzi: ' + (e.message || 'błąd')); }
+    save.disabled = false;
+  } }, 'Zapisz odpowiedź');
+  return el('div', { class: 'fbk-replybox' }, ta, save);
 }
 
 function renderErrors(items) {

@@ -21,6 +21,7 @@ export const SECTIONS = [
     { id: 'dropshipping', title: 'Dropshipping', a: 'zamowienia.dropshipping', kind: 'osa', tip: 'Paczki dropshipping i produkty w paczkach: lista, karta, statusy, dodawanie i edycja' },
     { id: 'klienci', title: 'Klienci', a: 'klienci', kind: 'osa', tip: 'Lista klientów, karta, zamówienia klienta, notatki' },
     { id: 'wplaty', title: 'Import wpłat bankowych', a: 'zamowienia.importWplat', kind: 'osa', tip: 'Wczytaj wyciąg z banku (CSV), zobacz dopasowanie wpłat do zamówień i oznacz opłacone — wyciąg zostaje w przeglądarce' },
+    { id: 'zamkniecie-dnia', title: 'Zamknięcie dnia', kind: 'osa', perm: 'zamowienia', tip: 'Wieczorna kontrola: dziś nadane, opłacone nienadane, bez faktury, ostrzeżenia przed nadaniem, wpłaty z dziś i luki w numeracji faktur — każda liczba prowadzi do listy' },
     '-',
     { id: 'przesylki', title: 'Przesyłki — do nadania', a: 'inpost.listOrders', kind: 'osa', tip: 'Kolejka zamówień do nadania u wszystkich przewoźników naraz (InPost, DPD, DHL, Orlen Paczka, UPS), masowe etykiety' },
     { id: 'furgonetka', title: 'Przesyłki Furgonetka.pl', a: 'furgonetka.przesylki', kind: 'osa', menu: false, tip: 'Przesyłki nadane przez Furgonetkę (tylko podgląd, dane z Selly na Twojej sesji)' },
@@ -264,7 +265,7 @@ export const GROUP_OF = {
 export const SYNONYMS = {
   zamowienia: 'sprzedaż lista zamówień', speedmail: 'magazyn zewnętrzny SM paczka zleceń stan alert dosyłka korekta tempo sprzedaży prognoza wysyłka', przesylki: 'InPost DPD DHL UPS Orlen paczka paczkomat etykiety nadanie kurier list przewozowy',
   furgonetka: 'kurier przesyłki', suus: 'Rohlig kurier przesyłki', produkty: 'asortyment towary ceny stany', magazyny: 'stany magazynowe inwentaryzacja przesunięcia wydania',
-  klienci: 'kontrahenci kupujący odbiorcy', wplaty: 'przelewy bank wyciąg płatności opłacone CSV', raporty: 'statystyki wykresy obroty sprzedaż', licencje: 'członkowie przedłużenia orszaki składki',
+  'zamkniecie-dnia': 'koniec dnia podsumowanie kontrola numeracja faktur luki duplikaty nadane wieczór', klienci: 'kontrahenci kupujący odbiorcy', wplaty: 'przelewy bank wyciąg płatności opłacone CSV', raporty: 'statystyki wykresy obroty sprzedaż', licencje: 'członkowie przedłużenia orszaki składki',
   oferty: 'zapytania ofertowe wyceny', subskrypcje: 'abonament cykliczne', dropshipping: 'hurtownia dostawca paczki', reklamacje: 'RMA gwarancja reklamacja', zwroty: 'odstąpienie zwrot towaru', 'zwroty-obsluga': 'odstąpienie zwrot towaru',
   kupony: 'rabaty promocje kody rabatowe vouchery zniżki', hurt: 'grupy rabatowe rabaty hurtownia ceny hurtowe', 'grupy-rabatowe': 'grupy rabatowe progi pakiety rabat za ilość hurt porządki scalanie', 'ustalanie-cen': 'kalkulator cen cennik marża narzut minimalny zysk ceny hurtowe poziomy cenowe pakiety price helper', koszyki: 'porzucone koszyki', newsletter: 'mailing subskrybenci e-mail',
   sms: 'kampania SMS wiadomości', partnerzy: 'afiliacja lojalność punkty', opinie: 'recenzje oceny komentarze', powiadomienia: 'dostępność powiadom mnie', ankieta: 'sondy',

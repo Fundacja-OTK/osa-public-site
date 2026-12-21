@@ -278,15 +278,16 @@ const emptySkips = () => ({ debits: 0, invalid: 0, summary: 0, foreign: 0, statu
 /**
  * Parsuje wyciąg CSV/TXT. input: tekst albo bajty. opts: { mapping, headerRow, decimal, separator }.
  * Wynik: { format:'csv', encoding, separator, bank, confidence ('preset'|'auto'|'manual'|'none'), headerRow, headers, signature, mapping,
- *   needsMapping, suggest, sample (3 zamaskowane wiersze), txs, skipped:{debits,invalid,summary,foreign,status,zero}, total, rows }.
- * Do listy trafiają tylko WPŁYWY w PLN (kwota > 0); reszta jest pomijana i liczona w skipped.
+ *   needsMapping, suggest, sample (3 zamaskowane wiersze), txs, debits, skipped:{debits,invalid,summary,foreign,status,zero}, total, rows }.
+ * Do txs trafiają tylko WPŁYWY w PLN (kwota > 0); reszta jest pomijana i liczona w skipped. debits = obciążenia w PLN (kwota dodatnia,
+ * ten sam kształt co txs) — osobna lista do zwrotów klientom; skipped.debits liczy je jak dotąd.
  */
 export function parseStatement(input, opts = {}) {
   const dec = typeof input === 'string' ? { text: input.replace(/^﻿/, ''), encoding: 'tekst' } : decodeBytes(input);
   const separator = opts.separator || detectSeparator(dec.text);
   const rows = parseCsv(dec.text, separator);
   let { index, bank } = opts.headerRow != null ? { index: opts.headerRow, bank: detectBank(rows[opts.headerRow] || []) } : findHeader(rows);
-  const out = { format: 'csv', encoding: dec.encoding, separator, bank, confidence: bank ? 'preset' : 'none', headerRow: index, headers: [], signature: '', mapping: null, needsMapping: false, suggest: null, sample: [], txs: [], skipped: emptySkips(), total: 0, rows };
+  const out = { format: 'csv', encoding: dec.encoding, separator, bank, confidence: bank ? 'preset' : 'none', headerRow: index, headers: [], signature: '', mapping: null, needsMapping: false, suggest: null, sample: [], txs: [], debits: [], skipped: emptySkips(), total: 0, rows };
   const needMap = (hdrIdx, reason) => {
     out.blockReason = reason || ''; out.needsMapping = true; out.bank = out.bank || 'generic'; out.confidence = 'none';
     out.suggest = suggestMapping(rows, hdrIdx); out.sample = rows.slice(hdrIdx + 1, hdrIdx + 4).map(r => r.map(maskCell));
@@ -327,15 +328,19 @@ export function parseStatement(input, opts = {}) {
     }
     tried++; valid++; out.total++;
     if (mapping.status >= 0 && BAD_STATE.test(cell(r, mapping.status))) { sk.status++; return; }
-    if (amount < 0) { sk.debits++; return; }
-    if (amount === 0) { sk.zero++; return; }
     const ccy = cell(r, mapping.currency).toUpperCase();
+    const fields = () => {
+      let title = cell(r, mapping.title), party = cell(r, mapping.party), account = cell(r, mapping.account);
+      if (bank === 'pko' && !opts.mapping) { const t = pkoText(r, Math.max(0, mapping.title)); title = t.title; party = party || t.party; account = account || t.account; }
+      return { title, party, account, desc: cell(r, mapping.desc) };
+    };
+    // obciążenia: licznik skipped.debits jak dotąd; dodatkowo (addytywnie) lista debits w PLN — do dopasowania zwrotów klientom
+    if (amount < 0) { sk.debits++; if (!ccy || ccy === 'PLN' || ccy === 'ZŁ') out.debits.push({ i: index + 1 + k, date, amount: Math.round(-amount * 100) / 100, ...fields() }); return; }
+    if (amount === 0) { sk.zero++; return; }
     if (ccy && ccy !== 'PLN' && ccy !== 'ZŁ') { sk.foreign++; return; }
-    let title = cell(r, mapping.title), party = cell(r, mapping.party), account = cell(r, mapping.account);
-    if (bank === 'pko' && !opts.mapping) { const t = pkoText(r, Math.max(0, mapping.title)); title = t.title; party = party || t.party; account = account || t.account; }
-    out.txs.push({ i: index + 1 + k, date, amount: Math.round(amount * 100) / 100, title, party, account, desc: cell(r, mapping.desc) });
+    out.txs.push({ i: index + 1 + k, date, amount: Math.round(amount * 100) / 100, ...fields() });
   });
   // sprawdzenie sensowności: jeśli prawie żaden wiersz się nie sparsował, a mapowanie było automatyczne — poproś o wskazanie kolumn
-  if (!opts.mapping && tried >= 3 && valid / tried < 0.5) { needMap(index); out.txs = []; out.total = 0; out.skipped = emptySkips(); }
+  if (!opts.mapping && tried >= 3 && valid / tried < 0.5) { needMap(index); out.txs = []; out.debits = []; out.total = 0; out.skipped = emptySkips(); }
   return out;
 }

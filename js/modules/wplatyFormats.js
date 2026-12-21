@@ -2,7 +2,7 @@
 // ISO 20022 camt.053 / camt.052 (XML), MT940 (SWIFT, w tym polskie podpola :86: ~20…~38) oraz rozpoznanie formatu po treści.
 // Parser XML jest własny i minimalny (bez DOMParser; encje DOCTYPE NIE są rozwijane — brak XXE / „billion laughs”).
 // Wyciąg zawiera dane osobowe: nic stąd nie jest wysyłane ani logowane.
-import { parseAmount, parseDate } from './wplatyCsv.js?v=adcd9500';
+import { parseAmount, parseDate } from './wplatyCsv.js?v=66250e0b';
 
 /** Format po treści: 'camt' | 'mt940' | 'csv'. */
 export function sniffFormat(text) {
@@ -48,12 +48,12 @@ function collect(n, name, out = []) { for (const c of n.k) { if (c.n === name) o
 const zero = () => ({ debits: 0, invalid: 0, summary: 0, foreign: 0, status: 0, zero: 0 });
 const r2 = v => Math.round(v * 100) / 100;
 
-/** camt.053 / camt.052 → { variant, txs, skipped, total }. total = liczba wszystkich operacji w pliku. */
+/** camt.053 / camt.052 → { variant, txs, debits, skipped, total }. total = liczba wszystkich operacji w pliku; debits = obciążenia w PLN (kwota dodatnia). */
 export function parseCamt(text) {
   const root = parseXml(text);
   const variant = collect(root, 'BkToCstmrAcctRpt').length ? 'camt.052' : 'camt.053';
   const entries = collect(root, 'Ntry');
-  const txs = [], skipped = zero(); let total = 0, idx = 0;
+  const txs = [], debits = [], skipped = zero(); let total = 0, idx = 0;
   const partyOf = (td, credit) => {
     const side = credit ? 'Dbtr' : 'Cdtr', acct = credit ? 'DbtrAcct' : 'CdtrAcct', rp = kid(td, 'RltdPties');
     if (!rp) return { party: '', account: '' };
@@ -71,9 +71,6 @@ export function parseCamt(text) {
     total++;
     if (!isFinite(base) || !date || !ind) { skipped.invalid++; continue; }
     if (/PDNG|FUTR/i.test(deepText(kid(e, 'Sts')))) { skipped.status++; continue; }
-    if (!credit) { skipped.debits++; continue; }
-    if (ccy && ccy !== 'PLN') { skipped.foreign++; continue; }
-    if (base === 0) { skipped.zero++; continue; }
     const addtl = txt(kid(e, 'AddtlNtryInf'));
     const tds = collect(kid(e, 'NtryDtls') || { k: [] }, 'TxDtls');
     const ownAmt = td => { const a = kid(td, 'AmtDtls', 'TxAmt', 'Amt') || kid(td, 'AmtDtls', 'InstdAmt', 'Amt') || kid(td, 'Amt'); return a && (!a.a.Ccy || a.a.Ccy === ccy) ? parseAmount(txt(a), 'dot') : NaN; };
@@ -83,6 +80,13 @@ export function parseCamt(text) {
       const strd = rmt ? collect(rmt, 'Ref').map(txt).filter(Boolean).join(' ') : '';
       return u || strd || txt(kid(td, 'AddtlTxInf'));
     };
+    if (!credit) {   // obciążenie: licznik jak dotąd + (addytywnie) lista debits w PLN — odbiorca (Cdtr) zamiast nadawcy
+      skipped.debits++;
+      if ((!ccy || ccy === 'PLN') && base > 0) { const td = tds[0], p = td ? partyOf(td, false) : { party: '', account: '' }; debits.push({ i: idx, date, amount: r2(base), title: tds.map(titleOf).filter(Boolean).join(' ') || addtl, party: p.party, account: p.account, desc: '' }); }
+      continue;
+    }
+    if (ccy && ccy !== 'PLN') { skipped.foreign++; continue; }
+    if (base === 0) { skipped.zero++; continue; }
     const multi = tds.length > 1 && tds.every(td => isFinite(ownAmt(td)) && ownAmt(td) > 0);
     if (multi) {
       for (const td of tds) { const p = partyOf(td, true); txs.push({ i: idx, date, amount: r2(ownAmt(td)), title: titleOf(td) || addtl, party: p.party, account: p.account, desc: '' }); }
@@ -92,7 +96,7 @@ export function parseCamt(text) {
       txs.push({ i: idx, date, amount: r2(base), title, party: p.party, account: p.account, desc: '' });
     }
   }
-  return { variant, txs, skipped, total };
+  return { variant, txs, debits, skipped, total };
 }
 
 // ─── MT940 ──────────────────────────────────────────────────────────────
@@ -130,7 +134,7 @@ export function parseMt940Info(lines) {
   return { title: text, party: '', account: '', desc: '' };
 }
 
-/** MT940 → { txs, skipped, total }. Tylko uznania (:61: C / RD) trafiają do txs. */
+/** MT940 → { txs, debits, skipped, total }. Tylko uznania (:61: C / RD) trafiają do txs; obciążenia w PLN — do debits (kwota dodatnia). */
 export function parseMt940(text) {
   const blocks = []; let cur = null;
   for (const ln of String(text).replace(/\r/g, '').split('\n')) {
@@ -140,7 +144,7 @@ export function parseMt940(text) {
     if (ln.trim() === '-' || /^-?\}/.test(ln.trim())) { cur = null; continue; }
     cur.v.push(ln);
   }
-  const txs = [], skipped = zero(); let total = 0, ccy = '', k = 0;
+  const txs = [], debits = [], skipped = zero(); let total = 0, ccy = '', k = 0;
   for (let b = 0; b < blocks.length; b++) {
     const bl = blocks[b];
     if (bl.tag === '60F' || bl.tag === '60M') { const m = /^[CD]\d{6}([A-Z]{3})/.exec(bl.v[0]); if (m) ccy = m[1]; continue; }
@@ -151,11 +155,16 @@ export function parseMt940(text) {
     const amount = parseAmount(m[4], 'comma'), date = mtDate(m[1], m[2]);
     if (!isFinite(amount) || !date) { skipped.invalid++; continue; }
     const credit = m[3] === 'C' || m[3] === 'RD';
-    if (!credit) { skipped.debits++; continue; }
+    const info = () => { const nx = blocks[b + 1]; return nx && nx.tag === '86' ? parseMt940Info(nx.v) : { title: bl.v.slice(1).join(' ').trim(), party: '', account: '', desc: '' }; };
+    if (!credit) {   // obciążenie: licznik jak dotąd + (addytywnie) lista debits w PLN
+      skipped.debits++;
+      if ((!ccy || ccy === 'PLN') && amount > 0) { const f = info(); debits.push({ i: k, date, amount: r2(amount), title: f.title, party: f.party, account: f.account, desc: f.desc }); }
+      continue;
+    }
     if (ccy && ccy !== 'PLN') { skipped.foreign++; continue; }
     if (amount === 0) { skipped.zero++; continue; }
-    const nx = blocks[b + 1], info = nx && nx.tag === '86' ? parseMt940Info(nx.v) : { title: bl.v.slice(1).join(' ').trim(), party: '', account: '', desc: '' };
-    txs.push({ i: k, date, amount: r2(amount), title: info.title, party: info.party, account: info.account, desc: info.desc });
+    const inf = info();
+    txs.push({ i: k, date, amount: r2(amount), title: inf.title, party: inf.party, account: inf.account, desc: inf.desc });
   }
-  return { txs, skipped, total };
+  return { txs, debits, skipped, total };
 }

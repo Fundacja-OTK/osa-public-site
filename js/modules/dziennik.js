@@ -1,9 +1,9 @@
 // „Dziennik zmian” (tylko administrator panelu): kto, kiedy i co zmienił przez panel OSA — odczyt tabeli audit z D1 (akcja audit:list).
 // Treść wpisu („Szczegóły”) to NIEZAUFANY tekst (pisany przez różne moduły, część z danymi wpisanymi przez ludzi): wyłącznie textContent
 // (el() / td), obcięta do DETAIL_MAX znaków; pełny tekst w podpowiedzi (atrybut title — też tekst). Stronicowanie kursorem (beforeId) — bez liczby wszystkich.
-import { el, isUnavailable } from '../core/ui.js?v=adcd9500';
-import { listView } from '../core/listView.js?v=adcd9500';
-import { api, ctx } from '../core/client.js?v=adcd9500';
+import { el, isUnavailable } from '../core/ui.js?v=66250e0b';
+import { listView } from '../core/listView.js?v=66250e0b';
+import { api, ctx } from '../core/client.js?v=66250e0b';
 
 export const DETAIL_MAX = 160;
 const DAY = 86400e3, RANGE_DEF_DAYS = 7, RANGE_MAX_DAYS = 92;

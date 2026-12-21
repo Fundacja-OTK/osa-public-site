@@ -154,3 +154,27 @@ export function newPaid(order, txAmount, tolerance = 0.01) {
   const full = cents(txAmount) >= cents(due) - Math.round(tolerance * 100);
   return Math.round((full ? order.total : (order.paid || 0) + txAmount) * 100) / 100;
 }
+
+/**
+ * Zwroty klientom: dopasowanie obciążeń z wyciągu (debits) do kolejki „do zwrotu” (payments:refundQueue) tą samą punktacją co wpłaty.
+ * queue: [{ id, number, leftGr, email, firstName, lastName, company, shipFirstName, shipLastName, date }] — kwota do zwrotu = leftGr.
+ * Kandydat z obciążeniem większym niż pozostało do zwrotu odpada (serwer i tak odrzuciłby taki zwrot). „Pewne” wymaga zgodnej kwoty
+ * ORAZ numeru zamówienia, e-maila albo imienia i nazwiska odbiorcy — sama kwota (np. opłata bankowa o tej samej kwocie) to najwyżej „prawdopodobne”.
+ * Wynik jak matchTransactions: [{ tx, level, best, candidates, notes }].
+ */
+export function matchRefunds(debits, queue, settings) {
+  const S = cleanSettings(settings);
+  const orders = (queue || []).filter(q => Number(q.leftGr) > 0).map(q => ({ ...q, total: Number(q.leftGr) / 100, paid: 0 }));
+  const res = matchTransactions(debits || [], orders, S);
+  for (const r of res) {
+    const before = r.best;
+    r.candidates = r.candidates.filter(c => c.amountState !== 'more');
+    r.best = r.candidates[0] || null;
+    if (!r.best || r.best.score < S.probable) { r.level = 'none'; continue; }
+    if (r.level === 'none') r.level = 'probable';
+    if (before !== r.best) { r.level = 'probable'; r.notes.push('obciążenie jest większe niż kwota do zwrotu w najlepiej pasującym zamówieniu'); }
+    const who = r.best.reasons.some(x => (x.k === 'number' && r.best.number !== 'bare' || x.k === 'email' || (x.k === 'name' && x.pts >= S.name)) && x.pts > 0);
+    if (r.level === 'sure' && !(r.best.amountState === 'due' && who)) { r.level = 'probable'; r.notes.push('do pewnego zwrotu potrzebna jest zgodna kwota i numer zamówienia lub imię i nazwisko odbiorcy'); }
+  }
+  return res;
+}

@@ -2,16 +2,16 @@
 // cennika (compatBox). Decyduje serwer (Worker: modules/priceCompat.js) i wspólna czysta funkcja PRICE_SELLY.sellyCompat — tu tylko widok:
 // prosty status dla wszystkich, powody i „Przełącz na ustawienia zgodne z Selly” (podgląd różnic cen, nic nie zapisuje bez „Zapisz”), a dla administratora
 // włącznik trybu i ręczne uzgodnienie z Selly. Treści z serwera wstawiane przez el() (textContent).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=adcd9500';
-import { el, flash } from '../core/ui.js?v=adcd9500';
-import { confirmDialog } from '../core/confirm.js?v=adcd9500';
-import { api } from '../core/client.js?v=adcd9500';
-import { hurtLiveBox } from './cenyHurtLive.js?v=adcd9500';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=66250e0b';
+import { el, flash } from '../core/ui.js?v=66250e0b';
+import { confirmDialog } from '../core/confirm.js?v=66250e0b';
+import { api } from '../core/client.js?v=66250e0b';
+import { hurtLiveBox } from './cenyHurtLive.js?v=66250e0b';
 
 export const COMPAT_TIP = 'Okresy cen (np. Przedszczyt, Wyprzedaż) może przełączać samo Selly — swoimi „Automatyzacjami zmian cen” — albo automat panelu. '
   + 'Selly potrafi tylko obniżyć cenę sklepową o ten sam procent dla wszystkich produktów, więc wystarcza przy prostych ustawieniach kalkulatora. '
   + 'Przy bardziej złożonych (np. wyprzedaż liczona od kosztu, ceny ustawione ręcznie) okresy przełącza automat panelu. '
-  + 'Ceny hurtowe (poziomy 1–3) zawsze przełącza automat panelu — Selly ich w automatyzacjach nie obsługuje.';
+  + 'Ceny hurtowe (poziomy 1–3) automatyzacje Selly pomijają — przełącza je automat panelu, chyba że produkt jest w trybie Selly hurtu (bez cen poziomów; hurt = grupa rabatowa z kwotami od detalu, idzie sam za ceną sklepową).';
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const zl = gr => (gr / 100).toFixed(2).replace('.', ',') + ' zł';
 const ddmm = ms => { const p = PS.plParts(ms); return p.d + '.' + String(p.m + 1).padStart(2, '0') + '.' + p.y; };
@@ -236,6 +236,7 @@ export function compatBox(o) {
             : srv.pending ? 'Te ustawienia są zgodne z Selly — trwa uzgadnianie.' : 'Te ustawienia są zgodne z Selly — ' + ((srv.reasons || []).map(r => r.text).join(' ') || 'po uzgodnieniu okresy przejmie Selly.'));
     node.replaceChildren(head, status, wiz.node && !wiz.node.hidden ? wiz.node : null,
       el('p', { class: 'muted small', id: 'cuCompatHurt' }, local.hurtNote),
+      local.hurtGroup ? el('p', { class: local.hurtGroup.ok ? 'muted small' : 'small', id: 'cuCompatHurtGroup', 'data-ok': local.hurtGroup.ok ? '1' : '0' }, local.hurtGroup.text) : null,
       active && counts.length ? el('p', { class: 'muted small', id: 'cuCompatRest' }, el('span', { class: 'tip', title: 'Te produkty nadal przełącza automat panelu — nic nie trzeba robić.' }, 'Przy automacie panelu zostają: '),
         counts.map(([k, n]) => n + ' — ' + COUNT_TEXT[k]).join('; ') + '.') : null,
       srv && srv.testOnly && on ? el('p', { class: 'notice info', id: 'cuCompatTest' }, 'Tryb sprawdzania: do potwierdzenia zapisu harmonogramu przez administratora przełączanie przez Selly obejmuje tylko produkt testowy (ID ' + srv.testProductId + ').') : null,

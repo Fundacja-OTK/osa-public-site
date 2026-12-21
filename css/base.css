@@ -384,6 +384,9 @@ tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .an-group > summary::before { content: "▸"; color: var(--muted); display: inline-block; width: 1em; margin-top: 1px; transition: transform .15s; }
 .an-group[open] > summary::before { transform: rotate(90deg); }
 .an-group > summary:focus-visible { outline-offset: -2px; }
+.how-to > summary { align-items: center; }
+.how-list { display: flex; flex-wrap: wrap; gap: 6px var(--s2); margin-bottom: var(--s3); }
+.how-chip, .how-tpl { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--r1, 6px); background: var(--bg, transparent); user-select: all; }
 .an-count { min-width: 28px; text-align: center; padding: 0 8px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--warn-soft); color: var(--warn); }
 /* Filtry grupy „Licencje bez danych orszaku”: etykieta + chipy z liczbą (wzór Zamówień) / segment; po prawej licznik i „Wyczyść filtry” */
 .nd-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3) var(--s4); margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); }

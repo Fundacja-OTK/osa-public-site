@@ -112,10 +112,14 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'dropshipping:list', 'dropshipping:get',
     'payments:candidates', 'payments:seen', 'payments:history',   // dziennik importów wpłat: skróty pozycji (HMAC w D1, bez treści wyciągu) i historia
     'payments:monthClose',   // uzgodnienie miesiąca: sumy i różnice z D1 (ID, numery, kwoty), bez Selly i bez zapisu
+    'payments:refundQueue',   // „Do zwrotu klientowi”: nadpłaty i anulowane z „zapłacono” > 0 (kopia D1) minus zwroty odhaczone w panelu
     'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare', 'reports:variants', 'reports:stockAt',
     'reports:voucherProbe',   // L4: sonda „gdzie są vouchery” (lib/voucherProbe.js) — tylko odczyt, tylko administrator, wynik bez danych osobowych
     'vouchers:report',   // L4: raport licencji → „Vouchery wg województw” (lista kuponów Selly z kopii ≤ 15 min, użycia z kopii zamówień)
     'dashboard:get', 'ceneo:overview',
+    // „Zamknięcie dnia” (#/zamkniecie-dnia, panel/worker/src/modules/dayClose.js): liczniki z kopii D1 (summary — odczyt zamówień) i kontrola numeracji
+    // faktur w okresie (numbering — odczyt faktur): same liczby, ID i numery, bez nabywców; 0 zapytań do Selly
+    'dayclose:summary', 'dayclose:numbering',
     'bulk:list', 'bulk:get', 'bulk:meta', 'bulk:preview', 'bulk:select',
     'mag:init', 'mag:orders', 'mag:settled',
     'sm:init', 'sm:list', 'sm:get', 'sm:pace', 'sm:history', 'sm:shipMatch', 'sm:overdue',
@@ -129,7 +133,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'perms:groups', 'perms:read', 'perms:cached',
     // konta administratorów i grupy Selly (Konto → Konta i uprawnienia): lista kont / grup, karta konta / grupy — strony Selly sesją administratora
     'accounts:list', 'accounts:get',
-    'feedback:list', 'client:errors:list', 'client:exits:list', 'health:get', 'integr:health', 'logins:list', 'map:latest', 'map:history',
+    'feedback:list', 'feedback:mine', 'client:errors:list', 'client:exits:list', 'health:get', 'integr:health', 'logins:list', 'map:latest', 'map:history',
     // Dziennik zmian (#/dziennik): odczyt tabeli audit — tylko administrator (panel/worker/src/modules/auditLog.js; allowlista parametrów)
     'audit:list',
     // Strażnik Selly: stan pilnowanych stron i znalezione trasy (same nazwy) — tylko administrator
@@ -148,7 +152,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'sessions:end',
     // mail do administratora o logowaniu z nowej sieci: wł. / wył. (panel/worker/src/lib/loginAlert.js) — tylko administrator
     'logins:alertSet',
-    'auth:logout', 'feedback:send', 'feedback:status', 'client:errors', 'client:exits', 'perf:note', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
+    'auth:logout', 'feedback:send', 'feedback:status', 'feedback:reply', 'feedback:seen', 'client:errors', 'client:exits', 'perf:note', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
     'orders:setStatus', 'orders:update', 'orders:addItem', 'orders:updateItem', 'orders:create', 'orders:invoiceUpdate',
     // ustawienia listy zamówień wspólne dla sklepu (kolory komentarzy, nazwy poziomów cen) — tylko D1, tylko administrator
     'orders:prefsSave',
@@ -193,6 +197,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'shipping:manualQuote',
     'dropshipping:save', 'dropshipping:delete', 'dropshipping:productsAdd', 'dropshipping:productSave', 'dropshipping:productDelete',
     'payments:apply', 'payments:undo',
+    'payments:refundMark', 'payments:refundUndo',   // odhaczenie zwrotu klientowi i „Cofnij” — tylko D1 (pay_refunds, opId), „zapłacono” w Selly bez zmian
     'bulk:start', 'bulk:step', 'bulk:pause', 'bulk:resume', 'bulk:stop', 'bulk:undo',
     'mag:moves', 'mag:packs', 'mag:confirm',
     'sm:configSave', 'sm:recount', 'sm:mark', 'sm:keep', 'sm:batch', 'sm:cancel', 'sm:move', 'sm:state', 'sm:update', 'sm:overdueSave',
@@ -270,17 +275,18 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   const BULK = ['zmiana-cen', 'zmiana-danych', 'zmiana-kategorii'];
   const ANY = '*', ADMIN = 'admin';
   // Rodzaj operacji masowej → sekcja, której prawo zmian jest potrzebne (zgoda na „Masową zmianę cen” nie pozwala masowo zmieniać kategorii ani danych)
-  const BULK_KIND = { price: 'zmiana-cen', field: 'zmiana-danych', flags: 'zmiana-danych', category: 'zmiana-kategorii', producer: 'zmiana-kategorii' };
+  // grid = edycja w siatce (#/produkty/siatka): różne wartości dla każdego produktu, tylko pola danych (EAN, waga, wymiary, SEO) — bez cen, VAT i nazwy
+  const BULK_KIND = { price: 'zmiana-cen', field: 'zmiana-danych', flags: 'zmiana-danych', grid: 'zmiana-danych', category: 'zmiana-kategorii', producer: 'zmiana-kategorii' };
   const bulkSection = kind => (typeof kind === 'string' && Object.prototype.hasOwnProperty.call(BULK_KIND, kind) ? BULK_KIND[kind] : '');
 
   // [wzorzec akcji, sekcje (dowolna z nich wystarcza) | ANY | ADMIN | funkcja(params) → sekcje]
   const RULES = [
-    [/^(whoami|init|auth:(logout|refresh|perms)|sessions:(mine|end)|feedback:send|client:errors|client:exits)$/, ANY],
+    [/^(whoami|init|auth:(logout|refresh|perms)|sessions:(mine|end)|feedback:(send|mine|seen)|client:errors|client:exits)$/, ANY],
     // perf:note — opisany wyjątek: każdy zalogowany, bez prawa zmian (zapis tylko liczb i trasy z allowlisty do pamięci Workera; limit 20 pomiarów
     // i 1 wysyłka / min / sesję — panel/worker/src/modules/perf.js); perf:summary — tylko administrator
     [/^perf:note$/, ANY],
     [/^perf:summary$/, ADMIN],
-    [/^(feedback:(list|status)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:(list|alertSet)|sessions:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
+    [/^(feedback:(list|status|reply)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:(list|alertSet)|sessions:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
     // edytor uprawnień grup Selly: tylko administrator panelu (Konta administratorów w Selly); zapis i tak sprawdza Selly (sesja użytkownika)
     [/^perms:(groups|read|cached|save)$/, ADMIN],
     [/^accounts:(list|get|save|create|block|delete|groupCreate|groupRename|groupDelete)$/, ADMIN],   // konta i grupy Selly (modules/sellyAccounts.js) — eskalacja uprawnień w sklepie
@@ -322,6 +328,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^reports:voucherProbe$/, ADMIN],   // sonda voucherów: lista kuponów Selly kontem technicznym + kopia zamówień — tylko administrator panelu
     [/^reports:\w+$/, ['raporty']],
     [/^dashboard:\w+$/, ['pulpit']],
+    [/^dayclose:summary$/, ['zamowienia']],   // Zamknięcie dnia: liczniki (zamówienia, przesyłki, faktury, wpłaty) — odczyt zamówień
+    [/^dayclose:numbering$/, ['faktury']],    // kontrola numeracji faktur (luki, duplikaty) — odczyt faktur; inna akcja dayclose:* = brak reguły = odmowa
     [/^ceneo:\w+$/, ['produkty']],
     // start / podgląd: sekcja wg rodzaju operacji (nieznany rodzaj — dowolna z trzech; operację i tak odrzuca walidacja 400);
     // kroki, wstrzymanie, cofanie istniejącej partii: dowolna z trzech + kontrola rodzaju partii w module (bulk.js needBatchWrite)

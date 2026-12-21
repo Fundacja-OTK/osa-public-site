@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=adcd9500';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=66250e0b';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -139,7 +139,7 @@ export function editState(config, mapping) {
   }
 
   st.reset = () => {
-    st.config = PRICE.cloneConfig(PRICE.DEFAULT_CONFIG);
+    st.config = PRICE.cloneConfig(PRICE_SELLY.SELLY_DEFAULT_CONFIG);   // „Domyślne ustawienia cennika” zgodne z Selly (jak wbudowany profil „Domyślny”)
     st.mapping = clone(PRICE_SELLY.defaultMapping(st.config));
     st.bad = {};
   };
