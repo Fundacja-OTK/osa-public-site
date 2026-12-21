@@ -5,10 +5,10 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/spis[?d=RRRR-MM-DD] (spis z natury — administrator), #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=57c66959';
-import { api, ctx } from '../core/client.js?v=57c66959';
-import { listView } from '../core/listView.js?v=57c66959';
-import { go } from '../core/router.js?v=57c66959';
+import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=5e766ab9';
+import { api, ctx } from '../core/client.js?v=5e766ab9';
+import { listView } from '../core/listView.js?v=5e766ab9';
+import { go } from '../core/router.js?v=5e766ab9';
 
 export const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -200,7 +200,7 @@ export async function magRunRefresh(onDone) {
 const VIEW_MOD = { spis: 'Spis', zmiana: 'Zmiana', porownanie: 'Ewidencja', rozliczenie: 'Ewidencja', ruch: 'Ewidencja', inwentaryzacja: 'Inwent', start: 'Inwent', historia: 'Inwent' };
 const VIEW_FN = { spis: 'magSpis', zmiana: 'magZmiana', porownanie: 'magPorownanie', rozliczenie: 'magRozliczenie', ruch: 'magRuch', inwentaryzacja: 'magInwent', start: 'magStart', historia: 'magHistoria' };
 const mods = {}, modPs = {};
-const LOADERS = { Spis: () => import('./magazynySpis.js?v=57c66959'), Zmiana: () => import('./magazynyZmiana.js?v=57c66959'), Ewidencja: () => import('./magazynyEwidencja.js?v=57c66959'), Inwent: () => import('./magazynyInwent.js?v=57c66959') };
+const LOADERS = { Spis: () => import('./magazynySpis.js?v=5e766ab9'), Zmiana: () => import('./magazynyZmiana.js?v=5e766ab9'), Ewidencja: () => import('./magazynyEwidencja.js?v=5e766ab9'), Inwent: () => import('./magazynyInwent.js?v=5e766ab9') };
 const loadMod = name => modPs[name] || (modPs[name] = LOADERS[name]().then(m => (mods[name] = m)).catch(e => { modPs[name] = null; throw e; }));
 
 export function findProduct(text) {

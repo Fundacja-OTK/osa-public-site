@@ -1,6 +1,6 @@
 // „Zamknięcie dnia” — logika bez DOM (testy jednostkowe: tests/unit/dayClose.test.js): kafle z regułami i linkami do list, wiersze CSV.
 // Liczby przychodzą z dayclose:summary / dayclose:numbering (panel/worker/src/modules/dayClose.js); grupy statusów jak lista Zamówień (zamFiltry.js).
-import { groupStatuses } from './zamFiltry.js?v=57c66959';
+import { groupStatuses } from './zamFiltry.js?v=5e766ab9';
 
 export function plural(n, one, few, many) {
   const d = n % 10, h = n % 100;

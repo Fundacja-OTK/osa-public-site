@@ -4,12 +4,12 @@
 // w Selly się nie zmienia. Kolejka (payments:refundQueue): nadpłaty i zamówienia anulowane z „zapłacono” > 0, minus zwroty już odhaczone.
 // Do serwera idą tylko numery zamówień, kwoty (gr), data obciążenia i skrót pozycji wyciągu (SHA-256, bez treści) — wyciąg zostaje w przeglądarce.
 // Zwroty towaru i korekty faktur nie są jeszcze w tej liście (v1) — tylko link do „Zwroty i reklamacje”.
-import { el, money, plural, pageToolbar, flash, isUnavailable } from '../core/ui.js?v=57c66959';
-import { confirmDialog } from '../core/confirm.js?v=57c66959';
-import { listView } from '../core/listView.js?v=57c66959';
-import { api, ctx } from '../core/client.js?v=57c66959';
-import { matchRefunds } from './wplatyMatch.js?v=57c66959';
-import { lineHashes } from './wplatyLedger.js?v=57c66959';
+import { el, money, plural, pageToolbar, flash, isUnavailable } from '../core/ui.js?v=5e766ab9';
+import { confirmDialog } from '../core/confirm.js?v=5e766ab9';
+import { listView } from '../core/listView.js?v=5e766ab9';
+import { api, ctx } from '../core/client.js?v=5e766ab9';
+import { matchRefunds } from './wplatyMatch.js?v=5e766ab9';
+import { lineHashes } from './wplatyLedger.js?v=5e766ab9';
 
 const zlGr = g => money((Number(g) || 0) / 100) + ' zł';
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';

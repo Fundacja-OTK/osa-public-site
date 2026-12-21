@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=57c66959';
-import { api } from './client.js?v=57c66959';
-import { go } from './router.js?v=57c66959';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=57c66959';
-import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=57c66959';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=57c66959';
-import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=57c66959';
+import { el } from './ui.js?v=5e766ab9';
+import { api } from './client.js?v=5e766ab9';
+import { go } from './router.js?v=5e766ab9';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=5e766ab9';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=5e766ab9';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=5e766ab9';
+import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=5e766ab9';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -45,7 +45,7 @@ const REC = {
 };
 
 // Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
-const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=57c66959').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=5e766ab9').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
   tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
 const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
 
@@ -59,7 +59,7 @@ function pasteRows(raw) {
   const parcel = v => row('Szukaj zamówienia po numerze przesyłki ' + v, 'List przewozowy', '#/zamowienia?q=' + encodeURIComponent(v), 'Lista zamówień z tym numerem przesyłki');
   switch (c.kind) {
     case 'order': return [row('Otwórz zamówienie ' + c.value, 'Numer zamówienia', '#/zamowienia?q=' + e, 'Otwiera kartę zamówienia o tym numerze (bez roku: bieżący rok, a gdy go brak — poprzedni); gdy nie istnieje, pokazuje wyszukiwanie',
-      () => import('./scan.js?v=57c66959').then(m => m.routeCode(c.value)))];
+      () => import('./scan.js?v=5e766ab9').then(m => m.routeCode(c.value)))];
     case 'ean': return [row('Szukaj produktu po EAN ' + c.value, 'Kod kreskowy', '#/produkty/tryb-magazynowy?q=' + e, 'Otwiera Tryb magazynowy z tym kodem EAN (stan, lokalizacje)')];
     case 'parcel': return [parcel(c.value)];
     case 'nip': return [row('Szukaj klienta po NIP ' + c.value, 'NIP', '#/klienci?q=' + e, 'Lista klientów z tym NIP w danych do faktury (NIP trafia tylko do wyszukiwania listy, nie do historii)'),
@@ -230,6 +230,38 @@ function stepRecord(delta) {
   return true;
 }
 
+// Elementy z własną obsługą strzałek (komórki kalkulatora cen, zakładki, przełączniki segmentowe, menu, kalendarz) i otwarte okna — strzałki zostają dla nich
+const OWN_ARROWS = '[data-r][data-c], [role=tab], [role=tablist], [role=radiogroup], [role=radio], [role=menu], [role=menuitem], [role=listbox], [role=option], [role=slider], [role=spinbutton], [role=grid], [class^="dp-"], [data-own-arrows]';
+/** ← / → (Shift = do krawędzi): przewija w poziomie szeroką tabelę — tę z fokusem, inaczej najbardziej widoczną na ekranie. false = nie obsłużono (zostaje zwykłe działanie). */
+export function scrollWide(e) {
+  if (typeof document === 'undefined') return false;
+  const a = document.activeElement;
+  if (a && a !== document.body && a.closest && a.closest(OWN_ARROWS)) return false;
+  if (document.querySelector('.cf-overlay, dialog[open], .pal-overlay')) return false;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const wide = [...document.querySelectorAll('.table-wrap, [data-hscroll]')].filter(w => w.scrollWidth > w.clientWidth + 4 && w.offsetParent !== null);
+  if (!wide.length) return false;
+  const area = w => { const r = w.getBoundingClientRect(); return Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)); };
+  const w = (a && wide.find(x => x.contains(a))) || wide.sort((x, y) => area(y) - area(x))[0];
+  if (!area(w)) return false;
+  if (a === w) return false;   // przewijany kontener ma fokus — przeglądarka przewinie sama
+  const dir = /left/.test(String(e && e.key).toLowerCase()) ? -1 : 1, max = w.scrollWidth - w.clientWidth;
+  if ((dir < 0 && w.scrollLeft <= 0) || (dir > 0 && w.scrollLeft >= max - 1)) return false;
+  const smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (e && e.shiftKey) w.scrollTo({ left: dir < 0 ? 0 : max, behavior: smooth ? 'smooth' : 'auto' });
+  else w.scrollBy({ left: dir * Math.max(120, Math.round(w.clientWidth * 0.6)), behavior: smooth ? 'smooth' : 'auto' });
+  return true;
+}
+/** \ — zwiń / rozwiń menu boczne (na telefonie: wysuń / schowaj menu). */
+export function toggleSidebar() {
+  if (typeof document === 'undefined') return false;
+  const col = document.getElementById('sbCollapse'), nav = document.getElementById('navToggle');
+  const b = col && col.offsetParent !== null ? col : nav && nav.offsetParent !== null ? nav : null;
+  if (!b) return false;
+  b.click();
+  return true;
+}
+
 /** Rejestruje skróty globalne i podaje powłoce zależności (adres Selly, rola). */
 export function initPalette(o) {
   cfg = { ...cfg, ...o };
@@ -240,6 +272,8 @@ export function initPalette(o) {
     { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Zapisz otwarty formularz (z podglądem zmian, jeśli ekran go ma)', run: () => saveCurrent() },
     { keys: ['['], label: '[', desc: 'Poprzedni rekord z listy, z której otwarto kartę', run: () => stepRecord(-1) },
     { keys: [']'], label: ']', desc: 'Następny rekord z listy, z której otwarto kartę', run: () => stepRecord(1) },
+    { keys: ['\\'], label: '\\', desc: 'Zwiń / rozwiń menu boczne', run: () => toggleSidebar(), tip: '#sbCollapse' },
+    { keys: ['arrowleft', 'arrowright', 'shift+arrowleft', 'shift+arrowright'], label: '← →', desc: 'Przewiń szeroką tabelę w lewo / w prawo (z Shift — do początku / końca)', run: e => scrollWide(e) },
     ...Object.entries(GOTO).map(([k, id]) => ({ keys: ['g ' + k], label: 'G ' + k.toUpperCase(), desc: 'Przejdź do: ' + (id === 'pulpit' ? 'Pulpit' : (itemById(id) || { title: id }).title),
       when: () => id === 'pulpit' || (!!itemById(id) && cfg.canSee(id)), run: () => { go('/' + id); }, tip: '#sidebar a[data-nav="' + id + '"]' })),
   ]);
