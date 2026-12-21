@@ -2,14 +2,14 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=35e7cc37';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=35e7cc37';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=35e7cc37';
-import { showWhenDirty } from '../core/dirty.js?v=35e7cc37';
-import { confirmDialog } from '../core/confirm.js?v=35e7cc37';
-import { api, ctx } from '../core/client.js?v=35e7cc37';
-import { writeCheckSection } from './cenySprawdzenie.js?v=35e7cc37';
-import { compatBox } from './cenyZgodnosc.js?v=35e7cc37';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=5d26c85d';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=5d26c85d';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=5d26c85d';
+import { showWhenDirty } from '../core/dirty.js?v=5d26c85d';
+import { confirmDialog } from '../core/confirm.js?v=5d26c85d';
+import { api, ctx } from '../core/client.js?v=5d26c85d';
+import { writeCheckSection } from './cenySprawdzenie.js?v=5d26c85d';
+import { compatBox } from './cenyZgodnosc.js?v=5d26c85d';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -335,7 +335,7 @@ export function settingsPanel(o) {
     const names = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
     const calendar = names.map((n, i) => {
       const sel = el('select', { class: 'cu-sel', 'aria-label': 'Rodzaj miesiąca: ' + n, 'data-path': 'calendar.' + i },
-        c.months.map(m => el('option', { value: m.id }, m.label.pl)), el('option', { value: PRICE.SALE }, 'Wyprzedaż'));
+        c.months.map(m => el('option', { value: m.id }, m.label.pl)), el('option', { value: PRICE.SALE }, c.months.some(PRICE_SELLY.isRegularSale) ? 'Wyprzedaż od kosztu' : 'Wyprzedaż'));   // obok zwykłego „Wyprzedaż” — rozróżnialne
       sel.value = c.calendar[i];
       if (sel.value !== c.calendar[i]) sel.value = '';
       sel.addEventListener('change', () => { s.set('calendar.' + i, sel.value); rebuildSaleRows(); refresh(); });

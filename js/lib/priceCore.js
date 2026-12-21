@@ -1655,6 +1655,71 @@
     return s.length ? 'Wyprzedaż od ' + s.map(x => x.day + '.' + String(x.m + 1).padStart(2, '0')).join(' i ') : '';
   }
   const monthLabel = (config, id) => (id === P.SALE ? 'WYPRZEDAŻ' : ((config.months || []).find(m => m.id === id) || { label: { pl: id } }).label.pl);
+  // ─── Jedna „Wyprzedaż” w każdym profilu (2026-12-21: dwie zakładki „Wyprzedaż” z różnymi cenami) ─────────────────────────────────────
+  // Rdzeń (P.monthIds) zawsze liczy WYPRZEDAŻ od kosztu (P.SALE) — port 1:1. W ustawieniach zgodnych z Selly (compatConfig, wbudowany „Domyślny”) jej rolę
+  // pełni zwykły okres „Wyprzedaż” (−X % od szczytu), a kalendarz WYPRZEDAŻY od kosztu nie używa → nie pokazujemy jej jako zakładki, nie zapisujemy w migawkach
+  // (automat, hurt) i nie przyjmujemy jako okresu zapisu. Odwrotnie: profil, którego kalendarz używa WYPRZEDAŻY od kosztu, nie ma dodatkowego zwykłego „Wyprzedaż”.
+  const normLabel = s => String(s == null ? '' : s).trim().toLocaleLowerCase('pl');
+  const SALE_NAME = 'wyprzedaż';
+  /** Czy zwykły okres pełni rolę wyprzedaży — po nazwie: „Wyprzedaż”, „Wyprzedaż 2”, „Wyprzedaż (% od szczytu)” (compatConfig, tidyPeriods). */
+  const isRegularSale = m => !!m && /^wyprzedaż($|[\s(])/.test(normLabel(m.label && m.label.pl));
+  /** Czy WYPRZEDAŻ od kosztu jest zastąpiona zwykłym okresem (kalendarz jej nie używa, a jest zwykły okres „Wyprzedaż”). */
+  const saleReplaced = config => !((config && config.calendar) || []).includes(P.SALE) && ((config && config.months) || []).some(isRegularSale);
+  /** Typy okresów widoczne w kalkulatorze i zapisywane (zakładki, migawki, okres zapisu) — P.monthIds bez zastąpionej WYPRZEDAŻY od kosztu. */
+  const shownMonthIds = config => (saleReplaced(config) ? P.monthIds(config).filter(m => m !== P.SALE) : P.monthIds(config));
+  /** Nazwa zakładki do porównań (WYPRZEDAŻ od kosztu = „Wyprzedaż”). */
+  const tabName = (config, id) => (id === P.SALE ? SALE_NAME : normLabel(monthLabel(config, id)));
+  /** Zakładki o tej samej nazwie (bez wielkości liter) → [{ path, text }] (błąd zapisu ustawień). */
+  function periodNameIssues(config) {
+    const seen = new Map(), out = [];
+    for (const id of shownMonthIds(config)) {
+      const n = tabName(config, id), i = (config.months || []).findIndex(m => m.id === id);
+      if (!seen.has(n)) { seen.set(n, id); continue; }
+      const other = seen.get(n), j = i >= 0 ? i : (config.months || []).findIndex(m => m.id === other);
+      out.push({ path: 'months.' + Math.max(0, j) + '.label', text: 'Dwa typy okresów mają tę samą nazwę „' + (id === P.SALE || other === P.SALE ? 'Wyprzedaż' : monthLabel(config, id))
+        + '”' + (id === P.SALE || other === P.SALE ? ' (zwykły okres i WYPRZEDAŻ od kosztu)' : '') + ' — w kalkulatorze byłyby dwie zakładki o tej samej nazwie. Zmień nazwę jednego okresu albo w kalendarzu użyj tylko jednej wyprzedaży.' });
+    }
+    return out;
+  }
+  /**
+   * Porządki w okresach (wczytanie zapisanego profilu, zapis ustawień): 1) kalendarz używa WYPRZEDAŻY od kosztu → zwykłe okresy „Wyprzedaż” nieużyte w kalendarzu
+   * znikają (pozostałość po compatConfig); 2) rename: true (migracja zapisanych profili) — powtórzone nazwy zakładek dostają dopisek (zwykły okres „Wyprzedaż”
+   * obok WYPRZEDAŻY od kosztu → „Wyprzedaż (% od szczytu)”, inne → „Nazwa (2)”). → { config (kopia), changes: [zdanie] }
+   */
+  function tidyPeriods(config, opts = {}) {
+    const out = P.cloneConfig(config), changes = [];
+    if (out.calendar.includes(P.SALE)) {
+      const drop = out.months.filter(m => isRegularSale(m) && !out.calendar.includes(m.id));
+      if (drop.length && drop.length < out.months.length) {
+        out.months = out.months.filter(m => !drop.includes(m));
+        changes.push('Usunięto nieużywany okres „' + drop.map(m => m.label.pl).join('”, „') + '” — kalendarz używa WYPRZEDAŻY od kosztu (jedna zakładka „Wyprzedaż”).');
+      }
+    }
+    if (opts.rename) {
+      const used = new Set(shownMonthIds(out).includes(P.SALE) ? [SALE_NAME] : []);
+      for (const m of out.months) {
+        let n = normLabel(m.label.pl);
+        if (!used.has(n)) { used.add(n); continue; }
+        const was = m.label.pl;
+        let pl = n === SALE_NAME ? 'Wyprzedaż (% od szczytu)' : String(was).trim() + ' (2)';
+        for (let k = 3; used.has(normLabel(pl)); k++) pl = String(was).trim() + ' (' + k + ')';
+        m.label = { ...m.label, pl: pl.slice(0, 100) };
+        used.add(normLabel(m.label.pl));
+        changes.push('Okres „' + was + '” → „' + m.label.pl + '” (dwie zakładki nie mogą mieć tej samej nazwy).');
+      }
+    }
+    return { config: out, changes };
+  }
+  /** Migawka (price:save) sprzed poprawki: WYPRZEDAŻ od kosztu zastąpiona zwykłym okresem (kalendarz jej nie używa) → bez niej w ids / months / below. */
+  function snapTidy(s) {
+    if (!s || !s.months || !Array.isArray(s.calendar) || s.calendar.includes(P.SALE)) return s;
+    const ids = Array.isArray(s.ids) ? s.ids : [], labels = Array.isArray(s.labels) ? s.labels : [];
+    if (!ids.includes(P.SALE) && !s.months[P.SALE]) return s;
+    if (!ids.some(id => id !== P.SALE && isRegularSale({ id, label: (labels.find(l => l && l.id === id) || {}).label }))) return s;
+    const months = { ...s.months };
+    delete months[P.SALE];
+    return { ...s, ids: ids.filter(m => m !== P.SALE), months, below: Array.isArray(s.below) ? s.below.filter(m => m !== P.SALE) : s.below };
+  }
 
   /**
    * Ceny docelowe dla Selly z policzonego cennika: wiersze „1 szt.” × rodzaj klienta z przypisanym polem, w wybranym typie miesiąca.
@@ -1662,7 +1727,7 @@
    * valueGr = wartość wpisywana do pola Selly (brutto; dla poziomów netto, gdy mapping.levelBasis = 'net').
    */
   function targets(list, config, mapping, month) {
-    if (!P.monthIds(config).includes(month)) throw fail(400, 'Nieznany typ miesiąca.');
+    if (!shownMonthIds(config).includes(month)) throw fail(400, 'Nieznany typ miesiąca.');
     const items = [];
     for (const c of config.customers) {
       const field = mapping.customers[c.id];
@@ -1676,12 +1741,12 @@
     }
     items.sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
     return { month, items,
-      unsaved: { customers: config.customers.filter(c => !mapping.customers[c.id]).map(c => c.id), packages: list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)), months: P.monthIds(config).filter(m => m !== month) } };
+      unsaved: { customers: config.customers.filter(c => !mapping.customers[c.id]).map(c => c.id), packages: list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)), months: shownMonthIds(config).filter(m => m !== month) } };
   }
   /** Migawka do listy „Ustalanie cen”: ceny docelowe każdego typu miesiąca (pole → grosze) i miesiące z ceną poniżej progu. */
   function snapshot(list, config, mapping) {
     const months = {}, below = [];
-    for (const m of P.monthIds(config)) {
+    for (const m of shownMonthIds(config)) {
       const t = targets(list, config, mapping, m);
       months[m] = Object.fromEntries(t.items.map(i => [i.field, i.valueGr]));
       if (t.items.some(i => i.below)) below.push(m);
@@ -2016,10 +2081,18 @@
   function compatConfig(config) {
     const out = P.cloneConfig(config), changes = [];
     if (!out.calendar.includes(P.SALE)) return { config: out, changes };
+    const had = out.months.find(isRegularSale);   // jest już zwykły „Wyprzedaż” → ten sam okres (bez drugiej zakładki o tej nazwie)
+    if (had) {
+      out.calendar = out.calendar.map(m => (m === P.SALE ? had.id : m));
+      changes.push('WYPRZEDAŻ (koszt × ' + pctText(out.sale.factorBp) + ' %) → istniejący okres „' + had.label.pl + '”: −' + pctText(had.discountBp) + ' % od ceny szczytowej.');
+      return { config: out, changes };
+    }
     let id = 'wyp';
     for (let i = 2; out.months.some(m => m.id === id); i++) id = 'wyp' + i;
     const deep = out.months.reduce((b, m) => Math.max(b, m.discountBp), 0);
-    out.months.push({ id, label: { pl: 'Wyprzedaż', en: 'Sale' }, discountBp: deep });
+    let pl = 'Wyprzedaż';
+    for (let k = 2; out.months.some(m => normLabel(m.label.pl) === normLabel(pl)); k++) pl = 'Wyprzedaż ' + k;
+    out.months.push({ id, label: { pl, en: 'Sale' }, discountBp: deep });
     out.calendar = out.calendar.map(m => (m === P.SALE ? id : m));
     changes.push('WYPRZEDAŻ (koszt × ' + pctText(out.sale.factorBp) + ' %) → zwykły okres „Wyprzedaż”: −' + pctText(deep) + ' % od ceny szczytowej (procent zmienisz w rabatach okresów).');
     return { config: out, changes };
@@ -2048,7 +2121,8 @@
 
   const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
     currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName, packagesFromGroup, fitGroupPackages,
-    COMPAT, compatOurs, compatName, compatTop, compatPct, compatPrice, compatRuns, sellyCompat, compatProduct, compatConfig, sellyHurt, SELLY_DEFAULT_CONFIG, tierSig };
+    COMPAT, compatOurs, compatName, compatTop, compatPct, compatPrice, compatRuns, sellyCompat, compatProduct, compatConfig, sellyHurt, SELLY_DEFAULT_CONFIG, tierSig,
+    isRegularSale, saleReplaced, shownMonthIds, periodNameIssues, tidyPeriods, snapTidy };
   globalThis.OSA_PRICE_SELLY = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

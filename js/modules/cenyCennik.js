@@ -2,11 +2,11 @@
 // prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
 // (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
 // (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=35e7cc37';
-import { T } from './cenyTeksty.js?v=35e7cc37';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=35e7cc37';
-import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=35e7cc37';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, markNode, marksLegend } from './cenyFormat.js?v=35e7cc37';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=5d26c85d';
+import { T } from './cenyTeksty.js?v=5d26c85d';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=5d26c85d';
+import { startScrub, nudged, scrubStep } from './cenyScrub.js?v=5d26c85d';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, markNode, marksLegend } from './cenyFormat.js?v=5d26c85d';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';
@@ -138,7 +138,7 @@ export function priceMatrix(V) {
   const retail = P.monthRetail(list, cfg, S.month), retailKey = P.rowKey(1n, cfg.customers[0].id, S.month), isSale = S.month === P.SALE;
   const inSelly = cfg.customers.filter(c => mapping.customers[c.id]).map(c => c.label.pl), offSelly = cfg.customers.filter(c => !mapping.customers[c.id]).map(c => c.label.pl);
   const monthSeg = segmented({ id: 'cwMonth', label: 'Typ miesiąca', cls: 'wrap', value: S.month, key: 'month',
-    options: P.monthIds(cfg).map(m => [m, [m === P.SALE ? el('span', { class: 'cw-sale-dot', 'aria-hidden': 'true' }) : null, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : '')], (m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)') + (m === P.SALE && PS.saleStartText(cfg.calendar, mapping.saleDay) ? ' · ' + PS.saleStartText(cfg.calendar, mapping.saleDay) + ' (ustawienie „Wyprzedaż od dnia”)' : '')]),
+    options: PS.shownMonthIds(cfg).map(m => [m, [m === P.SALE ? el('span', { class: 'cw-sale-dot', 'aria-hidden': 'true' }) : null, monthLabel(cfg, m) + (m === d.month ? ' • ' + T.months.current : '')], (m === d.month ? 'Bieżący typ miesiąca wg kalendarza w ustawieniach — ceny tego typu powinny być teraz w Selly' : 'Pokaż ceny dla tego typu miesiąca (zapis do Selly też będzie go dotyczył)') + (m === P.SALE && PS.saleStartText(cfg.calendar, mapping.saleDay) ? ' · ' + PS.saleStartText(cfg.calendar, mapping.saleDay) + ' (ustawienie „Wyprzedaż od dnia”)' : '')]),
     onChange: v => V.act.setMonth(v) });
   const hint = S.view === 'amount' ? T.matrix.cellHintAmount : S.view === 'percent' ? T.matrix.cellHintPercent
     : S.gross ? 'W komórce: brutto za szt. / za cały pakiet, pod spodem netto za szt. / za pakiet.' : T.matrix.cellHint;
@@ -224,7 +224,7 @@ function actualAmounts(list, cfg) {
   const net = new Map(list.rows.map(r => [r.key, r.netUnit])), first = cfg.customers[0].id;
   for (const [key, cell] of Object.entries(list.amounts.cells)) {
     const [qty, customer] = key.split('|');
-    const per = P.monthIds(cfg).flatMap(m => { const a = net.get(P.rowKey(1n, first, m)), b = net.get(P.rowKey(BigInt(qty), customer, m)); return a === undefined || b === undefined ? [] : [[m, a - b]]; });
+    const per = PS.shownMonthIds(cfg).flatMap(m => { const a = net.get(P.rowKey(1n, first, m)), b = net.get(P.rowKey(BigInt(qty), customer, m)); return a === undefined || b === undefined ? [] : [[m, a - b]]; });
     if (per.some(([, v]) => v !== cell.gr)) out.set(key, per);
   }
   return out;
@@ -281,15 +281,16 @@ const COL_TIP = { qty: 'Pakiet: od ilu sztuk w zamówieniu obowiązuje cena', cu
 export function priceTable(V) {
   const S = V.S, list = V.list(), cfg = V.cfg();
   const cols = COLUMNS.filter(c => c[0] !== 'feeUnit' || cfg.fees.percentBp > 0);
-  let rows = list.rows.filter(r => (!S.tblMonth || r.month === S.tblMonth) && (!S.tblCust || r.customerId === S.tblCust));
+  const shown = new Set(PS.shownMonthIds(cfg)), all = list.rows.filter(r => shown.has(r.month));   // bez zastąpionej WYPRZEDAŻY od kosztu (jedna „Wyprzedaż”)
+  let rows = all.filter(r => (!S.tblMonth || r.month === S.tblMonth) && (!S.tblCust || r.customerId === S.tblCust));
   if (S.tblSort) { const col = COLUMNS.find(c => c[0] === S.tblSort.col), dir = S.tblSort.dir; if (col && col[1]) rows = [...rows].sort((a, b) => R.cmp(col[1](a), col[1](b)) * dir); }
   const sel = (id, label, value, opts, on) => el('label', { class: 'cw-in cw-in-sm' }, el('span', { class: 'cw-in-l' }, label),
     el('select', { id, onchange: ev => on(ev.target.value) }, el('option', { value: '' }, T.details.all), opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l))));
   return el('div', { class: 'cw-tbl', id: 'cwTbl' },
     el('div', { class: 'cw-tbl-bar' },
-      sel('cwTblMonth', T.details.filterMonth, S.tblMonth, P.monthIds(cfg).map(m => [m, monthLabel(cfg, m)]), v => V.act.tbl({ tblMonth: v })),
+      sel('cwTblMonth', T.details.filterMonth, S.tblMonth, PS.shownMonthIds(cfg).map(m => [m, monthLabel(cfg, m)]), v => V.act.tbl({ tblMonth: v })),
       sel('cwTblCust', T.details.filterCustomer, S.tblCust, cfg.customers.map(c => [c.id, c.label.pl]), v => V.act.tbl({ tblCust: v })),
-      el('span', { class: 'cw-hint', id: 'cwTblCount' }, t('details.rowsShown', { shown: rows.length, total: list.rows.length }))),
+      el('span', { class: 'cw-hint', id: 'cwTblCount' }, t('details.rowsShown', { shown: rows.length, total: all.length }))),
     el('div', { class: 'cw-scroll cw-tbl-scroll' }, el('table', { class: 'cw-all', id: 'cwAll' },
       el('thead', null, el('tr', null, cols.map(([k, numOf]) => {
         const on = S.tblSort && S.tblSort.col === k;

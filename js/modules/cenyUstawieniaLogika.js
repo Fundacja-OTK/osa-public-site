@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=35e7cc37';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=5d26c85d';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -185,6 +185,12 @@ export function editState(config, mapping) {
     for (const [p, b] of Object.entries(st.bad)) { byPath[p] = b.msg; errors.push(b.msg + ' (' + pathName(p) + ')'); }
     const m = PRICE_SELLY.checkMapping(st.mapping, st.config);
     errors.push(...m.errors); warnings.push(...m.warnings);
+    // jedna „Wyprzedaż”: zapis usuwa zwykły „Wyprzedaż” nieużyty w kalendarzu z WYPRZEDAŻĄ od kosztu; powtórzone nazwy zakładek = błąd (serwer sprawdza to samo)
+    try {
+      const td = PRICE_SELLY.tidyPeriods(st.config);
+      warnings.push(...td.changes.map(x => x.replace(/^Usunięto/, 'Przy zapisie zniknie')));
+      for (const i of PRICE_SELLY.periodNameIssues(td.config)) { errors.push(i.text); if (!byPath[i.path]) byPath[i.path] = i.text; }
+    } catch { /* błędy budowy zgłasza validateConfig */ }
     return { errors, warnings, byPath, warnByPath };
   };
   function pathName(p) {

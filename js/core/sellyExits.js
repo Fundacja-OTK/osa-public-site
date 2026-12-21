@@ -3,7 +3,7 @@
 // Wysyłamy WYŁĄCZNIE: trasę Selly (wartość a=, np. zamowienia.add) i trasę panelu bez identyfikatorów (np. /zamowienia/:id).
 // Bez numerów rekordów, parametrów adresu, tekstu i danych użytkownika. Paczka co najwyżej raz na minutę i przy ukryciu strony; błędy są ciche.
 // Ten sam plik (już wczytywany przy starcie — bez dodatkowego żądania) mierzy też czasy ekranów u prawdziwych użytkowników: sekcja „Czasy ekranów” niżej.
-import { deliver } from './delivery.js?v=35e7cc37';
+import { deliver } from './delivery.js?v=5d26c85d';
 
 export const FLUSH_MS = 60000;
 export const MAX_ROWS = 20;        // zgodnie z limitem Workera (modules/exits.js)

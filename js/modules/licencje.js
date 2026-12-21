@@ -2,12 +2,12 @@
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw — licencjeOrszaki.js, wczytywany przy pierwszym wejściu),
 // #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js), #/licencje/orszak/<ok> (karta orszaka z osią lat — licencjeOrszak.js,
 // wczytywany dopiero przy wejściu na kartę). Ten plik: szablon, ustawienia, pobieranie i kontrakt modułu.
-import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=35e7cc37';
-import { api } from '../core/client.js?v=35e7cc37';
-import { loadingBox } from '../core/ui.js?v=35e7cc37';
-import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=35e7cc37';
-import { render } from './licencjeLista.js?v=35e7cc37';
-import { initChanges } from './licencjeZmiany.js?v=35e7cc37';
+import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=5d26c85d';
+import { api } from '../core/client.js?v=5d26c85d';
+import { loadingBox } from '../core/ui.js?v=5d26c85d';
+import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=5d26c85d';
+import { render } from './licencjeLista.js?v=5d26c85d';
+import { initChanges } from './licencjeZmiany.js?v=5d26c85d';
 
 const TEMPLATE = `
 <div id="notices"></div>
@@ -339,7 +339,7 @@ function renderHealth(h, box) {
 
 const scheduleRun = debounce(run, 400);
 let orsP = null;
-const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=35e7cc37').catch(e => { orsP = null; throw e; }));
+const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=5d26c85d').catch(e => { orsP = null; throw e; }));
 function run() {
   const view = state.view;
   if (view === 'orszak') { showCard(); return; }   // np. po „Odśwież dane” na karcie
@@ -388,7 +388,7 @@ function showMessage(view, text, isError) {
 }
 // Karta orszaka (#/licencje/orszak/<ok>) — moduł wczytywany dopiero tutaj (lista licencji startuje bez niego)
 let cardP = null, cardOk = '';
-const loadCard = () => cardP || (cardP = import('./licencjeOrszak.js?v=35e7cc37').catch(e => { cardP = null; throw e; }));
+const loadCard = () => cardP || (cardP = import('./licencjeOrszak.js?v=5d26c85d').catch(e => { cardP = null; throw e; }));
 function showCard() {
   const box = $('resultOrszak');
   loadCard().then(m => m.showOrszak(box, cardOk)).catch(err => box.replaceChildren(el('div', { class: 'card' },
@@ -418,7 +418,7 @@ export default {
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=35e7cc37').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=5d26c85d').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }
