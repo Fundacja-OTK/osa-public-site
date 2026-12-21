@@ -29,16 +29,23 @@ export function createRegistry(opts) {
   const o = opts || {};
   const now = o.now || (() => Date.now());
   const scopes = new Map();   // 'global' | id ekranu → wpisy
+  const layers = new Map();   // id → { title, entries } — skróty widoku osadzonego na kilku ekranach (np. kalkulator cen); aktywne przez when(), mają pierwszeństwo
   let screen = '';
   let pending = null;         // { k, t } — pierwszy klawisz sekwencji
 
   const on = e => !e.when || e.when();   // wpis z when() → false jest nieaktywny i niewidoczny w „?” (np. ekran bez uprawnień)
-  const active = () => (scopes.get(screen) || []).concat(scopes.get('global') || []).filter(on);
+  const norm = entries => entries.map(e => ({ ...e, keys: e.keys.map(k => k.toLowerCase()) }));
+  const active = () => [...layers.values()].flatMap(l => l.entries).concat(scopes.get(screen) || [], scopes.get('global') || []).filter(on);
   const find = key => active().find(e => e.keys.includes(key));
 
   return {
     /** Zastępuje komplet skrótów danego zakresu (idempotentne — moduł może wołać przy każdym mount). */
-    scope(id, entries) { scopes.set(id, entries.map(e => ({ ...e, keys: e.keys.map(k => k.toLowerCase()) }))); if (o.onChange) o.onChange(); },
+    scope(id, entries) { scopes.set(id, norm(entries)); if (o.onChange) o.onChange(); },
+    /** Warstwa skrótów widoku, który może być na różnych ekranach (np. kalkulator cen w karcie produktu i osobno): wpisy z when() (widok widoczny),
+     *  sprawdzane przed skrótami ekranu; w pomocy „?” osobna sekcja `title`. Pusta lista usuwa warstwę. */
+    layer(id, title, entries) { if (entries && entries.length) layers.set(id, { title, entries: norm(entries) }); else layers.delete(id); if (o.onChange) o.onChange(); },
+    /** Aktywne warstwy dla pomocy „?”: [{ title, entries: [{ label, desc, keys }] }] (tylko te z co najmniej jednym aktywnym wpisem). */
+    layerList: () => [...layers.values()].map(l => ({ title: l.title, entries: l.entries.filter(on).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })) })).filter(l => l.entries.length),
     setScreen(id) { screen = id || ''; pending = null; if (o.onChange) o.onChange(); },
     /** Aktywne wpisy z kontrolkami: [{ tip, label }] (ekran + globalne) — dla podpowiedzi przy przyciskach. */
     tips: () => active().filter(e => e.tip).map(e => ({ tip: e.tip, label: e.label })),
@@ -49,9 +56,10 @@ export function createRegistry(opts) {
       if (e.defaultPrevented || e.isComposing) return false;
       const key = normKey(e.key), mod = e.ctrlKey || e.metaKey;
       if (mod && !e.altKey && !e.shiftKey && MOD_OK.has(key)) {   // działa także podczas pisania w polu
-        const en = find('ctrl+' + key);
-        if (!en || (key !== 'k' && o.blocked && o.blocked()) || en.run(e) === false) return false;
-        e.preventDefault(); return true;
+        if (key !== 'k' && o.blocked && o.blocked()) return false;
+        // pierwszy wpis, który coś zrobił (warstwa widoku może oddać Ctrl+S ekranowi albo globalnemu „Zapisz”)
+        for (const en of active()) if (en.keys.includes('ctrl+' + key) && en.run(e) !== false) { e.preventDefault(); return true; }
+        return false;
       }
       if (mod || e.altKey) return false;
       if (o.blocked && o.blocked()) return false;

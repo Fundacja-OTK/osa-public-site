@@ -6,19 +6,20 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=5e766ab9';
-import { showWhenDirty } from '../core/dirty.js?v=5e766ab9';
-import { T } from './cenyTeksty.js?v=5e766ab9';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=5e766ab9';
-import { confirmDialog } from '../core/confirm.js?v=5e766ab9';
-import { api, ctx, canWriteSection } from '../core/client.js?v=5e766ab9';
-import { addLeaveGuard } from '../core/router.js?v=5e766ab9';
-import { createHistory } from './cenyHistoria.js?v=5e766ab9';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=5e766ab9';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=5e766ab9';
-import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=5e766ab9';
-import { compatLine, compatSync } from './cenyZgodnosc.js?v=5e766ab9';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=5e766ab9';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=a303f2a6';
+import { showWhenDirty } from '../core/dirty.js?v=a303f2a6';
+import { T } from './cenyTeksty.js?v=a303f2a6';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=a303f2a6';
+import { confirmDialog } from '../core/confirm.js?v=a303f2a6';
+import { api, ctx, canWriteSection } from '../core/client.js?v=a303f2a6';
+import { addLeaveGuard } from '../core/router.js?v=a303f2a6';
+import { shortcuts, isTyping } from '../core/shortcuts.js?v=a303f2a6';
+import { createHistory } from './cenyHistoria.js?v=a303f2a6';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=a303f2a6';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=a303f2a6';
+import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=a303f2a6';
+import { compatLine, compatSync } from './cenyZgodnosc.js?v=a303f2a6';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=a303f2a6';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -39,6 +40,20 @@ const INPUT_ID = { 'input.costGr': 'cwIn_cost', 'input.qty': 'cwIn_qty', 'input.
 let active = null;   // { root, dirty() } aktualnie pokazanego widoku (usunięty z dokumentu = nieaktywny)
 addLeaveGuard(() => (active && active.root.isConnected && !active.root.closest('[hidden]') && active.root.getClientRects().length > 0 && active.dirty() ? 'Kalkulacja cen ma niezapisane zmiany. Opuścić ją i je odrzucić?' : null));
 
+// ─── Skróty kalkulatora (warstwa rejestru core/shortcuts.js — działa w karcie produktu i w #/ustalanie-cen/<id>, widać ją w „?”) ───
+// U ustawienia cennika (otwórz / wróć) · Esc z ustawień do kalkulatora · Ctrl+S zapis (ceny w Selly z podglądem / ustawienia) ·
+// Ctrl+Z / Ctrl+Y cofnij / ponów (obsługa w onDocKey widoku — rejestr przepuszcza Ctrl+Z/Y przeglądarce, wpisy są tu dla pomocy „?”).
+const shownView = () => !!(active && active.keys && active.keys.ready() && active.root.isConnected && !active.root.closest('[hidden]') && active.root.getClientRects().length > 0);
+const noModal = () => !document.querySelector('[aria-modal="true"], .cf-overlay');
+const onTab = tab => () => shownView() && active.keys.tab() === tab;
+if (typeof document !== 'undefined') shortcuts.layer('ceny', 'Kalkulator cen', [
+  { keys: ['u'], label: 'U', desc: 'Ustawienia cennika — otwórz; drugi raz wraca do kalkulatora', when: shownView, run: () => noModal() && active.keys.toggleSettings(), tip: '#cwOpenSettings, #cwBack' },
+  { keys: ['escape'], label: 'Esc', desc: 'Z ustawień cennika wróć do kalkulatora', when: onTab('settings'), run: () => noModal() && active.keys.toggleSettings() },
+  { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Zapisz: w kalkulatorze „Zapisz ceny w Selly…” (z podglądem zmian), w ustawieniach „Zapisz ustawienia”', when: shownView, run: () => noModal() && active.keys.save(), tip: '#cwSave, #cuSave' },
+  { keys: ['ctrl+z'], label: 'Ctrl Z', desc: 'Cofnij ostatnią zmianę ceny albo pola (w polu tekstowym cofa jego tekst)', when: onTab('calc'), run: () => false },
+  { keys: ['ctrl+y'], label: 'Ctrl Y / Ctrl Shift Z', desc: 'Ponów cofniętą zmianę', when: onTab('calc'), run: () => false },
+]);
+
 /**
  * Montuje widok w `host`. o: { standalone?: bool, onName?(nazwa), onSellySaved?() }.
  * Zwraca { root, dirty(), stop() }.
@@ -53,7 +68,8 @@ export function mountPriceView(host, id, o = {}) {
   let alive = true;
   const root = el('div', { class: 'cw-root', id: 'cwRoot' }, loadingBox('Pobieram ceny produktu z Selly…'));
   host.replaceChildren(root);
-  const handle = { root, dirty: () => !!S.data && !!list() && snapshotKey() !== S.saved, stop() { alive = false; document.removeEventListener('keydown', onDocKey); if (active === handle) active = null; } };
+  const handle = { root, dirty: () => !!S.data && !!list() && snapshotKey() !== S.saved, stop() { alive = false; document.removeEventListener('keydown', onDocKey); unstick(); if (active === handle) active = null; },
+    keys: { ready: () => alive && !!S.data && !!live.title, tab: () => S.tab, toggleSettings: () => { switchTab(S.tab === 'settings' ? 'calc' : 'settings'); return true; }, save: () => keySave() } };
   active = handle;
 
   // ── stan → rdzeń ────────────────────────────────────────────────────────────
@@ -1395,10 +1411,62 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=5e766ab9').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=a303f2a6').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });
+  }
+  /** Przełączenie kalkulator ↔ ustawienia z ręki (menu, „← Kalkulator”, klawisz U / Esc): po przewinięciu w dół wraca na górę widoku. */
+  function switchTab(v) {
+    if (!live.title || v === S.tab) return;
+    setTab(v);
+    if (live.head && root.getBoundingClientRect().top < (parseFloat(getComputedStyle(live.head).top) || 0)) root.scrollIntoView({ block: 'start' });
+    const f = v === 'settings' ? live.back : live.more && live.more.querySelector('button');
+    if (f) f.focus({ preventScroll: true });
+  }
+  /** Ctrl+S w kalkulatorze: ten sam przebieg co klik (okno z różnicami i potwierdzeniem). false = oddaj ekranowi (np. pola karty produktu). */
+  function keySave() {
+    const ae = document.activeElement;
+    if (ae && isTyping(ae) && !root.contains(ae)) return false;   // fokus w innym formularzu (np. pola cen karty produktu pod kalkulatorem)
+    const inCard = !!root.closest('.pk-root');
+    if (S.tab === 'settings') {
+      const b = root.querySelector('#cuSave');
+      if (b && b.offsetParent !== null && !b.disabled) { b.click(); return true; }
+      if (inCard) return false;
+      flash('', 'Nie ma zmian w ustawieniach cennika do zapisania'); return true;
+    }
+    if (live.bar && !live.bar.hidden && live.bar.offsetParent !== null) {
+      if (live.save.disabled) { flash('', live.save.title || 'Zapis cen jest teraz niedostępny'); return true; }
+      live.save.click(); return true;
+    }
+    if (inCard) return false;
+    flash('', list() ? 'Nie ma nic do zapisania — ceny w Selly są zgodne z kalkulacją' : 'Najpierw podaj koszt zakupu i liczbę sztuk'); return true;
+  }
+  // Przyklejony nagłówek (css/produkt.css → .cw-head): jego wysokość (--cw-head-h) przesuwa pasek ustawień i margines przewijania pól;
+  // .cw-stuck (cień, na telefonie zwięźlej) tylko wtedy, gdy nagłówek naprawdę stoi przy górnym pasku.
+  let headRo = null, headRaf = 0;
+  const onScroll = () => { if (!headRaf) headRaf = requestAnimationFrame(syncHead); };
+  function syncHead() {
+    headRaf = 0;
+    const h = live.head;
+    if (!alive || !h || !h.isConnected) return;
+    const cs = getComputedStyle(h), on = cs.position === 'sticky' && h.getClientRects().length > 0;
+    root.style.setProperty('--cw-head-h', on ? h.offsetHeight + 'px' : '0px');
+    const top = parseFloat(cs.top) || 0;
+    h.classList.toggle('cw-stuck', on && root.getBoundingClientRect().top < top - 1);
+  }
+  function stick(h) {
+    live.head = h;
+    if (headRo) headRo.disconnect();
+    if (typeof ResizeObserver === 'function') { headRo = new ResizeObserver(onScroll); headRo.observe(h); }
+    window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll);
+    window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll, { passive: true });
+    onScroll();
+  }
+  function unstick() {
+    if (headRo) headRo.disconnect(); headRo = null;
+    window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll);
+    if (headRaf) cancelAnimationFrame(headRaf); headRaf = 0;
   }
   async function setProfile(pid) {
     if (pid === S.profileId) return;
@@ -1461,10 +1529,10 @@ export function mountPriceView(host, id, o = {}) {
         { id: 'cwExportXlsx', label: 'Excel (.xlsx)', count: n, title: 'Cały cennik (wszystkie pakiety, rodzaje klientów i typy miesięcy) jako arkusz Excel', run: () => downloadXlsx(tb, '') },
         { id: 'cwExportCsv', label: 'CSV (.csv)', count: n, title: 'Cały cennik jako plik tekstowy (separator „;”, UTF-8)', run: () => downloadCsv(tableMatrix(tb).concat(tb.note ? [[tb.note]] : []), tb.file, '') },
         { heading: 'Zespół' },
-        { id: 'cwOpenSettings', label: 'Ustawienia cennika…', desc: 'Koszty obsługi, minimalny zysk, pakiety, rodzaje klientów i ich pola w Selly, kalendarz — wspólne dla zespołu', title: 'Konfiguracja używana do liczenia cen', run: () => setTab('settings') }];
+        { id: 'cwOpenSettings', label: 'Ustawienia cennika…', desc: 'Koszty obsługi, minimalny zysk, pakiety, rodzaje klientów i ich pola w Selly, kalendarz — wspólne dla zespołu', title: 'Konfiguracja używana do liczenia cen', run: () => switchTab('settings') }];
     } });
     live.title = el('h3', { class: 'cw-title' }, 'Kalkulator cen');
-    live.back = el('button', { type: 'button', class: 'secondary small', id: 'cwBack', hidden: true, title: 'Wraca do kalkulatora cen tego produktu', onclick: () => { setTab('calc'); live.more.querySelector('button').focus(); } }, '← Kalkulator');
+    live.back = el('button', { type: 'button', class: 'secondary small', id: 'cwBack', hidden: true, title: 'Wraca do kalkulatora cen tego produktu', onclick: () => switchTab('calc') }, '← Kalkulator');
     live.tools = el('div', { class: 'cw-head-tools', id: 'cwTools' }, live.undo, live.redo, viewMenu(), live.more);
     live.body = el('div', { class: 'cw-body', id: 'cwBody' });
     live.calc = el('div', { class: 'cw-calc', id: 'cwCalc' },
@@ -1495,10 +1563,10 @@ export function mountPriceView(host, id, o = {}) {
     live.bar = el('div', { class: 'cw-actions save-bar', id: 'cwActions' }, live.status, el('span', { class: 'spacer' }), el('span', { class: 'cw-bar-extra', id: 'cwBarExtra' }, keepInfo, live.keep), barMore, live.save);
     live.ok = el('div', { class: 'cw-okline', id: 'cwAllOk', role: 'status', hidden: true, title: 'Pasek „Zapisz ceny w Selly” pojawi się, gdy zmienisz kalkulację albo gdy ceny w Selly przestaną się z nią zgadzać' });
     drawer = null; S.tab = 'calc';
-    root.replaceChildren(
-      el('div', { class: 'cw-head', id: 'cwHead' }, live.title, profSel, vatTxt ? el('span', { class: 'cw-sub tip', title: 'Stawka VAT odczytana z produktu w Selly — nią liczone są ceny brutto' }, vatTxt) : null,
-        el('span', { class: 'spacer' }), live.back, live.tools),
-      live.calc, live.settings, live.ok, live.bar);
+    const head = el('div', { class: 'cw-head', id: 'cwHead' }, live.title, profSel, vatTxt ? el('span', { class: 'cw-sub tip', title: 'Stawka VAT odczytana z produktu w Selly — nią liczone są ceny brutto' }, vatTxt) : null,
+      el('span', { class: 'spacer' }), live.back, live.tools);
+    root.replaceChildren(head, live.calc, live.settings, live.ok, live.bar);
+    stick(head);
     renderLive();
   }
 

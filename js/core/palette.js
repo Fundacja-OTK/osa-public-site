@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=5e766ab9';
-import { api } from './client.js?v=5e766ab9';
-import { go } from './router.js?v=5e766ab9';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=5e766ab9';
-import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=5e766ab9';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=5e766ab9';
-import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=5e766ab9';
+import { el } from './ui.js?v=a303f2a6';
+import { api } from './client.js?v=a303f2a6';
+import { go } from './router.js?v=a303f2a6';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=a303f2a6';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=a303f2a6';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=a303f2a6';
+import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=a303f2a6';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -45,7 +45,7 @@ const REC = {
 };
 
 // Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
-const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=5e766ab9').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=a303f2a6').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
   tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
 const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
 
@@ -59,7 +59,7 @@ function pasteRows(raw) {
   const parcel = v => row('Szukaj zamówienia po numerze przesyłki ' + v, 'List przewozowy', '#/zamowienia?q=' + encodeURIComponent(v), 'Lista zamówień z tym numerem przesyłki');
   switch (c.kind) {
     case 'order': return [row('Otwórz zamówienie ' + c.value, 'Numer zamówienia', '#/zamowienia?q=' + e, 'Otwiera kartę zamówienia o tym numerze (bez roku: bieżący rok, a gdy go brak — poprzedni); gdy nie istnieje, pokazuje wyszukiwanie',
-      () => import('./scan.js?v=5e766ab9').then(m => m.routeCode(c.value)))];
+      () => import('./scan.js?v=a303f2a6').then(m => m.routeCode(c.value)))];
     case 'ean': return [row('Szukaj produktu po EAN ' + c.value, 'Kod kreskowy', '#/produkty/tryb-magazynowy?q=' + e, 'Otwiera Tryb magazynowy z tym kodem EAN (stan, lokalizacje)')];
     case 'parcel': return [parcel(c.value)];
     case 'nip': return [row('Szukaj klienta po NIP ' + c.value, 'NIP', '#/klienci?q=' + e, 'Lista klientów z tym NIP w danych do faktury (NIP trafia tylko do wyszukiwania listy, nie do historii)'),
@@ -211,6 +211,7 @@ export function openHelp() {
     el('div', { class: 'pal-top' }, el('strong', null, 'Skróty klawiszowe'), el('span', { class: 'pal-esc' }, kbd('Esc'))),
     el('div', { class: 'hlp-body' },
       sect('Wszędzie', shortcuts.list('global')),
+      ...shortcuts.layerList().map(l => sect(l.title, l.entries)),
       local.length ? sect('Ten ekran' + (it ? ': ' + it.title : ''), local) : el('p', { class: 'muted small' }, 'Ten ekran nie ma własnych skrótów.'),
       el('p', { class: 'muted small' }, 'Skróty nie działają podczas pisania w polach (poza Ctrl+K, Ctrl+S i Esc) i nie zastępują innych skrótów przeglądarki. W oknach: Enter potwierdza (nie przy usuwaniu), Esc anuluje. Shift + klik w pole wyboru zaznacza zakres wierszy.'),
       el('p', { class: 'muted small', id: 'hlpEsc' }, 'Esc działa po kolei: zamyka otwarte okno, menu albo edycję sekcji; w polu szukania czyści je lub wraca do listy; na liście zdejmuje wyróżnienie wiersza (zaznaczenie zostaje — to samo robi klik poza tabelą); dopiero potem wraca z karty do listy. Przyciski ze skrótem mają go w podpowiedzi, np. „Wróć do listy (Esc / Backspace)”.')));
