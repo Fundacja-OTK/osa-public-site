@@ -2,12 +2,12 @@
 // Stan produkt × magazyn na koniec dnia z ewidencji panelu (rejestr ruchów) × koszt zakupu z BIEŻĄCEJ karty produktu, sumy netto / brutto
 // wg magazynu (własny / SpeedMail) i stawki VAT, różnica względem bieżącego stanu Selly (kopia panelu), eksport CSV i arkusz A4 do podpisu.
 // Tylko odczyt, bez zapytań do Selly. Ładowany leniwie tylko na tej trasie (magazyny.js → LOADERS.Spis).
-import { el, money, plural, downloadCsv, loadingBox } from '../core/ui.js?v=5d26c85d';
-import { api } from '../core/client.js?v=5d26c85d';
-import { listView } from '../core/listView.js?v=5d26c85d';
-import { go } from '../core/router.js?v=5d26c85d';
-import { dateInput, isoToPl, localToday } from '../core/datepicker.js?v=5d26c85d';
-import { mag, magRender, nf, PRODUCTS_NOUN, SIZES, SM_TIP } from './magazyny.js?v=5d26c85d';
+import { el, money, plural, downloadCsv, loadingBox } from '../core/ui.js?v=704a4eae';
+import { api } from '../core/client.js?v=704a4eae';
+import { listView } from '../core/listView.js?v=704a4eae';
+import { go } from '../core/router.js?v=704a4eae';
+import { dateInput, isoToPl, localToday } from '../core/datepicker.js?v=704a4eae';
+import { mag, magRender, nf, PRODUCTS_NOUN, SIZES, SM_TIP } from './magazyny.js?v=704a4eae';
 
 const COST_TIP = 'Koszt zakupu netto za sztukę wg BIEŻĄCEJ karty produktu (cena zakupu w Selly) — panel nie zna historii cen zakupu, więc spis na dawny dzień jest wyceniany dzisiejszą ceną';
 const KIND = { own: 'własny', sm: 'SpeedMail' };

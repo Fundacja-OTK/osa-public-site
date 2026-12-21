@@ -1,7 +1,7 @@
 // Konfiguracja sklepu — natywne ekrany „strona ustawień” (extension/lib/sellyNative.js, blok `// === konfiguracja sklepu ===`).
 // Każdy eksport to moduł jednej pozycji menu (shell.js → LAZY). Edytowalne tylko proste, niskiego ryzyka ustawienia; reszta to podgląd + „Zmień w Selly ↗”.
-import { createSettings } from './sellyNativeSettings.js?v=5d26c85d';
-export { dostawa } from './konfDostawa.js?v=5d26c85d';
+import { createSettings } from './sellyNativeSettings.js?v=704a4eae';
+export { dostawa } from './konfDostawa.js?v=704a4eae';
 
 export const konf = createSettings({ id: 'konf', title: 'Konfiguracja podstawowa', screen: 'konf', a: 'configuration' });
 export const panelKonf = createSettings({ id: 'panel-konf', title: 'Konfiguracja panelu', screen: 'panel-konf', a: 'configuration.panelOptions' });

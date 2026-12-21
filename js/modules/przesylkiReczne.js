@@ -1,11 +1,11 @@
 // Przesyłki — przewoźnicy bez API (Furgonetka, Poczta Polska, Rohlig Suus): „Utwórz przesyłkę” / „Prześlij do bufora” formularzem panelu Selly
 // (jak przycisk w Selly) i — dla administratora — sprawdzenie budowy tego formularza (shipping:inspect*). Treść z Selly przez el() / textContent.
-import { el, cnt, loadingBox, sellyLink } from '../core/ui.js?v=5d26c85d';
-import { askConfirm } from '../core/confirm.js?v=5d26c85d';
-import { api } from '../core/client.js?v=5d26c85d';
-import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=5d26c85d';
-import { S, KIND, courierName, manKinds, shipReady, shipTwo, screenOf, sellyScreenUrl, numOf, noteMade } from './przesylkiStan.js?v=5d26c85d';
-import { resultView } from './przesylkiWynik.js?v=5d26c85d';
+import { el, cnt, loadingBox, sellyLink } from '../core/ui.js?v=704a4eae';
+import { askConfirm } from '../core/confirm.js?v=704a4eae';
+import { api } from '../core/client.js?v=704a4eae';
+import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=704a4eae';
+import { S, KIND, courierName, manKinds, shipReady, shipTwo, screenOf, sellyScreenUrl, numOf, noteMade } from './przesylkiStan.js?v=704a4eae';
+import { resultView } from './przesylkiWynik.js?v=704a4eae';
 
 /** Selly: „Brak danych konfiguracyjnych dla <X>” = sposób dostawy tego zamówienia nie ma konfiguracji <X> w Selly (to nie błąd panelu). */
 export function noConfigHint(attempts) {

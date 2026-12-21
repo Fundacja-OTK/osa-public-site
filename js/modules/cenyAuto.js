@@ -2,10 +2,10 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, flash, toggleSwitch } from '../core/ui.js?v=5d26c85d';
-import { api } from '../core/client.js?v=5d26c85d';
-import { confirmDialog } from '../core/confirm.js?v=5d26c85d';
-import { badge } from './cenyFormat.js?v=5d26c85d';
+import { el, flash, toggleSwitch } from '../core/ui.js?v=704a4eae';
+import { api } from '../core/client.js?v=704a4eae';
+import { confirmDialog } from '../core/confirm.js?v=704a4eae';
+import { badge } from './cenyFormat.js?v=704a4eae';
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */
@@ -84,6 +84,7 @@ export function autoSwitchBlock(st, opts = {}) {
 /** Przyczyny ostatniego przełączenia cen okresu (kod z serwera, modules/priceHurt.js). */
 export const HURT_CODE = {
   read: 'nie udało się odczytać produktu z Selly', write: 'błąd zapisu w Selly', verify: 'odczyt kontrolny po zapisie pokazał inne ceny', missing: 'brak produktu w Selly',
+  reject: 'Selly odrzuciło zapis cen (automat ponawia)', shape: 'Selly zwróciło dane produktu o innej budowie (zmiana API) — nic nie zapisano',
   vat: 'stawka VAT produktu w Selly zmieniła się — zapisz ceny z kalkulatora, żeby przeliczyć plan', below: 'cena poniżej minimum bez zatwierdzenia administratora',
   data: 'uszkodzony plan okresów — zapisz ceny z kalkulatora', manual: 'cena zmieniona ręcznie w Selly — panel jej nie nadpisał (użyj „Przełącz teraz”, żeby zdecydować)',
 };

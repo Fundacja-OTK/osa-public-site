@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=5d26c85d';
-import { api, ctx } from '../core/client.js?v=5d26c85d';
-import { liveRefresh } from '../core/liveRefresh.js?v=5d26c85d';
-import { canSee } from '../lib/panelAuth.js?v=5d26c85d';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=5d26c85d';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=704a4eae';
+import { api, ctx } from '../core/client.js?v=704a4eae';
+import { liveRefresh } from '../core/liveRefresh.js?v=704a4eae';
+import { canSee } from '../lib/panelAuth.js?v=704a4eae';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=704a4eae';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -282,15 +282,22 @@ export function seasonTiles(d) {
   }
   if (ps && ps.paused) {
     out.push({ id: 'plSSwitchPaused', label: 'ALARM: przełączanie cen wstrzymane', count: ps.paused.waiting || 0, unit: ['produkt czeka', 'produkty czekają', 'produktów czeka'], section: 'produkty', bad: true,
-      href: '#/ustalanie-cen', sub: 'próba na produkcie testowym ' + (ps.paused.product || '') + ' niezgodna',
-      tip: 'Przed przełączeniem cen okresu panel przełączył najpierw produkt testowy — odczyt kontrolny z Selly był niezgodny (albo zapis się nie udał), więc żadnego innego produktu nie zmienił. '
+      href: '#/ustalanie-cen', sub: ps.paused.reason === 'shape' ? 'Selly zmieniło budowę danych produktu (API)' : 'próba na produkcie testowym ' + (ps.paused.product || '') + ' niezgodna',
+      tip: (ps.paused.reason === 'shape'
+        ? 'Odczyt produktu z Selly miał inną budowę niż znana (brak pola ceny, inna nazwa albo nie-liczba) — żeby nie wpisać błędnych cen, panel nic nie zapisał. Sprawdź Strażnika Selly. '
+        : 'Przed przełączeniem cen okresu panel przełączył najpierw produkt testowy — odczyt kontrolny z Selly był niezgodny (albo zapis się nie udał), więc żadnego innego produktu nie zmienił. ')
         + 'Administrator sprawdza produkt testowy w Selly i wznawia: Ustalanie cen → Więcej ▾ → Ustawienia cennika → Sprawdzenie zapisu → „Wznów przełączanie”.' });
+  }
+  if (ps && ps.flight) {
+    out.push({ id: 'plSSwitchFlight', label: 'Uwaga: jutrzejsze przełączenie cen', count: ps.flight.problems.length, unit: ['problem', 'problemy', 'problemów'], section: 'produkty', bad: true,
+      href: '#/ustalanie-cen', sub: ps.flight.problems[0],
+      tip: 'Sprawdzenie przed jutrzejszym przełączeniem cen (wieczorem, bez zapisu) wykryło: ' + ps.flight.problems.join('; ') + '. Popraw przed północą — inaczej ceny okresu mogą się nie zmienić.' });
   }
   if (ps && ps.post && !(ps.paused && ps.post.state === 'paused')) {
     const p = ps.post, m = Object.keys(p.months || {}).join(', '), alarm = p.state === 'alarm' || p.state === 'paused', off = p.state === 'off', notOk = (p.err || 0) + (p.skip || 0) + (p.pending || 0);
     out.push({ id: 'plSSwitchPost', label: (alarm ? 'ALARM: ' : '') + 'Przełączenie cen ' + ddmm(String(p.day)), count: alarm || off ? notOk : p.ok,
       unit: alarm || off ? ['nieprzełączony', 'nieprzełączone', 'nieprzełączonych'] : ['produkt', 'produkty', 'produktów'], section: 'produkty', href: '#/ustalanie-cen', bad: alarm, good: p.state === 'ok',
-      sub: p.state === 'progress' ? 'w toku: przełączono ' + p.ok + ' z ' + p.n : off ? 'przełączanie wyłączone' : 'przełączono ' + p.ok + ', błędów ' + (p.err || 0) + (p.skip ? ', pominięte ' + p.skip : '') + (p.pending ? ', czeka ' + p.pending : ''),
+      sub: p.state === 'progress' ? 'w toku: przełączono ' + p.ok + ' z ' + p.n : off ? 'przełączanie wyłączone' : 'przełączono ' + p.ok + ', błędów ' + (p.err || 0) + (p.retry ? ' (ponawiane: ' + p.retry + ')' : '') + (p.skip ? ', pominięte ' + p.skip : '') + (p.pending ? ', czeka ' + p.pending : ''),
       tip: 'Okres „' + m + '” zaczął się ' + ddmm(String(p.day)) + ' o 00:00. ' + (alarm ? 'Nie wszystkie produkty mają nowe ceny w Selly: błędy, pominięte (ręczna zmiana ceny w Selly) albo nieprzełączone. Otwórz Ustalanie cen → „Przełącz zaległe ceny okresów”.'
         : p.state === 'ok' ? 'Wszystkie produkty przełączone; każdy zapis sprawdzony odczytem kontrolnym z Selly.' : p.state === 'progress' ? 'Panel jeszcze przełącza ceny — wynik ostateczny najpóźniej o 12:00.' : 'Przełączanie cen okresów jest wyłączone w Ustawieniach cennika.') });
   }
