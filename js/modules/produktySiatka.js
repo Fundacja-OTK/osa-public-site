@@ -5,11 +5,11 @@
 // Pola: EAN, waga, wymiary (domyślnie) + tytuł i opis SEO („Kolumny ▾”). Ceny, VAT i nazwa celowo poza siatką (ryzyko pomyłki przy wklejaniu).
 // Siatka to edytor, nie lista — świadome odstępstwo od core/listView.js (docs/list-view.md). Ładowana tylko na tej trasie (produkty.js → SUB).
 // Treść z komórek i schowka trafia do DOM wyłącznie przez value / textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkGrid.test.js).
-import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=66250e0b';
-import { api } from '../core/client.js?v=66250e0b';
-import { confirmDialog } from '../core/confirm.js?v=66250e0b';
-import { addLeaveGuard } from '../core/router.js?v=66250e0b';
-import * as G from '../lib/gridPaste.js?v=66250e0b';
+import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=35e7cc37';
+import { api } from '../core/client.js?v=35e7cc37';
+import { confirmDialog } from '../core/confirm.js?v=35e7cc37';
+import { addLeaveGuard } from '../core/router.js?v=35e7cc37';
+import * as G from '../lib/gridPaste.js?v=35e7cc37';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;

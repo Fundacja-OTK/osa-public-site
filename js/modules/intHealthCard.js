@@ -1,6 +1,6 @@
 // Karta administratora „Integracje — stan”: wskaźniki skutków integracji liczone z kopii D1 (integr:health), bez zapytań do Selly.
-import { el, loadingBox, dateStr } from '../core/ui.js?v=66250e0b';
-import { api } from '../core/client.js?v=66250e0b';
+import { el, loadingBox, dateStr } from '../core/ui.js?v=35e7cc37';
+import { api } from '../core/client.js?v=35e7cc37';
 
 const LEVEL = { ok: ['OK', 'ok', 'W porządku'], warn: ['uwaga', 'warn', 'Warto sprawdzić'], bad: ['problem', 'bad', 'Wymaga reakcji'], unknown: ['brak danych', '', 'Kopia panelu nie ma danych do oceny'] };
 

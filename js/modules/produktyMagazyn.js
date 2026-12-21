@@ -4,13 +4,13 @@
 // z ponawianiem tym samym opId i wyraźnym stanem „Nie zapisano”. Wpisane wartości są w szkicu (sessionStorage) — przeładowanie ich nie gubi.
 // Tryby: „Szukaj / skanuj” (?q=), „Regał” (?tryb=regal&lok=H), „Braki” (?tryb=braki&brak=loc|weight|dims|ean); bieżący produkt: &id=.
 // Backend: products:list (q / location / missing, sort 'loc'), products:update (pola + opId), products:setStock (stan w jednym magazynie + opId).
-import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=66250e0b';
-import { api, canWriteSection, ctx } from '../core/client.js?v=66250e0b';
-import { dirtyTracker, normValue } from '../core/dirty.js?v=66250e0b';
-import { addLeaveGuard } from '../core/router.js?v=66250e0b';
-import { registerListKeys } from '../core/shortcuts.js?v=66250e0b';
-import { createSaveQueue } from '../core/saveQueue.js?v=66250e0b';
-import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=66250e0b';
+import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=35e7cc37';
+import { api, canWriteSection, ctx } from '../core/client.js?v=35e7cc37';
+import { dirtyTracker, normValue } from '../core/dirty.js?v=35e7cc37';
+import { addLeaveGuard } from '../core/router.js?v=35e7cc37';
+import { registerListKeys } from '../core/shortcuts.js?v=35e7cc37';
+import { createSaveQueue } from '../core/saveQueue.js?v=35e7cc37';
+import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=35e7cc37';
 
 const HASH = '#/produkty/tryb-magazynowy';
 const QKEY = 'osa-pwm-queue', DKEY = 'osa-pwm-draft:', RKEY = 'osa-pwm-recent';

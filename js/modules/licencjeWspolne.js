@@ -1,7 +1,7 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=66250e0b';
+import { $, el, plural, store } from '../core/ui.js?v=35e7cc37';
 // = LATE_DAYS_DEFAULT z lib/licCycle.js (kopia, żeby lista licencji nie ładowała tego pliku przy otwarciu; zgodność pilnuje tests/unit/licCycle.test.js)
 const LATE_DAYS_DEFAULT = 14;
 
