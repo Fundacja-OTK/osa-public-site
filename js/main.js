@@ -1,5 +1,5 @@
 // Punkt wejścia panelu OSA: uruchamia powłokę (logowanie → nawigacja → router). Moduły ekranów wczytuje router przy pierwszym
 // wejściu na trasę (core/shell.js, LAZY) — start pobiera tylko rdzeń, a nie kod wszystkich ekranów.
-import { startShell } from './core/shell.js?v=704a4eae';
+import { startShell } from './core/shell.js?v=0b5b31f1';
 
 startShell();

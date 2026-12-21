@@ -1,7 +1,7 @@
 // Raport licencji — sekcja 2 widoku orszaków: lista orszaków wybranego województwa (liczone / pozostałe), filtry, eksport.
-import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=704a4eae';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=704a4eae';
-import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards, cycleInfo, cyclePill, cycleTip } from './licencjeWspolne.js?v=704a4eae';
+import { $, el, debounce, norm, copyMenuButton, downloadMenuButton, sortMark } from '../core/ui.js?v=0b5b31f1';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=0b5b31f1';
+import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, asCards, cycleInfo, cyclePill, cycleTip } from './licencjeWspolne.js?v=0b5b31f1';
 
 // Kolejność stanów przy sortowaniu kolumny „Stan” (od najlepszego do utraconych)
 const CYC_ORDER = ['odnowil', 'pozno', 'odzyskany', 'nowy', 'czeka', 'zagrozony', 'utracony1', 'utracony2'];

@@ -2,8 +2,8 @@
 // (partnerzy, prowizje, konfiguracja), ankieta do zamówień, statystyki wyszukiwarki, powiadomienia o koszykach, automatyczna wysyłka kuponów.
 // Listy z adresami e-mail / telefonami / IP maskuje serwer (maskPii) — pełne dane tylko w Selly. Wysyłka masowa (newsletter, kupony) zostaje w Selly.
 // Newsletter: administrator może usunąć zaznaczone adresy (działanie zbiorcze — formularz Selly z wyłącznie zaznaczonymi; serwer: native:bulk).
-import { createNative } from './sellyNative.js?v=704a4eae';
-import { createSettings } from './sellyNativeSettings.js?v=704a4eae';
+import { createNative } from './sellyNative.js?v=0b5b31f1';
+import { createSettings } from './sellyNativeSettings.js?v=0b5b31f1';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...(extra || {}) });
 const MASK_TIP = ' — adres i dane kontaktowe są częściowo ukryte; pełne zobaczysz w Selly';

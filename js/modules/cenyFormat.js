@@ -1,7 +1,7 @@
 // Kalkulator cen: formatowanie kwot, procentów i tekstów (odpowiednik src/ui/format.ts oryginału). Bez DOM poza tipSpan / stepHeader.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=704a4eae';
-import { T, BREAKDOWN } from './cenyTeksty.js?v=704a4eae';
-import { el } from '../core/ui.js?v=704a4eae';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=0b5b31f1';
+import { T, BREAKDOWN } from './cenyTeksty.js?v=0b5b31f1';
+import { el } from '../core/ui.js?v=0b5b31f1';
 
 export const R = P.R;
 export const NB = ' ';

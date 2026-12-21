@@ -5,17 +5,17 @@
 // 4) zapis przez Worker (payments:apply — do serwera idą wyłącznie numery zamówień i kwoty „zapłacono”), podsumowanie i „Cofnij”.
 // Dziennik importów (wplatyLedger.js): po wczytaniu pliku panel liczy skróty pozycji (SHA-256, bez treści) i pyta Worker (payments:seen), które
 // zaksięgowano wcześniej — te są odznaczone i oznaczone pigułką „zaksięgowano dd.mm”. Suma kontrolna: wpływy w pliku = suma kategorii wierszy.
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=704a4eae';
-import { confirmDialog } from '../core/confirm.js?v=704a4eae';
-import { listView } from '../core/listView.js?v=704a4eae';
-import { sortRows } from '../core/listLogic.js?v=704a4eae';
-import { api } from '../core/client.js?v=704a4eae';
-import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=704a4eae';
-import { loadMapping, saveMapping } from './wplatyCsv.js?v=704a4eae';
-import { orderDue } from '../lib/payState.js?v=704a4eae';
-import { dalejPanel } from './wplatyDalej.js?v=704a4eae';
-import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=704a4eae';
-import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=704a4eae';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, store, norm } from '../core/ui.js?v=0b5b31f1';
+import { confirmDialog } from '../core/confirm.js?v=0b5b31f1';
+import { listView } from '../core/listView.js?v=0b5b31f1';
+import { sortRows } from '../core/listLogic.js?v=0b5b31f1';
+import { api } from '../core/client.js?v=0b5b31f1';
+import { BANKS, FORMATS, parseStatement, skipReasons } from './wplatyUniversal.js?v=0b5b31f1';
+import { loadMapping, saveMapping } from './wplatyCsv.js?v=0b5b31f1';
+import { orderDue } from '../lib/payState.js?v=0b5b31f1';
+import { dalejPanel } from './wplatyDalej.js?v=0b5b31f1';
+import { matchTransactions, RULES, cleanSettings, defaultSettings, newPaid, scorePair } from './wplatyMatch.js?v=0b5b31f1';
+import { lineHashes, controlSum, shortDay } from './wplatyLedger.js?v=0b5b31f1';
 
 const zl = v => money(v) + ' zł';
 const SKEY = 'osa-wplaty-rules', DKEY = 'osa-wplaty-days';
@@ -92,7 +92,7 @@ function reparse() {
 function refunds() {
   const box = $('wpRefunds'), p = S.parsed;
   if (!p || p.needsMapping || !(p.debits || []).length) { if (box) box.replaceChildren(); if (S.refundsMod) S.refundsMod.paintImportRefunds(null, null); return; }
-  import('./wplatyZwroty.js?v=704a4eae').then(m => { S.refundsMod = m; if (S.parsed === p) m.paintImportRefunds($('wpRefunds'), p, S.rules); }).catch(() => {});
+  import('./wplatyZwroty.js?v=0b5b31f1').then(m => { S.refundsMod = m; if (S.parsed === p) m.paintImportRefunds($('wpRefunds'), p, S.rules); }).catch(() => {});
 }
 
 /** Dziennik importów: skróty pozycji → payments:seen; wynik doklejany do wpłat (tx.h, tx.seen). Do serwera idą tylko skróty. */
@@ -440,8 +440,8 @@ function historyCard() {
 function leaveSub() {
   const was = S.sub; if (!was) return;
   S.sub = null;
-  if (was === 'miesiac') import('./wplatyMiesiac.js?v=704a4eae').then(m => { if (S.sub !== was) m.unmountMonth(); });
-  else import('./wplatyZwroty.js?v=704a4eae').then(m => { if (S.sub !== was) m.unmountRefunds(); });
+  if (was === 'miesiac') import('./wplatyMiesiac.js?v=0b5b31f1').then(m => { if (S.sub !== was) m.unmountMonth(); });
+  else import('./wplatyZwroty.js?v=0b5b31f1').then(m => { if (S.sub !== was) m.unmountRefunds(); });
 }
 export default {
   id: 'wplaty',
@@ -453,8 +453,8 @@ export default {
     if (part !== S.sub) leaveSub();
     if (part === 'miesiac' || part === 'zwroty') {   // #/wplaty/miesiac — uzgodnienie miesiąca, #/wplaty/zwroty — do zwrotu klientowi (osobne pliki, wczytywane dopiero tu)
       S.root = null; S.sub = part; lv.stop();
-      if (part === 'miesiac') { const m = await import('./wplatyMiesiac.js?v=704a4eae'); if (S.sub === part) m.mountMonth(root, S.query); }
-      else { const m = await import('./wplatyZwroty.js?v=704a4eae'); if (S.sub === part) m.mountRefunds(root, S.query); }
+      if (part === 'miesiac') { const m = await import('./wplatyMiesiac.js?v=0b5b31f1'); if (S.sub === part) m.mountMonth(root, S.query); }
+      else { const m = await import('./wplatyZwroty.js?v=0b5b31f1'); if (S.sub === part) m.mountRefunds(root, S.query); }
       return;
     }
     if (S.root === root && root.firstChild) { if (S.rows.length && lv.node.isConnected) lv.mount(S.query); return; }
