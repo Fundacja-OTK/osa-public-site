@@ -1,11 +1,11 @@
 // Karta orszaka (#/licencje/orszak/<ok>): nagłówek (podmiot, miejsce, skąd dane, stan w cyklu odnowienia), oś lat (licencja / pakiet,
 // zamówienia sezonu, numery zamówień licencji), powiązane konta i możliwe duplikaty. Tylko odczyt — akcja „orszak” (Worker), z tymi samymi
 // ustawieniami co lista orszaków. Wczytywany leniwie z licencje.js (lista licencji startuje bez tego pliku).
-import { el, money, plural, loadingBox, pageToolbar } from '../core/ui.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
+import { el, money, plural, loadingBox, pageToolbar } from '../core/ui.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
 import { BOOT, ors, commonParams, seasonLabel, WOJ_LABEL, srcTag, orderLink, clientLink, clientUrl, contactLines,
-  cyclePill, todayIso, statusName } from './licencjeWspolne.js?v=da35fdbf';
-import { cycleOf, cleanLateDays } from '../lib/licCycle.js?v=da35fdbf';
+  cyclePill, todayIso, statusName } from './licencjeWspolne.js?v=cf034dfe';
+import { cycleOf, cleanLateDays } from '../lib/licCycle.js?v=cf034dfe';
 
 const OK_RE = /^o[1-9]\d{0,11}$/;
 const cardHref = ok => '#/licencje/orszak/' + ok;

@@ -6,20 +6,20 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=da35fdbf';
-import { showWhenDirty } from '../core/dirty.js?v=da35fdbf';
-import { T } from './cenyTeksty.js?v=da35fdbf';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=da35fdbf';
-import { confirmDialog } from '../core/confirm.js?v=da35fdbf';
-import { api, ctx, canWriteSection } from '../core/client.js?v=da35fdbf';
-import { addLeaveGuard } from '../core/router.js?v=da35fdbf';
-import { shortcuts, isTyping } from '../core/shortcuts.js?v=da35fdbf';
-import { createHistory } from './cenyHistoria.js?v=da35fdbf';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=da35fdbf';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=da35fdbf';
-import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=da35fdbf';
-import { compatLine, compatSync } from './cenyZgodnosc.js?v=da35fdbf';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=da35fdbf';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=cf034dfe';
+import { showWhenDirty } from '../core/dirty.js?v=cf034dfe';
+import { T } from './cenyTeksty.js?v=cf034dfe';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=cf034dfe';
+import { confirmDialog } from '../core/confirm.js?v=cf034dfe';
+import { api, ctx, canWriteSection } from '../core/client.js?v=cf034dfe';
+import { addLeaveGuard } from '../core/router.js?v=cf034dfe';
+import { shortcuts, isTyping } from '../core/shortcuts.js?v=cf034dfe';
+import { createHistory } from './cenyHistoria.js?v=cf034dfe';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=cf034dfe';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=cf034dfe';
+import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=cf034dfe';
+import { compatLine, compatSync } from './cenyZgodnosc.js?v=cf034dfe';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=cf034dfe';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -1411,7 +1411,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=da35fdbf').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=cf034dfe').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

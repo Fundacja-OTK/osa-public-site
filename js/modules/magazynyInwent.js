@@ -1,10 +1,10 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
-import { listView } from '../core/listView.js?v=da35fdbf';
-import { go } from '../core/router.js?v=da35fdbf';
-import { stepper } from './magazynyKrok.js?v=da35fdbf';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=da35fdbf';
+import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
+import { listView } from '../core/listView.js?v=cf034dfe';
+import { go } from '../core/router.js?v=cf034dfe';
+import { stepper } from './magazynyKrok.js?v=cf034dfe';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=cf034dfe';
 
 const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
 // Wpisane ilości (ID produktu → liczba; bez danych osobowych) przetrwają przeładowanie karty — np. po utracie zasięgu w trakcie liczenia

@@ -1,7 +1,7 @@
 // Raport licencji — karta „Dane ze sklepu”: aktualność danych, „Co się zmieniło” i „↻ Odśwież dane” (wspólna dla widoków raportu).
-import { $, el, plural, store } from '../core/ui.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
-import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs, asCards } from './licencjeWspolne.js?v=da35fdbf';
+import { $, el, plural, store } from '../core/ui.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
+import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs, asCards } from './licencjeWspolne.js?v=cf034dfe';
 
 // ─── Dane i zmiany ─────────────────────────────────────────────────────────
 //

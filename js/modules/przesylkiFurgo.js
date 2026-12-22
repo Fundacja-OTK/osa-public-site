@@ -2,9 +2,9 @@
 // formularz Selly (shipping:manualForm) → „Wyceń” (shipping:manualQuote — nic nie zamawia) → wybór oferty → JEDNO potwierdzenie z kosztem
 // → shipping:manualCreate (płatne; jeden opId na wycenę — ponowienie po błędzie połączenia nie utworzy drugiej przesyłki; serwer: blokada zamówienia,
 // limit płatnych przesyłek na osobę, „kolejna paczka” tylko świadomie). Treści z Selly wyłącznie przez el() / textContent.
-import { el, loadingBox, money, sellyLink } from '../core/ui.js?v=da35fdbf';
-import { confirmDialog } from '../core/confirm.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
+import { el, loadingBox, money, sellyLink } from '../core/ui.js?v=cf034dfe';
+import { confirmDialog } from '../core/confirm.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
 
 export const newOpId = () => 'ship-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 export const costText = (kind, name) => (kind === 'buffer'

@@ -1,10 +1,10 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
-import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=da35fdbf';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=da35fdbf';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=da35fdbf';
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=cf034dfe';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=cf034dfe';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=cf034dfe';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));

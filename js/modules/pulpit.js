@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=da35fdbf';
-import { api, ctx } from '../core/client.js?v=da35fdbf';
-import { liveRefresh } from '../core/liveRefresh.js?v=da35fdbf';
-import { canSee } from '../lib/panelAuth.js?v=da35fdbf';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=da35fdbf';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=cf034dfe';
+import { api, ctx } from '../core/client.js?v=cf034dfe';
+import { liveRefresh } from '../core/liveRefresh.js?v=cf034dfe';
+import { canSee } from '../lib/panelAuth.js?v=cf034dfe';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=cf034dfe';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';

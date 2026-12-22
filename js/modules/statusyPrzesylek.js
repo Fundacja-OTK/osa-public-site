@@ -5,12 +5,12 @@
 // „Dodaj do furgonetka.pl” (tylko administrator, potwierdzenie): rozszerzenie otwiera kartę „Śledzone” na pierwszym planie i dodaje numery po jednym;
 // rozszerzenie najpierw pokazuje własne okno z listą numerów (fgStart) — bez zgody w nim nic nie doda; wynik (adres szczegółów) zapisuje shipTrack:fgMark.
 // „Sprawdź ponownie” (tylko administrator, potwierdzenie): shipTrack:reset zeruje stan zaznaczonych (także „doręczona”), ≤ 50 naraz. Treść z FedEx / furgonetki wyłącznie przez el() / textContent.
-import { el, flash, cnt, statusPill } from '../core/ui.js?v=da35fdbf';
-import { listView } from '../core/listView.js?v=da35fdbf';
-import { api, ctx } from '../core/client.js?v=da35fdbf';
-import { confirmDialog } from '../core/confirm.js?v=da35fdbf';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=da35fdbf';
-import { EXT_BATCH, SAVE_BATCH, FG_MAX, RESET_MAX, FG_URL_RE, MSG_NO_EXT, fedexPage, extractNumbers, cleanResult, batches, rowState, STATE_FILTER, needsCheck, fgName, hasTrackExt, extCall } from './statusyPrzesylekLogic.js?v=da35fdbf';
+import { el, flash, cnt, statusPill } from '../core/ui.js?v=cf034dfe';
+import { listView } from '../core/listView.js?v=cf034dfe';
+import { api, ctx } from '../core/client.js?v=cf034dfe';
+import { confirmDialog } from '../core/confirm.js?v=cf034dfe';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=cf034dfe';
+import { EXT_BATCH, SAVE_BATCH, FG_MAX, RESET_MAX, FG_URL_RE, MSG_NO_EXT, fedexPage, extractNumbers, cleanResult, batches, rowState, STATE_FILTER, needsCheck, fgName, hasTrackExt, extCall } from './statusyPrzesylekLogic.js?v=cf034dfe';
 
 const NOUN = ['przesyłka', 'przesyłki', 'przesyłek'];
 const DAYS = [[30, '30 dni'], [60, '60 dni'], [120, '120 dni'], [365, 'rok']];

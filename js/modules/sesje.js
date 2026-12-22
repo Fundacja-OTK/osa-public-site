@@ -1,10 +1,10 @@
 // „Moje sesje” (każdy zalogowany) i panel „Aktywne sesje” przy loginie w „Kto się logował” (administrator):
 // gdzie konto jest zalogowane do panelu OSA, zakończenie jednej sesji, „Wyloguj pozostałe” / „Wyloguj wszędzie”.
 // Serwer rozstrzyga (modules/secAdmin.js): nie-administrator widzi i kończy tylko własne sesje. Bez adresów — tylko 6-znakowy znacznik.
-import { el, emptyState, loadingBox, isUnavailable, flash } from '../core/ui.js?v=da35fdbf';
-import { api, ctx } from '../core/client.js?v=da35fdbf';
-import { confirmDialog } from '../core/confirm.js?v=da35fdbf';
-import { signOut } from '../core/auth.js?v=da35fdbf';
+import { el, emptyState, loadingBox, isUnavailable, flash } from '../core/ui.js?v=cf034dfe';
+import { api, ctx } from '../core/client.js?v=cf034dfe';
+import { confirmDialog } from '../core/confirm.js?v=cf034dfe';
+import { signOut } from '../core/auth.js?v=cf034dfe';
 
 const MSG_UNAVAILABLE = 'Lista sesji wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const CACHE_NOTE = 'Zakończona sesja przestaje działać od razu; w rzadkich przypadkach (inna lokalizacja serwera) — najpóźniej do minuty.';

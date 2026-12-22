@@ -1,7 +1,7 @@
 // „Moje zgłoszenia”: własne zgłoszenia z panelu ze statusem nadanym przez administratora i jego odpowiedzią
 // (feedback:mine, feedback:seen). Ładowany leniwie z menu konta. Treść zgłoszeń i odpowiedzi to tekst niezaufany — tylko textContent (el()).
-import { el } from './ui.js?v=da35fdbf';
-import { api } from './client.js?v=da35fdbf';
+import { el } from './ui.js?v=cf034dfe';
+import { api } from './client.js?v=cf034dfe';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Status ustawia administrator: Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione.';

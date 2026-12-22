@@ -1,10 +1,10 @@
 // Karta produktu — zakładka „Zdjęcia”: galeria (opis, kolejność, główne, blokada w aukcjach, usuwanie), dodawanie z dysku / z adresu
 // i zdjęcie wariantu (produktKartaPliki.js).
 // Zdjęcia zapisują się od razu (nie przez pasek zapisu karty). Przeniesione z produktKarta.js bez zmian zachowania.
-import { el, flash, sellyLink } from '../core/ui.js?v=da35fdbf';
-import { askConfirm } from '../core/confirm.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
-import { fileToBase64, variantPhotoBox } from './produktKartaPliki.js?v=da35fdbf';
+import { el, flash, sellyLink } from '../core/ui.js?v=cf034dfe';
+import { askConfirm } from '../core/confirm.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
+import { fileToBase64, variantPhotoBox } from './produktKartaPliki.js?v=cf034dfe';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';

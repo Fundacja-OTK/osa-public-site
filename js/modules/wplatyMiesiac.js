@@ -1,10 +1,10 @@
 // Import wpłat → „Uzgodnienie miesiąca” (#/wplaty/miesiac?m=rrrr-mm). Tylko odczyt: akcja payments:monthClose (Worker, kopia D1) zwraca
 // trzy sumy (A wpływy z importu, B zamówienia z miesiąca, C faktury z miesiąca), różnice per zamówienie (ID, numer, kwota, powód) i pokrycie danych.
 // Bez nazwisk i rachunków — tylko numery zamówień / faktur i kwoty. Logika powodów: panel/worker/src/lib/monthClose.js.
-import { el, money, plural, pageToolbar, downloadCsv, isUnavailable } from '../core/ui.js?v=da35fdbf';
-import { listView } from '../core/listView.js?v=da35fdbf';
-import { api } from '../core/client.js?v=da35fdbf';
-import { tile, MONTHS_LONG } from './raportyKit.js?v=da35fdbf';
+import { el, money, plural, pageToolbar, downloadCsv, isUnavailable } from '../core/ui.js?v=cf034dfe';
+import { listView } from '../core/listView.js?v=cf034dfe';
+import { api } from '../core/client.js?v=cf034dfe';
+import { tile, MONTHS_LONG } from './raportyKit.js?v=cf034dfe';
 
 const zlGr = g => money((Number(g) || 0) / 100) + ' zł';
 const pad = n => String(n).padStart(2, '0');
