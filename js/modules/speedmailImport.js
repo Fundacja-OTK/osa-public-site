@@ -3,12 +3,12 @@
 //   shipCard() w zakładce Paczki: raport wysyłek SpeedMail → które zamówienia paczek SM wysłał, a które nie (sm:shipMatch, tylko numery) →
 //   na żądanie, po podglądzie i potwierdzeniu: numery przesyłek w Selly (orders:update tracking_code) i status (orders:setStatus).
 // Pliki czytane wyłącznie w przeglądarce; nie są nigdzie zapisywane. Nic nie dzieje się automatycznie.
-import { el, cnt, flash, canWrite } from '../core/ui.js?v=00685757';
-import { askConfirm } from '../core/confirm.js?v=00685757';
-import { api } from '../core/client.js?v=00685757';
-import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=00685757';
-import * as L from './speedmailImportLogic.js?v=00685757';
-import { runThrottled } from './klienciImportLogic.js?v=00685757';
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=da35fdbf';
+import { askConfirm } from '../core/confirm.js?v=da35fdbf';
+import { api } from '../core/client.js?v=da35fdbf';
+import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=da35fdbf';
+import * as L from './speedmailImportLogic.js?v=da35fdbf';
+import { runThrottled } from './klienciImportLogic.js?v=da35fdbf';
 
 const ORD_WRITE = ['zamowienia'];               // jak reguła orders:update (shared/panelAuth.js)
 const TRACK_GAP_MS = 400;                       // przerwa między zapisami w Selly (limit API ~500/min)
@@ -302,8 +302,9 @@ async function runBoth(items, stPlan) {
     '\n\nStatus:\n' + stPlan.slice(0, 15).map(o => o.orderNumber).join(', ') + (stPlan.length > 15 ? ' … i ' + (stPlan.length - 15) + ' kolejnych' : ''), { confirmLabel: 'Wpisz i zmień' })) return;
   await runTracking(items, true);
   const t = R.trk;
-  if (t && (t.paused || Object.values(t.res).some(x => !x.ok))) { flash('error', 'Numery wpisano z błędami — status nie został zmieniony. Popraw błędy i spróbuj ponownie.'); return; }
-  const left = R.match ? L.statusPlan(L.analyseShipping(L.buildShipping(R.tab, R.map, SM.parseRef), R.match), R.target, { outside: R.outside }) : stPlan;
+  if (t && (t.paused || Object.values(t.res).some(x => !x.ok && !x.gone))) { flash('error', 'Numery wpisano z błędami — status nie został zmieniony. Popraw błędy i spróbuj ponownie.'); return; }
+  const gone = new Set(t ? Object.keys(t.res).filter(k => t.res[k].gone) : []);
+  const left = (R.match ? L.statusPlan(L.analyseShipping(L.buildShipping(R.tab, R.map, SM.parseRef), R.match), R.target, { outside: R.outside }) : stPlan).filter(o => !gone.has(String(o.orderId)));
   if (!left.length) return;
   runStatus({ ids: left.map(o => o.orderId), target: R.target, title: 'Raport wysyłek SpeedMail', numOf: new Map(left.map(o => [o.orderId, o.orderNumber])), then: () => checkShip(L.buildShipping(R.tab, R.map, SM.parseRef)) });
 }
@@ -312,9 +313,10 @@ async function runTracking(items, confirmed) {
   if (!confirmed && !await askConfirm('Wpisać numer przesyłki w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' w Selly?\n\n' + items.slice(0, 15).map(p => p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking).join('\n') + (items.length > 15 ? '\n…' : ''))) return;
   const job = R.trk = { running: true, items, n: 0, res: {} };
   rr();
-  const r = await runThrottled(items, p => api('orders:update', { id: p.orderId, fields: { tracking_code: p.tracking }, opId: L.trackOpId(R.run, p.orderId + '-' + p.tracking) }), {
+  const r = await runThrottled(items, p => api('orders:update', { id: p.orderId, fields: { tracking_code: p.tracking }, opId: L.trackOpId(R.run, p.orderId + '-' + p.tracking) })
+    .catch(e => { if (e && e.code === 410) return { gone: true }; throw e; }), {   // usunięte w Selly (410) — nie błąd i nie wstrzymuje serii
     gapMs: TRACK_GAP_MS,
-    onItem: (p, res, err) => { job.n++; job.res[p.orderId] = err ? { ok: false, error: ((err && err.message) || 'błąd').slice(0, 160) } : { ok: true }; const b = document.getElementById('smShipTrk'); if (b) b.textContent = 'Wpisuję… ' + job.n + ' z ' + items.length; },
+    onItem: (p, res, err) => { job.n++; job.res[p.orderId] = err ? { ok: false, error: ((err && err.message) || 'błąd').slice(0, 160) } : res && res.gone ? { ok: false, gone: true, error: 'usunięte w Selly — pominięto' } : { ok: true }; const b = document.getElementById('smShipTrk'); if (b) b.textContent = 'Wpisuję… ' + job.n + ' z ' + items.length; },
   });
   job.running = false; job.paused = r.paused; job.rest = r.rest;
   const ok = Object.values(job.res).filter(x => x.ok).length;
@@ -324,8 +326,8 @@ async function runTracking(items, confirmed) {
   R.trk = job; rr();
 }
 function trackResult(t) {
-  const bad = t.items.filter(p => t.res[p.orderId] && !t.res[p.orderId].ok), ok = t.items.filter(p => t.res[p.orderId] && t.res[p.orderId].ok);
+  const bad = t.items.filter(p => t.res[p.orderId] && !t.res[p.orderId].ok && !t.res[p.orderId].gone), ok = t.items.filter(p => t.res[p.orderId] && t.res[p.orderId].ok), gone = t.items.filter(p => t.res[p.orderId] && t.res[p.orderId].gone);
   return el('div', { id: 'smShipTrkRes' },
-    el('p', null, 'Wpisano: ', el('strong', null, String(ok.length)), ' · nieudane: ', el('strong', null, String(bad.length)), t.rest && t.rest.length ? ' · wstrzymano po kilku błędach z rzędu, niewykonane: ' + t.rest.length : ''),
+    el('p', null, 'Wpisano: ', el('strong', null, String(ok.length)), ' · nieudane: ', el('strong', null, String(bad.length)), gone.length ? [' · usunięte w Selly (pominięte): ', el('strong', { class: 'tip', title: 'Tych zamówień nie ma już w Selly (sprawdzone drugi raz) — zniknęły z listy OSA; numer przesyłki ani status nie są im potrzebne: ' + gone.map(p => p.orderNumber).join(', ') }, String(gone.length))] : null, t.rest && t.rest.length ? ' · wstrzymano po kilku błędach z rzędu, niewykonane: ' + t.rest.length : ''),
     bad.length ? el('ul', { class: 'ord-fails' }, bad.slice(0, 30).map(p => el('li', null, el('strong', null, p.orderNumber), ' — ' + t.res[p.orderId].error))) : null);
 }

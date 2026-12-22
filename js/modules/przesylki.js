@@ -6,19 +6,19 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=00685757';
-import { listView } from '../core/listView.js?v=00685757';
-import { api, ctx, canWriteSection } from '../core/client.js?v=00685757';
-import { registerListKeys } from '../core/listKeys.js?v=00685757';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=00685757';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=00685757';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=00685757';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=00685757';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=00685757';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=00685757';
-import { deadlineFor } from './przesylkiStan.js?v=00685757';
-import { sortByPickup } from './przesylkiZegar.js?v=00685757';
-import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=00685757';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=da35fdbf';
+import { listView } from '../core/listView.js?v=da35fdbf';
+import { api, ctx, canWriteSection } from '../core/client.js?v=da35fdbf';
+import { registerListKeys } from '../core/listKeys.js?v=da35fdbf';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=da35fdbf';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=da35fdbf';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=da35fdbf';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=da35fdbf';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=da35fdbf';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=da35fdbf';
+import { deadlineFor } from './przesylkiStan.js?v=da35fdbf';
+import { sortByPickup } from './przesylkiZegar.js?v=da35fdbf';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=da35fdbf';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
