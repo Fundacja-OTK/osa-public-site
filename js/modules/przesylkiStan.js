@@ -1,7 +1,8 @@
 // Przesyłki — wspólny stan modułu i pomocnicze funkcje bez DOM (przewoźnicy, statusy, paczkomaty, etykiety pobrane, „Następny krok”).
 // Używają: przesylki.js (powłoka), przesylkiKolejka.js (tabela), przesylkiWynik.js (tworzenie listów, etykiety, status), przesylkiReczne.js (formularz Selly).
-import { store, today, norm } from '../core/ui.js?v=a303f2a6';
-import { ctx } from '../core/client.js?v=a303f2a6';
+import { store, today, norm } from '../core/ui.js?v=00685757';
+import { ctx } from '../core/client.js?v=00685757';
+import { deadlineMark, DEADLINE_DEFAULT } from './przesylkiZegar.js?v=00685757';
 
 export const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 export const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -59,6 +60,10 @@ export const isCarrier = k => isCourier(k) || !!manualOf(k);
 export const LOCKER_RE = /^[A-Z0-9][A-Z0-9-]{2,19}$/i;   // jak w Workerze (shipping.js)
 /** Paczkomat zmieniony w kolejce względem zamówienia (pusty / taki sam → null). */
 export const lockerChange = r => { const v = S.lockers.has(String(r.id)) ? S.lockers.get(String(r.id)).toUpperCase() : ''; return v && v !== String(r.locker || '').toUpperCase() ? v : null; };
+/** Ustawienia terminu z shipping:meta.deadline (brak -> domyślne 6 I, 1–2 dni robocze). */
+export const deadlineCfg = key => { const d = (S.meta && S.meta.deadline) || {}, c = (d.carriers && d.carriers[key]) || {}; return { target: d.target || DEADLINE_DEFAULT.target, min: c.min != null ? c.min : DEADLINE_DEFAULT.min, max: c.max != null ? c.max : DEADLINE_DEFAULT.max }; };
+/** Znacznik „zdąży przed 6 I” dla zamówienia bez etykiety u przewoźnika (null: poza oknem listopad–6.01 albo stary backend bez ustawień). */
+export const deadlineFor = (key, ms) => (S.meta && S.meta.pickup !== undefined && key ? deadlineMark(ms || Date.now(), (S.meta.pickup || {})[key], deadlineCfg(key), courierName(key)) : null);
 export const numOf = id => S.numOf.get(String(id)) || id;
 
 export const MONO = { inpost: 'IP', dpd: 'DPD', dhl: 'DHL', orlenpaczka: 'OP', ups: 'UPS', furgonetka: 'F', suus: 'RS', poczta: 'PP', fedex: 'FX' };

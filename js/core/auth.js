@@ -2,7 +2,7 @@
 // (#cardSignIn); hasło idzie wyłącznie do serwera głównego (Worker), który przekazuje je do Selly i nigdzie go nie zapisuje.
 // Po zalogowaniu: token sesji (256 bitów) w localStorage — wspólny dla kart (nowa karta otwiera panel od razu; zalogowanie / wylogowanie
 // w jednej karcie dociera do pozostałych przez zdarzenie „storage”) + krótki token dla serwera zapasowego (Apps Script), odświeżany w tle.
-import { $ } from './ui.js?v=a303f2a6';
+import { $ } from './ui.js?v=00685757';
 
 const ENV = () => window.OSA_CONFIG || {};
 export const SESSION_KEY = 'osa-sess';
@@ -226,14 +226,19 @@ export function showLogin(message) {
   // link od właściciela panelu (…#awaryjne) otwiera od razu wejście awaryjne
   showStep(location.hash === '#awaryjne' ? 'em' : 'login');
   try { document.documentElement.classList.add('auth-screen'); } catch (e) { /* ok */ }
+  try { window.dispatchEvent(new Event('osa-auth-screen')); } catch (e) { /* bez okna */ }   // okienka informacyjne (Co nowego, Moje zgłoszenia) zamykają się — nie zasłaniają logowania
   let note = message || '';
   try { const n = sessionStorage.getItem(NOTE_KEY); if (n) note = note || n; /* zostaje do zalogowania (adoptLogin) — przeżywa ewentualne ponowne wczytanie */ } catch (e) { /* ok */ }
   const ln = $('loginNote'); if (ln && note) { ln.textContent = note; ln.hidden = false; }   // kolejne wywołania (równoległe zapytania) nie zmazują powodu
   showError('loginErr', '');
   const u = $('loginUser');
   if (u && !u.value) { try { u.value = localStorage.getItem('osa-last-login') || ''; } catch (e) { /* ok */ } }
-  setTimeout(() => { const f = u && u.value ? $('loginPass') : u; if (f) f.focus(); }, 0);
+  setTimeout(() => { if (inField('loginForm')) return; const f = u && u.value ? $('loginPass') : u; if (f) f.focus(); }, 0);
 }
+
+// Fokus ustawiany „po chwili” nie zabiera go komuś, kto już pisze w polu (szybkie pisanie, menedżer haseł, wolny komputer):
+// inaczej reszta loginu trafia do pola kodu / hasła.
+const inField = form => { const a = document.activeElement, f = $(form); return !!a && !!f && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') && f.contains(a); };
 
 function showStep(step) {
   $('loginForm').hidden = step !== 'login';
@@ -241,7 +246,9 @@ function showStep(step) {
   const em = $('emForm'), row = $('emLinkRow');
   if (em) em.hidden = step !== 'em';
   if (row) row.hidden = step !== 'login';
-  if (step === 'em') setTimeout(() => { const u = $('emUser'); if (u && !u.value) u.value = $('loginUser').value; (u && u.value ? $('emCode') : u).focus(); }, 0);
+  if (step !== 'em') return;
+  const u = $('emUser'); if (u && !u.value) u.value = $('loginUser').value;   // od razu, nie w odroczeniu — nie dopisuje się do tego, co ktoś już wpisuje
+  setTimeout(() => { if (inField('emForm')) return; const f = u && u.value ? $('emCode') : u; if (f) f.focus(); }, 0);
 }
 
 function wire() {

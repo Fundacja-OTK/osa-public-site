@@ -74,6 +74,10 @@
 .ship-attn { color: var(--warn); }
 /* „Sprawdź przed nadaniem”: znacznik ⚠ w wierszu kolejki i lista reguł w ustawieniach */
 .ship-warn { color: var(--warn); font-weight: 600; }
+.ship-dl { font-weight: 600; }
+.ship-dl.ok { color: var(--ok); }
+.ship-dl.risk { color: var(--warn); }
+.ship-dl.late { color: var(--warn); }
 .ship-chk-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
 .ship-chk { display: flex; align-items: center; gap: 6px; }
 td.ship-old { color: var(--no); font-weight: 700; }

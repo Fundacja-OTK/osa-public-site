@@ -1,7 +1,7 @@
 // „Co nowego”: krótki dziennik zmian dla użytkowników (panel/app/data/co-nowego.json — wpisy dodaje człowiek, najnowszy pierwszy).
 // Ładowany leniwie (import() z shell.js po starcie), plik danych pobierany dopiero wtedy. Okienko po wdrożeniu pokazuje się raz
 // na urządzeniu: znacznik = id najnowszego wpisu w localStorage; dostępne też z menu konta (zawsze, bez względu na znacznik).
-import { el } from './ui.js?v=a303f2a6';
+import { el } from './ui.js?v=00685757';
 
 export const SEEN_KEY = 'osa.whatsnew.seen';
 export const DATA_URL = 'data/co-nowego.json';
@@ -52,11 +52,35 @@ export function showWhatsNew(entries, opts) {
   return true;
 }
 
-/** Po starcie: pokaż raz, jeśli najnowszy wpis nie był jeszcze widziany. */
-export async function autoShow(fetchImpl) {
-  const entries = await loadEntries(fetchImpl);
-  if (entries.length && getSeen() !== entries[0].id) showWhatsNew(entries);
+/**
+ * Czy wolno teraz samemu otworzyć okienko: panel otwarty (nie ekran logowania), żadne inne okno nie jest otwarte i fokus nie stoi
+ * w polu, w którym ktoś pisze — okienko przejmuje fokus i zasłania stronę (wpisywany kod / hasło trafiłby w „Zamknij”).
+ */
+export function canAutoShow(doc) {
+  const d = doc || (typeof document !== 'undefined' ? document : null);
+  if (!d || !d.documentElement) return false;
+  if (d.documentElement.classList.contains('auth-screen')) return false;
+  const card = d.getElementById('cardSignIn'); if (card && !card.hidden) return false;
+  if (d.querySelector('.fb-overlay, dialog[open], [role="dialog"][aria-modal="true"]:not([hidden])')) return false;
+  const a = d.activeElement;
+  if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || ''))) return false;
+  return true;
 }
+
+/** Po starcie: pokaż raz, jeśli najnowszy wpis nie był jeszcze widziany — dopiero w spokojnej chwili (ponawia co 5 s, najwyżej przez 2 min). */
+export async function autoShow(fetchImpl, opts) {
+  const entries = await loadEntries(fetchImpl);
+  if (!entries.length || getSeen() === entries[0].id) return false;
+  const can = (opts && opts.can) || (() => canAutoShow());
+  for (let i = 0; i < 24; i++) {
+    if (can()) return showWhatsNew(entries);
+    await new Promise(r => setTimeout(r, (opts && opts.waitMs) || 5000));
+  }
+  return false;
+}
+
+// Koniec sesji (ekran logowania) zamyka okienko — inaczej zasłania formularz logowania (core/auth.js → zdarzenie „osa-auth-screen”)
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('osa-auth-screen', () => close());
 
 /** Z menu konta: zawsze, niezależnie od znacznika. */
 export async function openFromMenu(focusEl, fetchImpl) {

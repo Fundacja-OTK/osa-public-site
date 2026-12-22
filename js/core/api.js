@@ -24,7 +24,13 @@ export const TIMEOUT_MS = { cloudflare: 20000, gas: 60000 };
 // Odczyty (bezpieczne do powtórzenia na innym backendzie po przekroczeniu czasu); reszta to zapisy — bez powtórzenia.
 // Podzbiór READ_ACTIONS z shared/panelAuth.js (test: actionClassification.test.js); mag:moves to ZAPIS (dodaje ruchy) — bez powtórzeń.
 // Akcja spoza tej listy dostaje opId — odczyt ze ścisłą allowlistą pól musi być tu (price:groupGet, invoices:batchForm: 400 „Nieznane pole: opId”, produkcja 2026-12-03).
-export const READ_ACTION = /^(init|whoami|report|orszaki|orszak|changes|licfix)$|:(list|get|meta|facets|queue|options|latest|history|init|orders|invoices|addresses|prices|affiliate|extra|groups|dicts|emailsExist|stamp|refresh|groupGet|schedGet|batchForm|summary|stocktake)$/;
+const READ_RE = /^(init|whoami|report|orszaki|orszak|changes|licfix)$|:(list|get|meta|facets|queue|options|latest|history|init|orders|invoices|addresses|prices|affiliate|extra|groups|dicts|emailsExist|stamp|refresh|groupGet|schedGet|batchForm|summary|stocktake|board)$/;
+// Odczyt = pasuje do wzorca ALBO jest na jawnej liście odczytów serwera (lib/panelAuth.js — kopia shared/panelAuth.js READ_ACTIONS).
+// Dzięki temu nowa akcja odczytu (np. products:counterpart) nie dostaje opId i nie jest traktowana jak zapis (ponowienia, komunikaty).
+// Jawną listę podaje klient przy starcie (core/client.js → setReadList); bez niej sam wzorzec (testy kopiujące ten plik osobno).
+let readList = null;
+export const setReadList = fn => { readList = typeof fn === 'function' ? fn : null; };
+export const READ_ACTION = { test: a => READ_RE.test(a) || (!!readList && !!readList(a)) };
 // Zapisy, które wolno powtórzyć na innym backendzie po błędzie sieci: ustawiają wartość (PUT w Selly), więc powtórka daje ten sam stan.
 // Reszta (np. dodanie pozycji, tworzenie przesyłki) nie jest powtarzana na drugim backendzie — każdy backend pamięta opId osobno.
 // Akcje wysyłane WYŁĄCZNIE do serwera głównego (Worker): konta administratorów Selly (hasło nowego konta, dane kont) nigdy nie idą do zapasowego

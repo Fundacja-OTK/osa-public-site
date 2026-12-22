@@ -6,18 +6,19 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=a303f2a6';
-import { listView } from '../core/listView.js?v=a303f2a6';
-import { api, ctx, canWriteSection } from '../core/client.js?v=a303f2a6';
-import { registerListKeys } from '../core/listKeys.js?v=a303f2a6';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=a303f2a6';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=a303f2a6';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=a303f2a6';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=a303f2a6';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=a303f2a6';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg } from './przesylkiProtokol.js?v=a303f2a6';
-import { sortByPickup } from './przesylkiZegar.js?v=a303f2a6';
-import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=a303f2a6';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=00685757';
+import { listView } from '../core/listView.js?v=00685757';
+import { api, ctx, canWriteSection } from '../core/client.js?v=00685757';
+import { registerListKeys } from '../core/listKeys.js?v=00685757';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=00685757';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=00685757';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=00685757';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=00685757';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=00685757';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=00685757';
+import { deadlineFor } from './przesylkiStan.js?v=00685757';
+import { sortByPickup } from './przesylkiZegar.js?v=00685757';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=00685757';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -180,6 +181,7 @@ function lvFor(key) {
     errorBox: (e, retry) => el('div', { class: 'empty error' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.message || 'Nie udało się pobrać kolejki.'),
       el('div', null, el('button', { type: 'button', class: 'secondary', id: 'shipRetry', onclick: retry }, 'Spróbuj ponownie'))),
     load: async st => {
+      if (st.dl === 'risk') { const d = deadlineFor(key); if (!d || d.level === 'ok') return { rows: [], total: 0 }; }   // „Zagrożone terminem”: status jest wspólny dla przewoźnika — bez zapytania, gdy nic nie zagraża
       const r = await api('shipping:queue', queueParams(st, key, st.q ? lv.searchIn() : null));
       S.note = r.note || (r.warnCapped ? 'Filtr „Z ostrzeżeniami” sprawdził 500 najstarszych zamówień kolejki — zawęź datę lub status, aby zobaczyć resztę.' : ''); if (Array.isArray(r.countsDrift)) S.drift = r.countsDrift; S.scope = r.scope || ''; S.mapped = r.mapped;
       let rows, total;
@@ -291,6 +293,7 @@ function renderSettings(msg) {
           rows.map(row)))) : null),
     el('div', { class: 'ord-actions' }, save, pending, res)),
     S.meta && S.meta.pickup !== undefined ? pickupCard() : null,
+    S.meta && S.meta.deadline !== undefined ? deadlineCard() : null,
     S.meta && S.meta.watch !== undefined ? watchCard() : null,
     S.meta && Array.isArray(S.meta.checks) ? checksCard(S.meta.checks, rules => { if (Array.isArray(rules)) S.meta.checks = rules; }) : null);
 }

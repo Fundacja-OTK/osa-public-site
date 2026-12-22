@@ -1,7 +1,7 @@
 // „Moje zgłoszenia”: własne zgłoszenia z panelu ze statusem nadanym przez administratora i jego odpowiedzią
 // (feedback:mine, feedback:seen). Ładowany leniwie z menu konta. Treść zgłoszeń i odpowiedzi to tekst niezaufany — tylko textContent (el()).
-import { el } from './ui.js?v=a303f2a6';
-import { api } from './client.js?v=a303f2a6';
+import { el } from './ui.js?v=00685757';
+import { api } from './client.js?v=00685757';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Status ustawia administrator: Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione.';
@@ -15,6 +15,8 @@ function close(back) {
   if (back && back.focus) back.focus();
 }
 const onKey = e => { if (e.key === 'Escape') close(); };
+// ekran logowania (koniec sesji bez przeładowania) zamyka okno — nie zasłania formularza (core/auth.js → „osa-auth-screen”)
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('osa-auth-screen', () => close());
 
 export function renderMine(items) {
   if (!items.length) return el('div', { class: 'empty' }, 'Nie wysłano jeszcze żadnego zgłoszenia. Przycisk „Zgłoś” jest w górnym pasku.');

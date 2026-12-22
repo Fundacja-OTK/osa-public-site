@@ -1,14 +1,14 @@
 // Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
 // Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
 // zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=a303f2a6';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=a303f2a6';
-import { listView } from '../core/listView.js?v=a303f2a6';
-import { sortRows } from '../core/listLogic.js?v=a303f2a6';
-import { api } from '../core/client.js?v=a303f2a6';
-import { go } from '../core/router.js?v=a303f2a6';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=a303f2a6';
-import { registerListKeys } from '../core/listKeys.js?v=a303f2a6';
+import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=00685757';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=00685757';
+import { listView } from '../core/listView.js?v=00685757';
+import { sortRows } from '../core/listLogic.js?v=00685757';
+import { api } from '../core/client.js?v=00685757';
+import { go } from '../core/router.js?v=00685757';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=00685757';
+import { registerListKeys } from '../core/listKeys.js?v=00685757';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },

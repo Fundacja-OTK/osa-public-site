@@ -105,6 +105,19 @@ a.pl-tile:hover::before { background: var(--accent); }
 .dc-det { margin-top: var(--s2); }
 .dc-det summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
 .dc-list { margin: var(--s2) 0 0; padding-left: 1.2em; font-size: var(--fs-sm); columns: 3 14em; }
+/* Sezon (#/sezon): lista przed sezonem — znak stanu, nazwa (link do ekranu) i szczegół */
+.sz-h { margin: var(--s3) 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; }
+.sz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.sz-row { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s1) 0; border-bottom: 1px solid var(--border); }
+.sz-row:last-child { border-bottom: 0; }
+.sz-row input[type=checkbox] { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.sz-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: var(--fs-sm); background: var(--surface-2); color: var(--muted); }
+.sz-ok .sz-mark { background: var(--ok-soft); color: var(--ok); } .sz-warn .sz-mark { background: var(--warn-soft); color: var(--warn); } .sz-bad .sz-mark { background: var(--no-soft); color: var(--no); }
+.sz-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sz-label { font-weight: 600; }
+.sz-text { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+#szSumCard .ord-actions { margin-top: var(--s3); }
+@media (max-width: 640px) { .sz-row input[type=checkbox] { width: 24px; height: 24px; } }
 #dcPrint { display: none; }
 @media print {
   body.dc-printing > *:not(#dcPrint) { display: none !important; }

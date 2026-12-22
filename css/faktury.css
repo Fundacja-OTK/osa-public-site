@@ -105,3 +105,25 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .pz-fin { display: flex; flex-direction: column; gap: 10px; }
 .pz-next { display: flex; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 640px) { .pz-next a, .pz-fin button, .pz-head a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }
+/* Skanowanie przy zbieraniu i kontrola paczki (zamowieniaZbieranie.js); rozmiary przycisków — z systemu kontrolek */
+.pz-nav, .pz-tools, .pz-counts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pz-title { margin: 0; font-size: 1.15em; }
+.pz-pcs { color: var(--muted, #666); }
+.pz-scan { display: flex; gap: 8px; align-items: center; }
+.pz-code { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 1.1em; }
+.pz-msg { margin: 0; min-height: 1.3em; }
+.pz-msg.ok { color: var(--ok); }
+.pz-msg.warn { color: var(--warn); }
+.pz-msg.err { color: var(--no); font-weight: 600; }
+.pz-more > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
+.pz-more-body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; }
+.pz-verdict { padding: 10px 12px; border-radius: var(--r1, 6px); font-weight: 700; font-size: 1.1em; }
+.pz-verdict.ok { background: var(--ok-soft); color: var(--ok); }
+.pz-verdict.wait { background: var(--warn-soft); color: var(--warn); }
+.pz-verdict.bad { background: var(--no-soft); color: var(--no); }
+.pz-row.over .pz-qty { color: var(--no); text-decoration: none; opacity: 1; }
+.pz-row.pz-hit { background: var(--ok-soft); transition: background .2s; }
+.pz-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pz-opt { text-align: left; }
+.pz-alarm { position: fixed; inset: 0; z-index: 10000; background: #b3261e; color: #fff; display: flex; align-items: center; justify-content: center; padding: 24px;
+  font-size: 1.6em; font-weight: 700; text-align: center; overflow-wrap: anywhere; pointer-events: none; }

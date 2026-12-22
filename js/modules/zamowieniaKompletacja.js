@@ -1,9 +1,9 @@
 // Lista kompletacyjna do druku (#/zamowienia/kompletacja?ids=1,2,3): zbiorcza lista produktów + kartki pakowania per zamówienie.
 // Dane: orders:get z kopii D1 (live:false — bez zapytań do Selly) i products:list (lokalizacja magazynowa, też D1). Tylko odczyt;
 // adres odbiorcy jest wyłącznie na kartce (potrzebny fizycznie), renderowany z wczytanych danych — nic nie jest zapisywane ani logowane.
-import { el, loadingBox, downloadCsv, plural, dateStr, fullName } from '../core/ui.js?v=a303f2a6';
-import { api } from '../core/client.js?v=a303f2a6';
-import { buildPicking } from './zamowieniaZbieranie.js?v=a303f2a6';
+import { el, loadingBox, downloadCsv, plural, dateStr, fullName } from '../core/ui.js?v=00685757';
+import { api } from '../core/client.js?v=00685757';
+import { buildPicking, stopPicking } from './zamowieniaZbieranie.js?v=00685757';
 
 const MAX_ORDERS = 100, MAX_LOOKUPS = 80, PAR = 4;
 const V = { box: null, seq: 0 };
@@ -14,7 +14,7 @@ const qtyOf = p => { const n = Number(p.quantity); return isFinite(n) && n > 0 ?
 const locKey = s => (s ? [0, s] : [1, '']);   // pusta lokalizacja na końcu
 const cmpPl = (a, b) => String(a).localeCompare(String(b), 'pl', { numeric: true });
 
-/** Czysta logika: zamówienia (JSON z Selly) + słownik { productId: { location, code } } → wiersze listy zbiorczej (lokalizacja, potem nazwa). */
+/** Czysta logika: zamówienia (JSON z Selly) + słownik { productId: { location, code, ean } } → wiersze listy zbiorczej (lokalizacja, potem nazwa). */
 export function aggregate(orders, info) {
   const m = new Map();
   for (const o of orders) for (const p of (o.products || [])) {
@@ -23,7 +23,7 @@ export function aggregate(orders, info) {
     const key = (pid || txt(p.name)) + '|' + feat;
     const i = (info && info[pid]) || {};
     let r = m.get(key);
-    if (!r) { r = { key, name: txt(p.name) + (feat ? ' (' + feat + ')' : ''), code: txt(p.producer_code || p.symbol || p.code || i.code), location: txt(i.location), qty: 0, orders: new Set() }; m.set(key, r); }
+    if (!r) { r = { key, name: txt(p.name) + (feat ? ' (' + feat + ')' : ''), code: txt(p.producer_code || p.symbol || p.code || i.code), location: txt(i.location), ean: txt(i.ean || p.ean), qty: 0, orders: new Set() }; m.set(key, r); }
     r.qty += q; r.orders.add(txt(o.order_number || o.order_id));
   }
   return [...m.values()].map(r => ({ ...r, orders: r.orders.size })).sort((a, b) => {
@@ -40,10 +40,11 @@ async function pool(items, n, fn) {
 
 async function load(ids) {
   const orders = (await pool(ids, PAR, id => api('orders:get', { id, live: false, events: false }).then(r => r && r.order, () => null))).filter(Boolean);
-  const pids = [...new Set(orders.flatMap(o => (o.products || []).map(p => txt(p.product_id))).filter(Boolean))].slice(0, MAX_LOOKUPS);
+  const all = [...new Set(orders.flatMap(o => (o.products || []).map(p => txt(p.product_id))).filter(Boolean))], allPids = all.length;
+  const pids = all.slice(0, MAX_LOOKUPS);
   const info = {};
-  await pool(pids, PAR, pid => api('products:list', { q: pid, pageSize: 10 }).then(r => { const x = ((r && r.rows) || []).find(z => String(z.id) === pid); if (x) info[pid] = { location: x.location, code: x.code || x.symbol }; }, () => {}));
-  return { orders, info, missing: ids.length - orders.length };
+  await pool(pids, PAR, pid => api('products:list', { q: pid, pageSize: 10 }).then(r => { const x = ((r && r.rows) || []).find(z => String(z.id) === pid); if (x) info[pid] = { location: x.location, code: x.code || x.symbol, ean: x.ean }; }, () => {}));
+  return { orders, info, missing: ids.length - orders.length, noInfo: Math.max(0, allPids - pids.length) };
 }
 
 function slip(o, nr) {
@@ -77,12 +78,26 @@ function doc(d) {
     d.orders.map((o, i) => slip(o, (i + 1) + '/' + d.orders.length)));
 }
 
+/** Kontrola paczki: jedno zamówienie → lista do skanowania; kilka → wybór zamówienia (linki). */
+function packCheck(d, ids, back, note) {
+  if (d.orders.length === 1) {
+    const o = d.orders[0];
+    return buildPicking(aggregate([o], d.info), [txt(o.order_id) || ids[0]], back, { mode: 'kontrola', title: 'zamówienie ' + txt(o.order_number || o.order_id), note });
+  }
+  stopPicking();
+  return el('div', { class: 'card pz-pick-order', id: 'pzOrders' }, back,
+    el('h2', null, 'Kontrola paczki'),
+    el('p', null, 'Wybierz zamówienie, którego paczkę sprawdzasz:'),
+    el('div', { class: 'pz-next' }, d.orders.map(o => el('a', { href: '#/zamowienia/kompletacja?ids=' + encodeURIComponent(txt(o.order_id)) + '&view=kontrola', class: 'btn-secondary',
+      title: 'Skanuj zawartość paczki tego zamówienia' }, txt(o.order_number || o.order_id)))));
+}
+
 /** Wywoływane przez zamowienia.js: pokazuje (on) albo chowa widok listy kompletacyjnej w kontenerze modułu. */
 export function showPick(host, on, query) {
   if (!V.box && !on) return null;
   if (!V.box) { V.box = el('div', { id: 'pickRoot', class: 'pk-root' }); host.append(V.box); }
   V.box.hidden = !on;
-  if (!on) { V.seq++; return V.box; }
+  if (!on) { V.seq++; stopPicking(); return V.box; }
   const ids = [...new Set(String((query && query.get && query.get('ids')) || '').split(',').map(s => s.trim()).filter(s => /^\d{1,12}$/.test(s)))].slice(0, MAX_ORDERS);
   const my = ++V.seq;
   const back = el('a', { href: '#/zamowienia', class: 'btn-link', id: 'pickBack' }, '← Wróć do zamówień');
@@ -93,9 +108,14 @@ export function showPick(host, on, query) {
     if (!d.orders.length) { V.box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać zamówień (jeszcze niezsynchronizowane?).'), back)); return; }
     const rows = aggregate(d.orders, d.info);
     const csv = () => downloadCsv([['Lokalizacja', 'Produkt', 'Kod', 'Ilość', 'Zamówień']].concat(rows.map(r => [r.location, r.name, r.code, r.qty, r.orders])), 'lista-kompletacyjna');
-    if (query && query.get && query.get('view') === 'zbieranie') { V.box.replaceChildren(buildPicking(rows, ids, back)); return; }
+    const view = query && query.get ? query.get('view') : '';
+    const note = d.noInfo ? 'Dla ' + d.noInfo + ' ' + plural(d.noInfo, 'produktu', 'produktów', 'produktów') + ' nie wczytano lokalizacji ani EAN (limit ' + MAX_LOOKUPS + ' produktów na listę) — skanuj ich kod producenta albo odhaczaj dotykiem.' : '';
+    if (view === 'zbieranie') { V.box.replaceChildren(buildPicking(rows, ids, back, { note })); return; }
+    if (view === 'kontrola') { V.box.replaceChildren(packCheck(d, ids, back, note)); return; }
+    stopPicking();
     V.box.replaceChildren(el('div', { class: 'card pk-bar' }, back,
-      el('a', { href: '#/zamowienia/kompletacja?ids=' + ids.join(',') + '&view=zbieranie', class: 'btn-secondary', id: 'pickGo', title: 'Zbieranie na telefonie: odhaczasz pozycje na ekranie zamiast na kartce' }, 'Zbieranie'),
+      el('a', { href: '#/zamowienia/kompletacja?ids=' + ids.join(',') + '&view=zbieranie', class: 'btn-secondary', id: 'pickGo', title: 'Zbieranie na telefonie: odhaczasz pozycje na ekranie (dotykiem albo skanując kody) zamiast na kartce' }, 'Zbieranie'),
+      el('a', { href: '#/zamowienia/kompletacja?ids=' + ids.join(',') + '&view=kontrola', class: 'btn-secondary', id: 'pickPack', title: 'Kontrola paczki przed zaklejeniem: skanujesz zawartość paczki jednego zamówienia — widać, czego brakuje i co jest w nadmiarze' }, 'Kontrola paczki'),
       el('button', { type: 'button', class: 'primary', id: 'pickPrintBtn', title: 'Drukuje listę zbiorczą i kartki pakowania (każde zamówienie na osobnej stronie A4)', onclick: () => print(doc(d)) }, 'Drukuj'),
       el('button', { type: 'button', class: 'secondary', id: 'pickCsv', title: 'Pobiera listę zbiorczą (bez kartek pakowania i adresów) jako CSV', onclick: csv }, 'Pobierz CSV'),
       d.missing ? el('span', { class: 'notice warn' }, 'Pominięto niewczytane zamówienia: ' + d.missing) : null),

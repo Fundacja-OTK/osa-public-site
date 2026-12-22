@@ -1,10 +1,10 @@
 // Przesyłki — zegar odbioru kuriera (ustawienia + pasek nad kolejką) i protokół nadania (podgląd + wydruk).
 // Czysta logika odliczania: przesylkiZegar.js. Dane: shipping:meta (pickup), shipping:pickupSet (WRITE), shipping:protocol (READ, z ship_log).
 // Protokół ma tylko numery zamówień i przesyłek — bez danych odbiorców. Obejmuje wyłącznie paczki utworzone w panelu (od wdrożenia dziennika).
-import { el, flash, isUnavailable } from '../core/ui.js?v=a303f2a6';
-import { api } from '../core/client.js?v=a303f2a6';
-import { S, courierName, couriers, shownManuals } from './przesylkiStan.js?v=a303f2a6';
-import { DAY_SHORT, DAY_NAMES, pickupBar, warsawDate, paczek } from './przesylkiZegar.js?v=a303f2a6';
+import { el, flash, isUnavailable } from '../core/ui.js?v=00685757';
+import { api } from '../core/client.js?v=00685757';
+import { S, courierName, couriers, shownManuals, deadlineFor, deadlineCfg } from './przesylkiStan.js?v=00685757';
+import { DAY_SHORT, DAY_NAMES, pickupBar, warsawDate, paczek } from './przesylkiZegar.js?v=00685757';
 
 export const pickupCfg = () => (S.meta && S.meta.pickup) || {};
 
@@ -49,6 +49,40 @@ export function pickupCard() {
 }
 
 // ─── Pasek nad kolejką ──────────────────────────────────────────────────────
+// ─── Ustawienia: termin „zdąży przed 6 I” (data docelowa + czas doręczenia per przewoźnik; tylko administrator zapisuje) ───
+export function deadlineCard() {
+  const dl = (S.meta && S.meta.deadline) || {}, all = [...couriers(), ...shownManuals()], res = el('span', { class: 'muted small', id: 'shipDlRes', role: 'status' });
+  const day = el('input', { type: 'number', id: 'shipDlDay', min: '1', max: '31', value: String(+(dl.target || '01-06').slice(3)), 'aria-label': 'Dzień stycznia', title: 'Dzień stycznia, do którego paczki mają dotrzeć (domyślnie 6 — Orszak Trzech Króli)' });
+  const rows = new Map(), row = c => {
+    const cfg = deadlineCfg(c.key);
+    const mk = (id, v, t) => el('input', { type: 'number', id, min: '0', max: '15', value: String(v), 'aria-label': t + ' — ' + c.name, title: t });
+    const a = mk('shipDlMin-' + c.key, cfg.min, 'Doręczenie najwcześniej po tylu dniach roboczych od nadania'), b = mk('shipDlMax-' + c.key, cfg.max, 'Doręczenie najpóźniej po tylu dniach roboczych od nadania');
+    rows.set(c.key, [a, b]);
+    return el('div', { class: 'ship-pick-row', 'data-carrier': c.key }, el('span', { class: 'ship-pick-name' }, c.name), a, el('span', { class: 'muted' }, '–'), b, el('span', { class: 'muted' }, 'dni rob.'));
+  };
+  const list = el('div', { class: 'ship-pick' }, all.map(row));
+  const save = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipDlSave', title: 'Zapisuje datę docelową i czas doręczenia (wspólne dla wszystkich; zapis tylko administrator)',
+    onclick: async () => {
+      const carriers = {}; let bad = false;
+      for (const [k, [a, b]] of rows) { const mn = Number(a.value), mx = Number(b.value); if (!Number.isInteger(mn) || !Number.isInteger(mx) || mn < 0 || mx < mn || mx > 15) bad = true; else carriers[k] = { min: mn, max: mx }; }
+      const d = Number(day.value);
+      if (bad || !Number.isInteger(d) || d < 1 || d > 31) { res.textContent = 'Sprawdź liczby: dzień 1–31, doręczenie od ≤ do (0–15 dni roboczych).'; return; }
+      save.disabled = true; res.textContent = 'Zapisuję…';
+      try {
+        const out = await api('shipping:deadlineSet', { target: '01-' + String(d).padStart(2, '0'), carriers });
+        if (S.meta && out && out.deadline) S.meta.deadline = out.deadline;
+        flash('', 'Zapisano termin doręczenia'); res.textContent = 'Zapisano.';
+      } catch (e) { res.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + ' — spróbuj ponownie.'; }
+      save.disabled = false;
+    } }, 'Zapisz termin');
+  return el('div', { class: 'card', id: 'shipDeadlineCard' },
+    el('details', { class: 'fold', id: 'shipDeadlineFold' },
+      el('summary', { title: 'Od 1 listopada do daty docelowej przy zamówieniach pojawia się znacznik „zdąży / ryzyko / nie zdąży”' }, el('span', null, 'Termin doręczenia (np. 6 I)'), el('span', { class: 'sum' }, ' — czy paczka zdąży (orientacyjnie)')),
+      el('p', { class: 'ship-hint' }, 'Liczone z dziś, najbliższego odbioru kuriera i czasu doręczenia (dni robocze Pn–Pt, bez świąt — dlatego orientacyjnie). Poza okresem 1 listopada – data docelowa znacznik jest ukryty. Zapisuje administrator.'),
+      el('label', { class: 'ship-pick-row' }, el('span', { class: 'ship-pick-name' }, 'Data docelowa — dzień stycznia'), day),
+      list, el('div', { class: 'ord-actions' }, save, res)));
+}
+
 export function pickupBarNode() { return el('div', { id: 'shipPickup', class: 'ship-pickup', role: 'status', hidden: true }); }
 /** Odświeża pasek odbioru bieżącego przewoźnika (wołane przy danych kolejki i co kilkadziesiąt sekund). */
 export function renderPickup() {
@@ -59,7 +93,9 @@ export function renderPickup() {
   box.hidden = false;
   box.className = 'ship-pickup' + (b.level ? ' ' + b.level : '');
   box.title = 'Orientacyjnie, wg godzin odbioru z ustawień (nie uwzględnia świąt). Zmienisz je w Ustawieniach przewoźników.';
-  box.replaceChildren(el('span', { class: 'ship-pickup-ico', 'aria-hidden': 'true' }, b.level === 'alarm' ? '⏰' : '🕑'), el('span', { class: 'ship-pickup-txt' }, b.text));
+  const d = deadlineFor(key);
+  box.replaceChildren(el('span', { class: 'ship-pickup-ico', 'aria-hidden': 'true' }, b.level === 'alarm' ? '⏰' : '🕑'), el('span', { class: 'ship-pickup-txt' }, b.text + (d ? ' · ' + d.text : '')));
+  if (d) box.title += ' Termin: ' + d.tip;
 }
 
 // ─── Protokół nadania ───────────────────────────────────────────────────────

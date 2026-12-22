@@ -205,6 +205,7 @@ export const SECTIONS = [
     { id: 'straznik-selly', title: 'Strażnik Selly', kind: 'osa', admin: true, tip: 'Stan stron Selly, na których opiera się panel — serwer sprawdza je sam; zmiana wstrzymuje tylko tę funkcję (tylko administrator)' },
     { id: 'weryfikacja', title: 'Centrum weryfikacji', kind: 'osa', admin: true, tip: 'Które zapisy panelu sprawdzono na prawdziwym Selly: sprawdzenie jednym kliknięciem na rekordzie testowym albo instrukcja i oznaczenie (tylko administrator)' },
     { id: 'zgloszenia-osa', title: 'Zgłoszenia z panelu', kind: 'osa', admin: true, tip: 'Uwagi i błędy zgłoszone przyciskiem „Zgłoś” w panelu OSA oraz błędy z przeglądarek (tylko administrator)' },
+    { id: 'sezon', title: 'Sezon', kind: 'osa', admin: true, tip: 'Lista kontrolna przed sezonem (część sprawdza panel sam) i zamknięcie sezonu: liczby do druku / CSV i migawka w archiwum (tylko administrator)' },
     '-',
     { id: 'zgloszenia', title: 'Zgłoszenia', a: 'support', kind: 'osa', tip: 'Zgłoszenia do wsparcia Selly: numer, temat, status (tylko podgląd; nowe zgłoszenie w Selly)' },
     { id: 'platnosci', title: 'Płatności', a: 'billing', kind: 'osa', tip: 'Plan abonamentowy, usługi i opłacone faktury Selly (tylko podgląd)' },
@@ -265,7 +266,7 @@ export const GROUP_OF = {
 export const SYNONYMS = {
   zamowienia: 'sprzedaż lista zamówień', speedmail: 'magazyn zewnętrzny SM paczka zleceń stan alert dosyłka korekta tempo sprzedaży prognoza wysyłka', przesylki: 'InPost DPD DHL UPS Orlen paczka paczkomat etykiety nadanie kurier list przewozowy',
   furgonetka: 'kurier przesyłki', suus: 'Rohlig kurier przesyłki', produkty: 'asortyment towary ceny stany', magazyny: 'stany magazynowe inwentaryzacja przesunięcia wydania',
-  'zamkniecie-dnia': 'koniec dnia podsumowanie kontrola numeracja faktur luki duplikaty nadane wieczór', klienci: 'kontrahenci kupujący odbiorcy', wplaty: 'przelewy bank wyciąg płatności opłacone CSV', raporty: 'statystyki wykresy obroty sprzedaż', licencje: 'członkowie przedłużenia orszaki składki',
+  sezon: 'przed sezonem lista kontrolna checklista przygotowanie zamknięcie sezonu podsumowanie archiwum migawka 6 stycznia', 'zamkniecie-dnia': 'koniec dnia podsumowanie kontrola numeracja faktur luki duplikaty nadane wieczór', klienci: 'kontrahenci kupujący odbiorcy', wplaty: 'przelewy bank wyciąg płatności opłacone CSV', raporty: 'statystyki wykresy obroty sprzedaż', licencje: 'członkowie przedłużenia orszaki składki',
   oferty: 'zapytania ofertowe wyceny', subskrypcje: 'abonament cykliczne', dropshipping: 'hurtownia dostawca paczki', reklamacje: 'RMA gwarancja reklamacja', zwroty: 'odstąpienie zwrot towaru', 'zwroty-obsluga': 'odstąpienie zwrot towaru',
   kupony: 'rabaty promocje kody rabatowe vouchery zniżki', hurt: 'grupy rabatowe rabaty hurtownia ceny hurtowe', 'grupy-rabatowe': 'grupy rabatowe progi pakiety rabat za ilość hurt porządki scalanie', 'ustalanie-cen': 'kalkulator cen cennik marża narzut minimalny zysk ceny hurtowe poziomy cenowe pakiety price helper', koszyki: 'porzucone koszyki', newsletter: 'mailing subskrybenci e-mail',
   sms: 'kampania SMS wiadomości', partnerzy: 'afiliacja lojalność punkty', opinie: 'recenzje oceny komentarze', powiadomienia: 'dostępność powiadom mnie', ankieta: 'sondy',

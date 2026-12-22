@@ -2,13 +2,13 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=a303f2a6';
-import { go } from './router.js?v=a303f2a6';
-import { cachedRead } from './cache.js?v=a303f2a6';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=a303f2a6';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=a303f2a6';
-import * as LL from './listLogic.js?v=a303f2a6';
-import { rememberList } from './recents.js?v=a303f2a6';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=00685757';
+import { go } from './router.js?v=00685757';
+import { cachedRead } from './cache.js?v=00685757';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=00685757';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=00685757';
+import * as LL from './listLogic.js?v=00685757';
+import { rememberList } from './recents.js?v=00685757';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -340,12 +340,12 @@ export function listView(o) {
     if (o.emptyBox) { const n = emptyState({ ...base, text: '' }); n.replaceChildren(...[].concat(o.emptyBox(st, filtered)).filter(x => x != null)); return n; }
     if (filtered) {
       const href = hrefOf(LL.patchState(st, { q: '', filters: {}, ...((spec.extra && spec.extra.clear) || {}) }));
-      return emptyState({ ...base, text: o.emptyFiltered || 'Brak wyników dla wyszukiwania i filtrów.',
+      return emptyState({ ...base, text: o.emptyFiltered || 'Brak wyników',
         hint: o.emptyFilteredHint || 'Zmień wyszukiwaną frazę lub filtry albo wyczyść je, żeby zobaczyć całą listę.',
         action: { href, id: p + 'EmptyClear', label: 'Wyczyść filtry', tip: 'Usuń wyszukiwanie i wszystkie filtry tej listy',
           onclick: ev => { if (ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); clear(); } } });
     }
-    return emptyState({ ...base, text: o.empty || 'Brak pozycji.', hint: o.emptyHint || null, action: o.emptyAction ? o.emptyAction() : null });
+    return emptyState({ ...base, text: o.empty || 'Jeszcze nic tu nie ma', hint: o.emptyHint || null, action: o.emptyAction ? o.emptyAction() : null });
   }
   function pagerNode() {
     const d = S.data, st = S.st, size = o.local ? st.size : (d.pageSize || st.size);

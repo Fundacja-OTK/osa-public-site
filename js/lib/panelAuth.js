@@ -114,12 +114,15 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'payments:monthClose',   // uzgodnienie miesiąca: sumy i różnice z D1 (ID, numery, kwoty), bez Selly i bez zapisu
     'payments:refundQueue',   // „Do zwrotu klientowi”: nadpłaty i anulowane z „zapłacono” > 0 (kopia D1) minus zwroty odhaczone w panelu
     'reports:sales', 'reports:years', 'reports:product', 'reports:profit', 'reports:families', 'reports:familyYears', 'reports:productSearch', 'reports:compare', 'reports:variants', 'reports:stockAt',
+    'reports:board',   // raport dla zarządu (#/raporty/zarzad): wyłącznie agregaty z kopii D1 (grupy < 5 klientów scalone), tylko administrator, tylko Worker
     'reports:voucherProbe',   // L4: sonda „gdzie są vouchery” (lib/voucherProbe.js) — tylko odczyt, tylko administrator, wynik bez danych osobowych
     'vouchers:report',   // L4: raport licencji → „Vouchery wg województw” (lista kuponów Selly z kopii ≤ 15 min, użycia z kopii zamówień)
     'dashboard:get', 'ceneo:overview',
     // „Zamknięcie dnia” (#/zamkniecie-dnia, panel/worker/src/modules/dayClose.js): liczniki z kopii D1 (summary — odczyt zamówień) i kontrola numeracji
     // faktur w okresie (numbering — odczyt faktur): same liczby, ID i numery, bez nabywców; 0 zapytań do Selly
     'dayclose:summary', 'dayclose:numbering',
+    // „Sezon” (#/sezon, panel/worker/src/modules/season.js): lista kontrolna przed sezonem ze stanów panelu i liczby sezonu z kopii D1 — tylko administrator, 0 zapytań do Selly
+    'season:get', 'season:summary',
     'bulk:list', 'bulk:get', 'bulk:meta', 'bulk:preview', 'bulk:select',
     'mag:init', 'mag:orders', 'mag:settled',
     'sm:init', 'sm:list', 'sm:get', 'sm:pace', 'sm:history', 'sm:shipMatch', 'sm:overdue',
@@ -146,12 +149,16 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'sessions:mine', 'sessions:list',
     // Czasy ekranów od użytkowników (#/weryfikacja → „Czasy ekranów”): p50 / p95 na trasę, same liczby — tylko administrator (modules/perf.js)
     'perf:summary',
+    // Kalendarz wygasania (panel/worker/src/lib/expiry.js): daty ważności tokenów / domeny / wdrożeń — tylko administrator
+    'expiry:get',
   ];
   const WRITE_ACTIONS = [
     // zakończenie sesji: jednej (sid) albo wszystkich loginu; reguła ANY — handler: nie-administrator tylko własny login (cudzy → 403)
     'sessions:end',
     // mail do administratora o logowaniu z nowej sieci: wł. / wył. (panel/worker/src/lib/loginAlert.js) — tylko administrator
     'logins:alertSet',
+    // Kalendarz wygasania: wpis / usunięcie daty ważności jednej pozycji z rejestru (tylko D1, opId) — tylko administrator
+    'expiry:set',
     'auth:logout', 'feedback:send', 'feedback:status', 'feedback:reply', 'feedback:seen', 'client:errors', 'client:exits', 'perf:note', 'grants:set', 'grants:setMany', 'map:report', 'map:retry',
     'orders:setStatus', 'orders:update', 'orders:addItem', 'orders:updateItem', 'orders:create', 'orders:invoiceUpdate',
     // ustawienia listy zamówień wspólne dla sklepu (kolory komentarzy, nazwy poziomów cen) — tylko D1, tylko administrator
@@ -190,7 +197,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     'price:hurtLiveTest',
     // profile konfiguracji kalkulatora (nazwane, jeden domyślny) — tylko administrator panelu
     'price:profileCreate', 'price:profileRename', 'price:profileDefault', 'price:profileDelete',
-    'shipping:create', 'shipping:setMap', 'shipping:pickupSet', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
+    'shipping:create', 'shipping:setMap', 'shipping:pickupSet', 'shipping:deadlineSet', 'shipping:manualCreate', 'shipping:inspectSave', 'shipping:inspectApprove',
     'orders:checkSkip', 'shipping:checksSet',   // „Sprawdź przed nadaniem”: pominięcie ostrzeżenia dla zamówienia (D1, opId) i reguły wyłączone w ustawieniach Przesyłek
     'shipping:watchMark', 'shipping:watchSet',   // „W drodze”: ręczny stan paczki (doręczona / wróciła / wyjaśniam) i ustawienia progu i statusów końcowych
     // Furgonetka (tryb dwuetapowy): wycena POST getPrices na sesji Selly — nic nie zamawia, ale to krok przed płatnym utworzeniem (prawo zmian Przesyłek)
@@ -207,6 +214,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // wgranie logo (plik obrazka, lib/imageUpload.js): typ z zawartości, limit rozmiaru i wgrań; tylko Worker
     'res:logoUpload',
     'reports:familySave',
+    'season:mark', 'season:close',   // „Sezon”: odhaczenie pozycji ręcznej listy przed sezonem, migawka liczb sezonu w archiwum (stan D1; z opId) — tylko administrator
     'vouchers:configSave',   // L4: które kupony Selly są voucherami sezonu (lista ID w D1) — tylko administrator panelu
     'native:save', 'native:create', 'native:delete', 'native:send',
     'native:act',   // moderacja wpisu listy (zatwierdź / odrzuć komentarz) linkiem z wiersza Selly — tylko ekran z `act`; trasy odkrywa strażnik
@@ -286,6 +294,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     // i 1 wysyłka / min / sesję — panel/worker/src/modules/perf.js); perf:summary — tylko administrator
     [/^perf:note$/, ANY],
     [/^perf:summary$/, ADMIN],
+    [/^expiry:(get|set)$/, ADMIN],
     [/^(feedback:(list|status|reply)|client:errors:list|client:exits:list|health:get|integr:health|map:\w+|logins:(list|alertSet)|sessions:list|audit:list|grants:\w+|users:\w+)$/, ADMIN],
     // edytor uprawnień grup Selly: tylko administrator panelu (Konta administratorów w Selly); zapis i tak sprawdza Selly (sesja użytkownika)
     [/^perms:(groups|read|cached|save)$/, ADMIN],
@@ -317,7 +326,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^price:\w+$/, ['produkty']],
     [/^shipping:inspect(Save|Approve)?$/, ADMIN],   // budowa formularza przewoźnika z sesji administratora (modules/shipInspect.js)
     // ustawienia wspólne dla całego sklepu: reguły „Sprawdź przed nadaniem” (wyłączenie zabezpieczenia) i próg „W drodze” — tylko administrator
-    [/^shipping:(checksSet|watchSet)$/, ADMIN],
+    [/^shipping:(checksSet|watchSet|deadlineSet)$/, ADMIN],
     [/^shipping:\w+$/, ['przesylki']],
     [/^shipTrack:(fgMark|reset)$/, ADMIN],   // dodanie do śledzenia w furgonetka.pl, zerowanie stanu (też „doręczona”): jawne akcje administratora (modules/shipTrack.js)
     [/^shipTrack:(list|save)$/, ['przesylki']],
@@ -325,6 +334,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^payments:\w+$/, ['wplaty']],
     // rodziny produktów w raportach: zmiana wspólna dla wszystkich — tylko administrator panelu (Selly „Konta administratorów” albo ADMIN_LOGINS)
     [/^reports:familySave$/, ADMIN],
+    [/^reports:board$/, ADMIN],   // raport dla zarządu: kwoty i wyniki całego sklepu (finanse) — tylko administrator panelu (decyzja właściciela 2026-12-15)
     [/^reports:voucherProbe$/, ADMIN],   // sonda voucherów: lista kuponów Selly kontem technicznym + kopia zamówień — tylko administrator panelu
     [/^reports:\w+$/, ['raporty']],
     [/^dashboard:\w+$/, ['pulpit']],
@@ -341,6 +351,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     [/^sm:(configSave|recount)$/, ADMIN],
     [/^sm:\w+$/, ['magazyny']],
     [/^(report|orszaki|orszak|changes|refresh|licfix)$/, ['licencje']],   // orszak: karta jednego orszaka (oś lat) — to samo prawo co lista
+    [/^season:(get|summary|mark|close)$/, ADMIN],   // „Sezon” (modules/season.js): lista przed sezonem i zamknięcie sezonu — tylko administrator panelu; inna akcja season:* = brak reguły
     [/^vouchers:configSave$/, ADMIN],   // ustawienia raportu voucherów wspólne dla wszystkich — tylko administrator panelu
     [/^vouchers:report$/, ['licencje']],   // raport licencji → vouchery (klienci i numery zamówień jak w innych grupach raportu)
     [/^vouchers:\w+$/, () => []],

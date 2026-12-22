@@ -1,9 +1,9 @@
 // „Sprawdź, czy Selly samo przełączy ceny (detal + hurt)” — przycisk administratora w Ustawieniach cennika → „Kto przełącza okresy cen”.
 // Serwer (Worker: modules/priceHurtLive.js, akcja price:hurtLiveTest) prowadzi przebieg krokami (kontrola widoku, sposoby na hurt, automatyzacja); tu tylko: potwierdzenie, wołanie kroków (z przerwą,
 // gdy serwer czeka na Selly), postęp (krok, czas), „Przerwij i posprzątaj” oraz wynik: jeden wniosek + tabele. Treści z serwera wstawiane przez el().
-import { el, flash } from '../core/ui.js?v=a303f2a6';
-import { confirmDialog } from '../core/confirm.js?v=a303f2a6';
-import { api } from '../core/client.js?v=a303f2a6';
+import { el, flash } from '../core/ui.js?v=00685757';
+import { confirmDialog } from '../core/confirm.js?v=00685757';
+import { api } from '../core/client.js?v=00685757';
 
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const zl = gr => (Number.isSafeInteger(gr) ? (gr / 100).toFixed(2).replace('.', ',') + ' zł' : '—');

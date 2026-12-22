@@ -4,21 +4,21 @@
 // Rodzaj raportu wybiera się zakładkami (linki) nad paskiem; panel „Ustawienia” pyta o okres i porównanie, a resztę chowa w „Więcej opcji” (docs/ui-system.md → „Wzorzec ustawień raportu”).
 // Na górze pasek „co oglądasz”: jedno krótkie zdanie (okres · porównanie · statusy) + „Szczegóły ▾” z pełnymi elementami; każdy fragment otwiera swoje ustawienie.
 // Zmiana ustawienia nie czyści ekranu: stare wyniki zostają przyciemnione do nadejścia nowych, a wykres „Okresu” jest aktualizowany w tym samym elemencie.
-import { freshStamp } from '../core/liveRefresh.js?v=a303f2a6';
-import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=a303f2a6';
-import { api, ctx } from '../core/client.js?v=a303f2a6';
-import { go } from '../core/router.js?v=a303f2a6';
-import { wojLabel } from '../core/osa.js?v=a303f2a6';
-import { shortcuts } from '../core/shortcuts.js?v=a303f2a6';
-import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=a303f2a6';
-import { validMd, daysInMonth, windowOf, windowText } from './raportyDaty.js?v=a303f2a6';
-import { variantsBox } from './raportyWarianty.js?v=a303f2a6';
-import { seasonStartOf } from './raportyWariantyLogika.js?v=a303f2a6';
-import { zyskRender } from './raportyZysk.js?v=a303f2a6';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=a303f2a6';
-import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=a303f2a6';
-import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=a303f2a6';
-import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=a303f2a6';
+import { freshStamp } from '../core/liveRefresh.js?v=00685757';
+import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=00685757';
+import { api, ctx } from '../core/client.js?v=00685757';
+import { go } from '../core/router.js?v=00685757';
+import { wojLabel } from '../core/osa.js?v=00685757';
+import { shortcuts } from '../core/shortcuts.js?v=00685757';
+import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=00685757';
+import { validMd, daysInMonth, windowOf, windowText } from './raportyDaty.js?v=00685757';
+import { variantsBox } from './raportyWarianty.js?v=00685757';
+import { seasonStartOf } from './raportyWariantyLogika.js?v=00685757';
+import { zyskRender } from './raportyZysk.js?v=00685757';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=00685757';
+import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=00685757';
+import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=00685757';
+import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=00685757';
 
 /** Domyślne wartości ustawień — w adresie zapisujemy tylko to, co się od nich różni. */
 const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '', wf: '', wt: '', szt: '', zp: '' };
@@ -676,9 +676,27 @@ function build(el0) {
   u.panelEl.addEventListener('keydown', ev => { if (ev.key === 'Escape' && narrow() && !ev.defaultPrevented && !ev.target.closest('.menu-pop, .dp-pop')) { toggleSettings(false); u.settingsBtn.focus(); } });
   u.layout.node.append(el('div', { class: 'rp-backdrop', 'aria-hidden': 'true', onclick: () => toggleSettings(false) }));   // telefon: tło pod arkuszem ustawień
   u.settingsBtn = el('button', { type: 'button', class: 'secondary', id: 'rpSettingsBtn', 'aria-expanded': 'false', 'aria-controls': 'rpSettings', title: 'Pokaż lub ukryj ustawienia raportu: okres, porównanie i „Więcej opcji” (statusy, oś czasu)', onclick: () => toggleSettings() }, 'Ustawienia ▾');
-  el0.replaceChildren(pageToolbar({ title: 'Raporty sprzedaży', sub: 'Ile sprzedaliśmy i jak to wypada na tle poprzedniego okresu — z zamówień w kopii panelu. Rodzaj raportu wybierasz poniżej, okres i porównanie — w „Ustawieniach”.', actions: [u.settingsBtn] }), u.viewNav, u.summary, u.layout.node);
+  el0.replaceChildren(pageToolbar({ title: 'Raporty sprzedaży', sub: 'Ile sprzedaliśmy i jak to wypada na tle poprzedniego okresu — z zamówień w kopii panelu. Rodzaj raportu wybierasz poniżej, okres i porównanie — w „Ustawieniach”.', actions: [boardLink(), u.settingsBtn] }), u.viewNav, u.summary, u.layout.node);
   toggleSettings(narrow() ? false : u.layout.isOpen());
   S.built = true;
+}
+
+/** „Raport dla zarządu” (#/raporty/zarzad) — tylko administrator (serwer i tak odmawia reports:board innym); link = nawigacja (drugorzędny). */
+const boardLink = () => (ctx.boot && ctx.boot.isAdmin ? el('a', { class: 'btn-secondary', id: 'rpBoardLink', href: '#/raporty/zarzad',
+  title: 'Jedna strona A4 do druku lub PDF: sprzedaż brutto, zamówienia, średni koszyk rok do roku, licencje, województwa i top 5 produktów — same liczby, bez danych klientów (tylko administrator)' }, 'Raport dla zarządu') : null);
+
+// Raport dla zarządu: osobny plik ładowany dopiero na #/raporty/zarzad (umowa: mount(box, { query }) → { stop(), update(o) })
+const B = { view: null, seq: 0 };
+function stopBoard() { B.seq++; if (B.view) { try { B.view.stop(); } catch (e) { /* widok już zdjęty */ } } B.view = null; }
+function mountBoard(el0, params) {
+  if (fresh) fresh.stop();
+  S.seq++; S.alive = false; clearTimeout(S.timer); clearTimeout(S.loadTimer);
+  S.built = false; S.root = null;   // powrót na #/raporty buduje ekran raportów od nowa
+  const o = { query: (params && params.query) || new URLSearchParams() };
+  if (B.view) { B.view.update(o); return undefined; }
+  const my = ++B.seq;
+  el0.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję raport dla zarządu…')));
+  return import('./raportyZarzad.js?v=00685757').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
 }
 
 export default {
@@ -686,6 +704,8 @@ export default {
   title: 'Raporty sprzedaży',
   routes: [],
   mount(el0, params) {
+    if (params && params.parts && params.parts[0] === 'zarzad') return mountBoard(el0, params);
+    stopBoard();
     S.alive = true;
     if (!S.built || S.root !== el0) { S.root = el0; S.dataKey = ''; S.data = null; S.shown = null; S.bodyKind = ''; S.ui.chartCard = null; build(el0); }
     S.Q = readQ(params && params.query);
@@ -700,5 +720,5 @@ export default {
     ]);
     sync();
   },
-  unmount() { if (fresh) fresh.stop(); S.seq++; S.alive = false; clearTimeout(S.timer); clearTimeout(S.loadTimer); },
+  unmount() { stopBoard(); if (fresh) fresh.stop(); S.seq++; S.alive = false; clearTimeout(S.timer); clearTimeout(S.loadTimer); },
 };

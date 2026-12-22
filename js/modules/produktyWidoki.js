@@ -2,8 +2,8 @@
 // Dane: products:runway (Worker: stan ÷ średnia dzienna sprzedaż z 7 / 14 dni, kopia D1, bez zapytań do Selly; reguła w worker/modules/productsRunway.js).
 // Adres: ?dni=7|14&prog=<dni zapasu, od których ostrzegamy>&sort=&dir= (tylko wartości różne od domyślnych).
 // Umowa modułu widoku (produkty.js): export function mount(box, { query, listHash, unavailable }) → { stop(), update?(o) }.
-import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=a303f2a6';
-import { cachedRead } from '../core/cache.js?v=a303f2a6';
+import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=00685757';
+import { cachedRead } from '../core/cache.js?v=00685757';
 
 export const WIDOKI_PRESETS = [
   ['Mało na stanie (1–5 szt.)', 'sod=1&sdo=5', 'Produkty, których stan wynosi od 1 do 5 sztuk — zaraz się skończą'],

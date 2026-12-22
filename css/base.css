@@ -88,6 +88,8 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* Rozmiar tekstu „duży” (menu konta, ok. 115%): tylko skala czcionek; wysokości kontrolek (36 / 30 / 44 px) bez zmian */
+html.text-lg { --fs-2xs: 13px; --fs-xs: 14px; --fs-sm: 15px; --fs-md: 17px; --fs-lg: 20px; --fs-xl: 23px; --fs-kpi: 32px; }
 body { margin: 0; background-color: var(--bg); color: var(--text); font: var(--fs-md)/1.55 var(--font); }
 main { max-width: 1360px; margin: 0 auto; padding: var(--s4) var(--s4) 56px; }
 h1 { font-size: var(--fs-xl); margin: 0; line-height: 1.25; letter-spacing: -.01em; }

@@ -76,3 +76,47 @@ export function sortByPickup(keys, pickup, ms) {
 
 /** Dzień kalendarzowy RRRR-MM-DD w Europe/Warsaw (domyślna data protokołu — „dziś” wg zegara sklepu, nie UTC). */
 export const warsawDate = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+
+// ─── Termin „zdąży przed 6 I” (Orszak Trzech Króli): orientacyjnie, dni robocze Pn–Pt, bez świąt (v1) ─────────────────────────────────
+// Ustawienia (D1 shipping_deadline, meta.deadline): { target:'MM-DD' (styczeń), carriers:{ <przewoźnik>:{ min, max } } } — czas doręczenia w dniach roboczych.
+export const DEADLINE_DEFAULT = { target: '01-06', min: 1, max: 2 };
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const ymd = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+const dayDow = s => ((new Date(s + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;   // 1 = poniedziałek … 7 = niedziela
+const dayPlus = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
+
+/** Data + n dni roboczych (Pn–Pt; sobota i niedziela nie liczą się). n = 0 → ta sama data. */
+export function addWorkdays(date, n) {
+  let d = date;
+  for (let left = n; left > 0;) { d = dayPlus(d, 1); if (dayDow(d) <= 5) left--; }
+  return d;
+}
+/** „6 I” z '01-06'. */
+export const targetLabel = mmdd => (+mmdd.slice(3, 5)) + ' ' + ROMAN[+mmdd.slice(0, 2) - 1];
+/** Data docelowa (RRRR-MM-DD) dla dnia `today`, gdy mieści się w oknie 1 listopada … dzień docelowy (włącznie); inaczej null (znacznik ukryty). Cel w styczniu. */
+export function deadlineDate(today, mmdd) {
+  if (!/^01-(0[1-9]|[12]\d|3[01])$/.test(mmdd || '') || !/^\d{4}-\d{2}-\d{2}$/.test(today || '')) return null;
+  const y = +today.slice(0, 4), m = +today.slice(5, 7);
+  const t = ymd(m >= 11 ? y + 1 : y, 1, +mmdd.slice(3, 5));
+  return today <= t && (m >= 11 || m === 1) ? t : null;
+}
+/**
+ * Znacznik terminu dla zamówienia bez etykiety u danego przewoźnika: null (poza oknem) albo
+ * { level:'ok'|'risk'|'late', text, tip, handoff, earliest, latest, target }.
+ * pickup = godziny odbioru przewoźnika (jak w nextPickup; brak → zakładamy nadanie dziś / w najbliższy dzień roboczy), dl = { target, min, max }.
+ * Doręczenie najwcześniej = nadanie + min dni roboczych, najpóźniej = + max; „zdąży” = najpóźniejsze doręczenie PRZED dniem docelowym.
+ */
+export function deadlineMark(ms, pickup, dl, carrierName) {
+  const cfg = Object.assign({}, DEADLINE_DEFAULT, dl || {});
+  const today = warsawDate(ms), target = deadlineDate(today, cfg.target);
+  if (!target) return null;
+  const min = Math.max(0, Math.round(+cfg.min || 0)), max = Math.max(min, Math.round(+cfg.max || 0));
+  const n = nextPickup(pickup, ms);
+  const handoff = n ? dayPlus(today, n.dayOff) : (dayDow(today) <= 5 ? today : addWorkdays(today, 1));
+  const earliest = addWorkdays(handoff, min), latest = addWorkdays(handoff, max);
+  const lab = targetLabel(cfg.target), level = latest < target ? 'ok' : earliest < target ? 'risk' : 'late';
+  const text = level === 'ok' ? 'zdąży przed ' + lab : level === 'risk' ? 'ryzyko przed ' + lab : 'nie zdąży przed ' + lab;
+  const tip = 'Orientacyjnie (bez świąt): nadanie ' + handoff + (n ? ' (najbliższy odbiór ' + carrierName + ')' : ' (bez godziny odbioru — zakładam dziś)') + ', doręczenie '
+    + min + '–' + max + ' dni roboczych, czyli ' + earliest + ' … ' + latest + '; termin: ' + target + '. Dni doręczenia ustawisz w Ustawieniach przewoźników.';
+  return { level, text, tip, handoff, earliest, latest, target };
+}

@@ -817,7 +817,7 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pk-hero { gap: var(--s2); }
   .pk-thumb { width: 56px; height: 56px; }
   .pk-facts { grid-template-columns: 1fr 1fr; }
-  .pk-head .ord-detail-top { position: sticky; top: 0; z-index: 15; background: var(--surface); }
+  .pk-head .ord-detail-top { position: sticky; top: var(--top-h, 56px); z-index: 15; background: var(--surface); }
   .pk-ref-head .pk-first { flex: none; white-space: normal; overflow-wrap: anywhere; }
   .pk-status .pk-ref-head, .pk-status .pk-ref-head > * { min-width: 0; max-width: 100%; }
   .pk-ref-head #prodNextAct { width: 100%; min-height: 44px; }
@@ -833,7 +833,12 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .pk-root:not(.pk-creating) .pk-navi-s { display: block; }
   .pk-root:not(.pk-creating):not(.pk-open) .pk-main { display: none; }
   .pk-root:not(.pk-creating).pk-open .pk-head, .pk-root:not(.pk-creating).pk-open .pk-nav { display: none; }
-  .pk-root:not(.pk-creating).pk-open .pk-backbar { display: flex; align-items: center; gap: var(--s2); position: sticky; top: 0; z-index: 15; background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--s2) 0; margin-bottom: var(--s3); }
+  /* pasek „← Sekcje” pod górnym paskiem panelu (top: 0 chował go pod nim); --pk-bar-h = jego wysokość: przycisk 44 px + odstępy + ramka */
+  .pk-root:not(.pk-creating).pk-open { --pk-bar-h: calc(44px + 2 * var(--s2) + 1px); }
+  .pk-root:not(.pk-creating).pk-open .cw-head { top: calc(var(--top-h, 56px) + var(--pk-bar-h)); }
+  .pk-root:not(.pk-creating).pk-open .cw-root :is(button, input, select, a, summary, [tabindex]) { scroll-margin-top: calc(var(--top-h, 56px) + var(--pk-bar-h) + var(--cw-head-h, 0px) + var(--s2)); }
+  .pk-root:not(.pk-creating).pk-open .cu-bar { top: calc(var(--top-h, 56px) + var(--pk-bar-h) + var(--cw-head-h, 0px)); }
+  .pk-root:not(.pk-creating).pk-open .pk-backbar { display: flex; align-items: center; gap: var(--s2); position: sticky; top: var(--top-h, 56px); z-index: 15; background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--s2) 0; margin-bottom: var(--s3); }
   .pk-root:not(.pk-creating).pk-open .pk-backbar button { min-height: 44px; }
   .pk-root:not(.pk-creating) .pk-tabs { overflow-x: auto; }
   .pk-root.pk-creating .pk-nav { flex-wrap: nowrap; overflow-x: auto; }
