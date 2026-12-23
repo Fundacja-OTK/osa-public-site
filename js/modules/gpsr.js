@@ -1,10 +1,10 @@
 // Dane GPSR (bezpieczeństwo produktu): lista / dodawanie / edycja wpisów (natywny ekran `gpsr`) oraz sekcja w karcie produktu
 // (osadzony ekran `produkt-gpsr`: przypisanie wpisu producenta i podmiotu odpowiedzialnego + opis). Sesja Selly zalogowanego użytkownika.
 // Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja. Usuwanie wpisów i import CSV zostają w Selly.
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=4924194c';
-import { confirmDialog } from '../core/confirm.js?v=4924194c';
-import { createNative, sellyCall } from './sellyNative.js?v=4924194c';
-import { showWhenDirty } from '../core/dirty.js?v=4924194c';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=5199cdb5';
+import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
+import { createNative, sellyCall } from './sellyNative.js?v=5199cdb5';
+import { showWhenDirty } from '../core/dirty.js?v=5199cdb5';
 
 export const GPSR_TIP = 'GPSR to unijne rozporządzenie o bezpieczeństwie produktów: każdy produkt w sklepie musi mieć dane producenta oraz podmiotu odpowiedzialnego w UE (nazwa, adres, e-mail, telefon).';
 

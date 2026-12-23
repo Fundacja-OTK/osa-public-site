@@ -1,7 +1,7 @@
 // „Co nowego”: krótki dziennik zmian dla użytkowników (panel/app/data/co-nowego.json — wpisy dodaje człowiek, najnowszy pierwszy).
 // Ładowany leniwie (import() z shell.js po starcie), plik danych pobierany dopiero wtedy. Okienko po wdrożeniu pokazuje się raz
 // na urządzeniu: znacznik = id najnowszego wpisu w localStorage; dostępne też z menu konta (zawsze, bez względu na znacznik).
-import { el } from './ui.js?v=4924194c';
+import { el } from './ui.js?v=5199cdb5';
 
 export const SEEN_KEY = 'osa.whatsnew.seen';
 export const DATA_URL = 'data/co-nowego.json';

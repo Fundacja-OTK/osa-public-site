@@ -3,16 +3,16 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite } from '../core/ui.js?v=4924194c';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=4924194c';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=4924194c';
-import { api, ctx } from '../core/client.js?v=4924194c';
-import { freshStamp } from '../core/liveRefresh.js?v=4924194c';
-import { sellyUrl } from './_placeholder.js?v=4924194c';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=4924194c';
-import { addLeaveGuard } from '../core/router.js?v=4924194c';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=4924194c';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=4924194c';
+import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite } from '../core/ui.js?v=5199cdb5';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=5199cdb5';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=5199cdb5';
+import { api, ctx } from '../core/client.js?v=5199cdb5';
+import { freshStamp } from '../core/liveRefresh.js?v=5199cdb5';
+import { sellyUrl } from './_placeholder.js?v=5199cdb5';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=5199cdb5';
+import { addLeaveGuard } from '../core/router.js?v=5199cdb5';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=5199cdb5';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=5199cdb5';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 /** Tytuł komunikatu błędu ekranu natywnego wg klasy odmowy (Worker modules/auth.js nativeCall; silnik 03-parse.js page()); inaczej `fallback`. */

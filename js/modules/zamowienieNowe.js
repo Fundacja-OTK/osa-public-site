@@ -2,11 +2,11 @@
 // klient (wyszukaj istniejącego albo wpisz dane) → produkty (wyszukiwarka, ilość, cena z katalogu, rabat %) → dostawa i płatność → podsumowanie → zapis.
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=4924194c';
-import { askConfirm } from '../core/confirm.js?v=4924194c';
-import { api } from '../core/client.js?v=4924194c';
-import { go, addLeaveGuard } from '../core/router.js?v=4924194c';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=4924194c';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=5199cdb5';
+import { askConfirm } from '../core/confirm.js?v=5199cdb5';
+import { api } from '../core/client.js?v=5199cdb5';
+import { go, addLeaveGuard } from '../core/router.js?v=5199cdb5';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=5199cdb5';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 
@@ -16,13 +16,13 @@ const V = { box: null, root: null, dirty: false, visible: false, seq: 0 };
 const isNewHash = h => /^#\/zamowienia\/nowe(\?|$)/.test(h || '');
 addLeaveGuard(hash => (V.visible && V.dirty && !isNewHash(hash) ? 'Formularz nowego zamówienia nie został zapisany. Opuścić go i odrzucić dane?' : null));
 window.addEventListener('beforeunload', ev => { if (V.visible && V.dirty && isNewHash(location.hash)) { ev.preventDefault(); ev.returnValue = ''; } });
-// Wyjście z formularza potwierdzone przez strażnika routera (przy „Anuluj” router od razu przywraca adres — stąd sprawdzenie po chwili): dane są odrzucane
-window.addEventListener('hashchange', () => setTimeout(() => { if (V.visible && !isNewHash(location.hash)) { V.visible = false; if (V.dirty) { V.root = null; V.dirty = false; } } }, 0));
 
 /** Wywoływane przez zamowienia.js: pokazuje (true) albo chowa formularz w kontenerze modułu Zamówienia. */
 export function showNewOrder(host, on) {
   if (!V.box) { V.box = el('div', { id: 'onRoot', class: 'on-root' }); host.append(V.box); }
   V.box.hidden = !on; V.visible = !!on;
+  // Dane odrzucamy dopiero przy faktycznym wyjściu: router woła to po odpowiedzi „Opuść” (przy „Anuluj” formularz działa dalej)
+  if (!on && V.dirty) { V.root = null; V.dirty = false; }
   if (on && !V.root) start();
   return V.box;
 }
