@@ -1,15 +1,15 @@
 // Przełącznik „Blokada zamówień” w karcie klienta: stan i zapis przez natywny ekran `klient-blokada` (sesja Selly zalogowanego użytkownika;
 // formularz klienta w Selly, zmieniane tylko pole blokada_zamawiania). Zapis: podgląd zmian (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Gdy odczyt się nie uda (brak uprawnień, serwer niedostępny) zostaje zwykły link do karty w Selly.
-import { el, sellyLink, flash } from '../core/ui.js?v=52f6e084';
-import { confirmDialog } from '../core/confirm.js?v=52f6e084';
-import { sellyCall } from './sellyNative.js?v=52f6e084';
+import { el, sellyLink, flash } from '../core/ui.js?v=4924194c';
+import { confirmDialog } from '../core/confirm.js?v=4924194c';
+import { sellyCall } from './sellyNative.js?v=4924194c';
 
 const SCREEN = 'klient-blokada', FIELD = 'blokada_zamawiania';
 const isOn = v => v !== '' && v != null && v !== '0';
 
 function modal(title, body, okLabel, onOk) {
-  return confirmDialog({ id: 'cliBlockConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', onConfirm: ({ close }) => onOk(close) }).close;
+  return confirmDialog({ id: 'cliBlockConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', write: 'klienci', onConfirm: ({ close }) => onOk(close) }).close;
 }
 
 /** host: element do wypełnienia; fallbackLink: link do karty w Selly (zostaje, gdy odczyt się nie uda). */
@@ -23,7 +23,7 @@ export async function mountBlockToggle(host, id, fallbackLink) {
 
 function paint(host, id, cur, fallbackLink, onValue) {
   const blocked = cur !== '';
-  const btn = el('button', { type: 'button', id: 'cliBlockBtn', class: blocked ? 'secondary' : 'danger',
+  const btn = el('button', { type: 'button', id: 'cliBlockBtn', write: 'klienci', class: blocked ? 'secondary' : 'danger',
     title: blocked ? 'Zdejmuje blokadę — klient znów będzie mógł składać zamówienia (zapis w Selly na Twojej sesji, po potwierdzeniu)'
       : 'Klient nie będzie mógł składać nowych zamówień w sklepie (zapis w Selly na Twojej sesji, po potwierdzeniu)',
     onclick: () => change(host, id, cur, blocked ? '' : onValue, fallbackLink, onValue) }, blocked ? 'Odblokuj zamówienia' : 'Zablokuj zamówienia');

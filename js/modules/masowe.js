@@ -2,10 +2,10 @@
 // Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
 // 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
 // Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=52f6e084';
-import { confirmDialog } from '../core/confirm.js?v=52f6e084';
-import { api, ctx } from '../core/client.js?v=52f6e084';
-import { shortcuts } from '../core/shortcuts.js?v=52f6e084';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=4924194c';
+import { confirmDialog } from '../core/confirm.js?v=4924194c';
+import { api, ctx } from '../core/client.js?v=4924194c';
+import { shortcuts } from '../core/shortcuts.js?v=4924194c';
 
 /** Nagłówek kolumny z tooltipem (bez wyjaśnienia tooltip = nazwa, bez kropkowanego podkreślenia). */
 const hd = (label, tip, num) => el('th', { class: num ? 'n' : null }, el('span', { title: tip || label, class: tip ? 'tip' : null }, label));

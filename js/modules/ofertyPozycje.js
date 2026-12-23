@@ -1,10 +1,10 @@
 // Karta oferty — „Dodaj pozycję” (Worker offers:itemAdd, modules/learnedAdds.js): produkt z wyszukiwarki panelu → podgląd (serwer szuka go wyszukiwarką karty
 // oferty w Selly i znajduje przycisk dodania TEGO produktu) → potwierdzenie → zapis z opId. Funkcję „uczy” pierwszy podgląd administratora panelu; do tego czasu
 // i po zmianie w Selly serwer odmawia z wyjaśnieniem (wtedy: Selly ↗). Klient nie dostaje e-maila. Treść z Selly i od użytkownika wyłącznie przez el().
-import { el, flash } from '../core/ui.js?v=52f6e084';
-import { confirmDialog } from '../core/confirm.js?v=52f6e084';
-import { api } from '../core/client.js?v=52f6e084';
-import { productPicker } from './zamowieniaKartaPozycje.js?v=52f6e084';
+import { el, flash } from '../core/ui.js?v=4924194c';
+import { confirmDialog } from '../core/confirm.js?v=4924194c';
+import { api } from '../core/client.js?v=4924194c';
+import { productPicker } from './zamowieniaKartaPozycje.js?v=4924194c';
 
 const str = v => (v == null ? '' : String(v));
 const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));

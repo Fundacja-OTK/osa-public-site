@@ -2,10 +2,10 @@
 // (natywne ekrany `int-<slug>`, tylko do odczytu; sekrety maskuje serwer — tu trafia wyłącznie „••• (ustawione)” / „(puste)”).
 // Stan to wyłącznie wartość logiczna wyliczona z już zamaskowanej odpowiedzi; sprawdzany na żądanie (przycisk), po jednej stronie naraz.
 // Także: Sprzedaż hurtowa (grupy rabatowe) i Edytor tłumaczeń.
-import { el, loadingBox } from '../core/ui.js?v=52f6e084';
-import { sellyCall, createNative } from './sellyNative.js?v=52f6e084';
-import { createSettings } from './sellyNativeSettings.js?v=52f6e084';
-import { sellyUrl } from './_placeholder.js?v=52f6e084';
+import { el, loadingBox } from '../core/ui.js?v=4924194c';
+import { sellyCall, createNative } from './sellyNative.js?v=4924194c';
+import { createSettings } from './sellyNativeSettings.js?v=4924194c';
+import { sellyUrl } from './_placeholder.js?v=4924194c';
 
 /** Katalog: [slug, nazwa, grupa, strona w Selly]. Musi się zgadzać z shared/native/integracje.js (test integracje.test.js). */
 export const CATALOG = [
@@ -132,12 +132,12 @@ export const hurt = createNative({
   id: 'hurt', title: 'Sprzedaż hurtowa — grupy rabatowe', screen: 'hurt', a: 'rabaty.grupyRabatowe', recordRoute: 'rabaty.grupyRabatoweEdycja', noun: 'grupy rabatowej',
   recordTitle: id => 'Grupa rabatowa nr ' + id,
   create: { title: 'Nowa grupa rabatowa', label: 'Dodaj grupę rabatową', tip: 'Dodaje grupę rabatową w Selly (przed wysłaniem pokażemy podsumowanie). Progi ilościowe ustawiasz w kalkulatorze cen albo na karcie produktu.' },
-  remove: { title: 'Usunąć grupę rabatową?', tip: 'Usuwa grupę z Selly (tylko administrator, po potwierdzeniu). Klienci z tej grupy stracą jej rabaty.', body: id => 'Grupa rabatowa nr ' + id + ' zostanie usunięta z Selly.' },
+  // bez usuwania: jest w „Grupy rabatowe” (sprawdza w Selly, że żaden produkt nie używa grupy); serwer odmawia native:delete na tym ekranie (delIn)
   labels: { rabat_grupa: 'Nazwa grupy', rabat_grupa_typ: 'Typ rabatu', uwagi: 'Uwagi', rabat_typ1: 'Klient hurtowy 1 — rodzaj rabatu', rabat_wartosc1: 'Klient hurtowy 1 — rabat',
     rabat_typ2: 'Klient hurtowy 2 — rodzaj rabatu', rabat_wartosc2: 'Klient hurtowy 2 — rabat', rabat_typ3: 'Klient hurtowy 3 — rodzaj rabatu', rabat_wartosc3: 'Klient hurtowy 3 — rabat',
     zamowienia_min_liczba: 'Min. liczba zamówień', zamowienia_min_wartosc: 'Min. wartość zamówień', zamowienia_status_id: 'Status zamówień liczonych do progu', zamowienia_liczba_dni: 'Z ilu ostatnich dni' },
   headerTips: { 'ID': 'Numer grupy rabatowej w Selly', 'Nazwa grupyTyp rabatu': 'Nazwa grupy i sposób naliczania rabatu', 'Działanie': 'Dostępne działania w Selly' },
-  links: [{ href: '#/grupy-rabatowe', label: 'Grupy rabatowe (panel)', tip: 'Widok panelu: progi w skrócie, liczba produktów w każdej grupie, produkty grupy, przenoszenie produktów i porządki (nieużywane / zdublowane grupy)' }],
+  links: [{ href: '#/grupy-rabatowe', label: 'Grupy rabatowe (panel)', tip: 'Widok panelu: progi w skrócie, liczba produktów w każdej grupie, produkty grupy, przenoszenie produktów, usuwanie nieużywanych i scalanie zdublowanych grup (administrator)' }],
 });
 
 export const tlumaczenia = createSettings({ id: 'tlumaczenia', title: 'Edytor tłumaczeń', screen: 'tlumaczenia', a: 'translations',

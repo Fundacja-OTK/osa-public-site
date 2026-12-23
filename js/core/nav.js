@@ -73,7 +73,7 @@ export const SECTIONS = [
     '-',
     { id: 'gpsr', title: 'Dane GPSR', a: 'bezpieczenstwoProduktu', kind: 'osa', tip: 'GPSR: dane producenta i podmiotu odpowiedzialnego za bezpieczeństwo produktów — lista, dodawanie i edycja wpisów (na Twojej sesji Selly)' },
     { id: 'dostepnosc', title: 'Statusy dostępności', a: 'configuration.productsAvailability', kind: 'osa', tip: 'Które statusy dostępności są w filtrze sklepu — z podglądem zmian przed zapisem (na Twojej sesji Selly)' },
-    { id: 'hurt', title: 'Sprzedaż hurtowa', a: 'rabaty.grupyRabatowe', kind: 'osa', tip: 'Grupy rabatowe: lista, edycja rabatów i progów (z podglądem zmian przed zapisem); usuwanie tylko administrator' },
+    { id: 'hurt', title: 'Sprzedaż hurtowa', a: 'rabaty.grupyRabatowe', kind: 'osa', tip: 'Grupy rabatowe wprost z Selly: lista i podgląd; edycja i dodawanie tylko administrator. Progi, produkty grupy i usuwanie są w „Grupy rabatowe”' },
     { id: 'grupy-rabatowe', title: 'Grupy rabatowe', kind: 'osa', perm: 'produkty', tip: 'Grupy rabatowe z progami „od N szt.”: lista z liczbą produktów, karta grupy (progi z podglądem zmian cen, produkty, przenoszenie), porządki — nieużywane i zdublowane grupy' },
     { id: 'ustalanie-cen', title: 'Ustalanie cen', kind: 'osa', perm: 'produkty', tip: 'Kalkulator cen: ceny produktu dla rodzajów klientów i pakietów z minimalnym zyskiem, zapis od razu do Selly; lista produktów ze statusem (zgodne / rozjazd / poniżej progu)' },
     { id: 'atrybuty', title: 'Warianty i opcje', a: 'produkty.atrybutyGrupy', kind: 'resource' },

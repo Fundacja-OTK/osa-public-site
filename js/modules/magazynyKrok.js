@@ -1,5 +1,5 @@
 // Magazyny na telefonie: pole liczby z przyciskami − / + (44 px na telefonie). Klawiatura numeryczna; bez zmiany logiki zapisu.
-import { el } from '../core/ui.js?v=52f6e084';
+import { el } from '../core/ui.js?v=4924194c';
 
 const parse = v => { const n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null; };
 

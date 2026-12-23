@@ -47,26 +47,28 @@ for (const m of ['replaceChildren', 'append', 'prepend']) {
 
 // ---- Bramka zapisu: sterowania zmieniające dane są wyłączone, gdy użytkownik nie ma prawa zmian w sekcji (docs/auth.md) ----
 export const WRITE_TIP = 'Zmiany w tej sekcji wymagają zgody administratora panelu (nadaje ją w „Kto się logował”)';
+/** Podpowiedź zablokowanego sterowania: sekcja 'admin' = zapis tylko dla administratora panelu (nie da się nadać zgody). */
+const ADMIN_WRITE_TIP = 'Zmiany na tym ekranie zapisuje tylko administrator panelu';
 let bootSource = () => null, grantable = [];
 /** client.js podaje źródło stanu logowania (ctx.boot) i listę sekcji ze zgodami (GRANTABLE) — ui.js niczego nie importuje. */
 export function bindWriteState(fn, grantableSections) { bootSource = fn; grantable = grantableSections || []; }
 /**
  * Czy wolno zmieniać w sekcji (albo w którejkolwiek z listy — jak reguły serwera). Ta sama lista `write`, której używa serwer;
- * brak listy (stary backend) = decyduje serwer, więc nie blokujemy. Administrator i sekcje spoza zgód (natywne, tylko odczyty) — zawsze.
+ * brak listy (stary backend) = decyduje serwer, więc nie blokujemy. 'admin' = tylko administrator. Administrator i sekcje spoza zgód (natywne, tylko odczyty) — zawsze.
  */
 export function canWrite(section, boot) {
   const b = boot === undefined ? bootSource() : boot;
   if (!b || !Array.isArray(b.write) || b.isAdmin) return true;
   const secs = (Array.isArray(section) ? section : [section]).filter(Boolean).map(String);
   if (!secs.length) return true;
-  return secs.some(s => !grantable.includes(s) || b.write.includes(s));
+  return secs.some(s => s !== 'admin' && (!grantable.includes(s) || b.write.includes(s)));
 }
 function applyGate(e) {
   const locked = !canWrite(String(e.dataset.writeSection || '').split(','));
   const was = e.classList.contains('write-locked');
   if (locked === was) return;
   e.classList.toggle('write-locked', locked);
-  if (locked) { e.dataset.writeTitle = e.getAttribute('title') || ''; e.setAttribute('aria-disabled', 'true'); e.title = WRITE_TIP; }
+  if (locked) { e.dataset.writeTitle = e.getAttribute('title') || ''; e.setAttribute('aria-disabled', 'true'); e.title = e.dataset.writeSection === 'admin' ? ADMIN_WRITE_TIP : WRITE_TIP; }
   else {
     e.removeAttribute('aria-disabled');
     if (e.dataset.writeTitle) e.title = e.dataset.writeTitle; else e.removeAttribute('title');
@@ -1014,7 +1016,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=52f6e084';   // pole daty i zakres dat
+export * from './datepicker.js?v=4924194c';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

@@ -1,10 +1,10 @@
 // „Sezon” (#/sezon, tylko administrator): (A) lista kontrolna przed sezonem — pozycje sprawdzane same ze stanów panelu + pozycje ręczne do odhaczenia;
 // (B) zamknięcie sezonu — liczby sezonu z kopii panelu (zamówienia, przychód brutto, licencje, zwroty), wydruk / CSV i migawka w archiwum panelu
 // (nic nie jest kasowane). 0 zapytań do Selly. Serwer: panel/worker/src/modules/season.js (season:get, season:summary, season:mark, season:close).
-import { el, pageToolbar, loadingBox, emptyState, isUnavailable, downloadCsv, flash } from '../core/ui.js?v=52f6e084';
-import { api } from '../core/client.js?v=52f6e084';
-import { confirmDialog } from '../core/confirm.js?v=52f6e084';
-import { autoItem, MANUAL, summaryRows, csvRows, progress, seasonLabel, seasonChoices, currentSeason, plTime, plDate, nf, zl } from './sezonLogika.js?v=52f6e084';
+import { el, pageToolbar, loadingBox, emptyState, isUnavailable, downloadCsv, flash } from '../core/ui.js?v=4924194c';
+import { api } from '../core/client.js?v=4924194c';
+import { confirmDialog } from '../core/confirm.js?v=4924194c';
+import { autoItem, MANUAL, summaryRows, csvRows, progress, seasonLabel, seasonChoices, currentSeason, plTime, plDate, nf, zl } from './sezonLogika.js?v=4924194c';
 
 const MSG_UNAVAILABLE = 'Ekran Sezon wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const MARK = { ok: '✓', warn: '!', bad: '✗', info: 'i' };

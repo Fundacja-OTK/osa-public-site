@@ -2,7 +2,7 @@
 // Skrót pozycji wyciągu liczony w przeglądarce: SHA-256 z „data|grosze|tytuł|nadawca|nr powtórzenia w pliku” (tytuł i nadawca znormalizowane:
 // małe litery, bez polskich znaków, bez odstępów), 32 znaki hex. Do serwera idzie tylko skrót — Worker przechowuje jego HMAC (pay_ledger).
 // Suma kontrolna: wpływy w pliku = do oznaczenia + zaksięgowane wcześniej + do decyzji + bez dopasowania + już oznaczone (szt. i grosze).
-import { norm } from './wplatyMatch.js?v=52f6e084';
+import { norm } from './wplatyMatch.js?v=4924194c';
 
 const gr = v => Math.round(Number(v) * 100);
 const squash = s => norm(s).replace(/\s+/g, '');

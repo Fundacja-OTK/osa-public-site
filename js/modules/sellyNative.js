@@ -3,15 +3,16 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=52f6e084';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=52f6e084';
-import { api, ctx } from '../core/client.js?v=52f6e084';
-import { freshStamp } from '../core/liveRefresh.js?v=52f6e084';
-import { sellyUrl } from './_placeholder.js?v=52f6e084';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=52f6e084';
-import { addLeaveGuard } from '../core/router.js?v=52f6e084';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=52f6e084';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=52f6e084';
+import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite } from '../core/ui.js?v=4924194c';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=4924194c';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=4924194c';
+import { api, ctx } from '../core/client.js?v=4924194c';
+import { freshStamp } from '../core/liveRefresh.js?v=4924194c';
+import { sellyUrl } from './_placeholder.js?v=4924194c';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=4924194c';
+import { addLeaveGuard } from '../core/router.js?v=4924194c';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=4924194c';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=4924194c';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 /** Tytuł komunikatu błędu ekranu natywnego wg klasy odmowy (Worker modules/auth.js nativeCall; silnik 03-parse.js page()); inaczej `fallback`. */
@@ -125,6 +126,7 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0
  */
 export function createNative(cfg) {
   let root = null, seq = 0, dirty = null;   // dirty() → czy karta z edytorem treści ma niezapisane zmiany (strażnik wyjścia)
+  const gate = nativeWriteGate(cfg.screen);   // prawo zmian, którego wymaga serwer (writePerm / adminWrite); null = decyduje Selly
   const S = { q: {}, page: 1, sort: null, dir: 'asc', data: null, rec: null, sel: new Map() };   // sel: zaznaczone wiersze działania zbiorczego (bulkRef → strona Selly)
   const sellyList = () => sellyUrl('', '?a=' + cfg.a);
   const sellyRecord = id => sellyUrl('', '?a=' + cfg.recordRoute + (id == null ? '' : '&' + (cfg.idParam || 'id') + '=' + encodeURIComponent(id)));
@@ -310,6 +312,7 @@ export function createNative(cfg) {
       'Wczytano ' + rows.length + ' ' + (rows.length === 1 ? 'pozycję' : 'pozycji') + ' z Selly' + (pages > 1 ? ' (strony 1–' + S.page + ' z ' + pages + ')' : '') + '. ',
       rest ? el('button', { type: 'button', class: 'secondary', id: 'natMore', title: 'Pobiera następną stronę listy z Selly (jedno żądanie do Selly) i dopisuje ją pod wczytanymi', onclick: ev => more(ev.currentTarget) }, 'Wczytaj kolejne z Selly') : null) : null;
     const add = cfg.create && d.canCreate ? el('button', { type: 'button', class: 'primary', id: 'natNew', disabled: safe ? true : null, title: safeModeTip(safe, cfg.create.tip || 'Dodaje nową pozycję w Selly (przed wysłaniem pokażemy podsumowanie)'), onclick: showCreate }, cfg.create.label || 'Dodaj') : null;
+    if (add && gate) gateWrite(add, gate);
     fresh.set(S.at);
     syncBulk();
     root.replaceChildren(
@@ -426,6 +429,7 @@ export function createNative(cfg) {
     const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.selected) || {}).text || f.value) : f.value;
     const tip0 = 'Najpierw ' + (isNew ? 'wypełnij' : 'zmień') + ' któreś z pól — przed ' + (isNew ? 'wysłaniem' : 'zapisem') + ' pokażemy dokładnie, co trafi do Selly';
     const save = el('button', { type: 'button', class: 'primary', id: 'natSave', disabled: true, title: tip0 }, isNew ? 'Dodaj w Selly…' : 'Zapisz w Selly…');
+    if (gate) gateWrite(save, gate);
     const quick = !isNew && cfg.quick ? cfg.quick(d) : [];
     const collect = () => {
       const ch = {};
@@ -487,7 +491,7 @@ export function createNative(cfg) {
       toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id), null, null, !isNew && cfg.recordRoute ? sellyRecord(id) : null),
       message || null,
       el('div', { class: 'nat-recbar' }, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
-        isNew || !cfg.copy || !d.canCreate ? null : el('button', { type: 'button', class: 'secondary', id: 'natCopy', title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label),
+        isNew || !cfg.copy || !d.canCreate ? null : el('button', { type: 'button', class: 'secondary', id: 'natCopy', write: gate, title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label),
         !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: d.paused ? true : null, title: safeModeTip(d.paused, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         null),
       safeBanner(safeModeState(d), !isNew && cfg.recordRoute ? sellyRecord(id) : sellyList()),
@@ -540,7 +544,7 @@ export function createNative(cfg) {
   /** Selly nie pokazało (jeszcze) przycisków moderacji, których trasy odkrywa strażnik — przycisk wyłączony z wyjaśnieniem. */
   const modNoneNote = d => !!(d && d.act && d.act.available === false);
   const listQuery = pg => { const q = { ...S.q }; if (pg > 1) q.p = String(pg); return q; };   // strona Selly, z której pochodzi wiersz („Wczytaj kolejne”)
-  const modButton = (id, kind, pg, safe) => el('button', { type: 'button', class: 'secondary small', 'data-act': kind, 'data-act-id': id, disabled: safe ? true : null, title: safeModeTip(safe, (cfg.moderate[kind] && cfg.moderate[kind].tip) || MOD[kind].tip),
+  const modButton = (id, kind, pg, safe) => el('button', { type: 'button', class: 'secondary small', write: gate, 'data-act': kind, 'data-act-id': id, disabled: safe ? true : null, title: safeModeTip(safe, (cfg.moderate[kind] && cfg.moderate[kind].tip) || MOD[kind].tip),
     onclick: ev => { ev.stopPropagation(); const b = ev.currentTarget; b.disabled = true; moderate(id, kind, pg).finally(() => { if (b.isConnected) b.disabled = false; }); } }, (cfg.moderate[kind] && cfg.moderate[kind].label) || MOD[kind].label);
   const listMsg = (cls, text) => { const old = root && root.querySelector('#natMsg'); if (old) old.remove(); const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(note(cls, el('p', null, text)));  focusMsg(); };
   async function moderate(id, kind, pg) {

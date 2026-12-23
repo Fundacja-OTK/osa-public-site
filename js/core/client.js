@@ -1,10 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=52f6e084';
-import { freshToken } from './auth.js?v=52f6e084';
-import { reportApiFailure } from './errorHook.js?v=52f6e084';
-import { perf } from './sellyExits.js?v=52f6e084';
-import { bindWriteState, flash } from './ui.js?v=52f6e084';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=52f6e084';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=4924194c';
+import { freshToken } from './auth.js?v=4924194c';
+import { reportApiFailure } from './errorHook.js?v=4924194c';
+import { perf } from './sellyExits.js?v=4924194c';
+import { bindWriteState, flash } from './ui.js?v=4924194c';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=4924194c';
 // odczyt = także każda akcja z jawnej listy odczytów serwera (bez opId, bez blokady „zapis w toku”) — nowe odczyty nie wymagają dopisywania wzorca w api.js
 // wyjątek: shipping:label (GET etykiety z tokenem zapisu) — celowo bez powtórki na zapasowym serwerze, jak dotąd
 setReadList(a => a !== 'shipping:label' && !isWriteAction(a));
@@ -22,7 +22,8 @@ export function api(action, params, retried) {
   const b = ctx.boot;
   const write = isWriteAction(action);
   if (b && Array.isArray(b.write) && write) {
-    const msg = denyReason({ perms: b.perms || [], write: b.write, admin: !!b.isAdmin }, action, params || {});
+    // complete: panel startuje dopiero po zakończeniu sprawdzania uprawnień (core/auth.js completePerms) — bez tego reguła NATIVE odrzuca każdy zapis
+    const msg = denyReason({ perms: b.perms || [], write: b.write, admin: !!b.isAdmin, complete: true }, action, params || {});
     if (msg) return Promise.reject(Object.assign(new Error(msg), { code: 403 }));
   }
   const wire = !READ_ACTION.test(action);   // ta sama reguła co w api.js (opId dostają dokładnie te akcje, które api.js uznaje za zapis)

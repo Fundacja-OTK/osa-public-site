@@ -2,12 +2,13 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=52f6e084';
-import { confirmDialog } from '../core/confirm.js?v=52f6e084';
-import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle } from './sellyNative.js?v=52f6e084';
-import { ctx } from '../core/client.js?v=52f6e084';
-import { sellyUrl } from './_placeholder.js?v=52f6e084';
-import { invalidate } from '../core/cache.js?v=52f6e084';
+import { el, loadingBox } from '../core/ui.js?v=4924194c';
+import { confirmDialog } from '../core/confirm.js?v=4924194c';
+import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle } from './sellyNative.js?v=4924194c';
+import { ctx } from '../core/client.js?v=4924194c';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=4924194c';
+import { sellyUrl } from './_placeholder.js?v=4924194c';
+import { invalidate } from '../core/cache.js?v=4924194c';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),
@@ -88,7 +89,7 @@ export function createSettings(cfg) {
       return ch;
     };
     const tip0 = 'Najpierw zmień któreś z ustawień — przed zapisem pokażemy dokładnie, co się zmieni';
-    const save = el('button', { type: 'button', class: 'primary', id: 'cfgSave', disabled: true, title: tip0 }, 'Zapisz w Selly…');
+    const save = el('button', { type: 'button', class: 'primary', id: 'cfgSave', write: nativeWriteGate(cfg.screen), disabled: true, title: tip0 }, 'Zapisz w Selly…');
     // pasek zapisu przyklejony u dołu — widoczny tylko przy rzeczywistej zmianie (ze stanem „Zmieniono: N” i „Cofnij zmiany”)
     const chg = el('span', { class: 'nat-chg', id: 'cfgChg', 'aria-live': 'polite' });
     const undo = el('button', { type: 'button', class: 'ghost', id: 'cfgUndo', title: 'Przywraca wartości odczytane z Selly (nic nie jest wysyłane)', onclick: () => {
