@@ -2,13 +2,13 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=cf034dfe';
-import { go } from './router.js?v=cf034dfe';
-import { cachedRead } from './cache.js?v=cf034dfe';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=cf034dfe';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=cf034dfe';
-import * as LL from './listLogic.js?v=cf034dfe';
-import { rememberList } from './recents.js?v=cf034dfe';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=1ab7f940';
+import { go } from './router.js?v=1ab7f940';
+import { cachedRead } from './cache.js?v=1ab7f940';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=1ab7f940';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=1ab7f940';
+import * as LL from './listLogic.js?v=1ab7f940';
+import { rememberList } from './recents.js?v=1ab7f940';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -17,6 +17,9 @@ const td = (c, v) => {
   return t;
 };
 /** Opis listy (zwykły tekst bez kontrolek) — na telefonie zwinięty do jednej linii, dotknięcie rozwija (CSS .lv-desc). */
+// `top` / `intro` przyjmują tablicę albo pojedynczy węzeł / tekst (17.12: pojedyncza wartość wywracała ekrany Ceneo i Statusy przesyłek)
+const asList = v => v == null ? [] : Array.isArray(v) ? v : [v];
+
 function introNode(n) {
   if (!(n instanceof Element) || n.querySelector('button, a, input, select, textarea, [tabindex]') || (n.textContent || '').trim().length < 60) return n;
   n.classList.add('lv-desc');
@@ -108,7 +111,7 @@ export function listView(o) {
     u.sheetDone = o.filterSheet ? el('button', { type: 'button', class: 'primary', id: p + 'FiltersDone', title: 'Zamknij filtry i wróć do listy', onclick: () => { setPanel(false); if (u.filtersBtn) u.filtersBtn.focus({ preventScroll: true }); } }, 'Pokaż wyniki') : null;
     const sheetHead = o.filterSheet ? el('div', { class: 'fp-sheet-head' }, el('strong', null, 'Filtry'), el('button', { type: 'button', class: 'ghost', id: p + 'FiltersClose', 'aria-label': 'Zamknij filtry', title: 'Zamknij filtry', onclick: () => setPanel(false) }, '×')) : null;
     const panelNodes = [sheetHead, ...groups.map(g => filterSection(g.t, el('div', { class: 'fp-list' }, g.nodes), { fold: g.fold })), ...(o.panelNodes || []), u.clearBtn, u.sheetDone ? el('div', { class: 'fp-sheet-foot' }, u.sheetDone) : null].filter(Boolean);
-    u.layout = filterLayout({ key: o.storeKey || p, panelId: p + 'Filters', panelNodes: hasPanel ? panelNodes : [], mainNodes: [...(o.top || []), u.results, u.bar] });
+    u.layout = filterLayout({ key: o.storeKey || p, panelId: p + 'Filters', panelNodes: hasPanel ? panelNodes : [], mainNodes: [...asList(o.top), u.results, u.bar] });
     if (!hasPanel) u.layout.setOpen(false, false);
     if (o.filterSheet && hasPanel) {
       u.layout.node.classList.add('lv-sheet');
@@ -116,7 +119,7 @@ export function listView(o) {
       if (sheetNow()) u.layout.setOpen(false, false);   // arkusz nigdy nie otwiera się sam (zapamiętane „otwarte” dotyczy panelu bocznego)
     }
     const head = o.title ? el('div', { class: 'toolbar head lv-head' }, el('h2', { id: o.titleId || null }, o.title), ...(o.headActions || [])) : null;
-    api.node = el('div', { class: 'card lv' }, head, ...(o.intro || []).map(introNode), u.toolbar, u.layout.node);
+    api.node = el('div', { class: 'card lv' }, head, ...asList(o.intro).map(introNode), u.toolbar, u.layout.node);
   }
   /**
    * „Więcej ▾” (ekran < 1100 px): „Kolumny ▾” i „Eksport ▾” (albo akcje z `data-more="1"`) przenoszą się do jednego menu, żeby pasek

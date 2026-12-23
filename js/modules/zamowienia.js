@@ -1,29 +1,29 @@
 // Moduł „Zamówienia”: lista z filtrami i akcjami masowymi (#/zamowienia?status=..&q=..&page=..), szczegóły (#/zamowienia/<id>) i lista faktur (#/zamowienia/faktury).
 // Lista = wspólny komponent core/listView.js (tabela, sortowanie, strony, zaznaczenie z dolnym paskiem, stan w adresie, świeżość).
 // Dane i zapisy: backend Cloudflare (akcje orders:meta, orders:list, orders:get, orders:setStatus).
-import { payState } from '../lib/payState.js?v=cf034dfe';
-import { PN } from '../lib/paymentNote.js?v=cf034dfe';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=cf034dfe';
-import { applyPrefs, photoZoom } from '../lib/orderCells.js?v=cf034dfe';
-import { photoSrc } from '../core/photo.js?v=cf034dfe';
-import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=cf034dfe';
-import { askConfirm } from '../core/confirm.js?v=cf034dfe';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=cf034dfe';
-import { api, ctx } from '../core/client.js?v=cf034dfe';
-import { go, setLeaveGuard } from '../core/router.js?v=cf034dfe';
-import { noteVisit } from '../core/recents.js?v=cf034dfe';
-import { listHashOf, backLabel } from '../core/recents.js?v=cf034dfe';
-import { registerListKeys, noteRow } from '../core/listKeys.js?v=cf034dfe';
-import { changedIds } from '../core/liveRefresh.js?v=cf034dfe';
-import { cachedRead, invalidate } from '../core/cache.js?v=cf034dfe';
-import { listView } from '../core/listView.js?v=cf034dfe';
-import { parseOrderQuery, yearNote } from '../core/recents.js?v=cf034dfe';
-import * as LL from '../core/listLogic.js?v=cf034dfe';
-import { buildOrderCard, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=cf034dfe';
-import { loadPrintDocs, printBatch } from './zamowieniaWydruki.js?v=cf034dfe';
-import { createFilterUi, productFilter } from './zamowieniaFiltry.js?v=cf034dfe';
-import { FKEYS, EMPTY_F, EMPTY_P, readFilters, writeFilters, readProducts, writeProducts, productParams, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=cf034dfe';
-import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=cf034dfe';
+import { payState } from '../lib/payState.js?v=1ab7f940';
+import { PN } from '../lib/paymentNote.js?v=1ab7f940';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag, viewControls, normView, priceLevelName } from '../lib/orderCells.js?v=1ab7f940';
+import { applyPrefs, photoZoom } from '../lib/orderCells.js?v=1ab7f940';
+import { photoSrc } from '../core/photo.js?v=1ab7f940';
+import { gateWrite, el, plural, store, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, copyToClipboard, money, dateStr, fullName, cnt, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, multiSelect, dateRange, orderStatusTone, emptyState } from '../core/ui.js?v=1ab7f940';
+import { askConfirm } from '../core/confirm.js?v=1ab7f940';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=1ab7f940';
+import { api, ctx } from '../core/client.js?v=1ab7f940';
+import { go, setLeaveGuard } from '../core/router.js?v=1ab7f940';
+import { noteVisit } from '../core/recents.js?v=1ab7f940';
+import { listHashOf, backLabel } from '../core/recents.js?v=1ab7f940';
+import { registerListKeys, noteRow } from '../core/listKeys.js?v=1ab7f940';
+import { changedIds } from '../core/liveRefresh.js?v=1ab7f940';
+import { cachedRead, invalidate } from '../core/cache.js?v=1ab7f940';
+import { listView } from '../core/listView.js?v=1ab7f940';
+import { parseOrderQuery, yearNote } from '../core/recents.js?v=1ab7f940';
+import * as LL from '../core/listLogic.js?v=1ab7f940';
+import { buildOrderCard, neighborLinks, daysAgo } from './zamowieniaKarta.js?v=1ab7f940';
+import { loadPrintDocs, printBatch } from './zamowieniaWydruki.js?v=1ab7f940';
+import { createFilterUi, productFilter } from './zamowieniaFiltry.js?v=1ab7f940';
+import { FKEYS, EMPTY_F, EMPTY_P, readFilters, writeFilters, readProducts, writeProducts, productParams, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=1ab7f940';
+import { readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, licenseExport, osaDetailPairs, applyBadgePrefs, OSA_CLEAR } from '../core/osa.js?v=1ab7f940';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const PRINT_MAX = 20;   // „Drukuj kilka”: najwięcej kart przeglądarki naraz (printBatch też tnie do 20)
@@ -71,7 +71,7 @@ setLeaveGuard(() => (S.guard && S.guard() ? 'W karcie zamówienia są niezapisan
 const SPLIT = { key: 'osa-split-zamowienia', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 const splitActive = () => !!(SPLIT.ctl && SPLIT.ctl.active());
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=cf034dfe').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=1ab7f940').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/zamowienia', table: 'ordTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'zamówienie',
     render: id => renderDetail(id, { preview: true }), clear: () => { S.prevSeq++; S.guard = null; },
     dirty: () => !!(S.guard && S.guard()), confirmLeave: () => askConfirm('W podglądzie zamówienia są niezapisane zmiany — odrzucić je i pokazać inne zamówienie?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' }),
@@ -292,7 +292,7 @@ function buildList() {
     columns: COLS, columnsStore: 'osa-ord-cols2', columnsId: 'ordColsBtn', columnsExtra: [
       viewControls({ id: 'ordCols', view: () => S.view, set: patch => { S.view = { ...S.view, ...patch }; store(VIEW_KEY, S.view); if (S.lv.data) S.lv.render(); } }),
       el('div', { class: 'menu-sec' }, el('button', { type: 'button', class: 'link', id: 'ordPrefsBtn', title: 'Kolory komentarzy (dla siebie albo — administrator — dla całego sklepu) i nazwy poziomów cen',
-        onclick: () => import('./zamowieniaUst.js?v=cf034dfe').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, statusNames: () => S.meta && S.meta.statusNames, onSaved: (pr, how) => {
+        onclick: () => import('./zamowieniaUst.js?v=1ab7f940').then(m => m.openPrefs(S.ui.dlg, { prefs: () => S.meta && S.meta.prefs, statusNames: () => S.meta && S.meta.statusNames, onSaved: (pr, how) => {
           if (pr && S.meta) S.meta.prefs = pr;
           // inne nazwy statusów → świeże orders:meta (nazwy przychodzą z serwera) i bez starej kopii w pamięci odczytów
           if (how && how.namesChanged) { invalidate('orders:meta'); api('orders:meta').then(mm => { S.meta = mm; renderSegs(); if (S.lv.data) S.lv.render(); S.ui.fx.sync(); }).catch(() => {}); }
@@ -737,9 +737,9 @@ async function mountRoute() {
 
 // #/zamowienia/kompletacja?ids=… → zamowieniaKompletacja.js, #/zamowienia/faktury → zamowieniaFaktury.js, #/zamowienia/nowe → zamowienieNowe.js
 const SUBS = {
-  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=cf034dfe'), show: (m, host, on, q) => m.showPick(host, on, q) },
-  faktury: { load: () => import('./zamowieniaFaktury.js?v=cf034dfe'), show: (m, host, on) => m.showInvoices(host, on) },
-  nowe: { load: () => import('./zamowienieNowe.js?v=cf034dfe'), show: (m, host, on) => m.showNewOrder(host, on) },
+  kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=1ab7f940'), show: (m, host, on, q) => m.showPick(host, on, q) },
+  faktury: { load: () => import('./zamowieniaFaktury.js?v=1ab7f940'), show: (m, host, on) => m.showInvoices(host, on) },
+  nowe: { load: () => import('./zamowienieNowe.js?v=1ab7f940'), show: (m, host, on) => m.showNewOrder(host, on) },
 };
 const SUB_MODS = {};
 S.subSeq = 0;

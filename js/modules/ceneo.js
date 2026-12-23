@@ -1,10 +1,10 @@
 // Widok „Ceneo”: produkty widoczne w sklepie — które trafiają do plików dla porównywarek cen (pole „Eksportuj do porównywarek cen”)
 // i którym brakuje danych potrzebnych Ceneo. Dane z kopii w D1 (ceneo:overview, bez zapytań do Selly).
 // Zmiana flagi dla zaznaczonych produktów: ta sama masowa zmiana danych co w „Masowa zmiana danych” (bulk:* — podgląd, potwierdzenie, audyt, cofanie).
-import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=cf034dfe';
-import { listView } from '../core/listView.js?v=cf034dfe';
-import { confirmDialog } from '../core/confirm.js?v=cf034dfe';
-import { api } from '../core/client.js?v=cf034dfe';
+import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=1ab7f940';
+import { listView } from '../core/listView.js?v=1ab7f940';
+import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
+import { api } from '../core/client.js?v=1ab7f940';
 
 const CAP = 200;   // produktów na jedno wywołanie z tego widoku (większe zmiany: Masowa zmiana danych)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -62,7 +62,7 @@ const lv = listView({
     el('button', { type: 'button', class: 'secondary', write: 'zmiana-danych', id: 'cnOff', title: 'Wyłącz eksport do porównywarek dla zaznaczonych (do ' + CAP + ' naraz; najpierw podgląd i potwierdzenie)', onclick: () => setExport(rows, false, l) }, 'Wyłącz eksport')] },
   actions: [el('a', { class: 'btn-secondary', href: '#/zmiana-danych', title: 'Masowa zmiana danych — większe zmiany, filtry i historia' }, 'Masowa zmiana danych'),
     el('a', { class: 'btn-secondary', href: '#/ceneo-opinie', title: 'Ustawienia integracji z Ceneo (ankieta po zakupie)' }, 'Ustawienia Ceneo')],
-  top: el('div', { id: 'cnTiles', class: 'bm-row' }),
+  top: [el('div', { id: 'cnTiles', class: 'bm-row' })],
   empty: 'Brak produktów w tej grupie.', emptyFiltered: 'Żaden produkt nie pasuje do filtra.',
   errorBox: (e, retry) => el('div', { class: 'empty error', id: 'cnError' }, isUnavailable(e) ? 'Widok Ceneo wymaga backendu Cloudflare — chwilowo niedostępny.' : 'Nie udało się wczytać: ' + (e.message || e), ' ',
     el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie')),

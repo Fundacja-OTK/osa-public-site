@@ -3,14 +3,14 @@
 // Każdy zapis: podgląd (dryRun) → okno potwierdzenia → native:save z opId (ponowienie nie zdubluje wpisu w historii); usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, loadingBox, statusPill } from '../core/ui.js?v=cf034dfe';
-import { confirmDialog } from '../core/confirm.js?v=cf034dfe';
-import { api, ctx } from '../core/client.js?v=cf034dfe';
-import { go, addLeaveGuard } from '../core/router.js?v=cf034dfe';
-import { sellyCall } from './sellyNative.js?v=cf034dfe';
-import { sellyUrl } from './_placeholder.js?v=cf034dfe';
-import { caseTone, nextStep } from './sprawy.js?v=cf034dfe';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=cf034dfe';
+import { el, loadingBox, statusPill } from '../core/ui.js?v=1ab7f940';
+import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
+import { api, ctx } from '../core/client.js?v=1ab7f940';
+import { go, addLeaveGuard } from '../core/router.js?v=1ab7f940';
+import { sellyCall } from './sellyNative.js?v=1ab7f940';
+import { sellyUrl } from './_placeholder.js?v=1ab7f940';
+import { caseTone, nextStep } from './sprawy.js?v=1ab7f940';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=1ab7f940';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));

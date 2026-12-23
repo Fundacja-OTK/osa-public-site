@@ -2,9 +2,9 @@
 // Każdy licznik to <a href> do listy z tym samym filtrem (liczba = lista), z podpowiedzią, co liczy. Do tego kontrola numeracji faktur
 // w wybranym okresie (luki, duplikaty, daty nie po kolei — same numery). Wydruk i CSV podsumowania: same liczby i numery, bez nabywców.
 // Serwer: dayclose:summary (odczyt zamówień) i dayclose:numbering (odczyt faktur) — panel/worker/src/modules/dayClose.js.
-import { el, pageToolbar, loadingBox, emptyState, isUnavailable, store, downloadCsv } from '../core/ui.js?v=cf034dfe';
-import { api } from '../core/client.js?v=cf034dfe';
-import { UNITS, nf, plDate, qs, isoOk, form, dayTiles, numberTiles, csvRows } from './zamkniecieDniaLogika.js?v=cf034dfe';
+import { el, pageToolbar, loadingBox, emptyState, isUnavailable, store, downloadCsv } from '../core/ui.js?v=1ab7f940';
+import { api } from '../core/client.js?v=1ab7f940';
+import { UNITS, nf, plDate, qs, isoOk, form, dayTiles, numberTiles, csvRows } from './zamkniecieDniaLogika.js?v=1ab7f940';
 
 const GROUPS_KEY = 'osa-ord-sgroups';   // własne przypisania statusów do grup (lista Zamówień → Zaawansowane → Grupy statusów)
 const MSG_UNAVAILABLE = 'Zamknięcie dnia wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';

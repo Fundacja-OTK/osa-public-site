@@ -6,9 +6,9 @@
 // Bezpieczeństwo: kod przycinany do 64 znaków i znaków [\w\-/ .] (`cleanCode`) przed użyciem w adresie (encodeURIComponent);
 // do DOM tylko przez el() / textContent; nic nie logujemy (numer listu przewozowego to pośrednio dane klienta).
 // Strumień aparatu zawsze zatrzymywany: zamknięcie, Esc, zmiana trasy, ukrycie karty (visibilitychange).
-import { el, flash } from './ui.js?v=cf034dfe';
-import { go } from './router.js?v=cf034dfe';
-import { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify } from './shortcuts.js?v=cf034dfe';
+import { el, flash } from './ui.js?v=1ab7f940';
+import { go } from './router.js?v=1ab7f940';
+import { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify } from './shortcuts.js?v=1ab7f940';
 // Czytnik-klawiatura, czyszczenie kodu i ikona są w core/shortcuts.js (ładowany przy starcie) — ten plik powłoka wczytuje dopiero przy skanie.
 export { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify };
 
@@ -128,7 +128,7 @@ export async function routeCode(raw) {
   if (c.kind === 'ean') { go('/produkty/tryb-magazynowy?q=' + q); return; }
   if (c.kind === 'order') {
     try {
-      const { api } = await import('./client.js?v=cf034dfe');   // leniwie: czyste funkcje tego pliku działają bez przeglądarki (testy)
+      const { api } = await import('./client.js?v=1ab7f940');   // leniwie: czyste funkcje tego pliku działają bez przeglądarki (testy)
       const r = await api('orders:resolve', { q: c.value });
       if (r && r.found && r.id != null) { go('/zamowienia/' + encodeURIComponent(String(r.id))); return; }
       flash('', 'Nie znaleziono zamówienia o numerze ' + c.value + ' — pokazuję wyszukiwanie.', 'error');
@@ -137,7 +137,7 @@ export async function routeCode(raw) {
     return;
   }
   if (c.kind === 'parcel') { go('/zamowienia?q=' + q); return; }
-  const { openPalette } = await import('./palette.js?v=cf034dfe');
+  const { openPalette } = await import('./palette.js?v=1ab7f940');
   openPalette(c.value);
 }
 

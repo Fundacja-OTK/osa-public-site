@@ -5,14 +5,14 @@
 // Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
 // zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=cf034dfe';
-import { listView } from '../core/listView.js?v=cf034dfe';
-import { askConfirm } from '../core/confirm.js?v=cf034dfe';
-import { api } from '../core/client.js?v=cf034dfe';
-import { go } from '../core/router.js?v=cf034dfe';
+import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=1ab7f940';
+import { listView } from '../core/listView.js?v=1ab7f940';
+import { askConfirm } from '../core/confirm.js?v=1ab7f940';
+import { api } from '../core/client.js?v=1ab7f940';
+import { go } from '../core/router.js?v=1ab7f940';
 import { S, SM, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=cf034dfe';
-import { shipCard } from './speedmailImport.js?v=cf034dfe';
+  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=1ab7f940';
+import { shipCard } from './speedmailImport.js?v=1ab7f940';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych

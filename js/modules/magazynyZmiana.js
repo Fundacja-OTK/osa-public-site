@@ -1,10 +1,10 @@
 // Moduł „Magazyny” — widok „Zmień stan”. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, flash, isOffline as offlineNow } from '../core/ui.js?v=cf034dfe';
-import { api, ctx } from '../core/client.js?v=cf034dfe';
-import { createSaveQueue, STALE_MS, isNetError as netErr } from '../core/saveQueue.js?v=cf034dfe';
-import { go } from '../core/router.js?v=cf034dfe';
-import { stepper } from './magazynyKrok.js?v=cf034dfe';
-import { findProduct, magRender, mag, nf, whName, prodLabel, magTime, isSm, SM_TIP, magLoadSelly, magLoad } from './magazyny.js?v=cf034dfe';
+import { $, el, flash, isOffline as offlineNow } from '../core/ui.js?v=1ab7f940';
+import { api, ctx } from '../core/client.js?v=1ab7f940';
+import { createSaveQueue, STALE_MS, isNetError as netErr } from '../core/saveQueue.js?v=1ab7f940';
+import { go } from '../core/router.js?v=1ab7f940';
+import { stepper } from './magazynyKrok.js?v=1ab7f940';
+import { findProduct, magRender, mag, nf, whName, prodLabel, magTime, isSm, SM_TIP, magLoadSelly, magLoad } from './magazyny.js?v=1ab7f940';
 
 export const CHG_TIPS = {
   przyjecie: 'Towar dotarł (dostawa, produkcja) — stan w Selly w wybranym magazynie rośnie o podaną ilość',
