@@ -3,18 +3,30 @@
 //   shipCard() w zakładce Paczki: raport wysyłek SpeedMail → które zamówienia paczek SM wysłał, a które nie (sm:shipMatch, tylko numery) →
 //   na żądanie, po podglądzie i potwierdzeniu: numery przesyłek w Selly (orders:update tracking_code) i status (orders:setStatus).
 // Pliki czytane wyłącznie w przeglądarce; nie są nigdzie zapisywane. Nic nie dzieje się automatycznie.
-import { el, cnt, flash, canWrite } from '../core/ui.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=1ab7f940';
-import * as L from './speedmailImportLogic.js?v=1ab7f940';
-import { runThrottled } from './klienciImportLogic.js?v=1ab7f940';
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=ecf6eeb6';
+import * as L from './speedmailImportLogic.js?v=ecf6eeb6';
+import { runThrottled } from './klienciImportLogic.js?v=ecf6eeb6';
 
 const ORD_WRITE = ['zamowienia'];               // jak reguła orders:update (shared/panelAuth.js)
 const TRACK_GAP_MS = 400;                       // przerwa między zapisami w Selly (limit API ~500/min)
 const ls = () => { try { return window.localStorage; } catch (e) { return null; } };
 const runId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const rr = () => S.rerender();
+
+/** Kroki importu („1 Wybierz plik → 2 … → 3 …”): cur = numer bieżącego kroku od 0; wcześniejsze są odhaczone. */
+function steps(id, labels, cur) {
+  return el('ol', { class: 'sm-steps', id, 'aria-label': 'Kroki importu' }, labels.map((t, i) => el('li', { class: i < cur ? 'done' : i === cur ? 'on' : null, 'aria-current': i === cur ? 'step' : null,
+    title: i < cur ? 'Zrobione' : i === cur ? 'Teraz ten krok' : 'Następny krok' }, t)));
+}
+/** Telefon (≤ 640 px): tabela jako karty „etykieta – wartość” (wspólny wygląd .lv-cards); na większym ekranie zwykła tabela. */
+function cards(table, labels) {
+  table.classList.add('lv-table', 'lv-cards');
+  for (const tr of table.querySelectorAll('tbody > tr')) if (tr.children.length === labels.length) [...tr.children].forEach((td, i) => { if (i) td.dataset.label = labels[i]; });
+  return table;
+}
 
 /** Wspólne: wybór pliku, wiersz nagłówków i przypisanie kolumn (kind = 'delivery' | 'ship'). */
 function fileBlock(st, kind, prefix, onLoaded, label, tip) {
@@ -59,16 +71,20 @@ function mappingBlock(st, kind, prefix, mask) {
     });
     return el('tr', null, el('td', null, h), el('td', { class: 'muted small' }, sample(i)), el('td', null, s));
   });
+  // Zaawansowane (wiersz nagłówków, znaczenie kolumn) w zwijanym panelu — otwiera się sam tylko wtedy, gdy panel nie rozpoznał wymaganej kolumny.
+  const cols = fold(prefix + 'Cols', ['Kolumny pliku', miss.length ? ' — przypisz: ' + miss.map(k => L.labelOf(kind, k)).join(', ') : ' — ' + st.map.filter(Boolean).length + ' przypisanych; zmień, jeśli panel się pomylił'],
+    el('p', { class: 'muted small' }, 'Wybierz, co jest w każdej kolumnie (* = wymagane). Kolumny „— pomiń —” nie są nigdzie używane. Wybór zapamiętamy w tej przeglądarce dla plików o tych samych nagłówkach.' +
+      (mask ? ' Przykładowe wartości są zamaskowane — plik może zawierać dane odbiorców.' : '')),
+    el('label', { class: 'sm-imp-head' }, el('span', { class: 'tip', title: 'W którym wierszu pliku są nazwy kolumn (wiersze nad nim są pomijane). Zmień, gdy panel wziął za nazwy kolumn tytuł albo pusty wiersz.' }, 'Nazwy kolumn są w: '), head),
+    el('div', { class: 'table-wrap' }, cards(el('table', { id: prefix + 'MapTable' }, el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Nazwa kolumny w pliku' }, 'Kolumna w pliku')),
+      el('th', null, el('span', { title: 'Pierwsze wartości z tej kolumny' + (mask ? ' (zamaskowane)' : '') }, 'Przykład')), el('th', null, el('span', { title: 'Co zawiera ta kolumna' }, 'Znaczenie')))), el('tbody', null, rows)), ['Kolumna w pliku', 'Przykład', 'Znaczenie'])));
+  if (miss.length) cols.open = true;
   return el('div', { class: 'sm-imp-map' },
-    el('div', { class: 'toolbar', style: 'margin-top:0' }, el('label', null, 'Nazwy kolumn: ', head),
-      el('span', { class: 'muted small' }, st.name + ' · ' + (st.raw.kind === 'xlsx' ? 'Excel' : 'CSV' + (st.raw.encoding ? ', ' + st.raw.encoding : '')) + ' · ' + cnt(st.tab.total, 'wiersz', 'wiersze', 'wierszy') + (st.tab.truncated ? ' (czytam pierwsze ' + L.MAX_ROWS + ')' : '')),
-      st.remembered ? el('span', { class: 'ord-st acc', title: 'Przypisanie kolumn zapamiętane z poprzedniego pliku o tych samych nagłówkach (w tej przeglądarce)' }, 'zapamiętane kolumny') : null),
-    fold(prefix + 'Cols', ['Kolumny pliku', miss.length ? ' — przypisz: ' + miss.map(k => L.labelOf(kind, k)).join(', ') : ' — ' + st.map.filter(Boolean).length + ' przypisanych; zmień, jeśli panel się pomylił'],
-      el('p', { class: 'muted small' }, 'Wybierz, co jest w każdej kolumnie (* = wymagane). Kolumny „— pomiń —” nie są nigdzie używane. Wybór zapamiętamy w tej przeglądarce dla plików o tych samych nagłówkach.' +
-        (mask ? ' Przykładowe wartości są zamaskowane — plik może zawierać dane odbiorców.' : '')),
-      el('div', { class: 'table-wrap' }, el('table', { id: prefix + 'MapTable' }, el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Nazwa kolumny w pliku' }, 'Kolumna w pliku')),
-        el('th', null, el('span', { title: 'Pierwsze wartości z tej kolumny' + (mask ? ' (zamaskowane)' : '') }, 'Przykład')), el('th', null, el('span', { title: 'Co zawiera ta kolumna' }, 'Znaczenie')))), el('tbody', null, rows)))),
-    miss.length ? notice('warn', 'Przypisz kolumny: ' + miss.map(k => L.labelOf(kind, k)).join(', ') + '.') : null);
+    el('p', { class: 'sm-imp-info small', id: prefix + 'Info' },
+      el('span', { class: 'muted' }, st.name + ' · ' + (st.raw.kind === 'xlsx' ? 'Excel' : 'CSV' + (st.raw.encoding ? ', ' + st.raw.encoding : '')) + ' · ' + cnt(st.tab.total, 'wiersz', 'wiersze', 'wierszy') + (st.tab.truncated ? ' (czytam pierwsze ' + L.MAX_ROWS + ')' : '')),
+      st.remembered ? [' ', el('span', { class: 'ord-st acc tip', title: 'Przypisanie kolumn zapamiętane z poprzedniego pliku o tych samych nagłówkach (w tej przeglądarce)' }, 'zapamiętane kolumny')] : null),
+    miss.length ? notice('warn', 'Panel nie rozpoznał kolumn: ' + miss.map(k => L.labelOf(kind, k)).join(', ') + '. Wskaż je niżej, w „Kolumny pliku”.') : null,
+    cols);
 }
 
 // ─── 1. Plik dostawy → dosyłki ──────────────────────────────────────────────
@@ -83,6 +99,10 @@ const STATUS_TXT = { ok: 'do dodania', unmatched: 'nierozpoznany produkt', inval
 export function deliveryCard(v) {
   const body = [notice('info', 'Wzoru pliku od dostawcy jeszcze nie znamy — panel sam rozpozna kolumny (produkt, ilość, jednostka, kartony, paleta), a jeśli się pomyli, przypisz je ręcznie. ',
     'Plik jest czytany tylko w tej przeglądarce. Najpierw zobaczysz podgląd; nic nie zostanie zapisane bez potwierdzenia.')];
+  const rows = D.raw && D.tab ? deliveryRows(v.cfg) : null, res = D.result || {};
+  const left = rows ? rows.filter(r => r.status === 'ok' && !(res[r.line] && res[r.line].state === 'done')).length : 0;
+  const saved = Object.values(res).some(x => x.state === 'done');
+  body.unshift(steps('smImpSteps', ['Wybierz plik', 'Sprawdź podgląd', 'Zapisz dosyłki'], !(D.raw && D.tab) ? 0 : left ? 2 : saved ? 3 : 1));
   body.push(el('div', { class: 'mag-form' }, fileBlock(D, 'delivery', 'smImp', () => { D.run = runId(); }, 'Plik dostawy (Excel lub CSV)', 'Lista towaru wysłanego do SpeedMail: produkt (nazwa albo ID z Selly), ilość, opcjonalnie jednostka, kartony, paleta')));
   if (D.busy) body.push(el('p', { role: 'status' }, el('span', { class: 'spinner' }), ' Czytam plik…'));
   if (D.err) body.push(notice('error', D.err));
@@ -99,7 +119,6 @@ export function deliveryCard(v) {
     body.push(el('div', { class: 'mag-form' },
       el('label', null, el('span', { class: 'tip', title: 'Dotyczy plików bez kolumny „Jednostka”' }, 'Ilości w pliku są'), unitSel),
       el('label', null, el('span', { class: 'tip', title: 'Trafia do opisu każdej dosyłki (historia korekt) — razem z paletą i numerem wiersza pliku' }, 'Opis dostawy (opcjonalnie)'), labelIn)));
-    const rows = deliveryRows(v.cfg);
     if (rows) body.push(deliveryPreview(rows, v));
   }
   return el('div', { class: 'card sm-foldcard', id: 'smImp' }, fold('smImpFold', ['Import dosyłki z pliku dostawcy', ' — Excel lub CSV: produkt, ilość (sztuki / opakowania / kg), kartony, paleta'], ...body));
@@ -124,12 +143,12 @@ function deliveryPreview(rows, v) {
           (r.candidates || []).length ? el('optgroup', { label: 'Podobne' }, r.candidates.map(k => el('option', { value: k }, (prodOf(k) || { name: k }).name))) : null,
           el('optgroup', { label: 'Wszystkie' }, prods.map(p => el('option', { value: p.key }, p.name))));
         sel.addEventListener('change', () => { L.saveAlias(ls(), r.text, sel.value); D.result = null; rr(); });
-        return el('div', { class: 'toolbar' }, el('span', { title: r.reasons.join('; ') }, '„' + r.text.slice(0, 60) + '”'), sel);
+        return el('label', { class: 'sm-imp-alias' }, el('span', { class: 'tip', title: r.reasons.join('; ') }, '„' + r.text.slice(0, 60) + '”'), sel);
       })));
   }
   if (before) out.push(notice('warn', 'Te same pozycje z tego pliku zapisano już ' + dmy(before.day) + ' (' + cnt(before.n, 'dosyłka', 'dosyłki', 'dosyłek') + '). Zapisz ponownie tylko, jeśli to naprawdę druga dostawa.'));
   const shown = rows.filter(r => r.status !== 'skip').slice(0, 300);
-  out.push(el('div', { class: 'table-wrap' }, el('table', { id: 'smImpRows' },
+  out.push(el('div', { class: 'table-wrap' }, cards(el('table', { id: 'smImpRows' },
     el('thead', null, el('tr', null, [['Wiersz', 'Numer wiersza w pliku'], ['Z pliku', 'Nazwa albo ID produktu z pliku'], ['Produkt SpeedMail', 'Rozpoznany produkt z listy SpeedMail (i jak go rozpoznano)'],
       ['Ilość', 'Ilość po przeliczeniu na jednostkę produktu (sztuki; OrszaKrówki w kg) — tyle zwiększy się stan'], ['Opakowań', 'Ta sama ilość w opakowaniach SpeedMail (jak w tabeli zleceń)'], ['Wynik', 'Status wiersza w podglądzie, a po zapisie — wynik zapisu']]
       .map(([h, t], i) => el('th', { class: i === 3 || i === 4 ? 'n' : null }, el('span', { class: i >= 2 ? 'tip' : null, title: t }, h))))),
@@ -141,12 +160,12 @@ function deliveryPreview(rows, v) {
         el('td', { class: 'n nw' }, r.status === 'ok' ? '+' + nf(r.qty) + ' ' + r.unit : ''), el('td', { class: 'n' }, r.status === 'ok' ? nf(r.packs) : ''),
         el('td', null, done ? el('span', { class: done.state === 'done' ? 'ok' : 'diffbad' }, done.state === 'done' ? 'zapisano' : 'nie zapisano: ' + done.error)
           : [STATUS_TXT[r.status], r.reasons.length ? ' — ' + r.reasons.join('; ') : '', r.warns.length ? el('span', { class: 'muted small', title: r.warns.join('\n') }, ' ⚠ ' + r.warns[0]) : null]));
-    })))));
+    }))), ['Wiersz', 'Z pliku', 'Produkt SpeedMail', 'Ilość', 'Opakowań', 'Wynik'])));
   if (rows.filter(r => r.status !== 'skip').length > shown.length) out.push(el('p', { class: 'muted small' }, 'Pokazuję pierwsze ' + shown.length + ' wierszy; zapis obejmie wszystkie „do dodania”.'));
   const todo = rows.filter(r => r.status === 'ok' && !(res[r.line] && res[r.line].state === 'done'));
   const failed = Object.values(res).filter(x => x.state === 'failed').length;
   out.push(el('div', { class: 'ord-actions' },
-    el('button', { type: 'button', class: 'secondary', id: 'smImpClear', onclick: () => { Object.assign(D, { raw: null, tab: null, name: '', result: null, err: '' }); rr(); } }, 'Wyczyść'),
+    el('button', { type: 'button', class: 'secondary', id: 'smImpClear', title: 'Usuwa wczytany plik z podglądu — niczego nie zapisuje i nie zmienia stanu', onclick: () => { Object.assign(D, { raw: null, tab: null, name: '', result: null, err: '' }); rr(); } }, 'Wyczyść'),
     el('button', { type: 'button', class: 'primary', id: 'smImpSave', write: WRITE, disabled: !todo.length || D.saving || jobBusy() || null,
       title: todo.length ? 'Zapisuje ' + todo.length + ' dosyłek w rejestrze SpeedMail (stan rośnie od razu). Wiersze nierozpoznane i błędne są pomijane.' : 'Brak wierszy do zapisania',
       onclick: () => saveDelivery(rows, todo, print) }, D.saving ? 'Zapisuję…' : failed ? 'Ponów nieudane (' + todo.length + ')' : 'Zapisz dosyłki (' + todo.length + ')')));
@@ -202,10 +221,11 @@ export function shipCard() {
       body.push(el('div', { class: 'ord-actions' },
         el('button', { type: 'button', class: R.match ? 'secondary' : 'primary', id: 'smShipRun', disabled: !rows.length || R.checking || null,
           title: 'Porównuje raport z paczkami zleceń zapisanymi w panelu. Na serwer idą tylko numery zamówień i paczek. Nic nie zapisuje.', onclick: () => checkShip(rows) },
-        R.checking ? 'Sprawdzam…' : 'Porównaj z paczkami (' + cnt(rows.length, 'wiersz', 'wiersze', 'wierszy') + ')')));
+        R.checking ? 'Sprawdzam…' : (R.match ? 'Porównaj ponownie (' : 'Porównaj z paczkami (') + cnt(rows.length, 'wiersz', 'wiersze', 'wierszy') + ')')));
       if (R.match) body.push(shipResult(rows));
     }
   }
+  body.unshift(steps('smShipSteps', ['Wybierz raport', 'Porównaj z paczkami', 'Zapisz zmiany w Selly'], !(R.raw && R.tab) ? 0 : R.match ? 2 : 1));
   return el('div', { class: 'card sm-foldcard', id: 'smShip' }, fold('smShipFold', ['Raport wysyłek SpeedMail', ' — które zamówienia z paczek SpeedMail wysłał; numery przesyłek i status w Selly'], ...body));
 }
 
@@ -238,7 +258,7 @@ function shipResult(rows) {
   if (an.badTracking) warns.push('Wiersze z numerem przesyłki w nieznanym formacie: ' + an.badTracking + ' — tych numerów nie wpiszemy.');
   if (an.truncated) warns.push('Raport dotyczy ponad 50 paczek — pokazuję pierwsze 50.');
   if (warns.length) out.push(notice('warn', warns.join(' ')));
-  out.push(el('div', { class: 'table-wrap' }, el('table', { id: 'smShipBatches' },
+  out.push(el('div', { class: 'table-wrap' }, cards(el('table', { id: 'smShipBatches' },
     el('thead', null, el('tr', null, [['Paczka', 'Paczka zleceń (link do szczegółów)'], ['Data', 'Dzień przekazania paczki'], ['Zamówień', 'Czynne zlecenia w paczce (bez anulowanych)'],
       ['Wysłane', 'Zamówienia z paczki, które są w raporcie jako wysłane'], ['Niewysłane', 'Zamówienia z paczki, których nie ma w raporcie albo raport podaje je jako niewysłane'], ['Anulowane', 'Zlecenia anulowane po przekazaniu (w nawiasie: ile mimo to jest w raporcie)']]
       .map(([h, t], i) => el('th', { class: i >= 2 ? 'n' : null }, el('span', { class: i >= 3 ? 'tip' : null, title: t }, h))))),
@@ -248,7 +268,7 @@ function shipResult(rows) {
       el('td', { class: 'n', title: b.notShipped ? 'Niewysłane: ' + b.orders.filter(o => !o.cancelled && !o.shipped).slice(0, 40).map(o => o.orderNumber + (o.reportedNotShipped ? ' (' + (o.statusText || 'niewysłane wg raportu') + ')' : '')).join(', ') : null },
         el('span', { class: b.notShipped ? 'diffbad' : null }, String(b.notShipped))),
       el('td', { class: 'n' }, b.cancelled ? b.cancelled + (b.cancelledInReport ? ' (' + b.cancelledInReport + ')' : '') : '')))
-      : el('tr', null, el('td', { colspan: '6', class: 'empty' }, 'Żaden numer z raportu nie pasuje do paczek zleceń w panelu.'))))));
+      : el('tr', null, el('td', { colspan: '6', class: 'empty' }, 'Żaden numer z raportu nie pasuje do paczek zleceń w panelu.')))), ['Paczka', 'Data', 'Zamówień', 'Wysłane', 'Niewysłane', 'Anulowane'])));
   const notList = an.batches.flatMap(b => b.orders.filter(o => !o.cancelled && !o.shipped).map(o => ({ ...o, no: b.no })));
   if (notList.length) {
     out.push(fold('smShipNot', ['Niewysłane zamówienia', ' — ' + notList.length], el('ul', { id: 'smShipNotList', class: 'small' }, notList.slice(0, 200).map(o => el('li', null,
@@ -268,45 +288,61 @@ function shipActions(an) {
   const cb = (id, val, label, tip, on) => { const c = el('input', { type: 'checkbox', id }); c.checked = val; c.addEventListener('change', () => { on(c.checked); rr(); }); return el('label', { title: tip }, c, ' ' + label); };
   const sel = el('select', { id: 'smShipStatus', 'aria-label': 'Status docelowy' }, el('option', { value: '' }, '— wybierz —'), statuses.map(s => el('option', { value: s.id }, s.name + (s.id === use.acc ? ' (przyjęte przez SM)' : ''))));
   sel.value = R.target;
+  if (R.trk && R.trk.running) { sel.disabled = true; sel.title = 'Wpisuję numery przesyłek — status do zmiany ustalono przy potwierdzeniu'; }
   sel.addEventListener('change', () => { R.target = sel.value; rr(); });
   const trk = R.trk;
+  // Jedna akcja główna = następny krok: oba zapisy jednym potwierdzeniem, a gdy został tylko jeden rodzaj zmian — ten jeden.
+  const both = !!(toSet.length && stPlan.length), main = both ? 'both' : toSet.length ? 'trk' : stPlan.length ? 'st' : '';
+  const trkBtn = el('button', { type: 'button', class: main === 'trk' ? 'primary' : 'secondary', id: 'smShipTrk', write: ORD_WRITE, disabled: !toSet.length || (trk && trk.running) || jobBusy() || null,
+    title: toSet.length ? 'Wpisuje numer przesyłki w ' + toSet.length + ' zamówieniach w Selly — po kolei, z przerwami (limit API)' : 'Brak numerów do wpisania', onclick: () => runTracking(toSet) },
+  trk && trk.running ? 'Wpisuję… ' + trk.n + ' z ' + trk.items.length : 'Wpisz numery przesyłek w Selly (' + toSet.length + ')');
+  const bothBtn = both ? el('button', { type: 'button', class: 'primary', id: 'smShipBoth', write: ORD_WRITE, disabled: (trk && trk.running) || jobBusy() || null,
+    title: 'Jedno potwierdzenie: wpisuje numery przesyłek (' + toSet.length + ') i zmienia status zamówień (' + stPlan.length + ') w Selly. Podgląd obu zmian zobaczysz przed zapisem — oba kroki są też dostępne osobno w „Więcej opcji”.',
+    onclick: () => runBoth(toSet, stPlan) }, 'Wpisz numery i zmień status (' + toSet.length + ' + ' + stPlan.length + ')') : null;
+  const stBtn = el('button', { type: 'button', class: main === 'st' ? 'primary' : 'secondary', id: 'smShipSt', write: STATUS_WRITE, disabled: !stPlan.length || jobBusy() || null,
+    title: stPlan.length ? 'Zmienia w Selly status ' + stPlan.length + ' zamówień na „' + statusName(R.target) + '”' : 'Wybierz status — albo wszystkie wysłane zamówienia już go mają',
+    onclick: async () => {
+      const target = R.target;   // ten, który użytkownik widzi w potwierdzeniu
+      if (!await askConfirm('Zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' wysłanych przez SpeedMail na „' + statusName(target) + '”?\n\n' + stPlan.slice(0, 15).map(o => o.orderNumber).join(', ') + (stPlan.length > 15 ? '…' : ''))) return;
+      runStatus({ ids: stPlan.map(o => o.orderId), target, title: 'Raport wysyłek SpeedMail', numOf: new Map(stPlan.map(o => [o.orderId, o.orderNumber])), then: () => checkShip(L.buildShipping(R.tab, R.map, SM.parseRef)) });
+    } }, 'Zmień status w Selly' + (stPlan.length ? ' (' + stPlan.length + ')' : ''));
+  const opt = (box, hint) => el('div', { class: 'sm-imp-opt' }, box, el('p', { class: 'muted small' }, hint));
+  const changed = (R.overwrite ? 1 : 0) + (R.outside ? 1 : 0);
+  const nothing = !main && !!R.target && plan.length > 0 && !cnts('differs') && !(trk && trk.running);
   return el('div', { class: 'card', id: 'smShipAct', style: 'margin-top:var(--s3)' },
     el('h4', { style: 'margin:0' }, 'Zmiany w Selly (tylko po potwierdzeniu)'),
     el('p', { class: 'muted small' }, 'Dotyczą tylko zamówień wysłanych wg raportu. Panel niczego nie zmienia sam — każdą zmianę zobaczysz przed zapisem, a po zapisie wynik dla każdego zamówienia.'),
-    el('div', { class: 'toolbar' },
-      cb('smShipOverwrite', R.overwrite, 'zastąp inne numery przesyłek', 'Domyślnie wpisujemy numer tylko tam, gdzie w Selly pole jest puste. Zaznacz, by zastąpić inny, już wpisany numer.', x => { R.overwrite = x; }),
-      cb('smShipOutside', R.outside, 'także zamówienia spoza paczek', 'Uwzględnia zamówienia z raportu, których panel nie przekazał do SpeedMail żadną paczką (' + an.outside.length + ')', x => { R.outside = x; })),
+    el('div', { class: 'toolbar sm-ship-target' }, el('label', { title: 'Status, na który zmienić zamówienia wysłane przez SpeedMail (np. „Wysłane”)' }, el('span', { class: 'tip' }, 'Status po wysyłce: '), sel),
+      el('span', { class: 'muted small', id: 'smShipStPlan' }, R.target ? 'do zmiany: ' + stPlan.length + ' (pozostałe mają już ten status)' : '')),
     el('p', { class: 'small', id: 'smShipTrkPlan' }, 'Numery przesyłek: do wpisania ', el('b', null, String(cnts('set'))), R.overwrite ? [' · do zastąpienia ', el('b', null, String(cnts('replace')))] : [' · inny numer w Selly (pominięte) ', el('b', null, String(cnts('differs')))],
       ' · już wpisane ', el('b', null, String(cnts('same'))), ' · bez numeru w raporcie ', el('b', null, String(cnts('none')))),
     toSet.length ? fold('smShipTrkPrev', ['Podgląd zmian numerów', ' — ' + toSet.length], el('ul', { class: 'small', id: 'smShipTrkList' }, toSet.slice(0, 100).map(p => el('li', null, p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking)))) : null,
-    el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'smShipTrk', write: ORD_WRITE, disabled: !toSet.length || (trk && trk.running) || jobBusy() || null,
-      title: toSet.length ? 'Wpisuje numer przesyłki w ' + toSet.length + ' zamówieniach w Selly — po kolei, z przerwami (limit API)' : 'Brak numerów do wpisania', onclick: () => runTracking(toSet) },
-    trk && trk.running ? 'Wpisuję… ' + trk.n + ' z ' + trk.items.length : 'Wpisz numery przesyłek w Selly (' + toSet.length + ')')),
+    trk && trk.running ? el('p', { class: 'small', id: 'smShipProg', role: 'status' }, el('span', { class: 'spinner' }), ' Wpisuję numery przesyłek w Selly… ', el('b', { id: 'smShipProgN' }, trk.n + ' z ' + trk.items.length)) : null,
+    nothing ? el('p', { class: 'notice ok', id: 'smShipDone' }, 'Nie ma nic do zapisania — w Selly jest już wszystko, co wynika z raportu.') : null,
+    el('div', { class: 'ord-actions' }, both ? bothBtn : main === 'trk' ? [stBtn, trkBtn] : [trkBtn, stBtn]),
     trk && !trk.running ? trackResult(trk) : null,
-    toSet.length && stPlan.length ? el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'primary', id: 'smShipBoth', write: ORD_WRITE, disabled: (trk && trk.running) || jobBusy() || null,
-      title: 'Jedno potwierdzenie: wpisuje numery przesyłek (' + toSet.length + ') i zmienia status zamówień (' + stPlan.length + ') w Selly. Podgląd obu zmian zobaczysz przed zapisem — oba kroki nadal są dostępne osobno niżej.',
-      onclick: () => runBoth(toSet, stPlan) }, 'Wpisz numery i zmień status (' + toSet.length + ' + ' + stPlan.length + ')')) : null,
-    el('div', { class: 'toolbar', style: 'margin-top:var(--s3)' }, el('label', { title: 'Status, na który zmienić zamówienia wysłane przez SpeedMail (np. „Wysłane”)' }, el('span', { class: 'tip' }, 'Status po wysyłce: '), sel),
-      el('span', { class: 'muted small', id: 'smShipStPlan' }, R.target ? 'do zmiany: ' + stPlan.length + ' (pozostałe mają już ten status)' : '')),
-    el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'smShipSt', write: STATUS_WRITE, disabled: !stPlan.length || jobBusy() || null,
-      title: stPlan.length ? 'Zmienia w Selly status ' + stPlan.length + ' zamówień na „' + statusName(R.target) + '”' : 'Wybierz status — albo wszystkie wysłane zamówienia już go mają',
-      onclick: async () => {
-        if (!await askConfirm('Zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' wysłanych przez SpeedMail na „' + statusName(R.target) + '”?\n\n' + stPlan.slice(0, 15).map(o => o.orderNumber).join(', ') + (stPlan.length > 15 ? '…' : ''))) return;
-        runStatus({ ids: stPlan.map(o => o.orderId), target: R.target, title: 'Raport wysyłek SpeedMail', numOf: new Map(stPlan.map(o => [o.orderId, o.orderNumber])), then: () => checkShip(L.buildShipping(R.tab, R.map, SM.parseRef)) });
-      } }, 'Zmień status w Selly' + (stPlan.length ? ' (' + stPlan.length + ')' : ''))));
+    // rzadkie ustawienia i pojedyncze kroki — schowane, żeby zwykły przebieg miał jedną decyzję
+    fold('smShipMore', ['Więcej opcji', changed ? ' — zmienione: ' + changed : ' — inne numery w Selly, zamówienia spoza paczek' + (both ? ', kroki osobno' : '')],
+      opt(cb('smShipOverwrite', R.overwrite, 'zastąp inne numery przesyłek', 'Domyślnie wpisujemy numer tylko tam, gdzie w Selly pole jest puste. Zaznacz, by zastąpić inny, już wpisany numer.', x => { R.overwrite = x; }),
+        'Domyślnie numer trafia tylko do zamówień, które nie mają jeszcze żadnego. Włącz, żeby zastąpić numer wpisany wcześniej.'),
+      opt(cb('smShipOutside', R.outside, 'także zamówienia spoza paczek', 'Uwzględnia zamówienia z raportu, których panel nie przekazał do SpeedMail żadną paczką (' + an.outside.length + ')', x => { R.outside = x; }),
+        'Zamówienia z raportu, których panel nie przekazał do SpeedMail żadną paczką: ' + an.outside.length + '.'),
+      both ? el('div', { class: 'sm-imp-opt', id: 'smShipSingle' }, el('p', { class: 'muted small' }, 'Tylko jeden krok naraz (każdy z osobnym potwierdzeniem):'), el('div', { class: 'ord-actions' }, trkBtn, stBtn)) : null));
 }
 
 async function runBoth(items, stPlan) {
-  if (!await askConfirm('Wpisać numery przesyłek w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' i zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' na „' + statusName(R.target) + '”?\n\nNumery przesyłek:\n' +
+  // cel i zakres zapamiętane w chwili potwierdzenia — zmiana listy „Status po wysyłce” / „spoza paczek” w trakcie wpisywania numerów nie zmienia zapisu
+  const target = R.target, outside = R.outside;
+  if (!await askConfirm('Wpisać numery przesyłek w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' i zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' na „' + statusName(target) + '”?\n\nNumery przesyłek:\n' +
     items.slice(0, 10).map(p => p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking).join('\n') + (items.length > 10 ? '\n… i ' + (items.length - 10) + ' kolejnych' : '') +
     '\n\nStatus:\n' + stPlan.slice(0, 15).map(o => o.orderNumber).join(', ') + (stPlan.length > 15 ? ' … i ' + (stPlan.length - 15) + ' kolejnych' : ''), { confirmLabel: 'Wpisz i zmień' })) return;
   await runTracking(items, true);
   const t = R.trk;
   if (t && (t.paused || Object.values(t.res).some(x => !x.ok && !x.gone))) { flash('error', 'Numery wpisano z błędami — status nie został zmieniony. Popraw błędy i spróbuj ponownie.'); return; }
-  const gone = new Set(t ? Object.keys(t.res).filter(k => t.res[k].gone) : []);
-  const left = (R.match ? L.statusPlan(L.analyseShipping(L.buildShipping(R.tab, R.map, SM.parseRef), R.match), R.target, { outside: R.outside }) : stPlan).filter(o => !gone.has(String(o.orderId)));
+  const gone = t ? Object.keys(t.res).filter(k => t.res[k].gone) : [];
+  const left = L.statusLeft(stPlan, R.match ? L.statusPlan(L.analyseShipping(L.buildShipping(R.tab, R.map, SM.parseRef), R.match), target, { outside }) : null, gone);
   if (!left.length) return;
-  runStatus({ ids: left.map(o => o.orderId), target: R.target, title: 'Raport wysyłek SpeedMail', numOf: new Map(left.map(o => [o.orderId, o.orderNumber])), then: () => checkShip(L.buildShipping(R.tab, R.map, SM.parseRef)) });
+  runStatus({ ids: left.map(o => o.orderId), target, title: 'Raport wysyłek SpeedMail', numOf: new Map(left.map(o => [o.orderId, o.orderNumber])), then: () => checkShip(L.buildShipping(R.tab, R.map, SM.parseRef)) });
 }
 
 async function runTracking(items, confirmed) {
@@ -316,7 +352,7 @@ async function runTracking(items, confirmed) {
   const r = await runThrottled(items, p => api('orders:update', { id: p.orderId, fields: { tracking_code: p.tracking }, opId: L.trackOpId(R.run, p.orderId + '-' + p.tracking) })
     .catch(e => { if (e && e.code === 410) return { gone: true }; throw e; }), {   // usunięte w Selly (410) — nie błąd i nie wstrzymuje serii
     gapMs: TRACK_GAP_MS,
-    onItem: (p, res, err) => { job.n++; job.res[p.orderId] = err ? { ok: false, error: ((err && err.message) || 'błąd').slice(0, 160) } : res && res.gone ? { ok: false, gone: true, error: 'usunięte w Selly — pominięto' } : { ok: true }; const b = document.getElementById('smShipTrk'); if (b) b.textContent = 'Wpisuję… ' + job.n + ' z ' + items.length; },
+    onItem: (p, res, err) => { job.n++; job.res[p.orderId] = err ? { ok: false, error: ((err && err.message) || 'błąd').slice(0, 160) } : res && res.gone ? { ok: false, gone: true, error: 'usunięte w Selly — pominięto' } : { ok: true }; const b = document.getElementById('smShipTrk'); if (b) b.textContent = 'Wpisuję… ' + job.n + ' z ' + items.length; const g = document.getElementById('smShipProgN'); if (g) g.textContent = job.n + ' z ' + items.length; },
   });
   job.running = false; job.paused = r.paused; job.rest = r.rest;
   const ok = Object.values(job.res).filter(x => x.ok).length;

@@ -1,27 +1,19 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, emptyState, loadingBox, isUnavailable, dateStr, sortMark, flash } from '../core/ui.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
-import { sessionsBox } from './sesje.js?v=1ab7f940';
+import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
+import { sessionsBox } from './sesje.js?v=ecf6eeb6';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
 const ADMIN_TIP = 'Administrator panelu OSA = konto, które w Selly ma dostęp do „Konta administratorów” (albo jest wpisane w konfiguracji Workera, ADMIN_LOGINS). Widzi zgłoszenia, zmiany w Selly i ten widok.';
 
-const COLS = [
-  { key: 'login', label: 'Login Selly', tip: 'Login Selly' },
-  { key: 'lastMs', label: 'Ostatnio aktywny', tip: 'Ostatnie użycie panelu OSA (dokładność kilku minut)', tipHeader: true, firstDir: 'desc' },
-  { key: 'lastLoginMs', label: 'Ostatnie logowanie', tip: 'Kiedy ostatnio wpisano login i hasło (oraz ewentualny kod 2FA)', tipHeader: true, firstDir: 'desc' },
-  { key: 'sessions', label: 'Aktywne sesje', tip: 'Na ilu urządzeniach / w ilu przeglądarkach to konto jest teraz zalogowane do panelu OSA', tipHeader: true, firstDir: 'desc' },
-  { key: 'logins', label: 'Logowań', tip: 'Ile razy w sumie to konto zalogowało się do panelu OSA', tipHeader: true, firstDir: 'desc' },
-  { key: 'perms', label: 'Dostępne części panelu', tip: PERMS_TIP, tipHeader: true, firstDir: 'desc' },
-  { key: 'grants', label: 'Może zmieniać', tip: 'Gdzie ta osoba może zmieniać dane w panelu. Podgląd wynika z uprawnień w Selly; zmiany (zapisywane w Selly) — tylko administrator panelu albo za Twoją zgodą tutaj. Reklamacje i Oferty zapisują się kontem Selly tej osoby (sprawdza Selly).', tipHeader: true, firstDir: 'desc' },
-];
 const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly) — z terminem wybranym obok zestawu. Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku. Ręczna zmiana = „Własny zestaw”.';
 
-const S = { root: null, rows: null, sort: 'lastMs', dir: 'desc', seq: 0, body: null, alert: null };
+const S = { lv: null, alert: null };
 
 const ALERT_TIP = 'Gdy konto zaloguje się do panelu z sieci, z której nie logowało się w ostatnich 90 dniach, administrator dostaje e-mail (login, czas, znacznik sieci, liczba aktywnych sesji — bez adresu). Pierwsze logowanie konta nie wysyła maila. Najwyżej 20 maili na dobę.';
 
@@ -138,79 +130,67 @@ function sessCell(r) {
   return d;
 }
 
-function sorted() {
-  const k = S.sort, m = S.dir === 'asc' ? 1 : -1;
-  return S.rows.slice().sort((a, b) => {
-    const len = (r, kk) => (kk === 'perms' || kk === 'grants' ? (r[kk] || []).length : r[kk]);
-    const x = len(a, k), y = len(b, k);
-    const ex = x == null || x === '', ey = y == null || y === '';
-    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;  // puste zawsze na końcu
-    return (typeof x === 'number' || typeof y === 'number' ? Number(x) - Number(y) : String(x).localeCompare(String(y), 'pl')) * m;
+const cols = () => {
+  const mine = String((ctx.boot && ctx.boot.login) || '').toLowerCase();
+  const when2 = ms => el('td', { class: 'nw' }, when(ms));
+  return [
+    { key: 'login', label: 'Login Selly', tip: 'Login Selly', sort: true, locked: true, cell: r => [el('span', { class: 'cell-name' }, r.login),
+      r.isAdmin ? el('span', { class: 'tag tip', title: ADMIN_TIP }, 'admin') : null,
+      r.login === mine ? el('span', { class: 'tag', title: 'To Twoje konto' }, 'Ty') : null,
+      ' ', el('a', { href: '#/dziennik?login=' + encodeURIComponent(r.login), class: 'btn-quiet usr-log', title: 'Dziennik zmian: co ta osoba zmieniała przez panel OSA (ostatnie 7 dni)' }, 'Co robił →')] },
+    { key: 'lastMs', label: 'Ostatnio aktywny', tip: 'Ostatnie użycie panelu OSA (dokładność kilku minut)', sort: true, num: true, cell: r => when2(r.lastMs) },
+    { key: 'lastLoginMs', label: 'Ostatnie logowanie', tip: 'Kiedy ostatnio wpisano login i hasło (oraz ewentualny kod 2FA)', sort: true, num: true, cell: r => when2(r.lastLoginMs) },
+    { key: 'sessions', label: 'Aktywne sesje', tip: 'Na ilu urządzeniach / w ilu przeglądarkach to konto jest teraz zalogowane do panelu OSA', sort: true, num: true, value: r => r.sessions || 0, cell: sessCell },
+    { key: 'logins', label: 'Logowań', tip: 'Ile razy w sumie to konto zalogowało się do panelu OSA', sort: true, num: true, value: r => r.logins || 0, cell: r => String(r.logins || 0) },
+    { key: 'perms', label: 'Dostępne części panelu', tip: PERMS_TIP, sort: true, num: true, value: r => (r.perms || []).length, cell: r => {
+      const names = permsText(r);
+      return el('td', { class: 'small', title: names.join(', ') || 'Brak dostępu do sekcji panelu OSA' }, names.length > 4 ? names.slice(0, 4).join(', ') + ' i ' + (names.length - 4) + ' więcej' : (names.join(', ') || '—'));
+    } },
+    { key: 'grants', label: 'Może zmieniać', tip: 'Gdzie ta osoba może zmieniać dane w panelu. Podgląd wynika z uprawnień w Selly; zmiany (zapisywane w Selly) — tylko administrator panelu albo za Twoją zgodą tutaj. Reklamacje i Oferty zapisują się kontem Selly tej osoby (sprawdza Selly).',
+      sort: true, num: true, value: r => (r.isAdmin ? 999 : (r.grants || []).length), cell: r => el('td', { class: 'small' }, grantsCell(r)) },
+  ];
+};
+
+/** Lista na wspólnym `core/listView.js` (całość w przeglądarce: szukanie, sortowanie, strony; na telefonie wiersze-karty). */
+function build() {
+  S.alert = el('div', { class: 'sub', id: 'usrAlert' });
+  S.lv = listView({
+    id: 'usr', route: '/uzytkownicy', title: 'Kto się logował', noun: ['konto', 'konta', 'kont'],
+    intro: ['Konta Selly, które korzystały z panelu OSA. Bez haseł — panel ich nie zna.'],
+    top: [el('div', { class: 'notice info', id: 'usrPermsNote', title: PERMS_TIP }, 'Dostęp do panelu nadajesz w Selly: każdy loguje się swoim kontem Selly i widzi to, na co pozwalają jego uprawnienia w Selly.'),
+      el('div', { class: 'sub', id: 'usrLrNote', title: 'Stary raport licencji (osobna strona) nadal korzysta z listy w arkuszu „whitelista”, zakładka „Raport licencji” — edytowanej ręcznie w arkuszu.' },
+        'Dostęp do starego raportu licencji: arkusz „whitelista”, zakładka „Raport licencji”.'),
+      S.alert],
+    columns: cols(), defaultSort: { key: 'lastMs', dir: 'desc' }, sizeStore: 'osa-usr-size',
+    rowId: r => r.login, rowAttrs: r => ({ 'data-login': r.login }),
+    search: { placeholder: 'Szukaj: login, część panelu…', label: 'Szukaj kont', tip: 'Szuka w loginie Selly i nazwach części panelu, do których konto ma dostęp' },
+    local: { searchFields: r => [r.login, ...permsText(r)] },
+    load: async () => {
+      const r = await api('logins:list');
+      if (typeof r.loginAlert === 'boolean') S.alert.replaceChildren(alertToggle(r.loginAlert));
+      return { rows: r.logins || [] };
+    },
+    loadingText: 'Pobieram listę logowań…',
+    empty: 'Nikt jeszcze nie zalogował się kontem Selly.', emptyHint: 'Wpis pojawi się po pierwszym logowaniu do panelu.',
+    emptyFiltered: 'Żadne konto nie pasuje do wyszukiwania.',
+    errorBox: (e, retry) => el('div', { class: 'empty error', role: 'alert' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.code === 403 ? 'Ten widok jest dostępny tylko dla administratora panelu.' : 'Nie udało się pobrać listy: ' + (e.message || 'błąd')),
+      el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie'))),
   });
-}
-
-function render() {
-  const head = el('tr', null, COLS.map(c => {
-    const active = S.sort === c.key;
-    return el('th', { 'aria-sort': active ? (S.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
-      el('button', { type: 'button', class: c.tipHeader ? 'tip' : null, title: c.tip + '\n\n' + (active ? 'Kliknij, aby odwrócić kolejność' : 'Kliknij, aby posortować'),
-        onclick: () => { S.dir = active ? (S.dir === 'asc' ? 'desc' : 'asc') : (c.firstDir || 'asc'); S.sort = c.key; render(); } }, c.label, sortMark(active, S.dir === 'asc')));
-  }));
-  const body = el('tbody');
-  const me = String((ctx.boot && ctx.boot.login) || '').toLowerCase();
-  for (const r of sorted()) {
-    const names = permsText(r);
-    body.append(el('tr', { 'data-login': r.login },
-      el('td', null, el('span', { class: 'cell-name' }, r.login),
-        r.isAdmin ? el('span', { class: 'tag tip', title: ADMIN_TIP }, 'admin') : null,
-        r.login === me ? el('span', { class: 'tag', title: 'To Twoje konto' }, 'Ty') : null,
-        ' ', el('a', { href: '#/dziennik?login=' + encodeURIComponent(r.login), class: 'btn-quiet usr-log', title: 'Dziennik zmian: co ta osoba zmieniała przez panel OSA (ostatnie 7 dni)' }, 'Co robił →')),
-      el('td', { class: 'nw' }, when(r.lastMs)), el('td', { class: 'nw' }, when(r.lastLoginMs)),
-      el('td', { class: 'num' }, sessCell(r)), el('td', { class: 'num' }, String(r.logins || 0)),
-      el('td', { class: 'small', title: names.join(', ') || 'Brak dostępu do sekcji panelu OSA' }, names.length > 4 ? names.slice(0, 4).join(', ') + ' i ' + (names.length - 4) + ' więcej' : (names.join(', ') || '—')),
-      el('td', { class: 'small' }, grantsCell(r))));
-  }
-  if (!S.rows.length) body.append(el('tr', null, emptyState({ text: 'Nikt jeszcze nie zalogował się kontem Selly.', hint: 'Wpis pojawi się po pierwszym logowaniu do panelu.', tag: 'td', colspan: COLS.length })));
-  S.body.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { id: 'usrTable' }, el('thead', null, head), body)));
-}
-
-async function load() {
-  const my = ++S.seq;
-  if (!S.rows) S.body.replaceChildren(loadingBox('Pobieram listę logowań…', { variant: 'table' }));
-  try {
-    const r = await api('logins:list');
-    if (my !== S.seq) return;
-    S.rows = r.logins || [];
-    if (S.alert && typeof r.loginAlert === 'boolean') S.alert.replaceChildren(alertToggle(r.loginAlert));
-    render();
-  } catch (e) {
-    if (my !== S.seq) return;
-    S.body.replaceChildren(el('div', { class: 'empty error' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.code === 403 ? 'Ten widok jest dostępny tylko dla administratora panelu.' : 'Nie udało się pobrać listy: ' + (e.message || 'błąd')),
-      el('div', null, el('button', { type: 'button', class: 'secondary', onclick: () => { S.rows = null; load(); } }, 'Spróbuj ponownie'))));
-  }
 }
 
 export default {
   id: 'uzytkownicy',
   title: 'Kto się logował',
   routes: [''],
-  mount(host) {
-    S.root = host;
+  mount(host, params) {
     if (!isAdmin()) {
+      if (S.lv) S.lv.stop();
       host.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Ten widok jest dostępny tylko dla administratora panelu.')));
       return;
     }
-    S.body = el('div', { id: 'usrBody' });
-    S.alert = el('div', { class: 'sub', id: 'usrAlert' });
-    host.replaceChildren(el('div', { class: 'card' },
-      el('div', { class: 'card-head' }, el('h2', null, 'Kto się logował'),
-        el('div', { class: 'sub' }, 'Konta Selly, które korzystały z panelu OSA. Bez haseł — panel ich nie zna.')),
-      el('div', { class: 'notice info', id: 'usrPermsNote', title: PERMS_TIP }, 'Dostęp do panelu nadajesz w Selly: każdy loguje się swoim kontem Selly i widzi to, na co pozwalają jego uprawnienia w Selly.'),
-      el('div', { class: 'sub', id: 'usrLrNote', title: 'Stary raport licencji (osobna strona) nadal korzysta z listy w arkuszu „whitelista”, zakładka „Raport licencji” — edytowanej ręcznie w arkuszu.' },
-        'Dostęp do starego raportu licencji: arkusz „whitelista”, zakładka „Raport licencji”.'),
-      S.alert, S.body));
-    S.rows = null;
-    load();
+    if (!S.lv) build();
+    if (S.lv.node.parentNode !== host) host.replaceChildren(S.lv.node);
+    S.lv.mount(params && params.query);
   },
-  unmount() { S.seq++; },
+  unmount() { if (S.lv) S.lv.stop(); },
 };

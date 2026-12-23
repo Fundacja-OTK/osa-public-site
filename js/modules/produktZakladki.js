@@ -4,12 +4,12 @@
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
-import { ctx } from '../core/client.js?v=1ab7f940';
-import { sellyCall } from './sellyNative.js?v=1ab7f940';
-import { showWhenDirty } from '../core/dirty.js?v=1ab7f940';
-import { fileUploadBox } from './produktKartaPliki.js?v=1ab7f940';
+import { el, sellyLink, flash } from '../core/ui.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
+import { ctx } from '../core/client.js?v=ecf6eeb6';
+import { sellyCall } from './sellyNative.js?v=ecf6eeb6';
+import { showWhenDirty } from '../core/dirty.js?v=ecf6eeb6';
+import { fileUploadBox } from './produktKartaPliki.js?v=ecf6eeb6';
 
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
@@ -298,16 +298,30 @@ async function readOnly(host, id, s, pre) {
     link);
 }
 
-/** Tagi produktu (ekran z `pick`): zaznaczanie istniejących tagów jak pola wyboru; zapis całej listy przez silnik (podgląd → potwierdzenie → zapis → weryfikacja). Nowe tagi — w Selly. */
-async function pickEditor(host, id, s) {
+/** Tagi produktu (ekran z `pick`): zaznaczanie istniejących tagów jak pola wyboru; zapis całej listy przez silnik (podgląd → potwierdzenie → zapis → weryfikacja).
+ *  Nowy tag: dodawany od razu z karty (ekran `tagi-ed`, ta sama akcja co „Tagi → Dodaj tagi”, prawo zmian w Tagach), po dodaniu zaznaczony — przypisuje go „Zapisz tagi”.
+ *  keep: { picked: Set wartości zaznaczonych przed przeładowaniem, add: nazwa nowego tagu do zaznaczenia } */
+export const TAG_MAX = 100;
+/** Nazwa nowego tagu: '' = OK, inaczej komunikat. existing: nazwy tagów z listy (bez rozróżniania wielkości liter). */
+export function checkNewTag(name, existing) {
+  const t = str(name).trim();
+  if (!t) return 'Wpisz nazwę tagu.';
+  if (t.length > TAG_MAX) return 'Nazwa tagu może mieć najwyżej ' + TAG_MAX + ' znaków.';
+  if (/[\r\n\t<>]/.test(t)) return 'Nazwa tagu nie może zawierać znaków < > ani nowych linii.';
+  if ((existing || []).some(x => str(x).trim().toLowerCase() === t.toLowerCase())) return 'exists';
+  return '';
+}
+async function pickEditor(host, id, s, keep) {
   host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
   const d = r && r.ok && r.data, pick = d && d.canSave && d.pick;
   if (!pick) return readOnly(host, id, s, r);   // układ inny niż oczekiwany albo brak uprawnień: tylko podgląd + link do Selly
   const field = pick.field, cur = pick.blocked.map(o => o.value).sort((a, b) => a - b).join(',');
   const all = pick.blocked.concat(pick.available).sort((x, y) => x.text.localeCompare(y.text, 'pl'));
+  const same = (a, b) => str(a).trim().toLowerCase() === str(b).trim().toLowerCase();
+  const isPicked = o => (keep ? keep.picked.has(o.value) || (keep.add && same(o.text, keep.add)) : pick.blocked.some(b => b.value === o.value));
   const boxes = all.map(o => el('label', { class: 'pk-chk', title: 'Zaznaczony = produkt ma ten tag w sklepie' },
-    el('input', { type: 'checkbox', value: o.value, id: 'pzTag_' + o.value, checked: pick.blocked.some(b => b.value === o.value) || null }), ' ' + o.text));
+    el('input', { type: 'checkbox', value: o.value, id: 'pzTag_' + o.value, checked: isPicked(o) || null }), ' ' + o.text));
   const picked = () => boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value).sort((a, b) => a - b).join(',');
   const saveBtn = el('button', { type: 'button', class: 'primary', write: 'produkty', id: 'pzSave_' + s.screen, title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze tagi w Selly' }, 'Zapisz tagi');
   const msg = el('div', { role: 'status', id: 'pzMsg_' + s.screen });
@@ -337,9 +351,54 @@ async function pickEditor(host, id, s) {
   });
   const list = el('div', { class: 'pk-chks', id: 'pzTags_' + s.screen }, boxes);
   list.addEventListener('change', upd);
+  // ── nowy tag (ekran tagi-ed: podgląd → potwierdzenie → dodanie), potem zaznaczony na liście ──
+  const newIn = el('input', { type: 'text', id: 'pzTagNew', maxlength: String(TAG_MAX), placeholder: 'np. Prezent na święta', 'aria-label': 'Nazwa nowego tagu',
+    title: 'Nazwa nowego tagu (do ' + TAG_MAX + ' znaków). Tag pojawi się w sklepie (strona tagu, filtry), gdy przypiszesz go do produktu.' });
+  const newMsg = el('div', { class: 'muted small', role: 'status', id: 'pzTagNewMsg' });
+  const newBtn = el('button', { type: 'button', class: 'secondary', id: 'pzTagNewGo', write: 'tagi', title: 'Dodaje nowy tag w Selly (z podglądem przed zapisem) i zaznacza go dla tego produktu' }, 'Dodaj tag…');
+  const pickedNow = () => new Set(boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value));
+  newBtn.addEventListener('click', async () => {
+    const name = newIn.value.trim();
+    const bad = checkNewTag(name, all.map(o => o.text));
+    newMsg.textContent = '';
+    if (bad === 'exists') {   // tag już jest — zaznaczamy go zamiast tworzyć drugi
+      const o = all.find(x => same(x.text, name)), box = o && document.getElementById('pzTag_' + o.value);
+      if (box) { box.checked = true; upd(); }
+      newIn.value = ''; newMsg.textContent = 'Taki tag już jest — zaznaczono go na liście. Zapisz tagi, aby przypisać go do produktu.';
+      return;
+    }
+    if (bad) { newMsg.textContent = bad; return; }
+    newBtn.disabled = true;
+    const values = { tags: name };
+    const pre = await sellyCall({ op: 'create', screen: 'tagi-ed', values, dryRun: true });
+    newBtn.disabled = false;
+    if (!pre || !pre.ok) { newMsg.textContent = (pre && pre.error) || 'Nie udało się przygotować dodawania tagu.'; return; }
+    confirmDialog({ id: 'pzTagNewConfirm', title: 'Dodać tag w Selly?', confirmLabel: 'Dodaj w Selly', focus: 'ok', write: 'tagi',
+      body: el('div', null, el('p', null, 'Nowy tag: ', el('strong', null, name)),
+        el('p', { class: 'muted small' }, 'Tag trafi do listy tagów sklepu. Po dodaniu zaznaczymy go dla tego produktu — przypiszesz go przyciskiem „Zapisz tagi”.'),
+        pre.data && pre.data.warn ? el('p', { class: 'muted small' }, pre.data.warn) : null),
+      onConfirm: async ({ close, fail }) => {
+        const r = await sellyCall({ op: 'create', screen: 'tagi-ed', values });
+        if (!r || !r.ok || r.data.failed) {
+          const m = r && r.ok ? (((r.data.notices || []).find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło tag') : (r && r.error) || 'błąd';
+          fail('Nie udało się dodać tagu: ' + m); return;
+        }
+        close();
+        const picked = pickedNow();
+        await pickEditor(host, id, s, { picked, add: name });
+        const found = [...host.querySelectorAll('#pzTags_' + s.screen + ' label')].some(l => same(l.textContent, name) && l.querySelector('input:checked'));
+        const m2 = host.querySelector('#pzTagNewMsg');
+        if (m2) m2.textContent = found ? 'Tag „' + name + '” dodany w Selly i zaznaczony — kliknij „Zapisz tagi”, aby przypisać go do produktu.'
+          : 'Tag dodany w Selly, ale nie widać go jeszcze na liście — odśwież sekcję za chwilę.';
+        flash('', 'Dodano tag w Selly');
+      } });
+  });
+  newIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); newBtn.click(); } });
   host.replaceChildren(el('p', { class: 'muted small tip', title: s.tipEdit || s.tip }, s.intro),
     all.length ? list : el('p', { class: 'muted', id: 'pzList_' + s.screen }, 'Selly nie podało listy tagów.'), msg,
-    el('div', { class: 'ord-actions' }, saveBtn, sellyLink('Nowe tagi w Selly ↗', sUrl(s.route, id), 'Nowe tagi dodajesz w Selly — panel przypisuje tylko istniejące')));
+    el('div', { class: 'ord-actions' }, saveBtn),
+    el('div', { class: 'pk-sec', id: 'pzTagNewBox' }, el('h3', { class: 'tip', title: 'Tworzy tag w Selly (jak „Tagi → Dodaj tagi”) — wymaga prawa zmian w Tagach' }, 'Nowy tag'),
+      el('div', { class: 'pk-upload' }, newIn, newBtn), newMsg));
   upd();
 }
 
@@ -361,7 +420,7 @@ const SECTIONS = {
     { screen: 'produkt-pliki', route: 'menadzer.produktPliki', title: 'Pliki do pobrania', ed: true, files: true, group: 'Znakowanie plików PDF', confirmTitle: 'Zapisać znakowanie plików produktu?', saveLabel: 'Zapisz znakowanie',
       intro: 'Pliki wydawane klientom po zakupie i ich znakowanie. Lista plików z linkami do pobrania; nowy plik dodasz poniżej, usuwa je administrator.', tip: 'Plik trafia do Selly przez panel (typ sprawdzany z zawartości); katalogi plików — w Selly; usunięcie pliku z listy: tylko administrator.' },
     { screen: 'produkt-tagi', route: 'produkty.produktTagi', title: 'Tagi', pick: true, list: 'tags_assigned', emptyList: 'Produkt nie ma tagów.', intro: 'Tagi przypisane do produktu (filtrowanie i grupowanie w sklepie). Zaznacz lub odznacz istniejące tagi.',
-      tip: 'Przypisane tagi; nowe tagi dodajesz w Selly.', tipEdit: 'Zaznacz tagi, które ma mieć produkt. Zapis podmienia całą listę tagów produktu (po potwierdzeniu); nowe tagi dodasz w Selly.', edit: 'Zmień tagi w Selly ↗' },
+      tip: 'Przypisane tagi; nowy tag dodasz tutaj (pole „Nowy tag”).', tipEdit: 'Zaznacz tagi, które ma mieć produkt. Zapis podmienia całą listę tagów produktu (po potwierdzeniu). Nowy tag dodasz polem „Nowy tag” — zostanie od razu zaznaczony.', edit: 'Zmień tagi w Selly ↗' },
   ],
   historia: [
     { screen: 'produkt-historia-ceny', route: 'produkty.historiaCeny', title: 'Historia ceny', intro: 'Zmiany ceny tego produktu zapisane w Selly.', tip: 'Selly udostępnia tylko historię — nie da się jej edytować.' },

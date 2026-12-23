@@ -1,11 +1,11 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
-import { createNative, sellyCall } from './sellyNative.js?v=1ab7f940';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
+import { createNative, sellyCall } from './sellyNative.js?v=ecf6eeb6';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -35,6 +35,24 @@ export const screens = {
     fieldTips: { filtr_pozycja: 'Kolejność tego słownika wśród filtrów w kategoriach', filtr_karta: 'Czy wartości na karcie produktu są linkami do filtrowania', is_range_filter: 'Filtr jako zakres od–do zamiast listy wyboru', czy_wyszukiwarka_produktow: 'Czy wartości słownika są przeszukiwane w wyszukiwarce' },
     headerTips: { 'ID': 'Numer słownika', 'Nazwa': 'Nazwa słownika', 'Liczba wartości': 'Ile wartości ma słownik', 'Filtr w kategoriach': 'Czy słownik jest filtrem w kategoriach sklepu', 'Filtr typu zakres': 'Filtr zakresowy (od–do)', 'Linkowanie na kartach produktów': 'Czy wartości linkują do filtrów z karty produktu', 'Filtr w zamówieniach i ofertach': 'Czy słownik jest filtrem w zamówieniach i ofertach', 'Pozycja': 'Kolejność wśród słowników', 'Działanie': 'Dostępne działania w Selly' },
     links: [{ href: '#/grupy-cech', label: 'Grupy cech', tip: 'Grupy porządkujące wzorce cech' }],
+  }),
+  'statusy-dostepnosci': createNative({
+    id: 'statusy-dostepnosci', title: 'Statusy dostępności', screen: 'statusy-dostepnosci', a: 'configuration.productsAvailability', recordRoute: 'configuration.productsAvailabilityEdit', noun: 'statusu',
+    recordTitle: id => 'Status dostępności nr ' + id,
+    create: { title: 'Nowy status dostępności', label: 'Dodaj status', tip: 'Dodaje status dostępności (np. „Wysyłka w 3 dni”) — przed wysłaniem pokażemy podsumowanie' },
+    labels: { dostepnosc: 'Nazwa statusu', liczba_dni: 'Liczba dni (czas wysyłki)', ilosc_min: 'Od ilości (status automatyczny)', filtr: 'Widoczny w filtrze sklepu' },
+    fieldTips: { dostepnosc: 'Tekst widoczny dla klienta przy produkcie', liczba_dni: 'Ile dni zajmuje wysyłka produktu z tym statusem (liczba całkowita)',
+      ilosc_min: 'Od jakiej ilości w magazynie Selly sam nadaje ten status (statusy automatyczne)', filtr: 'Czy klient może filtrować produkty po tym statusie' },
+    headerTips: { 'Status dostępności': 'Nazwa statusu widoczna dla klienta', 'Liczba dni': 'Czas wysyłki w dniach', 'Automatyczny': 'Czy Selly nadaje status sam wg ilości w magazynie',
+      'Ilość': 'Od jakiej ilości status jest nadawany automatycznie', 'Filtr': 'Czy status jest w filtrze sklepu', 'Działanie': 'Edycja w panelu; usuwanie statusu — w Selly',
+      'Sklep': 'Sklep', 'Sposób wyświetlania filtra': 'Jak filtr dostępności wygląda w sklepie' },
+    links: [{ href: '#/dostepnosc', label: 'Filtr dostępności', tip: 'Które statusy są w filtrze sklepu i jak filtr się wyświetla' }],
+  }),
+  'kategorie-tagi': createNative({
+    id: 'kategorie-tagi', title: 'Tagi w kategoriach', screen: 'kategorie-tagi', a: 'kategorie.kategorieTagi', recordRoute: null, noun: 'tagu',
+    headerTips: { 'Id': 'Numer kategorii w Selly', 'Kategoria': 'Kategoria, do której przypisano wybrany tag', 'Działanie': 'Dostępne działania w Selly' },
+    links: [{ href: '#/kategorie-ust', label: 'Kategoria: dodatki', tip: 'Tagi przypisane do wybranej kategorii — z zapisem' },
+      { href: '#/tagi-ed', label: 'Tagi', tip: 'Tagi: SEO, opisy, dodawanie' }],
   }),
   'tagi-ed': createNative({
     id: 'tagi-ed', title: 'Tagi — SEO i opisy', screen: 'tagi-ed', a: 'tags', recordRoute: 'tags.edit', noun: 'tagu',
@@ -122,7 +140,8 @@ async function mountCat(host, params) {
   const kid = params && params.query ? params.query.get('kid') || '' : '';
   const head = el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, 'Kategoria: dodatki'),
     el('p', { class: 'muted' }, 'Promowani producenci, tagi i cechy produktów wybranej kategorii — na żywo z Selly, z Twoimi uprawnieniami')),
-    el('div', { class: 'pt-actions' }, el('a', { href: '#/kategorie', class: 'btn-secondary', title: 'Drzewo kategorii i karty kategorii' }, 'Kategorie')));
+    el('div', { class: 'pt-actions' }, el('a', { href: '#/kategorie-tagi', class: 'btn-secondary', id: 'kuTagCats', title: 'Odwrotnie: wybierz tag i zobacz jego kategorie' }, 'Tagi w kategoriach'),
+      el('a', { href: '#/kategorie', class: 'btn-secondary', title: 'Drzewo kategorii i karty kategorii' }, 'Kategorie')));
   const sel = el('select', { id: 'kuCat', title: 'Wybierz kategorię' }, el('option', { value: '' }, '— wybierz kategorię —'));
   host.replaceChildren(head, el('label', { class: 'field' }, el('span', null, 'Kategoria'), sel));
   try {

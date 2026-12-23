@@ -1,7 +1,7 @@
 // Kompletacja ze skanerem — czysta logika (bez DOM, sieci i pamięci przeglądarki): dopasowanie kodu do pozycji listy,
 // liczniki zebranych sztuk, podsumowanie kontroli paczki i format zapisu stanu (wyłącznie klucze pozycji i liczby).
 // Używane przez zamowieniaZbieranie.js (#/zamowienia/kompletacja?…&view=zbieranie | kontrola); testy: tests/unit/pickScan.test.js.
-import { sameEan } from '../core/scan.js?v=1ab7f940';
+import { sameEan } from '../core/scan.js?v=ecf6eeb6';
 
 export const PICK_PREFIX = 'osa.pick.';
 export const PICK_TTL = 48 * 3600 * 1000;   // zapamiętany postęp starszy niż 48 h jest kasowany przy wejściu

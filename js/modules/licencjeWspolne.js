@@ -1,7 +1,7 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=1ab7f940';
+import { $, el, plural, store } from '../core/ui.js?v=ecf6eeb6';
 // = LATE_DAYS_DEFAULT z lib/licCycle.js (kopia, żeby lista licencji nie ładowała tego pliku przy otwarciu; zgodność pilnuje tests/unit/licCycle.test.js)
 const LATE_DAYS_DEFAULT = 14;
 
@@ -12,10 +12,6 @@ export const hooks = {};
 export const state = {
   view: 'list',      // list | orszaki
   report: null,      // ostatnia odpowiedź „report” (wszystkie osoby z bazy)
-  list: 'notBought', // notBought | bought | all
-  query: '',
-  woj: '',           // filtr województwa na liście przedłużeń
-  sort: { key: 'name', dir: 1 },
   requestId: 0,
   orszaki: null,     // ostatnia odpowiedź „orszaki”
   stale: { list: true, orszaki: true }, // zmiana ustawień → widok pobiera dane od nowa przy otwarciu
@@ -105,6 +101,22 @@ export function srcTag(r) {
   const allK = vals.every(v => v !== 'a' && v !== 'N'), anyN = vals.indexOf('N') >= 0;
   return el('span', { class: 'tag', style: 'margin-left:6px', title: 'Dane orszaku ' + srcText(r) + (allK ? '.' : anyN ? '. Adres to zapas, gdy notatka klienta nie ma pola.' : '. Adres to zapas, gdy komentarz zamówienia nie podaje pola.') }, allK ? 'kom.' : anyN ? 'notatka' : 'adres');
 }
+/** Brak wartości w komórce: „—” z wyjaśnieniem; na telefonie wiersz karty z samym „—” jest ukrywany (CSS .lic-nil). */
+export const nil = title => el('span', { class: 'muted lic-nil', title }, '—');
+/** Długi opis (zwykły tekst): na telefonie zwinięty do jednej linii, dotknięcie rozwija — jak opisy list (CSS .lv-desc). */
+export function foldDesc(node) {
+  if (node.dataset.fold) return node;
+  node.dataset.fold = '1';
+  node.classList.add('lv-desc');
+  node.addEventListener('click', ev => { if (!ev.target.closest('a, button, .tip')) node.classList.toggle('open'); });
+  return node;
+}
+/** Klucz wiersza listy bez danych osobowych (atrybut data-id, pamięć „ostatnio klikniętego”): numer nadany obiektowi przy pierwszym użyciu. */
+export function rowKeys(prefix) {
+  const ids = new WeakMap();
+  let seq = 0;
+  return r => { if (!ids.has(r)) ids.set(r, prefix + (++seq)); return ids.get(r); };
+}
 export const fix = { key: '', Y: 0, data: null, error: '', loading: false };
 export const yesNo = (v, yes, no) => el('span', { class: 'pill ' + (v ? 'yes' : 'no'), title: v ? yes : no }, v ? '✓' : '—');
 /** Licencje z kilku lat jako jedna komórka: małe „pigułki” z rokiem i ✓ / —. */
@@ -145,7 +157,8 @@ export const ors = Object.assign(
   { lic: true, span: 0, ord: false, mode: 'any', reg: true, excl: [], stEx: [], cols: { u: false, known: true }, filt: {}, late: LATE_DAYS_DEFAULT },
   store(ORS_PREFS) || {},
   // stan — filtr listy wg stanu w cyklu odnowienia (z adresu #/licencje/orszaki?stan=…, nie zapamiętywany)
-  { woj: null, list: 'active', query: '', sort: 'main', sortDir: 0, dsort: { key: 'town', dir: 1 }, stOpen: false, reopen: null, stan: null });
+  // qs — parametry adresu listy orszaków (szukanie, sortowanie, strona: core/listView.js), ustawia je licencje.js przy każdym wejściu
+  { woj: null, list: 'active', sort: 'main', sortDir: 0, stOpen: false, reopen: null, stan: null, qs: null });
 
 export function saveOrs() {
   store(ORS_PREFS, { lic: ors.lic, span: ors.span, ord: ors.ord, mode: ors.mode, reg: ors.reg, excl: ors.excl, stEx: ors.stEx,

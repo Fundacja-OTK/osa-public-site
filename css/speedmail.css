@@ -71,14 +71,13 @@
 #modSm .sm-bar-line > .sm-sel { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #modSm .sm-bar-line button { white-space: nowrap; }
 #modSm .sm-bar-sec { display: flex; gap: 8px; align-items: center; }
-#modSm .sm-clear { padding: 0 10px; }
 #modSm .sm-bar-panel { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; border-bottom: 1px solid var(--border); min-width: 0; }
 #modSm .sm-bar-panel[hidden] { display: none; }
 #modSm .sm-bar-sec2 { display: none; }
 /* Braki: wyraźny stan ostrzeżenia (kolory z tokenów — jasny i ciemny motyw), znaczek w linii paska, podświetlone wiersze */
 #modSm .sm-bar.sm-bar-warn { border-color: var(--warn-border); border-top: 3px solid var(--warn); }
-#modSm .sm-warn-badge { flex: 0 1 auto; min-width: 2.75em; max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block;
-  height: var(--ctl-h-sm); line-height: calc(var(--ctl-h-sm) - 2px); padding: 0 10px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); font-weight: 700; }
+/* znaczek braków = mały przycisk drugorzędny (rozmiar z systemu przycisków); tu tylko skracanie tekstu i barwa stanu ostrzeżenia z tokenów */
+#modSm .sm-warn-badge { flex: 0 1 auto; min-width: 2.75em; max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
 #modSm .sm-short { margin-bottom: 4px; padding: 6px var(--s2); background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); border-radius: var(--r2); font-weight: 600; overflow-wrap: anywhere; }
 #modSm .sm-short-ico { font-size: 1.15em; }
 #modSm tr.sm-row-short > td { background: var(--warn-soft); }
@@ -97,8 +96,7 @@
   #modSm .sm-bar { padding: 8px; }
   #modSm .sm-bar-line { gap: 6px; }
   #modSm .sm-sel-w, #modSm .sm-more-l, #modSm .sm-warn-t, #modSm .sm-clear, #modSm .sm-bar-sec { display: none; }
-  #modSm .sm-warn-badge { min-width: 44px; height: 44px; line-height: 42px; text-align: center; }
-  #modSm .sm-bar-more { min-width: 44px; padding: 0 8px; }
+  #modSm .sm-warn-badge { min-width: 44px; text-align: center; }
   #modSm .sm-bar.open .sm-bar-line { flex-wrap: wrap; }
   #modSm .sm-bar.open .sm-bar-sec { display: flex; flex: 1 1 100%; order: 10; flex-wrap: wrap; }
   #modSm .sm-bar.open .sm-bar-sec > * { flex: 1 1 auto; }
@@ -118,7 +116,6 @@
 /* Ustawienia SpeedMail (wzorzec ustawień raportu): pytania na pierwszym planie, reszta w „Więcej opcji” z grupami wg intencji */
 #modSm .sm-now { display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: baseline; margin-top: var(--s2); font-size: var(--fs-sm); }
 #modSm .sm-now-l { color: var(--muted); }
-#modSm .sm-now button.link { font-size: var(--fs-sm); }
 #modSm .sm-q { margin: 0 0 var(--s3); }
 #modSm .sm-q + .sm-q, #modSm .sm-set > details.fold { margin-top: var(--s4); }
 #modSm .sm-qh { margin: 0 0 var(--s2); font-size: var(--fs-md); font-weight: 600; }
@@ -187,28 +184,12 @@
 
   /* SpeedMail */
 
-  /* SpeedMail → Zamówienia: wiersz = karta (komórki mają data-label z speedmailZam.js) */
-  #modSm .table-wrap:has(> #smTable.sm-cards) { max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-  #smTable.sm-cards, #smTable.sm-cards > thead, #smTable.sm-cards > tbody { display: block; width: 100% !important; min-width: 0 !important; border: 0; }
-  #smTable.sm-cards > thead > tr { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: var(--s2); }
-  #smTable.sm-cards > thead > tr::-webkit-scrollbar { display: none; }
-  #smTable.sm-cards > thead > tr > th { display: none; }
-  #smTable.sm-cards > thead > tr > th:has(button, input) { display: inline-flex; flex: 0 0 auto; align-items: center; position: static; width: auto !important; min-width: 0 !important; padding: 0; border: 0; background: transparent; white-space: nowrap; }
-  #smTable.sm-cards > thead > tr > th:has(input) { min-width: 44px; min-height: 44px; justify-content: center; }
-  #smTable.sm-cards > thead th .col-rs { display: none; }
-  #smTable.sm-cards > thead th button { min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: var(--fs-xs); }
-  #smTable.sm-cards > thead th:is([aria-sort=ascending], [aria-sort=descending]) > button { border-color: var(--accent); background: var(--accent-soft); }
-  #smTable.sm-cards > tbody > tr[data-id] { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s3); position: relative; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); box-shadow: var(--shadow-card); }
-  #smTable.sm-cards > tbody > tr[data-id] > td { display: block; padding: 4px 0; border: 0; width: auto; max-width: none; min-width: 0; white-space: normal; overflow-wrap: anywhere; position: static; background: transparent; box-shadow: none; }
-  #smTable.sm-cards > tbody > tr[data-id] > td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
-  #smTable.sm-cards > tbody > tr[data-id] > td:empty { display: none; }
-  #smTable.sm-cards > tbody > tr[data-id] > td:first-child { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; }
-  #smTable.sm-cards > tbody > tr[data-id] > td:is([data-label="Zamówienie"], [data-label="Produkty"], [data-label="Towar w SM"], [data-label="Dlaczego"], [data-label="Komentarze"], [data-label="Zmień"], [data-label="Dostawa"]) { grid-column: 1 / -1; }
-  #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zamówienie"] { padding-right: 48px; font-size: var(--fs-lg); font-weight: 700; }
-  #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zamówienie"]::before, #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zmień"]::before { content: none; }
-  #smTable.sm-cards > tbody > tr[data-id] > td[data-label="Zmień"] { justify-self: end; }
-  #smTable.sm-cards > tbody > tr:not([data-id]) { display: block; }
-  #smTable.sm-cards > tbody > tr:not([data-id]) > td { display: block; }
+  /* SpeedMail → Zamówienia: karty wspólnej listy (table.lv-cards — base/09-flow.css); tu tylko to, co własne */
+  #smTable.lv-cards > tbody > tr > td.c + td { font-size: var(--fs-lg); font-weight: 700; }
+  #smTable.lv-cards > tbody > tr > td:is(.sm-items, .sm-why, .sm-stock) { min-width: 0; max-width: none; }
+  #smTable.lv-cards > tbody > tr#smMore > td { display: block; }
+  #smTable.lv-cards > thead > tr > th.c { min-width: 44px; min-height: 44px; justify-content: center; }
+  #modSm .sm-picks > .spacer { display: none; }
   #modSm .seg, #modSm .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
 
@@ -274,4 +255,15 @@
   .stk-doc .stk-tot { width: auto; margin-left: auto; }
   .stk-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 18mm 12mm; margin-top: 16mm; break-inside: avoid; }
   .stk-sign .stk-line { border-bottom: 1px solid #000; height: 12mm; margin-bottom: 2pt; }
+}
+
+/* Magazyny (modules/magazyny*.js) — dopracowanie (fala 8); ekran nie ma własnego pliku CSS, więc reguły są przy wspólnym pasku zakładek */
+#mod-magazyny .toolbar > label { display: inline-flex; align-items: center; gap: var(--s2); }
+.mg-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s4); margin: var(--s2) 0 0; }
+.mg-legend b { font-weight: 700; color: var(--text); }
+.mg-legend b.diffbad { color: var(--no); }
+.mg-err-text { font-weight: 600; } .mg-err-hint { margin-top: var(--s1); font-size: var(--fs-sm); color: var(--muted); } .mg-err-act { margin-top: var(--s3); }
+@media (max-width: 640px) {
+  .mg-legend { flex-direction: column; }
+  #mod-magazyny .row > button.primary, #mod-magazyny .row > button.secondary { flex: 1 1 auto; }
 }

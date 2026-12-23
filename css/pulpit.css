@@ -96,6 +96,23 @@ a.pl-tile:hover::before { background: var(--accent); }
 .pl-set-row { display: grid; gap: 4px; max-width: 640px; }
 .pl-set-hint { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
 @media (max-width: 640px) { .pl-set input[type=number] { min-height: 44px; } .pl-set.check { min-height: 44px; } }
+/* Dopracowanie pulpitu (fala 8): liczby kafli sezonu w jednej linii, trend bez obcinania, strzałka na kaflach-linkach, telefon po 2 kafle */
+.pl-stile-label { line-height: 1.35; min-height: 2.7em; }
+.pl-trend-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.pl-trend-note { font-size: var(--fs-xs); }
+.pl-tile-go { position: absolute; right: var(--s3); top: 50%; margin-top: -.5em; color: var(--muted); font-size: var(--fs-md); line-height: 1; transition: transform .12s, color .12s; }
+a.pl-tile:hover .pl-tile-go, a.pl-tile:focus-visible .pl-tile-go { color: var(--accent); transform: translateX(2px); }
+.pl-quick { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.pl-err-text { font-weight: 600; } .pl-err-hint { margin-top: var(--s1); font-size: var(--fs-sm); color: var(--muted); } .pl-err-act { margin-top: var(--s3); }
+@media (max-width: 640px) {
+  .pl-tiles { grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .pl-tile { padding: var(--s3) var(--s3) var(--s3) calc(var(--s3) + 3px); }
+  .pl-tile-sub { font-size: var(--fs-xs); }
+  .pl-segs { flex: 1 1 100%; } .pl-seg { flex: 1; min-height: 44px; }
+  .pl-more { min-height: 44px; display: inline-flex; align-items: center; }
+  .pl-quick { grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .pl-q { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+}
 /* Zamknięcie dnia (#/zamkniecie-dnia, modules/zamkniecieDnia.js): kafle jak „Sezon” pulpitu (.pl-stile), okres numeracji, wydruk podsumowania */
 .dc-sec { margin-top: var(--s3); }
 .dc-sec .pl-head { flex-wrap: wrap; gap: var(--s2); }

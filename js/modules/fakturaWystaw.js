@@ -5,9 +5,9 @@
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
 // Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Faktura zbiorcza (batchPanel) i usuwanie faktury
 // (deleteInvoice, tylko administrator) — na końcu pliku. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
+import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -65,12 +65,17 @@ async function issueOne(orderId, d, opId, values, expect, sendEmail, extra) {
 
 const th = (t, tip, n) => el('th', { class: n ? 'n' : null }, el('span', { title: tip || t, class: tip ? 'tip' : null }, t));
 function itemsTable(d) {
+  // telefon: kolumny „Netto” i „Kwota VAT” chowa CSS (brutto zawsze widać bez przewijania w bok) — sumy netto / VAT są wtedy w wierszu pod tabelą
+  const sums = el('p', { class: 'muted small inv-issue-sums' }, 'Razem netto ' + money(d.totals.net) + ' zł · VAT ' + money(d.totals.vat) + ' zł · brutto ' + money(d.totals.gross) + ' zł');
+  return el('div', { class: 'inv-issue-itemsbox' }, itemsTableOnly(d), sums);
+}
+function itemsTableOnly(d) {
   return el('div', { class: 'table-wrap' }, el('table', { id: 'invIssueItems', class: 'inv-issue-items' },
     el('thead', null, el('tr', null, th('Pozycja', 'Nazwa towaru albo usługi na dokumencie (z Selly)'), th('Ilość', 'Ilość z dokumentu', true), th('Netto (zł)', 'Wartość netto pozycji', true),
       th('VAT', 'Stawka VAT pozycji'), th('Kwota VAT (zł)', 'Kwota podatku VAT pozycji', true), th('Brutto (zł)', 'Wartość brutto pozycji', true))),
     el('tbody', null, d.items.map(x => el('tr', null, el('td', null, x.name || '—'), el('td', { class: 'n' }, x.qty), el('td', { class: 'n nw' }, x.net == null ? '—' : money(x.net)),
       el('td', { class: 'nw' }, x.vatRate), el('td', { class: 'n nw' }, x.vat == null ? '—' : money(x.vat)), el('td', { class: 'n nw' }, x.gross == null ? '—' : money(x.gross))))),
-    el('tfoot', null, el('tr', null, el('th', null, 'Razem'), el('td'), el('td', { class: 'n nw', id: 'invIssueNet' }, money(d.totals.net)), el('td'),
+    el('tfoot', null, el('tr', null, el('th', { scope: 'row' }, el('span', { title: 'Suma wszystkich wierszy tabeli' }, 'Razem')), el('td'), el('td', { class: 'n nw', id: 'invIssueNet' }, money(d.totals.net)), el('td'),
       el('td', { class: 'n nw', id: 'invIssueVat' }, money(d.totals.vat)), el('td', { class: 'n nw' }, el('strong', { id: 'invIssueGross' }, money(d.totals.gross)))))));
 }
 
@@ -97,7 +102,7 @@ function correctionTable(d, onChange) {
     el('thead', null, el('tr', null, th('Pozycja', 'Nazwa towaru albo usługi z faktury'), th('Ilość było', 'Ilość na fakturze', true), th('Ilość będzie', 'Ilość po korekcie — tylko mniej albo tyle samo', true),
       th('Brutto było (zł)', 'Wartość brutto pozycji na fakturze', true), th('Brutto będzie (zł)', 'Wartość brutto po korekcie — tylko mniej albo tyle samo', true), th('Zmiana (zł)', 'Różnica brutto: będzie − było', true))),
     el('tbody', null, rows.map(r => r.tr)),
-    el('tfoot', null, el('tr', null, el('th', null, 'Razem'), el('td'), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invIssueGross' }, money(d.totals.gross))),
+    el('tfoot', null, el('tr', null, el('th', { scope: 'row' }, el('span', { title: 'Suma wszystkich wierszy tabeli' }, 'Razem')), el('td'), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invIssueGross' }, money(d.totals.gross))),
       el('td', { class: 'n nw' }, after), el('td', { class: 'n nw' }, diff)))));
   function state() {
     const values = {}, lines = [];
@@ -226,7 +231,8 @@ export function issuePanel(o) {
       err.hidden = !st.error; err.textContent = st.error;
       btn.disabled = !!st.error;
     }
-    parts.push(el('div', { class: 'ord-actions' }, btn, selly));
+    // główna akcja ostatnia (docs/ui-system.md); krótka informacja, że kliknięcie jeszcze niczego nie wystawia
+    parts.push(el('p', { class: 'muted small inv-issue-step', id: 'invIssueStep' }, 'Przycisk pokaże najpierw podsumowanie — dokument powstanie w Selly dopiero po jego potwierdzeniu.'), el('div', { class: 'ord-actions' }, selly, btn));
     host.replaceChildren(...parts);
     sync();
   }
@@ -329,7 +335,7 @@ function zbOrdersTable(d) {
       th('Brutto (zł)', 'Wartość zamówienia brutto wg kopii zamówień w panelu (produkty + dostawa)', true))),
     el('tbody', null, (d.orders || []).map(o => el('tr', { 'data-order': o.orderId }, el('td', { class: 'nw' }, o.number), el('td', { class: 'nw' }, o.date || '—'),
       el('td', { class: 'n nw' }, money(o.gross))))),
-    el('tfoot', null, el('tr', null, el('th', null, 'Razem'), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invZbGross' }, money(zbGross(d))))))));
+    el('tfoot', null, el('tr', null, el('th', { scope: 'row' }, el('span', { title: 'Suma wszystkich wierszy tabeli' }, 'Razem')), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invZbGross' }, money(zbGross(d))))))));
 }
 function zbItems(d) {
   const fromSelly = !!d.linesFromSelly, rows = d.items || [];
@@ -380,7 +386,7 @@ export function batchPanel(o) {
     parts.push(el('div', { class: 'notice muted small', id: 'invZbWarn' }, d.warn || ''));
     const btn = gateWrite(el('button', { type: 'button', class: 'primary', id: 'invZbBtn', title: 'Wystawia w Selly jedną fakturę dla wszystkich zamówień z tabeli (Selly nada numer). Najpierw pokaże podsumowanie do potwierdzenia.' }, ZB_KIND.btn), 'faktury');
     btn.addEventListener('click', () => confirmZb(d, edits, mail));
-    parts.push(el('div', { class: 'ord-actions' }, selly, btn));
+    parts.push(el('p', { class: 'muted small inv-issue-step', id: 'invZbStep' }, 'Przycisk pokaże najpierw podsumowanie — dokument powstanie w Selly dopiero po jego potwierdzeniu.'), el('div', { class: 'ord-actions' }, selly, btn));
     host.replaceChildren(...parts);
   }
 

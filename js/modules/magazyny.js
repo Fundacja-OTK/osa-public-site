@@ -5,10 +5,10 @@
 // — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
 // Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/spis[?d=RRRR-MM-DD] (spis z natury — administrator), #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
 // dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { listView } from '../core/listView.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
+import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
 
 export const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
@@ -200,7 +200,7 @@ export async function magRunRefresh(onDone) {
 const VIEW_MOD = { spis: 'Spis', zmiana: 'Zmiana', porownanie: 'Ewidencja', rozliczenie: 'Ewidencja', ruch: 'Ewidencja', inwentaryzacja: 'Inwent', start: 'Inwent', historia: 'Inwent' };
 const VIEW_FN = { spis: 'magSpis', zmiana: 'magZmiana', porownanie: 'magPorownanie', rozliczenie: 'magRozliczenie', ruch: 'magRuch', inwentaryzacja: 'magInwent', start: 'magStart', historia: 'magHistoria' };
 const mods = {}, modPs = {};
-const LOADERS = { Spis: () => import('./magazynySpis.js?v=1ab7f940'), Zmiana: () => import('./magazynyZmiana.js?v=1ab7f940'), Ewidencja: () => import('./magazynyEwidencja.js?v=1ab7f940'), Inwent: () => import('./magazynyInwent.js?v=1ab7f940') };
+const LOADERS = { Spis: () => import('./magazynySpis.js?v=ecf6eeb6'), Zmiana: () => import('./magazynyZmiana.js?v=ecf6eeb6'), Ewidencja: () => import('./magazynyEwidencja.js?v=ecf6eeb6'), Inwent: () => import('./magazynyInwent.js?v=ecf6eeb6') };
 const loadMod = name => modPs[name] || (modPs[name] = LOADERS[name]().then(m => (mods[name] = m)).catch(e => { modPs[name] = null; throw e; }));
 
 export function findProduct(text) {
@@ -218,7 +218,7 @@ export function magRender() {
   el('a', { class: 'wh-aside', href: SM_LINK[0], title: SM_LINK[2] }, SM_LINK[1]));
   if (mag.loading && !mag.data) { root.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram stany magazynów…', { variant: 'table' }))); return; }
   if (!mag.data) {
-    root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się otworzyć magazynów: ' + mag.err, el('div', null, el('button', { type: 'button', class: 'secondary', onclick: () => magLoad() }, 'Spróbuj ponownie')))));
+    root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, el('div', { class: 'mg-err-text' }, 'Nie udało się otworzyć magazynów: ' + mag.err), el('div', { class: 'mg-err-hint' }, 'Stany w Selly są bezpieczne — to tylko podgląd. Spróbuj ponownie za chwilę.'), el('div', { class: 'mg-err-act' }, el('button', { type: 'button', class: 'secondary', onclick: () => magLoad() }, 'Spróbuj ponownie')))));
     return;
   }
   const need = VIEW_MOD[mag.view];
@@ -295,7 +295,12 @@ function magStany() {
   }));
   hide.checked = mag.hideEmpty;
   lv.mount(mag.query);
-  return el('div', null, lv.node,
+  // Objaśnienie znaków w komórkach — widoczne bez najeżdżania (telefon, osoby nietechniczne); szczegóły zostają w podpowiedziach
+  const legend = el('p', { class: 'muted small mg-legend', id: 'magLegend' }, el('span', null, 'Znaki w tabeli:'),
+    el('span', { class: 'tip', title: UNKNOWN_TIP }, el('b', null, '?'), ' — stan jeszcze niesprawdzony w Selly'),
+    el('span', { class: 'tip', title: STALE_TIP }, el('b', null, '≈'), ' — starsze dane, odświeżą się same'),
+    el('span', { class: 'tip', title: 'Selly pokazuje stan poniżej zera — sprzedano więcej, niż było na stanie. Popraw go przyciskiem „Zmień”.' }, el('b', { class: 'diffbad' }, '−1'), ' — stan ujemny, do poprawienia'));
+  return el('div', null, lv.node, legend,
     sm ? el('p', { class: 'muted small', id: 'magSmNote' }, '* ' + sm.name + ': stan w Selly nie mówi, co faktycznie leży w SpeedMail — to śledzi ', el('a', { href: '#/speedmail' }, 'Wysyłka SpeedMail'), '.') : null);
 }
 

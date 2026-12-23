@@ -1,7 +1,7 @@
 // Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
 // wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
 // wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=1ab7f940';
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=ecf6eeb6';
 
 
 // ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
@@ -261,6 +261,31 @@ export function applyPrefs(prefs) {
 
 const SEL = 'img.ph-zoom';
 let pop = null, img = null, cap = null, note = null, anchor = null, pinned = false, timer = 0;
+// odporność na przerysowanie listy (np. odświeżenie na żywo): ostatnia pozycja myszy, położenie miniatury przy pokazaniu,
+// obserwator DOM aktywny tylko wtedy, gdy okienko jest widoczne
+let px = -1, py = -1, shownAt = null, mo = null, tracking = false, orphan = 0, pending = null;
+const track = ev => { if (ev.pointerType === 'mouse') { px = ev.clientX; py = ev.clientY; } };
+const under = () => { if (px < 0) return null; const e = document.elementFromPoint(px, py); return e && e.closest ? e.closest(SEL) : null; };
+
+// Miniatura, do której było przypięte okienko, zniknęła z DOM (lista przerysowana): przenieś okienko na jej nowy odpowiednik —
+// najechanie: miniatura pod kursorem; przypięte: ta sama fotografia i nazwa najbliżej dawnego miejsca. Odświeżenie bywa dwuetapowe (najpierw
+// pusta / ładująca się lista, potem wiersze), więc brak odpowiednika daje chwilę (1,5 s) na kolejne przerysowanie, dopiero potem zamyka.
+function relink() {
+  if (!anchor || anchor.isConnected) return;
+  const src = anchor.getAttribute('src'), name = anchor.dataset.zoomName || '';
+  let t = null;
+  if (!pinned) t = under();
+  else if (shownAt) {
+    let best = Infinity;
+    for (const c of document.querySelectorAll(SEL)) {
+      if (c.getAttribute('src') !== src || (c.dataset.zoomName || '') !== name) continue;
+      const r = c.getBoundingClientRect(), d = Math.abs(r.top - shownAt.top) + Math.abs(r.left - shownAt.left);
+      if (d < best) { best = d; t = c; }
+    }
+  }
+  if (t) show(t, pinned);
+  else if (!orphan) orphan = setTimeout(hide, 1500);
+}
 
 function ensure() {
   if (pop) return;
@@ -273,16 +298,27 @@ function ensure() {
   document.body.append(pop);
   // zamknięcie: Esc, przewinięcie / zmiana rozmiaru, klik poza miniaturą (przypięte)
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); hide(); } }, true);
-  window.addEventListener('scroll', () => hide(), { capture: true, passive: true });
+  // przewinięcie zamyka tylko wtedy, gdy miniatura naprawdę się przesunęła (zdarzenie „scroll” innego pojemnika albo spóźnione po przewinięciu do
+  // miniatury przed najechaniem nie zamyka właśnie otwartego zdjęcia)
+  window.addEventListener('scroll', () => { if (!pop.hidden && !orphan && moved()) hide(true); }, { capture: true, passive: true });
   window.addEventListener('resize', () => hide());
   document.addEventListener('pointerdown', ev => { if (!pop.hidden && pinned && !(ev.target.closest && (ev.target.closest(SEL) || ev.target.closest('#phZoom')))) hide(); }, true);
   // dotyk: przypięte okienko łapie dotknięcie i się zamyka (bez „przebicia” kliknięcia do wiersza pod spodem)
   pop.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); hide(); });
 }
 
+function moved() {
+  if (!anchor || !anchor.isConnected || !shownAt) return true;
+  const r = anchor.getBoundingClientRect();
+  return Math.abs(r.top - shownAt.top) > 2 || Math.abs(r.left - shownAt.left) > 2;
+}
+
 function place() {
-  if (!anchor || !anchor.isConnected) { hide(); return; }
-  const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 10;
+  if (!anchor) { hide(); return; }
+  if (!anchor.isConnected) { relink(); return; }
+  const r = anchor.getBoundingClientRect();
+  shownAt = { top: r.top, left: r.left };
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 10;
   const w = pop.offsetWidth, h = pop.offsetHeight;
   // obok miniatury (prawa strona, a gdy brak miejsca — lewa); na wąskim ekranie pod / nad miniaturą, wyśrodkowane
   let left = r.right + gap, top = r.top + r.height / 2 - h / 2;
@@ -294,7 +330,7 @@ function place() {
 
 function show(t, pin) {
   ensure();
-  clearTimeout(timer);
+  clearTimeout(timer); pending = null; clearTimeout(orphan); orphan = 0;
   if (anchor && anchor !== t) anchor.removeAttribute('aria-describedby');
   anchor = t; pinned = !!pin;
   cap.textContent = t.dataset.zoomName || '';
@@ -304,25 +340,42 @@ function show(t, pin) {
   pop.hidden = false; pop.classList.toggle('pinned', pinned);
   t.setAttribute('aria-describedby', 'phZoom');
   place();
+  if (!mo && typeof MutationObserver === 'function') { mo = new MutationObserver(relink); mo.observe(document.body, { childList: true, subtree: true }); }
 }
 
-function hide() {
-  clearTimeout(timer);
+function hide(keepTimer) {
+  if (!keepTimer) { clearTimeout(timer); pending = null; }
+  clearTimeout(orphan); orphan = 0;
   if (!pop || pop.hidden) return;
   pop.hidden = true; pinned = false;
+  if (mo) { mo.disconnect(); mo = null; }
   if (anchor) anchor.removeAttribute('aria-describedby');
-  anchor = null;
+  anchor = null; shownAt = null;
 }
 
 /** Włącza powiększanie miniatur `.ph-zoom` wewnątrz `root` (delegacja zdarzeń — działa także po przerysowaniu listy). Zwraca funkcję zamykającą okienko. */
 export function photoZoom(root) {
   const hit = ev => (ev.target && ev.target.closest ? ev.target.closest(SEL) : null);
+  // pozycja myszy na całej stronie (jeden słuchacz; samo przypisanie liczb) — kursor poza listą też się liczy
+  if (!tracking) { tracking = true; document.addEventListener('pointermove', track, { capture: true, passive: true }); document.addEventListener('pointerover', track, { capture: true, passive: true }); }
   root.addEventListener('pointerover', ev => {
+    if (ev.pointerType === 'mouse' && pinned && hit(ev) && !(anchor && anchor.isConnected)) hide();   // przypięcie do miniatury, której już nie ma, nie blokuje najechania
+  });
+  // najechanie = ruch myszy po miniaturze (pointermove), nie samo „pointerover”: Chrome zgłasza „over” także wtedy, gdy lista przesunie się
+  // pod nieruchomym kursorem (rozwinięcie / zwinięcie wiersza, odświeżenie) — wtedy zdjęcie nie wyskakuje samo
+  root.addEventListener('pointermove', ev => {
+    const t = hit(ev);
+    if (!t || ev.pointerType !== 'mouse' || pinned || pending === t || (anchor === t && pop && !pop.hidden)) return;
+    // krótka zwłoka: przejazd kursorem po liście nie miga zdjęciami; potem miniatura, która JEST pod kursorem (lista mogła się w tym czasie
+    // przerysować albo przewinąć — wtedy nowy odpowiednik albo nic)
+    clearTimeout(timer); pending = t;
+    timer = setTimeout(() => { pending = null; const c = under(); if (c && !pinned) show(c, false); }, 120);
+  }, { passive: true });
+  root.addEventListener('pointerout', ev => {
     const t = hit(ev);
     if (!t || ev.pointerType !== 'mouse' || pinned) return;
-    clearTimeout(timer); timer = setTimeout(() => show(t, false), 120);   // krótka zwłoka: przejazd kursorem po liście nie miga zdjęciami
+    clearTimeout(timer); pending = null; if (!anchor || anchor === t) hide();
   });
-  root.addEventListener('pointerout', ev => { if (hit(ev) && ev.pointerType === 'mouse' && !pinned) hide(); });
   // klik / dotknięcie miniatury: przypnij albo zamknij — i nie otwieraj zamówienia (klik wiersza)
   root.addEventListener('click', ev => {
     const t = hit(ev);
@@ -336,6 +389,8 @@ export function photoZoom(root) {
     ev.preventDefault(); ev.stopPropagation();
     if (pop && !pop.hidden && anchor === t) hide(); else show(t, true);
   }, true);
-  root.addEventListener('focusout', ev => { if (hit(ev) && anchor === ev.target) hide(); });
+  // opuszczenie fokusem zamyka; Chrome zgłasza „focusout” także przy usuwaniu miniatury z DOM (przerysowanie listy) — jeszcze przed usunięciem,
+  // więc decyzja chwilę później: miniatura nadal na stronie = prawdziwe opuszczenie, zniknęła = relink() przenosi okienko
+  root.addEventListener('focusout', ev => { const t = hit(ev); if (t && anchor === t) setTimeout(() => { if (anchor === t && t.isConnected && document.activeElement !== t) hide(); }, 0); });
   return hide;
 }

@@ -1,9 +1,9 @@
 // Klienci — sekcje karty ładowane na żądanie (adresy dodatkowe, ceny indywidualne, program partnerski, subkonta, rozwiązania „tylko w Selly”)
 // (ekran „Grupy klientów”, zmiana grupy i limit zamówień: klienciGrupy.js). Sekcje pobierają dane dopiero po rozwinięciu (oszczędność limitu Selly).
-import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { nipError, postcodeError } from './klienciForm.js?v=1ab7f940';
+import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { nipError, postcodeError } from './klienciForm.js?v=ecf6eeb6';
 
 const errBox = (host, e) => host.replaceChildren(el('div', { class: 'notice error' }, (e && e.message) || 'Nie udało się pobrać danych.'));
 
@@ -53,7 +53,7 @@ export function addressesFold(id, sellyUrl) {
         msg, el('div', { class: 'ord-actions' }, save, el('button', { type: 'button', class: 'secondary', onclick: () => formHost.replaceChildren() }, 'Anuluj'))));
     };
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliAddrTable' }, el('thead', null, el('tr', null,
-      ['Rodzaj', 'Firma', 'Imię i nazwisko', 'Adres', 'Kod', 'Miasto', 'NIP', ''].map(h => el('th', null, h)))),
+      [['Rodzaj', 'Do czego służy adres: dostawa, faktura albo odbiorca'], ['Firma'], ['Imię i nazwisko'], ['Adres'], ['Kod', 'Kod pocztowy'], ['Miasto'], ['NIP', 'NIP (dla adresu faktury)'], ['Działania']].map(([h, t]) => el('th', { title: t || h }, h)))),
       el('tbody', null, rows.map(a => el('tr', null, el('td', null, TYPES[a.type] || a.type || ''), el('td', null, a.company || ''), el('td', null, fullName(a.firstname, a.lastname)), el('td', null, a.address || ''),
         el('td', { class: 'nw' }, a.postcode || ''), el('td', null, a.city || ''), el('td', { class: 'nw' }, a.nip || ''),
         el('td', { class: 'nw' }, addrId(a) == null ? el('span', { class: 'muted small', title: 'Selly nie podało numeru adresu — edytuj w panelu Selly' }, '—') : [
@@ -81,7 +81,7 @@ export function pricesFold(id, sellyUrl) {
     };
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliPriceTable' }, el('thead', null, el('tr', null,
       el('th', null, el('span', { title: 'Produkt z kopii katalogu panelu' }, 'Produkt')), el('th', { class: 'n' }, el('span', { title: 'Zwykła cena produktu w Selly' }, 'Cena katalogowa')),
-      el('th', { class: 'n' }, el('span', { title: 'Cena, którą widzi i płaci ten klient' }, 'Cena klienta')), el('th', null, ''))),
+      el('th', { class: 'n' }, el('span', { title: 'Cena, którą widzi i płaci ten klient' }, 'Cena klienta')), el('th', { title: 'Działania' }, 'Działania'))),
       el('tbody', null, rows.map(p => {
         const inp = el('input', { type: 'text', class: 'inl', inputmode: 'decimal', value: String(p.price == null ? '' : p.price).replace('.', ','), 'aria-label': 'Cena klienta: ' + (p.name || p.productId), 'data-pid': p.productId });
         return el('tr', null, el('td', null, p.name || ('Produkt ' + p.productId), el('div', { class: 'cell-sub' }, (p.code ? p.code + ' · ' : '') + 'ID ' + p.productId)),
@@ -135,7 +135,7 @@ export function affiliateFold(id) {
     body.replaceChildren(
       el('dl', { class: 'ord-dl' }, [['Numer partnera', a.partner_id], ['Poziom', a.level], ['Zarobiono', money(a.earned)], ['Do wypłaty', num(a.pending_payout)], ['Wypłacono', num(a.completed)],
         ['Polecone osoby (poziomy 1–5)', [1, 2, 3, 4, 5].map(i => num(a['referrals_count_' + i])).join(' / ')]].flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v == null ? '—' : String(v))])),
-      comm.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliAffTable' }, el('thead', null, el('tr', null, ['Data', 'Zamówienie (ID)', 'Poziom', 'Prowizja', ''].map(h => el('th', null, h)))),
+      comm.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliAffTable' }, el('thead', null, el('tr', null, [['Data', 'Kiedy naliczono prowizję'], ['Zamówienie (ID)', 'Numer zamówienia w Selly, od którego naliczono prowizję'], ['Poziom', 'Poziom polecenia (1 = bezpośrednio polecony klient)'], ['Prowizja', 'Kwota prowizji'], ['Działania']].map(([h, t]) => el('th', { title: t || h }, h)))),
         el('tbody', null, comm.map(x => el('tr', null, el('td', { class: 'nw' }, String(x.created_at || '').slice(0, 10)), el('td', null, String(x.order_id || '')), el('td', null, String(x.level || '')), el('td', { class: 'n' }, money(x.commission)),
           el('td', null, x.commission_id == null ? '' : el('button', { type: 'button', class: 'ghost', write: 'klienci', onclick: async () => {
             if (!await askConfirm('Usunąć tę prowizję?', { title: 'Usunąć prowizję?', confirmLabel: 'Usuń', danger: true })) return;
@@ -160,14 +160,11 @@ export function relatedBlock(x, openClient) {
   return items.length ? el('div', { class: 'card', id: 'cliRelated' }, el('div', { class: 'card-head' }, el('h2', null, 'Subkonta')), items) : null;
 }
 
-/** Rzeczy, których API Selly nie udostępnia — jasne linki do dokładnych ekranów Selly. */
+/** Jedyne, czego panel jeszcze nie robi na karcie klienta: zarządzanie subkontami (formularz Selly nieopisany — docs/verification.md). */
 export function sellyOnlyBlock(id, sellyUrl) {
   const u = a => sellyUrl + '?a=' + a + '&id=' + encodeURIComponent(id);
-  const li = (a, text, tip) => el('li', null, sellyLink(text, u(a), tip));
-  return el('details', { class: 'card fold', id: 'cliSellyOnly' }, el('summary', { title: 'Te funkcje są dostępne tylko w panelu Selly — API sklepu ich nie udostępnia' }, el('h2', null, 'Tylko w Selly'), el('span', { class: 'muted small' }, 'Faktury ERP, dodawanie rabatów wg producentów, zmiana zablokowanych producentów, subkonta')),
+  return el('details', { class: 'card fold', id: 'cliSellyOnly' }, el('summary', { title: 'Te funkcje są dostępne tylko w panelu Selly — panel OSA jeszcze ich nie obsługuje' }, el('h2', null, 'Tylko w Selly'), el('span', { class: 'muted small' }, 'Dodawanie i odpinanie subkont')),
     el('ul', { class: 'kf-list' },
-      li('klienci.discounts', 'Dodaj / usuń w Selly ↗ — rabaty wg producentów', 'Nowy rabat dla producenta i usuwanie; zmianę procentu zrobisz w sekcji „Rabaty wg producentów”'),
-      li('klienci.producenci', 'Zmień w Selly ↗ — producenci zablokowani dla klienta', 'Panel pokazuje listę w sekcji „Producenci zablokowani”; zmiana tylko w Selly'),
-      li('klienci.erpInvoices', 'Otwórz w Selly ↗ — faktury ERP klienta', 'Faktury z systemu ERP przypisane klientowi (brak w API)'),
-      li('klienci.subkonta', 'Edytuj w Selly ↗ — subkonta', 'Zarządzanie subkontami w panelu Selly (uprawnienia poziomów: Klienci → Więcej ▾ → Uprawnienia subkont)')));
+      el('li', null, sellyLink('Edytuj w Selly ↗ — subkonta', u('klienci.subkonta'), 'Dodawanie i odpinanie subkont klienta w panelu Selly. Listę subkont widać w sekcji „Subkonta”; poziomy uprawnień zmienisz w Klienci → Więcej ▾ → Uprawnienia subkont'))),
+    el('p', { class: 'muted small' }, 'Rabaty wg producentów, producentów zablokowanych, limit zamówień i status notatki zmienisz w sekcjach powyżej; faktury ERP zobaczysz w sekcji „Faktury ERP”.'));
 }

@@ -1,9 +1,9 @@
 // Reklamacje (Selly ?a=reklamacje) — lista (core/listView.js) i karta (sprawyKarta.js) na sesji Selly użytkownika (sprawy.js, docs/selly-embed.md):
 // status, pracownik, RMA, uwagi, komentarz i list od reklamującego do historii, załączniki (pobranie), dodawanie i usuwanie (administrator).
 // Zdarzenia wszystkich reklamacji (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=1ab7f940';
-import { createSettings } from './sellyNativeSettings.js?v=1ab7f940';
-import { createCases } from './sprawy.js?v=1ab7f940';
+import { createNative } from './sellyNative.js?v=ecf6eeb6';
+import { createSettings } from './sellyNativeSettings.js?v=ecf6eeb6';
+import { createCases } from './sprawy.js?v=ecf6eeb6';
 
 const LINKS = [
   { href: '#/reklamacje', label: 'Reklamacje', tip: 'Lista reklamacji' },
@@ -23,7 +23,7 @@ export default createCases({
     { key: 'nr', param: 'rn', label: 'Numer reklamacji', tip: 'Szuka w Selly po numerze reklamacji (wszystkie strony)' },
     { key: 'zam', param: 'nz', label: 'Numer zamówienia', tip: 'Szuka w Selly po numerze zamówienia, np. 12/2026' },
     { key: 'sn', param: 'ns', label: 'Numer seryjny', tip: 'Szuka w Selly po numerze seryjnym produktu' },
-    { key: 'nazwisko', param: 'nazwisko', label: 'Nazwisko klienta', tip: 'Szuka w Selly po nazwisku reklamującego' },
+    { key: 'nazwisko', param: 'nazwisko', label: 'Nazwisko klienta', tip: 'Szuka w Selly po nazwisku reklamującego', mem: true },
     { key: 'prac', param: 'pkid', label: 'Pracownik', tip: 'Tylko reklamacje przypisane do tego pracownika', select: true },
   ],
   steps: [

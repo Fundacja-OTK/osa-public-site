@@ -2,13 +2,13 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=1ab7f940';
-import { go } from './router.js?v=1ab7f940';
-import { cachedRead } from './cache.js?v=1ab7f940';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=1ab7f940';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=1ab7f940';
-import * as LL from './listLogic.js?v=1ab7f940';
-import { rememberList } from './recents.js?v=1ab7f940';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=ecf6eeb6';
+import { go } from './router.js?v=ecf6eeb6';
+import { cachedRead } from './cache.js?v=ecf6eeb6';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=ecf6eeb6';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=ecf6eeb6';
+import * as LL from './listLogic.js?v=ecf6eeb6';
+import { rememberList } from './recents.js?v=ecf6eeb6';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -33,7 +33,8 @@ export function listView(o) {
   const spec = {
     // kolumna z kilkoma sortowaniami (`sorts: [{ label, sort, tip, num?, firstDir? }]`, np. „Nr i status”: Nr / Data / Status)
     sorts: cols.flatMap(c => [...(LL.sortKeyOf(c) ? [{ key: LL.sortKeyOf(c), num: !!c.num, firstDir: c.firstDir }] : []), ...(c.sorts || []).map(x => ({ key: x.sort, num: !!x.num, firstDir: x.firstDir }))]),
-    defaultSort: o.defaultSort || null, filters: (o.filters || []).map(f => ({ key: f.key, param: f.param })), filterPrefix: o.filterPrefix || '',
+    defaultSort: o.defaultSort || null, filters: (o.filters || []).map(f => ({ key: f.key, param: f.param, mem: !!f.mem })), filterPrefix: o.filterPrefix || '',
+    memQ: !!o.memQ, mem: {},   // memQ / filtr `mem: true`: wartość tylko w pamięci karty, nie w adresie (dane osobowe — listLogic.keepMem)
     sizes: o.sizes || [25, 50, 100, 200], defaultSize: o.defaultSize || 50, extra: o.extra,
   };
   const S = { st: null, data: null, view: [], total: 0, err: null, seq: 0, sel: new Map(), built: false, filterOpts: {}, only: false };   // only = widok „tylko zaznaczone”
@@ -47,6 +48,7 @@ export function listView(o) {
   function set(patch, opts) {
     S.only = false;
     const n = LL.patchState(S.st, patch);
+    LL.keepMem(n, spec);
     const h = o.route + LL.writeState(n, spec);
     if (location.hash === '#' + h) { S.st = n; sync(); load(); } else go(h, opts && opts.replace ? { replace: true } : undefined);
   }
@@ -413,7 +415,10 @@ export function listView(o) {
     /** Wejście na listę (z routera): stan z adresu, wczytanie danych. */
     mount(query) {
       if (!S.built) build();
-      S.st = LL.readState(k => (query && query.get(k)) || '', spec, o.sizeStore ? store(o.sizeStore) : undefined);
+      const qget = k => (query && query.get(k)) || '';
+      S.st = LL.readState(qget, spec, o.sizeStore ? store(o.sizeStore) : undefined);
+      // link z frazą / danymi osobowymi (memQ, filtr mem): wartość do pamięci karty, adres bez niej (zastąpiony wpis historii)
+      if (LL.inLink(qget, spec)) { LL.keepMem(S.st, spec); try { history.replaceState(history.state, '', '#' + o.route + LL.writeState(S.st, spec)); } catch (e) { /* bez historii */ } }
       if (/^\/[a-z0-9-]+$/.test(o.route || '')) rememberList(o.route.slice(1), location.hash);   // „← Wróć do listy” po F5 i z karty rekordu
       sync();
       syncSearchIn();

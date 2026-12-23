@@ -2,12 +2,12 @@
 // Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw — licencjeOrszaki.js, wczytywany przy pierwszym wejściu),
 // #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js), #/licencje/orszak/<ok> (karta orszaka z osią lat — licencjeOrszak.js,
 // wczytywany dopiero przy wejściu na kartę). Ten plik: szablon, ustawienia, pobieranie i kontrakt modułu.
-import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { loadingBox } from '../core/ui.js?v=1ab7f940';
-import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote } from './licencjeWspolne.js?v=1ab7f940';
-import { render } from './licencjeLista.js?v=1ab7f940';
-import { initChanges } from './licencjeZmiany.js?v=1ab7f940';
+import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { loadingBox } from '../core/ui.js?v=ecf6eeb6';
+import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote, foldDesc } from './licencjeWspolne.js?v=ecf6eeb6';
+import { render, setQuery } from './licencjeLista.js?v=ecf6eeb6';
+import { initChanges } from './licencjeZmiany.js?v=ecf6eeb6';
 
 const TEMPLATE = `
 <div id="notices"></div>
@@ -96,7 +96,7 @@ const TEMPLATE = `
   </div>
 </div>
 
-<section class="card" aria-live="polite" id="cardList" hidden>
+<section class="view-stack" aria-live="polite" id="cardList" hidden>
   <div id="resultList"><div class="loading"><div class="line"><span class="spinner"></span>Przygotowuję raport…</div></div></div>
 </section>
 <section class="view-stack" id="cardOrszak" aria-live="polite" hidden><div id="resultOrszak"></div></section>
@@ -197,6 +197,7 @@ function init() {
     settingsChanged();
   });
 
+  foldDesc($('intro'));   // telefon: opis widoku w jednej linii, dotknięcie rozwija
   renderBanners(BOOT.sync);
   initChanges();
 }
@@ -293,6 +294,9 @@ function renderBanners(s) {
       ? 'stan sklepu z ' + (s.dataUntil || '—') + (s.clientsAt ? ' · notatki klientów: ' + s.clientsAt : '')
       : 'Trwa pierwsze pobieranie danych';
     $('dataDot').className = 'dot' + (s.lastError ? ' err' : stale || s.phase !== 'inc' ? ' stale' : '');
+    // kropka = stan danych jednym spojrzeniem; to samo słowami w podpowiedzi (na telefonie: w tekście obok)
+    $('dataDot').parentNode.title = s.lastError ? 'Ostatnia synchronizacja ze sklepem nie powiodła się — dane mogą być nieaktualne'
+      : s.phase !== 'inc' ? 'Trwa pierwsze pobieranie danych ze sklepu' : stale ? 'Dane nie były aktualizowane od ponad 36 godzin' : 'Dane aktualne — synchronizacja ze sklepem działa';
   }
   const box = $('notices');
   box.replaceChildren();
@@ -339,7 +343,7 @@ function renderHealth(h, box) {
 
 const scheduleRun = debounce(run, 400);
 let orsP = null;
-const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=1ab7f940').catch(e => { orsP = null; throw e; }));
+const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=ecf6eeb6').catch(e => { orsP = null; throw e; }));
 function run() {
   const view = state.view;
   if (view === 'orszak') { showCard(); return; }   // np. po „Odśwież dane” na karcie
@@ -388,7 +392,7 @@ function showMessage(view, text, isError) {
 }
 // Karta orszaka (#/licencje/orszak/<ok>) — moduł wczytywany dopiero tutaj (lista licencji startuje bez niego)
 let cardP = null, cardOk = '';
-const loadCard = () => cardP || (cardP = import('./licencjeOrszak.js?v=1ab7f940').catch(e => { cardP = null; throw e; }));
+const loadCard = () => cardP || (cardP = import('./licencjeOrszak.js?v=ecf6eeb6').catch(e => { cardP = null; throw e; }));
 function showCard() {
   const box = $('resultOrszak');
   loadCard().then(m => m.showOrszak(box, cardOk)).catch(err => box.replaceChildren(el('div', { class: 'card' },
@@ -418,7 +422,7 @@ export default {
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=1ab7f940').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=ecf6eeb6').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }
@@ -429,7 +433,17 @@ export default {
     if (pendingView === 'orszak') cardOk = /^o[1-9]\d{0,11}$/.test(okPart) ? okPart : '';   // zły klucz — karta pokaże komunikat (bez zapytania)
     // #/licencje/orszaki?stan=… — filtr listy orszaków wg stanu w cyklu odnowienia (kafle „Stan odnowień”); nieznany stan odrzuca renderOrszaki
     const stan = pendingView === 'orszaki' && params.query ? params.query.get('stan') : null;
+    const prevStan = ors.stan;
     if (stan !== ors.stan) { ors.stan = stan && /^[a-z0-9]{1,12}$/.test(stan) ? stan : null; ors.scrollDetail = !!ors.stan; }
+    if (pendingView === 'orszaki') {
+      ors.qs = params.query || null;   // szukanie / sortowanie / strona listy orszaków (licencjeOrszakiLista.js)
+      // ten sam widok i ten sam filtr stanu, zmienił się tylko stan listy w adresie — odśwież samą listę (bez przeliczania całego zestawienia)
+      if (BOOT && state.view === 'orszaki' && state.orszaki && !state.stale.orszaki && ors.stan === prevStan && hooks.orszakiList && !$('cardOrszaki').hidden) { hooks.orszakiList(); return; }
+    }
+    if (pendingView === 'list') {
+      setQuery(params && params.query);   // stan listy przedłużeń z adresu (kafelek, filtr, sortowanie, strona)
+      if (BOOT && state.view === 'list' && state.report && !state.stale.list && !$('cardList').hidden) return;   // ten sam widok — zmienił się tylko stan listy
+    }
     if (BOOT) { setView(pendingView); return; }
     if (root) return;   // trwa wczytywanie — widok ustawi się po nim
     root = el;

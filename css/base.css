@@ -1731,3 +1731,161 @@ a.tab.cyc-tile.no::before { background: var(--no); }
 .split-pane .pk-layout { display: block; }
 .split-pane .pk-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--s2); padding-bottom: var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--border); }
 .split-pane .pk-navi-s { display: none; }
+/* ═══ Raport licencji (modules/licencje*.js): listy na core/listView.js, kafelki-listy jako linki, układ na telefonie (≤ 640 px) ═══
+   Starsze reguły modułu (karty tabel .lic-cards, tablet, „Stan odnowień”) są w 09-flow.css — tu nowe; kolory wyłącznie ze zmiennych. */
+
+/* Kafelki wyboru listy to linki (stan listy w adresie): wygląd wybranego jak dotychczasowy przycisk z aria-pressed */
+a.tab { text-decoration: none; color: var(--text); }
+a.tab[aria-current=true] { background: radial-gradient(150px 90px at 100% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 72%), var(--accent-soft); border-color: var(--tone); box-shadow: var(--shadow-card), inset 0 0 0 1px var(--tone); }
+a.tab[aria-current=true] b { color: var(--accent); }
+a.tab[aria-current=true]::before { background: var(--tone); opacity: 1; box-shadow: 0 0 12px var(--tone); }
+a.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tab span .tab-more { display: inline; margin: 0; font-weight: 400; }
+
+/* Lista przedłużeń i lista orszaków: karta listy ma własny nagłówek (kafelki / „2 Lista orszaków”), pod tabelą duplikaty i objaśnienia */
+#licList > .lic-tabs + .lv-toolbar { margin-top: var(--s3); }
+#licWoj { max-width: 230px; }
+.lic-dupes { margin-top: var(--s3); }
+.lic-notes { margin-top: var(--s2); }
+#detail.ors-list .detail-head { margin-top: 0; padding-top: 0; border-top: 0; }
+#detail.ors-list .ors-list-head + .lv-toolbar { margin-top: var(--s3); }
+.ors-filt { display: inline-flex; }
+#licList .count, #detail .count { white-space: nowrap; }
+
+@media (max-width: 640px) {
+  /* przełącznik widoków: trzy równe pola, etykieta w dwóch liniach, cel dotyku 44 px */
+  #mod-licencje .viewnav { gap: 2px; padding: 3px; margin-top: var(--s3); }
+  #mod-licencje .viewnav a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px; font-size: var(--fs-sm); line-height: 1.2; text-wrap: balance; }
+  #mod-licencje .intro { font-size: var(--fs-sm); }
+
+  /* „Dane ze sklepu”: opis nad przyciskiem, przycisk na całą szerokość */
+  #mod-licencje .data-bar { gap: var(--s2); }
+  #mod-licencje .data-bar > button { flex: 1 1 100%; min-height: 44px; }
+  #mod-licencje #changesDet > summary { min-height: 44px; flex-wrap: wrap; }
+  #mod-licencje #changesRange { width: 100%; }
+  #mod-licencje #changesRange button { flex: 1 1 auto; min-height: 44px; }
+
+  /* pasek ustawień: rok w jednym rzędzie (duże strzałki), podpowiedź sezonu pod nim, „Ustawienia zaawansowane” na całą szerokość */
+  #mod-licencje .settingsbar { gap: var(--s2); padding: var(--s3); }
+  #mod-licencje .settingsbar > .field-inline { flex: 1 1 100%; flex-wrap: wrap; gap: var(--s2); }
+  #mod-licencje .settingsbar .sp { display: none; }
+  #mod-licencje .year button { width: 44px; height: 44px; }
+  #mod-licencje .year input[type=number] { height: 44px; }
+  #mod-licencje #optsToggle { flex: 1 1 100%; min-height: 44px; justify-content: center; }
+  #mod-licencje .opts-box { padding: var(--s3); }
+  #mod-licencje :is(.statuses, .products) label { min-height: 40px; align-items: center; }
+
+  /* kafelki list: krótsza etykieta (dopowiedzenie „(mieli licencję …)” zostaje w opisie nad listą i w podpowiedzi) */
+  #mod-licencje .tab span .tab-more { display: none; }
+  #mod-licencje a.tab { min-height: 64px; justify-content: center; }
+
+  /* pasek listy: szukanie w pierwszym rzędzie, potem województwo / Filtry, Kopiuj i Pobierz po połowie, licznik na końcu */
+  #licList > .lv-toolbar, #detail > .lv-toolbar { gap: var(--s2); }
+  #licList > .lv-toolbar > .spacer, #detail > .lv-toolbar > .spacer { display: none; }
+  #licList > .lv-toolbar > #licWoj { flex: 1 1 100%; max-width: none; min-height: 44px; }
+  #licList > .lv-toolbar > .menu, #detail > .lv-toolbar > .menu { flex: 1 1 0; min-width: 0; }
+  #licList > .lv-toolbar > .menu > button, #detail > .lv-toolbar > .menu > button, #detail .ors-filt > .menu > button { width: 100%; min-height: 44px; justify-content: center; }
+  #detail > .lv-toolbar > .ors-filt { flex: 1 1 100%; }
+  #detail .ors-filt > .menu { flex: 1 1 auto; }
+  #licList > .lv-toolbar > .count, #detail > .lv-toolbar > .count { flex: 1 1 100%; white-space: normal; }
+  #detail > .lv-toolbar > .toast:empty { display: none; }
+
+  /* lista orszaków: nagłówek sekcji, przełącznik liczone / pozostałe na całą szerokość */
+  #detail .card-head h2 { font-size: var(--fs-md); }
+  #detail .card-head h2 > button { min-height: 44px; }
+  #detail .detail-head > .seg { display: flex; width: 100%; }
+  #detail .detail-head > .seg > button { flex: 1 1 0; min-height: 44px; white-space: normal; line-height: 1.2; }
+  #detail .cyc-filter { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  #detail .cyc-filter .chip { white-space: normal; text-align: left; }
+
+  /* karty wierszy: węższa kolumna etykiet (trzy pigułki licencji mieszczą się w jednym rzędzie), wiersz z samym „—” ukryty,
+     pojedyncza pigułka nie rozciąga się na całą szerokość, e-mail ucięty do szerokości karty */
+  #mod-licencje table.lv-cards.lv-table > tbody > tr > td[data-label]:not(:first-child) { grid-template-columns: 88px minmax(0, 1fr); }
+  #mod-licencje table.lv-cards > tbody > tr > td:has(> .lic-nil:only-child) { display: none; }
+  #mod-licencje table.lv-cards td > :is(.lp, .pill) { justify-self: start; }
+  #mod-licencje table.lv-cards .lp { padding: 1px 6px; }
+  #mod-licencje table.lv-cards .stack { display: flex; flex-wrap: wrap; gap: 3px; }
+  #mod-licencje .ors-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  #mod-licencje table.lv-cards .ell { max-width: 100%; }
+  #mod-licencje table.lv-cards .sel-ext { min-height: 0; }
+
+  /* „Dane do poprawienia”: pasek akcji i filtry grup w kolumnie, przyciski na całą szerokość */
+  #anomalies .card-head { display: block; }
+  #anomalies .card-head > .toolbar { margin-top: var(--s2) !important; }
+  #anomalies .card-head > .toolbar > .menu { flex: 1 1 100%; }
+  #anomalies .card-head > .toolbar > .menu > button, #anomalies .an-body > .toolbar > .menu > button { width: 100%; min-height: 44px; justify-content: center; }
+  #anomalies .an-body > .toolbar > .menu { flex: 1 1 100%; }
+  #anomalies .an-group > summary { padding: var(--s3); min-height: 44px; }
+  #anomalies .an-body { padding: 0 var(--s3) var(--s3); }
+  #anomalies .an-sum .chip { min-height: 40px; }
+  #anomalies .how-tpl { white-space: normal; overflow-wrap: anywhere; }
+
+  /* tabela województw przy 1–2 kolumnach liczb (.woj-plain): zwykła zwarta tabela bez pasków, wiersz = cel dotyku 44 px */
+  #mod-licencje table.woj.woj-plain { width: 100%; }
+  #mod-licencje table.woj.woj-plain .bar { display: none; }
+  #mod-licencje table.woj.woj-plain :is(td, th) { padding: 6px var(--s2); }
+  #mod-licencje table.woj.woj-plain tbody tr.pick > td { height: 44px; }
+  #mod-licencje table.woj.woj-plain :is(.tc, .bar-cell) { min-width: 0; text-align: right; white-space: nowrap; }
+  #mod-licencje table.woj.woj-plain th.wrap { min-width: 0; }
+  #mod-licencje table.woj.woj-plain thead th button { min-height: 44px; }
+  /* od 3 kolumn — karty: nazwa w pierwszej linii, liczby w drugiej, bez kreski i zbędnych odstępów */
+  #mod-licencje table.woj.lic-cards :is(tbody, tfoot) > tr:has(> td[data-label]) { margin-bottom: 4px; padding: 6px var(--s3); gap: 0 var(--s3); }
+  #mod-licencje table.woj.lic-cards :is(tbody, tfoot) > tr > td:first-child { padding: 0; margin: 0; border-bottom: 0; }
+  #mod-licencje table.woj.lic-cards :is(tbody, tfoot) > tr > td[data-label]:not(:first-child) { flex: 0 0 calc(50% - var(--s3) / 2); justify-content: space-between; }
+  /* tabela województw: pasek nad tabelą w kolumnie, menu na całą szerokość */
+  #resultOrszaki .card > div > .toolbar > .small { flex: 1 1 100%; }
+  #resultOrszaki .card > div > .toolbar > .menu { flex: 1 1 0; }
+  #resultOrszaki .card > div > .toolbar > .menu > button { width: 100%; min-height: 44px; justify-content: center; }
+  #resultOrszaki .card > div > .toolbar > .spacer, #resultOrszaki .card > div > .toolbar > .toast:empty { display: none; }
+}
+/* ═══ Import plików SpeedMail (modules/speedmailImport.js) i Centrum weryfikacji (modules/weryfikacja.js): kroki, opcje, telefon ═══ */
+/* Kroki „1 Wybierz plik → 2 Sprawdź → 3 Zapisz”: bieżący wyróżniony, zrobione odhaczone (kolory z tokenów) */
+.sm-steps { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: var(--s3) 0 0; padding: 0; list-style: none; counter-reset: smstep; font-size: var(--fs-sm); color: var(--muted); }
+.sm-steps > li { counter-increment: smstep; display: inline-flex; align-items: center; gap: 6px; }
+.sm-steps > li::before { content: counter(smstep); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 22px; width: 22px; height: 22px;
+  border: 1px solid var(--border-strong); border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; }
+.sm-steps > li.on { color: var(--text); font-weight: 600; }
+.sm-steps > li.on::before { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.sm-steps > li.done::before { content: "✓"; border-color: var(--ok); color: var(--ok); }
+/* Wybór pliku: przycisk przeglądarki w kształcie przycisku drugorzędnego (te same tokeny co css/base/08-buttons.css) */
+.sm-imp-file { display: grid; gap: var(--s1); font-weight: 600; }
+.sm-imp-file input[type=file] { max-width: 100%; font: 400 var(--fs-sm)/1.2 var(--font); color: var(--muted); }
+.sm-imp-file input[type=file]::file-selector-button { box-sizing: border-box; min-height: var(--ctl-h); margin: 0 var(--s3) 0 0; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--r1);
+  background: var(--surface); color: var(--text); font: 600 var(--fs-sm)/1.2 var(--font); cursor: pointer; }
+.sm-imp-file input[type=file]::file-selector-button:hover { background: var(--hover); border-color: var(--accent); color: var(--accent-strong); }
+.sm-imp-info { margin: var(--s3) 0 0; overflow-wrap: anywhere; }
+.sm-imp-head, .sm-imp-alias { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s2); }
+.sm-imp-head select, .sm-imp-alias select, .sm-ship-target select { max-width: 100%; }
+.sm-imp-opt { margin-top: var(--s2); }
+.sm-imp-opt > p { margin: 2px 0 0; }
+/* Centrum weryfikacji */
+#verSeason progress { width: 100%; height: 12px; accent-color: var(--accent); }
+#verSeason > details > summary, #verRecs > summary, #verAutoList > summary, #verPerf > summary { cursor: pointer; }
+#verSeasonList { margin: var(--s2) 0 0; }
+#verRecs .ord-filter-row { margin-top: var(--s2); }
+.ver-steps { margin: var(--s2) 0 0; padding-left: 1.4em; }
+.ver-steps > li { margin: 2px 0; }
+
+@media (max-width: 640px) {
+  .sm-steps { flex-direction: column; gap: var(--s2); }
+  .sm-imp-file input[type=file] { width: 100%; min-height: 44px; }
+  .sm-imp-file input[type=file]::file-selector-button { min-height: 44px; }
+  .sm-imp-head > span, .sm-imp-alias > span, .sm-ship-target > label, .sm-ship-target > label > span { flex: 1 1 100%; }
+  .sm-ship-target > label { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .sm-imp-head select, .sm-imp-alias select, .sm-ship-target select, .sm-imp-map table.lv-cards select { width: 100%; min-width: 0; }
+  /* akcje importu i karty wpisu: przyciski na całą szerokość, główny na dole (pod kciukiem) */
+  :is(#smImp, #smShip, #verAuto, #verManual) .ord-actions { flex-direction: column; align-items: stretch; }
+  :is(#smImp, #smShip, #verAuto, #verManual) .ord-actions > .primary { order: 2; }
+  /* podgląd dosyłek jako karty: nagłówek karty = „Wiersz N” */
+  #smImpRows.lv-cards.lv-table > tbody > tr > td:first-child { display: block; text-align: left; }
+  #smImpRows.lv-cards > tbody > tr > td:first-child::before { content: "Wiersz "; font: inherit; color: inherit; }
+  /* linki w listach i kartach = wygodny cel dotyku */
+  :is(#smShipNotList, #verSeasonList) { padding: 0; list-style: none; }
+  :is(#smShipNotList, #verSeasonList) > li { padding: 2px 0; border-top: 1px solid var(--border); }
+  :is(#smShipNotList, #verSeasonList, #smShipBatches) a { display: inline-flex; align-items: center; min-height: 44px; }
+  #smShipTrkList { padding-left: 1.2em; overflow-wrap: anywhere; }
+  /* rekordy testowe: etykieta nad polem, pole + „Zapisz” w jednym rzędzie */
+  #verRecs .ord-filter-row > label { flex: 1 1 100%; }
+  #verRecs .ord-filter-row > input { flex: 1 1 0; min-width: 0; width: auto; }
+  #verRecs .ord-filter-row > span { flex: 1 1 100%; }
+}

@@ -37,3 +37,21 @@
 .fbk-replybox { display: flex; gap: var(--s2); align-items: flex-start; margin-top: var(--s2); }
 .fbk-reply { flex: 1; min-width: 0; }
 .avatar.has-news { box-shadow: 0 0 0 2px var(--danger, #c0392b); }
+
+/* Listy administratora na telefonie: „Zgłoszenia z panelu” (zgloszeniaOsa.js), „Moje sesje” (sesje.js), „Kto się logował” (uzytkownicy.js).
+   Tabele to wiersze-karty ze wspólnego .lv-cards (core) — tu tylko dopasowanie zawartości. */
+.ses-note { margin: 0 0 var(--s2); }
+.ses-table td.ses-act { text-align: right; }
+@media (max-width: 640px) {
+  .fbk-job-name, .fbk-job-st { min-width: 0; }
+  .fbk-job-name { flex-basis: 100%; }
+  .fbk-job input[type=date] { flex: 1 1 140px; min-width: 0; }
+  .fbk-replybox { flex-direction: column; align-items: stretch; }
+  .fbk-head .fbk-status { flex-basis: 100%; }
+  #errTable .err-msg { overflow-wrap: anywhere; }
+  .ses-table td.ses-act { text-align: left; }
+  .ses-actions > button { width: 100%; }
+  .usr-gcell select { max-width: 100%; }
+  .usr-grant { white-space: normal; }
+  .usr-sess .ses-box { margin-left: 0; }
+}

@@ -2,9 +2,9 @@
 // Lista + karta rekordu na sesji zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md); zapis tylko z allowlisty pól (extension/lib/sellyNative.js, blok „treści (CMS)”).
 // Treść HTML stron, bloków i nowych aktualności: edytor kodu + podgląd oczyszczony (tresciEdytor.js); do Selly idzie dokładnie wpisany tekst.
 // Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
-// (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
+// (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Kategorie i tagi bloga: dodawanie, edycja (karta = formularz Selly z numerem wpisu), usuwanie — administrator. Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
 // Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
-import { createNative } from './sellyNative.js?v=1ab7f940';
+import { createNative } from './sellyNative.js?v=ecf6eeb6';
 
 export const screens = {
   cms: createNative({
@@ -78,23 +78,25 @@ export const screens = {
     headerTips: { 'Data utworzenia': 'Kiedy dodano pytanie', 'Treść pytania': 'Pytanie widoczne w formularzu rejestracji', 'Rodzaj pytania': 'Pole tekstowe albo lista wyboru', 'Status': 'Aktywne pytania są widoczne w sklepie', 'Działanie': 'Dostępne czynności w Selly' },
   }),
   'blog-kategorie': createNative({
-    id: 'blog-kategorie', title: 'Blog — kategorie', screen: 'blog-kategorie', a: 'artykulyAdm.kategorie', recordRoute: null, noun: 'kategorii',
+    id: 'blog-kategorie', title: 'Blog — kategorie', screen: 'blog-kategorie', a: 'artykulyAdm.kategorie', recordRoute: 'artykulyAdm.kategoria', noun: 'kategorii',
     remove: { title: 'Usunąć kategorię bloga?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Kategoria nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Kategoria ' + id,
-    create: { title: 'Nowa kategoria bloga', label: 'Dodaj kategorię', tip: 'Dodaje kategorię bloga w Selly (po potwierdzeniu). Edycja i usuwanie — w Selly.' },
+    create: { title: 'Nowa kategoria bloga', label: 'Dodaj kategorię', tip: 'Dodaje kategorię bloga w Selly (po potwierdzeniu). Istniejącą kategorię zmienisz po kliknięciu jej wiersza.' },
     labels: { kategoria: 'Nazwa kategorii', parent_id: 'Kategoria nadrzędna', kategoria_htaccess: 'Adres (URL) kategorii', pozycja: 'Pozycja', html_title: 'Tytuł (title)', html_description: 'Opis dla wyszukiwarek (description)', html_keywords: 'Słowa kluczowe (keywords)', kategoria_opis: 'Opis kategorii' },
     labelOf: f => /^sklepy_wyswietlanie\d+$/.test(f.name) ? 'Pokaż w: ' + (f.label || 'sklep') : '',
     advanced: ['kategoria_htaccess', 'pozycja', 'html_title', 'html_description', 'html_keywords'], advancedTitle: 'Adres, pozycja i SEO',
     headerTips: { 'Id': 'Numer kategorii', 'Liczbawpisów': 'Ile wpisów ma kategoria', 'Działania': 'Dostępne czynności w Selly' },
+    fieldTips: { kategoria_htaccess: 'Końcówka adresu kategorii w sklepie — zmiana zmienia link', pozycja: 'Kolejność kategorii (mniejsza liczba = wyżej)', parent_id: 'Kategoria, w której ta jest podkategorią' },
   }),
   'blog-tagi': createNative({
-    id: 'blog-tagi', title: 'Blog — tagi', screen: 'blog-tagi', a: 'artykulyAdm.tagi', recordRoute: null, noun: 'tagu',
+    id: 'blog-tagi', title: 'Blog — tagi', screen: 'blog-tagi', a: 'artykulyAdm.tagi', recordRoute: 'artykulyAdm.tag', noun: 'tagu',
     remove: { title: 'Usunąć tag bloga?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Tag nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Tag ' + id,
-    create: { title: 'Nowy tag bloga', label: 'Dodaj tag', tip: 'Dodaje tag bloga w Selly (po potwierdzeniu). Edycja i usuwanie — w Selly.' },
+    create: { title: 'Nowy tag bloga', label: 'Dodaj tag', tip: 'Dodaje tag bloga w Selly (po potwierdzeniu). Istniejący tag zmienisz po kliknięciu jego wiersza.' },
     labels: { tag: 'Nazwa tagu', tag_htaccess: 'Adres (URL) tagu', rozmiar: 'Rozmiar w chmurze tagów', html_description: 'Opis dla wyszukiwarek (description)', html_keywords: 'Słowa kluczowe (keywords)' },
     advanced: ['tag_htaccess', 'rozmiar', 'html_description', 'html_keywords'], advancedTitle: 'Adres, rozmiar i SEO',
     headerTips: { 'Id': 'Numer tagu', 'Rozmiar': 'Wielkość tagu w chmurze tagów', 'Liczbawpisów': 'Ile wpisów ma ten tag', 'Działania': 'Dostępne czynności w Selly' },
+    fieldTips: { tag_htaccess: 'Końcówka adresu tagu w sklepie — zmiana zmienia link', rozmiar: 'Wielkość tagu w chmurze tagów (0 = najmniejszy)' },
   }),
   'blog-komentarze': createNative({
     id: 'blog-komentarze', title: 'Blog — komentarze', screen: 'blog-komentarze', a: 'artykulyAdm.komentarze', recordRoute: null, noun: 'komentarza',

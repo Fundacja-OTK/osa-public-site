@@ -1,19 +1,19 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): nagłówek „w jednym spojrzeniu” (zdjęcie, cena, stan, widoczność, „Co nie gra”),
 // 6 sekcji z podzakładkami (GROUPS), pasek zapisu ze strażnikiem wyjścia, walidacja pól. Telefon: lista sekcji → sekcja na cały ekran z „← Sekcje”.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable, canWrite } from '../core/ui.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { api, ctx, READONLY_TIP } from '../core/client.js?v=1ab7f940';
-import { cachedRead } from '../core/cache.js?v=1ab7f940';
-import { go, addLeaveGuard } from '../core/router.js?v=1ab7f940';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=1ab7f940';
-import { noteVisit } from '../core/recents.js?v=1ab7f940';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=1ab7f940';
-import { previewModal, shownValue } from './produktPodglad.js?v=1ab7f940';
-import { variantsPanel } from './produktWarianty.js?v=1ab7f940';
-import { sameValue } from '../core/dirty.js?v=1ab7f940';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=1ab7f940';
-import { cardHead, counterpartStatus, UNITS } from './produktKartaNaglowek.js?v=1ab7f940';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable, canWrite } from '../core/ui.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { api, ctx, READONLY_TIP } from '../core/client.js?v=ecf6eeb6';
+import { cachedRead } from '../core/cache.js?v=ecf6eeb6';
+import { go, addLeaveGuard } from '../core/router.js?v=ecf6eeb6';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=ecf6eeb6';
+import { noteVisit } from '../core/recents.js?v=ecf6eeb6';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=ecf6eeb6';
+import { previewModal, shownValue } from './produktPodglad.js?v=ecf6eeb6';
+import { variantsPanel } from './produktWarianty.js?v=ecf6eeb6';
+import { sameValue } from '../core/dirty.js?v=ecf6eeb6';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=ecf6eeb6';
+import { cardHead, counterpartStatus, UNITS } from './produktKartaNaglowek.js?v=ecf6eeb6';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -406,7 +406,7 @@ export async function renderProductCard(box, id, o) {
 
   // zakładka Zdjęcia: galeria i dodawanie (js/modules/produktKartaZdjecia.js)
   // ładowana dopiero przy pierwszym rysowaniu zdjęć (po products:extra) — bez dodatkowego żądania przy otwarciu karty
-  const photosView = () => import('./produktKartaZdjecia.js?v=1ab7f940').then(m => { if (live()) m.photosPanel(photosHost, { id, product: p, photos, variants: r.variants, reload: () => loadExtra(true), sellyRoute }); });
+  const photosView = () => import('./produktKartaZdjecia.js?v=ecf6eeb6').then(m => { if (live()) m.photosPanel(photosHost, { id, product: p, photos, variants: r.variants, reload: () => loadExtra(true), sellyRoute }); });
 
   function featuresView() {
     const rows = feats.map((f, i) => {
@@ -417,7 +417,8 @@ export async function renderProductCard(box, id, o) {
     featHost.replaceChildren(el('div', { class: 'pk-note' }, 'Atrybuty (cechy) opisują produkt w sklepie, np. Kolor, Materiał. ', el('strong', null, 'Zapis zastępuje całą listę atrybutów produktu'), ' — dlatego widzisz tu wszystkie.'),
       rows.length ? el('div', null, rows) : el('div', { class: 'empty' }, 'Produkt nie ma atrybutów.'),
       el('button', { type: 'button', class: 'secondary', id: 'prodFeatAdd', title: 'Dodaje pusty wiersz atrybutu', onclick: () => { feats.push({ name: '', values: '' }); featuresView(); refresh(); } }, '+ Dodaj atrybut'),
-      el('div', { class: 'pk-note' }, 'Definicje atrybutów i grupy wariantów — w Selly: ', sellyLink('Atrybuty produktu ↗', sellyRoute('produkty.produktAtrybuty', id), 'Otwiera atrybuty tego produktu w Selly')));
+      el('div', { class: 'pk-note' }, 'Grupy wariantów i opcji: ', el('a', { href: '#/atrybuty-grupy', class: 'btn-link', title: 'Grupy atrybutów (warianty i opcje) w panelu' }, 'Grupy atrybutów'),
+        ' · przypisanie atrybutów-wariantów do tego produktu — w Selly: ', sellyLink('Atrybuty produktu ↗', sellyRoute('produkty.produktAtrybuty', id), 'Otwiera atrybuty tego produktu w Selly')));
   }
 
   function relatedView() {
@@ -651,15 +652,15 @@ export async function renderProductCard(box, id, o) {
     if (LAZY_TABS.has(t)) loadExtra(false);
     if (t === 'ceny' && priceHost && !priceLoaded) {
       priceLoaded = true;
-      import('./cenyWidok.js?v=1ab7f940').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
+      import('./cenyWidok.js?v=ecf6eeb6').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
         // ceny w Selly zmienione kalkulatorem: pola poniżej pokazują stare wartości — odświeżamy kartę (gdy nie ma w niej niezapisanych zmian)
         if (res && res.allSaved && !(cur && cur.dirty())) { reload(); return; }
         priceStale.replaceChildren(el('div', { class: 'notice info' }, 'Kalkulator zmienił ceny w Selly — pola poniżej pokazują wartości sprzed zapisu. ',
           el('button', { type: 'button', class: 'secondary small', onclick: () => reload() }, 'Odśwież kartę')));
       } })).catch(() => { priceLoaded = false; priceHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — przejdź na inną zakładkę i wróć, żeby spróbować ponownie.')); });
     }
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=1ab7f940').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=1ab7f940').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=ecf6eeb6').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=ecf6eeb6').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const g of groups) for (const k of g.list) {
     if (!g.on.includes(k)) {   // przy tworzeniu: zakładki zapisywane osobnymi ekranami Selly — widoczne, wyłączone
@@ -710,7 +711,7 @@ export async function renderProductCard(box, id, o) {
     { label: 'Duplikuj…', id: 'prodDup', disabled: !canW, title: canW ? 'Tworzy ukrytą kopię tego produktu (bez zdjęć, wariantów i stanów) — skrót D' : READONLY_TIP, run: duplicateDialog },
     isUrl(p.uri) ? { label: 'Zobacz w sklepie ↗', id: 'prodShop', title: 'Otwiera stronę produktu w sklepie (nowa karta)', run: () => window.open(p.uri, '_blank', 'noopener') } : null,
     { heading: 'W Selly (nowa karta)' },
-    ...[['Pełny formularz produktu', 'produkty.zmienProdukt'], ['Warianty: zdjęcia i blokady dostaw', 'produkty.produktWarianty'], ['Tagi (zmiana)', 'produkty.produktTagi'], ['Pliki do pobrania (katalogi)', 'menadzer.produktPliki'],
+    ...[['Pełny formularz produktu', 'produkty.zmienProdukt'], ['Warianty: blokady dostaw i importu', 'produkty.produktWarianty'], ['Pliki do pobrania (katalogi)', 'menadzer.produktPliki'],
       ['Pliki i katalogi GPSR', 'produkty.bezpieczenstwoProduktu']].map(([label, route]) => ({ label: label + ' ↗', title: 'Otwiera w Selly: ' + label, run: () => window.open(sellyRoute(route, id), '_blank', 'noopener') })),
     isAdmin ? { heading: 'Administrator' } : null,
     isAdmin ? { label: 'Usuń produkt…', id: 'prodDelete', disabled: !canW, title: canW ? 'Usuwa produkt z Selly na stałe (zapytamy o potwierdzenie). Zamiast usuwać możesz go ukryć — przełącznik „Widoczny w sklepie”.' : READONLY_TIP,
@@ -757,6 +758,6 @@ export async function renderProductCard(box, id, o) {
   if (visSwitch) visSwitch.addEventListener('change', schedRef);
   // Dodatki (odpowiednik i „Co nie gra”, stan automatu cen) startują dopiero po narysowaniu karty — nie konkurują z pierwszą treścią
   const afterPaint = fn => { const run = () => { if (live()) fn(); }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0)); else setTimeout(run, 30); };
-  if (creating) import('../lib/productCheck.js?v=1ab7f940').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
+  if (creating) import('../lib/productCheck.js?v=ecf6eeb6').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
   if (!creating) bar.node.hidden = true;
 }

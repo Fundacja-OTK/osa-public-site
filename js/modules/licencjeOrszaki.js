@@ -2,12 +2,12 @@
 // lista orszaków (licencjeOrszakiLista.js) i „Dane do poprawienia w Selly” (licencjePoprawki.js).
 // Serwer zwraca fakty o każdym orszaku (lata licencji, sezony z zamówieniem, notatka, tagi); kryteria liczymy tutaj, więc przełączanie
 // opcji działa od razu. Każdy orszak liczy się w zestawieniu raz — także gdy spełnia kilka kryteriów naraz (nie sumujemy kryteriów).
-import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=1ab7f940';
-import { hooks, state, seasonLabel, yearsLabel, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=1ab7f940';
-import { renderDetail } from './licencjeOrszakiLista.js?v=1ab7f940';
-import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=1ab7f940';
-import { cycleInfo, todayIso } from './licencjeWspolne.js?v=1ab7f940';
-import { renderAnomalies } from './licencjePoprawki.js?v=1ab7f940';
+import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=ecf6eeb6';
+import { hooks, state, seasonLabel, yearsLabel, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=ecf6eeb6';
+import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=ecf6eeb6';
+import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=ecf6eeb6';
+import { cycleInfo, todayIso } from './licencjeWspolne.js?v=ecf6eeb6';
+import { renderAnomalies } from './licencjePoprawki.js?v=ecf6eeb6';
 
 /**
  * Warunki zestawienia = kolumny tabeli województw: każdy rok licencji z zakresu osobno, potem
@@ -181,7 +181,7 @@ export function renderOrszaki() {
       'Nie są orszakami: nie mają notatki orszaku ani zakupionej licencji (np. kupili tylko korony). ' +
       'Jeśli to orszak — uzupełnij notatkę u klienta w Selly. ',
       el('button', { type: 'button', class: 'link', onclick: () => {
-        ors.woj = UNLINKED; ors.list = 'active'; ors.query = ''; renderOrszaki();
+        ors.woj = UNLINKED; ors.list = 'active'; renderOrszaki(); clearSearch();
         const d = $('detail'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } }, 'Pokaż listę'));
   }
@@ -191,6 +191,7 @@ export function renderOrszaki() {
     'Każda kolumna liczona osobno. Kliknij wiersz, żeby w sekcji 2 zobaczyć listę orszaków z tego województwa.', '',
     ...[summaryTiles(C), cycleTiles(C), missing, renderWojTable(C)].filter(Boolean));
   wrap.replaceChildren(result, renderDetail(C), renderAnomalies(Y));
+  mountDetail();   // lista orszaków (core/listView.js): stan z adresu, wczytanie po wstawieniu karty
   afterRender();
 }
 
@@ -436,7 +437,7 @@ function renderWojTable(C) {
       title: (g.key === UNKNOWN ? 'Województwo w notatce zapisane tak, że nie pasuje do żadnego z 16 — popraw notatkę w Selly.\n'
         : g.key === NO_WOJ ? 'Zamówienia licencji nie mają kodu pocztowego (albo orszak nie ma licencji) — nie wiemy, z którego województwa.\n' : '') +
         'Kliknij, aby zobaczyć listę orszaków: ' + g.label,
-      onclick: () => { ors.woj = selected ? null : g.key; ors.query = ''; renderOrszaki(); },
+      onclick: () => { ors.woj = selected ? null : g.key; renderOrszaki(); clearSearch(); },
       onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.currentTarget.click(); } } },
       el('td', { style: 'white-space:normal' }, label),
       cols.map((c, j) => cell(c, j, c.val(g))));
@@ -489,6 +490,9 @@ function renderWojTable(C) {
       onChange: v => { ors.cols = Object.assign({}, ors.cols, { known: v }); } },
   ] });
 
+  // Telefon: przy 1–2 kolumnach liczb zwykła, zwarta tabela (17 województw na jednym ekranie, łatwe porównanie); od 3 kolumn — karty
+  const wojTbl = asCards(el('table', { class: 'woj' + (cols.length >= 4 ? ' many' : '') }, parts), ['Województwo'].concat(cols.map(c => (c.grp ? c.grp + ' ' : '') + c.head)));
+  if (cols.length <= 2) { wojTbl.classList.remove('lv-cards', 'lic-cards'); wojTbl.classList.add('woj-plain'); }
   return el('div', null,
     el('div', { class: 'toolbar' },
       el('span', { class: 'small muted' }, definitionText(C), ' ',
@@ -496,8 +500,8 @@ function renderWojTable(C) {
       el('span', { class: 'spacer' }),
       el('span', { class: 'toast', id: 'wojToast', role: 'status' }),
       colMenu,
-      downloadMenuButton('wojMenu', () => wojTable(C, cols, main, extra), 'wojToast')),
-    el('div', { class: 'table-wrap', style: 'max-height:none' }, asCards(el('table', { class: 'woj' + (cols.length >= 4 ? ' many' : '') }, parts), ['Województwo'].concat(cols.map(c => (c.grp ? c.grp + ' ' : '') + c.head)))),
+      downloadMenuButton('wojMenu', () => wojTable(C, cols, main, extra), 'wojToast', false, { cls: 'secondary', title: 'Pobierz tabelę województw jako plik' })),
+    el('div', { class: 'table-wrap', style: 'max-height:none' }, wojTbl),
     el('p', { class: 'muted small', style: 'margin-top:8px' }, notes.join(' ')));
 }
 

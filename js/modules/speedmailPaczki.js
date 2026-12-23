@@ -5,14 +5,14 @@
 // Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
 // zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=1ab7f940';
-import { listView } from '../core/listView.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
+import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
 import { S, SM, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=1ab7f940';
-import { shipCard } from './speedmailImport.js?v=1ab7f940';
+  zlPill, ZL_OPTS, hooks, batchState } from './speedmailKit.js?v=ecf6eeb6';
+import { shipCard } from './speedmailImport.js?v=ecf6eeb6';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
@@ -79,7 +79,7 @@ function batchList(e) {
       actions: rows => {
         const live = rows.filter(b => bst(b) !== 'anulowane'), n = live.reduce((s, b) => s + Math.max(0, b.orders - b.cancelled), 0);
         const tooMany = live.length > SM.LIMITS.cancelBatches || n > SM.LIMITS.orders;
-        return [el('button', { type: 'button', class: 'danger', id: 'smBatchCancelSel', write: WRITE, disabled: !live.length || tooMany || jobBusy(),
+        return [el('button', { type: 'button', class: 'secondary danger', id: 'smBatchCancelSel', write: WRITE, disabled: !live.length || tooMany || jobBusy(),
           title: tooMany ? 'Naraz najwyżej ' + SM.LIMITS.cancelBatches + ' paczek i ' + SM.LIMITS.orders + ' zleceń — zaznacz mniej' : 'Anuluje wszystkie czynne zlecenia zaznaczonych paczek (' + n + '): towar wraca na stan SpeedMail. Możesz od razu zmienić status zamówień w Selly.',
           onclick: () => openCancel({ batchNos: live.map(b => b.no), count: n, what: cnt(live.length, 'paczki', 'paczek', 'paczek') + ' nr ' + live.map(b => b.no).join(', ') }) },
         'Anuluj zlecenia (' + n + ')…')];
@@ -171,7 +171,7 @@ function ordersList(no, d) {
           !locked && drift.length ? el('button', { type: 'button', class: 'secondary', id: 'smOrdUpdate', write: WRITE, disabled: jobBusy(),
             title: 'Przelicza zlecenia zaznaczonych zamówień, które zmieniły się w Selly (' + drift.length + '), i zmienia ich status na „zmienione”. Możliwe tylko przed pobraniem pliku paczki.',
             onclick: () => updateOrders(no, drift) }, 'Zaktualizuj zlecenia (' + drift.length + ')') : null,
-          el('button', { type: 'button', class: 'danger', id: 'smOrdCancelSel', write: WRITE, disabled: !live.length || jobBusy(),
+          el('button', { type: 'button', class: 'secondary danger', id: 'smOrdCancelSel', write: WRITE, disabled: !live.length || jobBusy(),
             title: 'Anuluje zlecenia zaznaczonych zamówień (' + live.length + '): towar wraca na stan SpeedMail, zamówienia znikają z pliku. Możesz od razu zmienić ich status w Selly.',
             onclick: () => openCancel({ orderIds: live.map(o => o.orderId), count: live.length, what: cnt(live.length, 'zamówienia', 'zamówień', 'zamówień') + ' z paczki nr ' + no, no, numOf }) },
           'Anuluj zlecenia (' + live.length + ')…')];
@@ -217,7 +217,7 @@ function detail(no) {
       !batch.sentMs && act.length ? el('button', { type: 'button', class: 'secondary', id: 'smBatchSent', write: WRITE, disabled: jobBusy(),
         title: 'Zaznacz, że plik tej paczki wysłano do SpeedMail (status zleceń „przesłane”). Potem zlecenia można już tylko anulować.',
         onclick: async () => { if (await askConfirm('Oznaczyć paczkę nr ' + no + ' jako przesłaną do SpeedMail?')) { if (await batchState(no, 'przeslane')) flash('', 'Paczka nr ' + no + ': przesłane do SpeedMail'); } } }, 'Oznacz: przesłane do SpeedMail') : null,
-      act.length ? el('button', { type: 'button', class: 'danger', id: 'smBatchCancelAll', write: WRITE, disabled: jobBusy(),
+      act.length ? el('button', { type: 'button', class: 'secondary danger', id: 'smBatchCancelAll', write: WRITE, disabled: jobBusy(),
         title: 'Anuluje wszystkie czynne zlecenia tej paczki (' + act.length + '): towar wraca na stan SpeedMail. Możesz od razu zmienić status zamówień w Selly.',
         onclick: () => openCancel({ batchNos: [no], count: act.length, what: 'całej paczki nr ' + no, no, numOf }) }, 'Anuluj całą paczkę…') : null,
       el('button', { type: 'button', class: 'primary', id: 'smBatchFile', title: 'Tabela zleceń: jeden wiersz = jedno zamówienie, produkty w kolumnach, ilości w opakowaniach SpeedMail. Zawsze ten sam układ kolumn. Pierwsze pobranie zmienia status zleceń na „pobrane”.', onclick: () => downloadBatch(no) }, 'Pobierz plik dla SpeedMail (.xlsx)')),
@@ -265,7 +265,7 @@ function dialog() {
     el('label', { class: 'check sm-dlg-st', title: stOn.title }, stOn, ' Zmień też status ' + (d.count === 1 ? 'zamówienia' : 'zamówień') + ' w Selly na: '), stSel,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'smDlgCancel', onclick: close }, 'Nie, zostaw'),
-      el('button', { type: 'button', class: 'danger', id: 'smDlgOk', disabled: jobBusy(), onclick: async () => {
+      el('button', { type: 'button', class: 'primary danger', id: 'smDlgOk', disabled: jobBusy(), onclick: async () => {
         const text = noteIn.value.trim(), target = stOn.checked ? stSel.value : '';
         const p = d.batchNos ? { batchNos: d.batchNos, note: text, confirm: true } : d.orderIds.length === 1 ? { orderId: d.orderIds[0], note: text } : { orderIds: d.orderIds, note: text, confirm: true };
         const r = await save('sm:cancel', p, x => 'Anulowano: ' + cnt(x.cancelled || 1, 'zlecenie', 'zlecenia', 'zleceń') + ' — towar wrócił na stan');

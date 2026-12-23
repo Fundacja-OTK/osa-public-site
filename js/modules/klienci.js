@@ -1,23 +1,23 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=1ab7f940';
-import { freshStamp } from '../core/liveRefresh.js?v=1ab7f940';
-import { showWhenDirty } from '../core/dirty.js?v=1ab7f940';
-import { listView } from '../core/listView.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { go, setLeaveGuard } from '../core/router.js?v=1ab7f940';
-import { noteVisit } from '../core/recents.js?v=1ab7f940';
-import { listHashOf, backLabel } from '../core/recents.js?v=1ab7f940';
-import { registerListKeys } from '../core/listKeys.js?v=1ab7f940';
-import { clientForm } from './klienciForm.js?v=1ab7f940';
-import { mountBlockToggle } from './klienciBlokada.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=1ab7f940';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=1ab7f940';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=1ab7f940';
-import { renderImport } from './klienciImport.js?v=1ab7f940';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=1ab7f940';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=ecf6eeb6';
+import { freshStamp } from '../core/liveRefresh.js?v=ecf6eeb6';
+import { showWhenDirty } from '../core/dirty.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { go, setLeaveGuard } from '../core/router.js?v=ecf6eeb6';
+import { noteVisit } from '../core/recents.js?v=ecf6eeb6';
+import { listHashOf, backLabel } from '../core/recents.js?v=ecf6eeb6';
+import { registerListKeys } from '../core/listKeys.js?v=ecf6eeb6';
+import { clientForm } from './klienciForm.js?v=ecf6eeb6';
+import { mountBlockToggle } from './klienciBlokada.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=ecf6eeb6';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=ecf6eeb6';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=ecf6eeb6';
+import { renderImport } from './klienciImport.js?v=ecf6eeb6';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=ecf6eeb6';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -197,9 +197,9 @@ function buildList() {
     { label: 'Grupy klientów', title: 'Grupy z Selly: nazwy, liczba klientów, dodawanie nowej grupy', run: () => go('/klienci/grupy') },
     { label: 'Notatki klientów', title: 'Klienci z wpisaną notatką — filtr otwarte / zamknięte (z Selly)', run: () => go('/klienci/notatki') },
     { label: 'Uprawnienia subkont', title: 'Co mogą subkonta na poziomie pełnym, średnim i niskim (z Selly, zmiana po potwierdzeniu)', run: () => go('/klienci/subkonta-uprawnienia') },
-    { label: 'Adresy klientów', title: 'Adresy zapisane w Selly (tylko podgląd)', run: () => go('/klienci/adresy') },
+    { label: 'Adresy klientów', title: 'Adresy zapisane w Selly (podgląd; zmiana adresu — na karcie klienta)', run: () => go('/klienci/adresy') },
     { label: 'Faktury ERP', title: 'Faktury ERP klientów: filtr po numerze, datach i płatności (tylko podgląd)', run: () => go('/klienci/faktury-erp') },
-    { label: 'Ceny produktów klientów', title: 'Indywidualne ceny produktów dla klientów (tylko podgląd)', run: () => go('/klienci/ceny-produktow') },
+    { label: 'Ceny produktów klientów', title: 'Indywidualne ceny produktów dla klientów (podgląd; zmiana ceny — na karcie klienta)', run: () => go('/klienci/ceny-produktow') },
     { label: 'Importuj klientów z pliku CSV', title: 'Plik czytany w przeglądarce → sprawdzenie bez zapisu (błędy, duplikaty) → dodanie po potwierdzeniu', run: () => go('/klienci/import') },
     { label: 'Import CSV w Selly ↗', title: 'Oryginalny import Selly (inny układ pliku, bez podglądu przed zapisem)', run: () => window.open(adminUrl() + '?a=klienci', '_blank', 'noopener') },
     { label: 'Eksport CSV w Selly ↗', title: 'Oryginalny eksport Selly (z polami, których panel nie pokazuje)', run: () => window.open(adminUrl() + '?a=klienci', '_blank', 'noopener') }] });
@@ -308,7 +308,7 @@ const GROUP_SELLY = true;
 function sellyGroup(folds) {
   if (!GROUP_SELLY) return folds;
   return el('details', { class: 'card fold cli-sec cli-selly-group', id: 'cliSellyGroup' },
-    el('summary', { title: 'Dodatkowe dane klienta pobierane z Selly dopiero po rozwinięciu danej sekcji: adresy, ceny, rabaty, producenci, status notatki, limit, program partnerski' },
+    el('summary', { title: 'Dodatkowe dane klienta pobierane z Selly dopiero po rozwinięciu danej sekcji: adresy, ceny, rabaty, producenci, status notatki, limit, program partnerski, faktury ERP' },
       el('h2', null, 'Więcej z Selly (' + folds.length + ')'), el('span', { class: 'muted small' }, 'Adresy dodatkowe, ceny, rabaty, producenci, limit zamówień i inne — pobierane po rozwinięciu')),
     el('div', { class: 'kf-fold-body cli-selly-body' }, folds));
 }
@@ -436,7 +436,7 @@ async function renderDetail(id) {
         : secFold('cliAccountSec', 'Konto i cennik', 'Poziom cen, rabat, daty, zgody', el('p', { class: 'muted' }, 'Brak zapisanych danych konta (cennik, rabat, zgody) — w kopii panelu nie ma tu nic do pokazania.'), false, 'ord-sec-empty'),
       secFold('cliAddrSec', 'Adresy', 'Dane do faktury i adres wysyłki', dl([['Dane do faktury', addressBlock(c, 'invoice')], ['Adres wysyłki', addressBlock(c, 'ship')]]), true)),
     osaCard, relHost, sellyGroup([addressesFold(id, adminUrl()), pricesFold(id, adminUrl()), producerDiscountsFold(id, adminUrl()), blockedProducersFold(id, adminUrl()),
-      noteStatusFold(id, adminUrl()), limitFold(id, adminUrl()), affiliateFold(id), sellyOnlyBlock(id, adminUrl())]),
+      noteStatusFold(id, adminUrl()), limitFold(id, adminUrl()), affiliateFold(id), erpInvoicesFold(id, adminUrl()), sellyOnlyBlock(id, adminUrl())]),
     dock);
   fillExtra(id, my, relHost);
 }
@@ -550,7 +550,7 @@ function mountRoute() {
   if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash }); return; }
   if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; renderSubPerms(S.detailBox, { back: S.listHash }); return; }
   if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; renderReadView(S.detailBox, { back: S.listHash, id: route.id }); return; }
-  if (route.id === 'grupy') { const my = ++S.routeSeq; renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, isCurrent: () => my === S.routeSeq }); return; }
+  if (route.id === 'grupy') { S.routeSeq++; renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, query: route.query }); return; }
   if (route.id === 'import') {
     const my = ++S.routeSeq;
     const meta = S.meta ? Promise.resolve(S.meta) : api('clients:meta').then(m => (S.meta = m || {})).catch(() => ({}));

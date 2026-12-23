@@ -1,7 +1,7 @@
 // Raport licencji — karta „Dane ze sklepu”: aktualność danych, „Co się zmieniło” i „↻ Odśwież dane” (wspólna dla widoków raportu).
-import { $, el, plural, store } from '../core/ui.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs, asCards } from './licencjeWspolne.js?v=1ab7f940';
+import { $, el, plural, store } from '../core/ui.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs, asCards } from './licencjeWspolne.js?v=ecf6eeb6';
 
 // ─── Dane i zmiany ─────────────────────────────────────────────────────────
 //
@@ -15,7 +15,8 @@ const CHG_KINDS = {
   'lic-removed': ['lic', 'licencja usunięta', 'lic-bad'], 'client-new': ['client', 'nowy orszak', 'client'],
   'client-note': ['client', 'notatka', 'client'], 'order-new': ['order', 'zamówienie', 'order'],
 };
-const CHG_GROUPS = [['lic', 'Licencje'], ['client', 'Notatki orszaków'], ['order', 'Inne zamówienia']];
+const CHG_GROUPS = [['lic', 'Licencje', 'Nowe licencje, zmiany statusu zamówień z licencją i usunięte licencje'], ['client', 'Notatki orszaków', 'Nowe orszaki i zmiany w notatkach klientów (miejscowość, województwo, tagi)'],
+  ['order', 'Inne zamówienia', 'Pozostałe nowe zamówienia orszaków (bez licencji)']];
 const chg = { rows: null, runs: [], range: 'visit', show: { lic: true, client: true, order: false }, all: false, refreshSince: 0, msg: '' };
 
 export function initChanges() {
@@ -53,12 +54,12 @@ function renderDataMsg() {
 function renderChanges() {
   renderDataMsg();
   const ranges = [];
-  if (chg.refreshSince) ranges.push(['refresh', 'to odświeżenie']);
-  if (chg.prevVisit) ranges.push(['visit', 'od ostatniej wizyty']);
-  if (chg.runs.length) ranges.push(['last', 'ostatnie pobranie']);
-  ranges.push(['7', '7 dni'], ['30', '30 dni']);
+  if (chg.refreshSince) ranges.push(['refresh', 'to odświeżenie', 'Zmiany pobrane przyciskiem „↻ Odśwież dane” przed chwilą']);
+  if (chg.prevVisit) ranges.push(['visit', 'od ostatniej wizyty', 'Zmiany od poprzedniego otwarcia raportu w tej przeglądarce (' + fmtMs(chg.prevVisit) + ')']);
+  if (chg.runs.length) ranges.push(['last', 'ostatnie pobranie', 'Zmiany z ostatniej synchronizacji ze sklepem' + (chg.runs[0] ? ' (' + chg.runs[0].at + ')' : '')]);
+  ranges.push(['7', '7 dni', 'Zmiany z ostatnich 7 dni'], ['30', '30 dni', 'Zmiany z ostatnich 30 dni']);
   if (!ranges.some(r => r[0] === chg.range)) chg.range = ranges[0][0];
-  $('changesRange').replaceChildren(...ranges.map(([k, label]) => el('button', { type: 'button', 'aria-pressed': String(chg.range === k),
+  $('changesRange').replaceChildren(...ranges.map(([k, label, tip]) => el('button', { type: 'button', 'aria-pressed': String(chg.range === k), title: tip,
     onclick: () => { chg.range = k; chg.all = false; renderChanges(); } }, label)));
 
   const since = rangeSince();
@@ -82,10 +83,11 @@ function renderChanges() {
   $('changesSum').replaceChildren('· ', ...list, chg.range === 'visit' ? ' od ostatniej wizyty' : '');
 
   const box = $('changesBody');
-  const kids = [el('p', { class: 'muted small' }, when + ': ', parts.length ? parts.map((x, i) => [i ? ', ' : null, x]) : 'bez zmian', '.')];
+  // kopie węzłów: te same liczby są już w podsumowaniu nagłówka (węzeł może być tylko w jednym miejscu — inaczej znikał z nagłówka)
+  const kids = [el('p', { class: 'muted small' }, when + ': ', parts.length ? parts.map((x, i) => [i ? ', ' : null, x.cloneNode(true)]) : 'bez zmian', '.')];
   if (inRange.length) {
     const chips = el('div', { class: 'presets' }, el('span', { class: 'small muted' }, 'Pokaż:'),
-      CHG_GROUPS.map(([k, label]) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(chg.show[k]),
+      CHG_GROUPS.map(([k, label, tip]) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(chg.show[k]), title: tip + ' — kliknij, aby ' + (chg.show[k] ? 'ukryć' : 'pokazać') + '. Liczba = ile takich zmian w wybranym okresie.',
         onclick: () => { chg.show[k] = !chg.show[k]; renderChanges(); } }, label + ' (' + g(k) + ')')));
     const shown = inRange.filter(c => chg.show[(CHG_KINDS[c.type] || ['order'])[0]]);
     const limit = chg.all ? shown.length : 50;
@@ -98,10 +100,11 @@ function renderChanges() {
       const woj = WOJ_LABEL[c.woj] || c.woj || '';
       return el('tr', null,
         el('td', { class: 'cell-sub nw' }, c.at),
-        el('td', null, el('span', { class: 'kind ' + k[2] }, k[1]), el('div', null, ref)),
-        el('td', null, el('div', { class: 'cell-name' }, c.name || ''),
+        // jedna otoczka na komórkę: na telefonie komórka jest siatką „etykieta – wartość” (kilka węzłów rozjeżdżało się po kolumnach)
+        el('td', null, el('div', null, el('span', { class: 'kind ' + k[2] }, k[1]), el('div', null, ref))),
+        el('td', null, el('div', null, el('div', { class: 'cell-name' }, c.name || ''),
           c.email ? el('div', { class: 'cell-sub' }, el('span', { class: 'ell', title: c.email }, c.email)) : null,
-          woj ? el('div', { class: 'cell-sub' }, woj) : null),
+          woj ? el('div', { class: 'cell-sub' }, woj) : null)),
         el('td', null, c.desc));
     }));
     if (!shown.length) body.append(el('tr', null, el('td', { colspan: 4, class: 'empty' }, 'Zaznacz rodzaj zmian powyżej.')));

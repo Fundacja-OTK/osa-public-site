@@ -1,9 +1,9 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { sellyExitsCard } from './sellyExitsCard.js?v=1ab7f940';
-import { intHealthCard } from './intHealthCard.js?v=1ab7f940';
+import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { sellyExitsCard } from './sellyExitsCard.js?v=ecf6eeb6';
+import { intHealthCard } from './intHealthCard.js?v=ecf6eeb6';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
@@ -28,7 +28,7 @@ function renderItems(items) {
     let tech = null;
     try { tech = x.tech ? JSON.parse(x.tech) : null; } catch (e) { /* uszkodzone */ }
     return el('div', { class: 'fbk-item' + (x.status === 'zamkniete' ? ' closed' : ''), 'data-id': String(x.id) },
-      el('div', { class: 'fbk-head' }, el('span', { class: 'tag' }, TYPE[x.type] || x.type), el('span', null, x.email), el('span', { class: 'nw' }, ms(x.ms)),
+      el('div', { class: 'fbk-head' }, el('span', { class: 'tag', title: 'Rodzaj zgłoszenia wybrany przez zgłaszającego' }, TYPE[x.type] || x.type), el('span', { title: 'Kto zgłosił' }, x.email), el('span', { class: 'nw', title: 'Kiedy wysłano zgłoszenie' }, ms(x.ms)),
         x.mailed ? null : el('span', { class: 'tag bad tip', title: 'E-mail do administratora jeszcze nie wyszedł — Worker ponawia próbę co kilkanaście minut' }, 'bez e-maila'), sel),
       el('div', { class: 'fbk-text' }, x.text),
       replyBox(x),
@@ -53,10 +53,11 @@ function replyBox(x) {
 function renderErrors(items) {
   if (!items.length) return el('div', { class: 'empty' }, 'Brak błędów z przeglądarek w ostatnich 7 dniach.');
   const tips = ['Komunikat błędu (bez danych osobowych)', 'Wersja panelu, w której wystąpił — pozwala wykryć błąd po wdrożeniu', 'Ile razy wystąpił w ostatnich 7 dniach', 'Kiedy ostatnio'];
-  const head = ['Błąd', 'Wersja panelu', 'Razy', 'Ostatnio'].map((h, i) => el('th', { title: tips[i] }, h));
-  return el('div', { class: 'table-wrap' }, el('table', { id: 'errTable' }, el('thead', null, el('tr', null, head)),
-    el('tbody', null, items.map(e => el('tr', null, el('td', null, el('span', { class: 'tag tip', title: KIND_TIP[e.kind] || '' }, e.kind), ' ' + e.message, e.route ? el('div', { class: 'small muted' }, e.route) : null),
-      el('td', { class: 'nw' }, e.version), el('td', { class: 'num' }, String(e.count)), el('td', { class: 'nw' }, ms(e.lastMs)))))));
+  const labels = ['Błąd', 'Wersja panelu', 'Razy', 'Ostatnio'];
+  const head = labels.map((h, i) => el('th', { class: i === 2 ? 'n' : null }, el('span', { class: 'tip', title: tips[i] }, h)));
+  return el('div', { class: 'table-wrap' }, el('table', { id: 'errTable', class: 'lv-table lv-cards' }, el('thead', null, el('tr', null, head)),
+    el('tbody', null, items.map(e => el('tr', null, el('td', { class: 'err-msg' }, el('span', { class: 'tag tip', title: KIND_TIP[e.kind] || 'Rodzaj błędu' }, e.kind), ' ' + e.message, e.route ? el('div', { class: 'small muted', title: 'Ekran panelu, na którym wystąpił błąd' }, e.route) : null),
+      el('td', { class: 'nw', 'data-label': labels[1] }, e.version), el('td', { class: 'n', 'data-label': labels[2] }, String(e.count)), el('td', { class: 'nw', 'data-label': labels[3] }, ms(e.lastMs)))))));
 }
 
 function renderEvents(items) {
@@ -136,6 +137,8 @@ async function load() {
     if (my !== S.seq) return;
     S.loaded = true;
     u.items.replaceChildren(renderItems(f.items || []));
+    // liczniki przy statusach filtra — od razu widać, ile zgłoszeń czeka
+    for (const o of u.filter.options) { const n = (f.items || []).filter(x => !o.value || x.status === o.value).length; o.textContent = (o.value ? STATUS[o.value] : 'Wszystkie') + ' (' + n + ')'; }
     u.errors.replaceChildren(renderErrors(e.items || []));
     u.health.replaceChildren(...[renderHealth(h.health, h.events), renderJobs(h.jobs)].filter(Boolean));
   } catch (err) {
@@ -146,9 +149,9 @@ async function load() {
 }
 
 function build() {
-  const filter = el('select', { id: 'fbkFilter', 'aria-label': 'Filtr statusu', title: 'Pokaż tylko zgłoszenia o wybranym statusie', onchange: ev => { S.filter = ev.target.value; S.loaded = false; load(); } },
+  const filter = el('select', { id: 'fbkFilter', 'aria-label': 'Filtr statusu', title: 'Pokaż tylko zgłoszenia o wybranym statusie', onchange: ev => { S.filter = ev.target.value; S.loaded = false; load(); } },   // liczniki „(n)” dopisuje load()
     el('option', { value: '' }, 'Wszystkie'), ...Object.entries(STATUS).map(([v, l]) => el('option', { value: v }, l)));
-  S.ui = { items: el('div'), errors: el('div'), health: el('div') };
+  S.ui = { items: el('div'), errors: el('div'), health: el('div'), filter };
   S.root.replaceChildren(
     el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Stan systemu'), el('div', { class: 'sub' }, 'Ocena co 10 minut: synchronizacja z Selly, baza D1, Apps Script, zadania w tle, błędy w przeglądarkach. O problemach przychodzi e-mail.')), S.ui.health),
     el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', null, 'Zgłoszenia z panelu'), el('div', { class: 'sub' }, 'Uwagi, pomysły i pytania wysyłane przyciskiem „Zgłoś”. Do każdego możesz ustawić status.')),

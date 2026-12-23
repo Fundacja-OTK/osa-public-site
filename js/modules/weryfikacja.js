@@ -5,12 +5,12 @@
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // „Samosprawdzenie codzienne”: wyniki sond odczytu z crona (05:30, ≤ 15 zapytań do Selly) i wyłącznik (verify:config { autoDaily }).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=1ab7f940';
-import { sortRows } from '../core/listLogic.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
-import { listView } from '../core/listView.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=ecf6eeb6';
+import { sortRows } from '../core/listLogic.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
@@ -18,7 +18,14 @@ const STATUS = {
   bad: ['niezgodne', 'bad', 'Sprawdzenie pokazało, że Selly zapisuje inaczej, niż zakłada panel — do poprawki.'],
 };
 const RISK_RANK = { wysokie: 3, 'średnie': 2, niskie: 1 };
-const S = { data: null, lv: null, root: null, head: null, box: null, seq: 0 };
+const S = { data: null, lv: null, root: null, head: null, box: null, seq: 0, seasonOpen: null };
+/** Telefon (≤ 640 px): tabela jako karty „etykieta – wartość” (wspólny wygląd .lv-cards); na większym ekranie zwykła tabela. */
+function cards(table, labels) {
+  table.classList.add('lv-table', 'lv-cards');
+  for (const tr of table.querySelectorAll('tbody > tr')) if (tr.children.length === labels.length) [...tr.children].forEach((td, i) => { if (i) td.dataset.label = labels[i]; });
+  return table;
+}
+const isPhone = () => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const opId = () => 'ver-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const when = ms => (ms ? dateStr(new Date(Number(ms)).toISOString()) : '');
@@ -67,16 +74,23 @@ function seasonCard(d) {
   const high = items.filter(x => x.risk === 'wysokie'), highOk = high.filter(x => x.status === 'ok').length;
   const bar = el('progress', { id: 'verHighBar', max: String(high.length || 1), value: String(highOk), 'aria-label': 'Sprawdzone zapisy wysokiego ryzyka',
     title: highOk + ' z ' + high.length + ' zapisów wysokiego ryzyka potwierdzono na prawdziwym Selly' });
-  bar.style.width = '100%';
   const order = it => (it.status === 'ok' ? 2 : it.status === 'bad' ? 0 : 1) * 10 - (RISK_RANK[it.risk] || 0);
+  // Telefon: lista sezonowa zwinięta (kilkanaście pozycji zasłaniałoby resztę ekranu); wybór użytkownika pamiętany do końca wizyty.
+  const left = season.filter(x => x.status !== 'ok').length;
+  const det = el('details', { id: 'verSeasonFold', open: (S.seasonOpen == null ? !isPhone() : S.seasonOpen) ? true : null },
+    el('summary', { title: 'Zapisy sezonowe: najpierw niezgodne i niesprawdzone, na końcu sprawdzone' }, 'Zapisy sezonowe (' + season.length + ')' + (left ? ' — do sprawdzenia: ' + left : ' — wszystkie sprawdzone')));
+  det.addEventListener('toggle', () => { S.seasonOpen = det.open; });
+  det.append(seasonList(season.slice().sort((a, b) => order(a) - order(b))));
   return el('div', { class: 'card', id: 'verSeason' },
     el('h3', null, el('span', { class: 'tip', title: 'Zapisy używane w szczycie sezonu (zamówienia, stany, kupony, faktury, przesyłki, wpłaty) — sprawdź je przed resztą' }, 'Sezon — sprawdź najpierw')),
     el('p', { class: 'small' }, el('span', { class: 'tip', title: 'Wszystkie zapisy o ryzyku „wysokie” w całym rejestrze, nie tylko sezonowe' }, 'Wysokie ryzyko: '),
       el('strong', { id: 'verHighCount' }, highOk + ' z ' + high.length), ' sprawdzone'),
-    bar,
-    el('ul', { class: 'small', id: 'verSeasonList' }, season.slice().sort((a, b) => order(a) - order(b)).map(it => el('li', null,
-      el('a', { href: '#/weryfikacja/' + encodeURIComponent(it.id), title: it.auto ? 'Sprawdzisz jednym kliknięciem na rekordzie testowym' : 'Sprawdzasz ręcznie według instrukcji (nieodwracalne albo z e-mailem do klienta)' }, it.title),
-      ' ', pill(it), ' ', el('span', { class: 'muted' }, it.auto ? 'automatycznie' : 'ręcznie')))));
+    bar, det);
+}
+function seasonList(items) {
+  return el('ul', { class: 'small', id: 'verSeasonList' }, items.map(it => el('li', null,
+    el('a', { href: '#/weryfikacja/' + encodeURIComponent(it.id), title: it.auto ? 'Sprawdzisz jednym kliknięciem na rekordzie testowym' : 'Sprawdzasz ręcznie według instrukcji (nieodwracalne albo z e-mailem do klienta)' }, it.title),
+    ' ', pill(it), ' ', el('span', { class: 'muted' }, it.auto ? 'automatycznie' : 'ręcznie'))));
 }
 
 // ─── Rekordy testowe (nagłówek listy) ──────────────────────────────────────
@@ -166,11 +180,11 @@ function perfTable() {
   const col = PERF_COLS.find(c => c.sort === PERF.sort) || PERF_COLS[1];
   const rows = sortRows(d.rows, { value: col.sort, num: !!col.num, dir: PERF.dir });
   const onSort = (sort, dir) => { PERF.sort = sort; PERF.dir = dir; renderPerf(); };
-  return el('div', { class: 'table-wrap' }, el('table', { class: 'ver-perf', id: 'verPerfTable' },
+  return el('div', { class: 'table-wrap' }, cards(el('table', { class: 'ver-perf', id: 'verPerfTable' },
     el('thead', null, el('tr', null, PERF_COLS.map(c => sortTh(c, PERF, onSort)))),
     el('tbody', null, rows.map(r => el('tr', null, el('td', null, r.route), el('td', { class: 'n' }, String(r.n) + (r.cold ? ' (' + r.cold + ')' : '')),
       el('td', { class: 'n' }, pair(r.f50, r.f95)), el('td', { class: 'n' }, pair(r.c50, r.c95)), el('td', { class: 'n' }, String(r.apiAvg).replace('.', ',')),
-      el('td', { class: 'n' }, pair(r.a50, r.a95)), el('td', { class: 'n' }, r.mobPct + '%'), el('td', { class: 'n' }, r.slowNetPct + '%'))))));
+      el('td', { class: 'n' }, pair(r.a50, r.a95)), el('td', { class: 'n' }, r.mobPct + '%'), el('td', { class: 'n' }, r.slowNetPct + '%'))))), PERF_COLS.map(c => c.label)));
 }
 function renderPerf() { if (PERF.box) PERF.box.replaceChildren(perfTable()); }
 async function loadPerf() {
@@ -200,10 +214,10 @@ function resultTable(fields, run) {
   const tips = run ? ['Zapisywane pole', 'Wartość przed sprawdzeniem', 'Co panel zapisał', 'Co Selly zwróciło po zapisie', 'Co Selly zwraca po przywróceniu']
     : ['Zapisywane pole', 'Wartość w Selly teraz', 'Co panel zapisze na chwilę (potem przywróci)'];
   const v = x => (x === '' || x == null ? '(puste)' : String(x));
-  return el('div', { class: 'table-wrap' }, el('table', { class: 'ver-res' }, el('thead', null, el('tr', null, head.map((h, i) => el('th', { title: tips[i] }, h)))),
+  return el('div', { class: 'table-wrap' }, cards(el('table', { class: 'ver-res' }, el('thead', null, el('tr', null, head.map((h, i) => el('th', null, el('span', { class: 'tip', title: tips[i] }, h))))),
     el('tbody', null, fields.map(f => el('tr', null, el('td', null, f.label), el('td', null, v(f.before)), el('td', null, v(f.after)),
       run ? el('td', null, v(f.got), ' ', statusPill(f.applied ? 'zapisane' : 'NIE', f.applied ? 'ok' : 'bad', f.applied ? 'Selly zapisało wartość próbną' : 'Selly nie zapisało wartości próbnej (albo zapisało inaczej)')) : null,
-      run ? el('td', null, v(f.now), ' ', statusPill(f.restored ? 'przywrócone' : 'NIE', f.restored ? 'ok' : 'bad', f.restored ? 'Wartość wróciła do stanu sprzed sprawdzenia' : 'Wartość NIE wróciła — popraw ją w Selly')) : null)))));
+      run ? el('td', null, v(f.now), ' ', statusPill(f.restored ? 'przywrócone' : 'NIE', f.restored ? 'ok' : 'bad', f.restored ? 'Wartość wróciła do stanu sprzed sprawdzenia' : 'Wartość NIE wróciła — popraw ją w Selly')) : null)))), head));
 }
 
 async function showItem(root, id) {
@@ -257,6 +271,8 @@ async function showItem(root, id) {
     };
     autoBox = el('div', { class: 'card', id: 'verAuto' }, el('h3', null, 'Sprawdzenie automatyczne'),
       el('p', { class: 'muted small' }, 'Zapis próbny tylko na rekordzie testowym (pilnuje serwer), odczyt kontrolny i przywrócenie poprzedniej wartości. Raz na minutę.'),
+      el('ol', { class: 'small ver-steps', id: 'verSteps' }, el('li', null, 'Kliknij „Sprawdź” — panel pokaże, co i gdzie zmieni (jeszcze nic nie zapisuje).'),
+        el('li', null, 'Potwierdź — panel zapisze wartości próbne, odczyta je z Selly i od razu przywróci poprzednie.'), el('li', null, 'Zobacz wynik: „zgodne” albo tabela z tym, co Selly zapisało inaczej.')),
       it.fields.length ? el('p', { class: 'small' }, 'Pola: ' + it.fields.join(', ')) : null,
       it.warn ? el('p', { class: 'notice warn' }, it.warn) : null,
       el('div', { class: 'ord-actions' }, runBtn), out);
@@ -268,10 +284,11 @@ async function showItem(root, id) {
       it.note ? el('p', { class: 'small muted' }, 'Wynik: ' + it.note) : null),
     autoBox,
     el('div', { class: 'card', id: 'verManual' }, el('h3', null, it.auto ? 'Albo ręcznie' : 'Jak sprawdzić'), el('p', null, it.how),
+      // wpis ręczny: „Oznacz jako sprawdzone” jest jedyną akcją główną (ostatnia); przy wpisie automatycznym główną jest „Sprawdź”
       el('div', { class: 'ord-actions' },
-        el('button', { type: 'button', class: 'secondary', id: 'verMarkOk', title: 'Potwierdzasz, że sprawdziłeś ten zapis w Selly i działa' }, 'Oznacz jako sprawdzone'),
-        el('button', { type: 'button', class: 'ghost', id: 'verMarkBad', title: 'Selly zapisuje inaczej, niż zakłada panel — do poprawki' }, 'Niezgodne'),
-        it.status !== 'todo' ? el('button', { type: 'button', class: 'ghost', id: 'verMarkTodo', title: 'Wraca do „niesprawdzone”' }, 'Cofnij oznaczenie') : null)),
+        it.status !== 'todo' ? el('button', { type: 'button', class: 'ghost', id: 'verMarkTodo', title: 'Wraca do „niesprawdzone”' }, 'Cofnij oznaczenie') : null,
+        el('button', { type: 'button', class: 'secondary', id: 'verMarkBad', title: 'Selly zapisuje inaczej, niż zakłada panel — do poprawki' }, 'Oznacz jako niezgodne'),
+        el('button', { type: 'button', class: !it.auto && it.status !== 'ok' ? 'primary' : 'secondary', id: 'verMarkOk', title: 'Potwierdzasz, że sprawdziłeś ten zapis w Selly i działa' }, 'Oznacz jako sprawdzone'))),
     it.auto ? null : out);
   root.querySelector('#verMarkOk').onclick = () => mark('ok');
   root.querySelector('#verMarkBad').onclick = () => mark('bad');

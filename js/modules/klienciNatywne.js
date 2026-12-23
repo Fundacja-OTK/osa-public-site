@@ -3,11 +3,11 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
-import { sellyCall, createNative } from './sellyNative.js?v=1ab7f940';
-import { ctx } from '../core/client.js?v=1ab7f940';
-import { lazyFold } from './klienciExtra.js?v=1ab7f940';
+import { el, flash, sellyLink } from '../core/ui.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
+import { sellyCall, createNative } from './sellyNative.js?v=ecf6eeb6';
+import { ctx } from '../core/client.js?v=ecf6eeb6';
+import { lazyFold } from './klienciExtra.js?v=ecf6eeb6';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -108,7 +108,7 @@ export function producerDiscountsFold(id, sellyUrl) {
         const pre = await sellyCall({ op: 'create', screen: 'klient-rabaty-prod', values, query: { id: String(id) }, dryRun: true });
         go.disabled = false;
         if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
-        const table = el('table', { id: 'cliProdDiscNewDiff' }, el('thead', null, el('tr', null, el('th', null, 'Pole'), el('th', null, 'Wartość'))),
+        const table = el('table', { id: 'cliProdDiscNewDiff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość, która trafi do Selly' }, 'Wartość'))),
           el('tbody', null, pre.data.diff.map(x => el('tr', null, el('td', null, x.name === 'producent_id' ? 'Producent' : 'Rabat (%)'), el('td', null, el('strong', null, x.afterText || '—'))))));
         confirmDialog({ id: 'cliProdDiscNewConfirm', title: 'Dodać rabat w Selly?', body: el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), confirmLabel: 'Dodaj w Selly', focus: 'cancel',
           onConfirm: async ({ close }) => {
@@ -193,7 +193,7 @@ export function blockedProducersFold(id, sellyUrl) {
       if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
       if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — lista jest już taka w Selly.')); return; }
       const d = pre.data.diff[0];
-      const table = el('table', { id: 'cliProdBlkDiff' }, el('thead', null, el('tr', null, el('th', null, 'Zablokowani producenci'), el('th', null, 'Było'), el('th', null, 'Będzie'))),
+      const table = el('table', { id: 'cliProdBlkDiff' }, el('thead', null, el('tr', null, el('th', { title: 'Zablokowani producenci' }, 'Zablokowani producenci'), el('th', { title: 'Lista teraz w Selly' }, 'Było'), el('th', { title: 'Lista po zapisie' }, 'Będzie'))),
         el('tbody', null, el('tr', null, el('td', null, 'Lista'), el('td', { class: 'nat-before' }, d.beforeText || '(brak)'), el('td', null, el('strong', null, d.afterText || '(brak — wszyscy odblokowani)')))));
       confirmDialog({ id: 'cliProdBlkConfirm', title: 'Zapisać zablokowanych producentów w Selly?', body: el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), confirmLabel: 'Zapisz w Selly', focus: 'cancel',
         onConfirm: async ({ close }) => {
@@ -207,6 +207,28 @@ export function blockedProducersFold(id, sellyUrl) {
     body.replaceChildren(
       el('p', { class: 'muted small', id: 'cliProdBlkNow' }, pick.blocked.length ? 'Teraz zablokowani: ' + pick.blocked.map(o => o.text).join(', ') : 'Brak zablokowanych producentów — klient widzi produkty wszystkich producentów.'),
       all.length ? list : el('p', { class: 'muted' }, 'Selly nie podało listy producentów.'), msg, el('div', { class: 'ord-actions' }, save, link));
+  });
+}
+
+// ─── Faktury ERP klienta (tylko podgląd) ─────────────────────────────────────
+
+const ERP_TIPS = { Numer: 'Numer faktury w systemie ERP', 'Data wystawienia': 'Kiedy faktura została wystawiona', Odbiorca: 'Odbiorca na fakturze', 'Data płatności': 'Termin płatności faktury',
+  Kwota: 'Kwota faktury', 'Zapłacono': 'Ile klient już zapłacił', 'Do zapłaty': 'Ile zostało do zapłaty', Pozycje: 'Pozycje faktury', 'Przesyłka': 'Przesyłka powiązana z fakturą' };
+
+/** Faktury ERP jednego klienta: lista z Selly (`klienci-faktury-erp`, parametr id = klient). Faktury ERP zmienia system ERP — tu tylko podgląd. */
+export function erpInvoicesFold(id, sellyUrl) {
+  return lazyFold('cliErpFold', 'Faktury ERP', 'Faktury klienta z systemu ERP podpięte w Selly — tylko podgląd', async body => {
+    const link = sellyLink('Faktury ERP w Selly ↗', sellyUrl + '?a=klienci.erpInvoices&id=' + encodeURIComponent(id), 'Ten sam ekran w panelu Selly (wydruk, szczegóły faktury)');
+    const r = await sellyCall({ op: 'read', screen: 'klienci-faktury-erp', view: 'list', query: { id: String(id) } });
+    if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliErpErr' }, r.error || 'Nie udało się odczytać faktur ERP z Selly'), link); return; }
+    const d = r.data, keep = (d.headers || []).map((h, i) => [h, i]).filter(([h]) => !/^dzia[łl]ani/i.test(String(h).trim()));
+    const rows = d.rows || [];
+    body.replaceChildren(rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliErpTable' },
+      el('thead', null, el('tr', null, keep.map(([h]) => el('th', { title: ERP_TIPS[h] || h }, h)))),
+      el('tbody', null, rows.map(row => el('tr', null, keep.map(([, i]) => el('td', null, (row.cells[i] || {}).text || '')))))))
+      : el('div', { class: 'empty', id: 'cliErpEmpty' }, 'Klient nie ma faktur ERP w Selly.'),
+    el('div', { class: 'ord-actions' }, link, el('a', { href: '#/klienci/faktury-erp', class: 'btn-secondary', title: 'Faktury ERP wszystkich klientów — filtr po numerze, datach i płatności' }, 'Wszystkie faktury ERP')),
+    Number(d.pages) > 1 ? el('p', { class: 'muted small', id: 'cliErpMore' }, 'Pokazano pierwszą stronę (z ' + Number(d.pages) + ') — pozostałe faktury zobaczysz w Selly albo w „Wszystkie faktury ERP”.') : null);
   });
 }
 
@@ -233,9 +255,9 @@ export function renderNotes(box, { back }) {
 }
 
 const READ_VIEWS = {
-  adresy: { title: 'Adresy klientów', sub: 'Adresy zapisane w Selly (tylko podgląd; dodawanie i zmiana zostają w Selly).', screen: 'klienci-adresy', a: 'klienci.addresses', noun: 'adresów' },
-  'faktury-erp': { title: 'Faktury ERP klientów', sub: 'Faktury z systemu ERP podpięte w Selly: filtr po numerze, datach, statusie płatności i zamówieniu (tylko podgląd).', screen: 'klienci-faktury-erp', a: 'klienci.erpInvoices', noun: 'faktur' },
-  'ceny-produktow': { title: 'Ceny produktów dla klientów', sub: 'Indywidualne ceny klientów (netto / brutto) — filtr po grupie lub producencie (tylko podgląd; zmiana ceny w Selly).', screen: 'klienci-ceny', a: 'klienci.produktyCeny', noun: 'cen' },
+  adresy: { title: 'Adresy klientów', sub: 'Adresy zapisane w Selly (podgląd). Dodasz, zmienisz i usuniesz adres na karcie klienta → „Więcej z Selly” → „Adresy dodatkowe”.', screen: 'klienci-adresy', a: 'klienci.addresses', noun: 'adresów' },
+  'faktury-erp': { title: 'Faktury ERP klientów', sub: 'Faktury z systemu ERP podpięte w Selly: filtr po numerze, datach, statusie płatności i zamówieniu (tylko podgląd — faktury ERP zmienia system ERP). Faktury jednego klienta: karta klienta → „Faktury ERP”.', screen: 'klienci-faktury-erp', a: 'klienci.erpInvoices', noun: 'faktur' },
+  'ceny-produktow': { title: 'Ceny produktów dla klientów', sub: 'Indywidualne ceny klientów (netto / brutto) — filtr po kategorii lub producencie (podgląd). Cenę dodasz, zmienisz i usuniesz na karcie klienta → „Ceny indywidualne produktów”.', screen: 'klienci-ceny', a: 'klienci.produktyCeny', noun: 'cen' },
 };
 export const READ_VIEW_IDS = Object.keys(READ_VIEWS);
 export function renderReadView(box, { back, id }) {
@@ -243,7 +265,7 @@ export function renderReadView(box, { back, id }) {
   if (!v) return null;
   return subView(box, back, v.title, v.sub,
     createNative({ id: v.screen, title: v.title, screen: v.screen, a: v.a, recordRoute: null, noun: v.noun, cellLink: clientLink,
-      labels: { inv_num: 'Numer faktury', date_from: 'Od daty', date_to: 'Do daty', pay_status: 'Płatność', order_id: 'Zamówienie', s: 'Sortuj według', o: 'Kolejność', kid: 'Grupa klientów', ptid: 'Producent' } }));
+      labels: { inv_num: 'Numer faktury', date_from: 'Od daty', date_to: 'Do daty', pay_status: 'Płatność', order_id: 'Zamówienie', s: 'Sortuj według', o: 'Kolejność', kid: 'Kategoria', ptid: 'Producent' } }));
 }
 
 const PERM_PART ={ allowed: 'dozwolone', scope: 'zakres danych' };

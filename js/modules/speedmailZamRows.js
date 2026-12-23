@@ -1,10 +1,10 @@
-// „Wysyłka SpeedMail” → Zamówienia: kolumny i wiersze tabeli, pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy (przeniesione z speedmailZam.js — bez zmian logiki).
-import { payState } from '../lib/payState.js?v=1ab7f940';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=1ab7f940';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=1ab7f940';
+// „Wysyłka SpeedMail” → Zamówienia: kolumny i komórki listy (core/listView.js), pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy.
+import { payState } from '../lib/payState.js?v=ecf6eeb6';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=ecf6eeb6';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=ecf6eeb6';
 
 // stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
 let u = null;
@@ -81,14 +81,14 @@ export function selBar(v, selRows, selSm, selMy, sh, clearSel) {
     title: 'Pokaż albo ukryj szczegóły zaznaczenia: zużycie stanu SpeedMail, braki i wyjaśnienia (wybór zapamiętany w tej przeglądarce)' }, el('span', { class: 'sm-more-l' }, 'Szczegóły '), el('span', { class: 'sm-more-a' }, open ? '▾' : '▴'));
   const setOpen = o => { open = o; panel.hidden = !o; more.setAttribute('aria-expanded', String(o)); more.querySelector('.sm-more-a').textContent = o ? '▾' : '▴'; bar.classList.toggle('open', o); store(BAR_OPEN, o); };
   more.addEventListener('click', () => setOpen(!open));
-  const warn = st ? el('button', { type: 'button', class: 'sm-warn-badge', id: 'smShortWarn', title: st.tip, 'aria-controls': 'smBarPanel', onclick: () => setOpen(true) },
+  const warn = st ? el('button', { type: 'button', class: 'secondary small sm-warn-badge', id: 'smShortWarn', title: st.tip, 'aria-controls': 'smBarPanel', onclick: () => setOpen(true) },
     el('span', { 'aria-hidden': 'true' }, '⚠ '), el('span', { class: 'sm-warn-t' }, st.head + st.what)) : null;
   const sendTail = selShort.length ? ' (' + selShort.length + ' bez towaru)' : sh.forced.length ? ' (' + sh.forced.length + ' mimo braku)' : '';
   const line = el('div', { class: 'sm-bar-line' },
     el('div', { class: 'sm-sel', id: 'smSelSum', role: 'status', title: 'Zaznaczono ' + cnt(n, 'zamówienie', 'zamówienia', 'zamówień') + ': do SpeedMail ' + selSm.length + ', pakujemy sami ' + selMy.length },
       el('span', { class: 'sm-sel-w' }, 'Zaznaczono '), el('strong', { id: 'smSelCount' }, cnt(n, 'zamówienie', 'zamówienia', 'zamówień')),
       el('span', { class: 'sm-sel-by' }, ': do SpeedMail ', el('strong', null, String(selSm.length)), ' · pakujemy sami ', el('strong', null, String(selMy.length)))),
-    el('button', { type: 'button', class: 'ghost sm-clear', id: 'smSelClear', 'aria-label': 'Wyczyść zaznaczenie', title: 'Wyczyść zaznaczenie — odznacza wszystkie zamówienia (to samo co odznaczenie pola w nagłówku tabeli)', onclick: clearSel }, '✕'),
+    el('button', { type: 'button', class: 'ghost icon sm-clear', id: 'smSelClear', 'aria-label': 'Wyczyść zaznaczenie', title: 'Wyczyść zaznaczenie — odznacza wszystkie zamówienia (to samo co odznaczenie pola w nagłówku tabeli)', onclick: clearSel }, '✕'),
     warn, more,
     el('span', { class: 'spacer' }),
     el('div', { class: 'sm-bar-sec' },
@@ -236,26 +236,25 @@ export function colDefs(v) {
   ];
 }
 
-export function rowEl(x, cols) {
-  const r = x.r;
+/** Pole wyboru zamówienia (pierwsza kolumna listy). Zmiana zaznaczenia przelicza plan — obsługuje ją speedmailZam.js (u.toggle). */
+export function selCell(x) {
   const cb = el('input', { type: 'checkbox', id: 'smCb_' + x.id, 'aria-label': 'Zaznacz zamówienie ' + x.num, disabled: x.result === 'sent', title: x.result === 'sent' ? 'To zamówienie jest już w paczce zleceń' : null });
   cb.checked = S.sel.has(x.id);
-  cb.addEventListener('change', () => { if (cb.checked) S.sel.add(x.id); else S.sel.delete(x.id); u.dropped = 0; S.rerender(); });
-  const change = x.result === 'sent'
+  cb.addEventListener('change', () => u.toggle(x.id, cb.checked));
+  const td = el('td', { class: 'c' }, cb);
+  td.setAttribute('data-label', '');
+  return td;
+}
+
+/** Ostatnia kolumna „Zmień”: ręczna zmiana decyzji dla jednego zamówienia albo link do paczki (już przekazane). */
+export function changeCell(x) {
+  const r = x.r;
+  return x.result === 'sent'
     ? el('span', { class: 'sm-sentcell' }, el('a', { href: '#/speedmail/paczki?paczka=' + r.batch, title: 'Otwórz paczkę zleceń nr ' + r.batch + ' (plik, statusy, anulowanie zlecenia)' }, 'paczka ' + r.batch), ' ', zlPill(x.zl))
     : r.manual ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Usuń ręczne oznaczenie — wróć do podpowiedzi wg reguł', onclick: () => mark([x.id], '', '') }, '↺ wg reguł')
       : x.result === 'sm' ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Oznacz ręcznie: to zamówienie pakujemy sami (np. wysyłka pilna, inny kurier)', onclick: () => { S.dlg = { kind: 'mark', to: 'my', ids: [x.id] }; S.rerender(); } }, '→ my')
         : r.canForce ? el('button', { type: 'button', class: 'ghost small', write: WRITE, title: 'Oznacz ręcznie: to zamówienie idzie do SpeedMail mimo reguł', onclick: () => { S.dlg = { kind: 'mark', to: 'sm', ids: [x.id] }; S.rerender(); } }, '→ SM')
           : el('span', { class: 'muted small tip', title: 'Tego zamówienia nie da się przekazać do SpeedMail: ma produkt spoza listy SpeedMail (albo z lokalizacją). Dopisz produkt do listy w Ustawieniach, jeśli SpeedMail go ma.' }, 'nie da się');
-  const short = !!(u.shortIds && u.shortIds.has(x.id));
-  const tr = el('tr', { 'data-id': x.id, 'data-dec': x.result, 'data-code': x.code, 'data-short': short ? '1' : null, class: [S.flashIds && S.flashIds.has(x.id) ? 'live-chg' : '', short ? 'sm-row-short' : ''].filter(Boolean).join(' ') || null },
-    el('td', null, cb),
-    ...cols.map(c => c.cell(x)),
-    el('td', { class: 'nw' }, change));
-  // etykiety komórek: na telefonie wiersz jest kartą „etykieta nad wartością” (css/speedmail.css, blok fala 2)
-  cols.forEach((c, i) => { if (tr.children[i + 1]) tr.children[i + 1].setAttribute('data-label', c.label); });
-  tr.lastElementChild.setAttribute('data-label', 'Zmień');
-  return tr;
 }
 
 // ─── Okna potwierdzeń ───────────────────────────────────────────────────────

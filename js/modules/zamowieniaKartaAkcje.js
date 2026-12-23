@@ -6,9 +6,9 @@
 // • Wydruki (zamówienie, list przewozowy, do magazynu) — adresy wydruków Selly: zamowieniaWydruki.js (znane trasy → link do dokumentu); nieznane (dziś wszystkie) → link ↗ do karty w Selly z wyjaśnieniem.
 // Uprawnienie: zgłoszenia tylko z prawem zmian w sekcji „Zwroty” (decyzja właściciela) — bez prawa pozycja jest wyłączona z wyjaśnieniem.
 // Ukrycie w przeglądarce to nie ochrona: zapis rozstrzyga serwer (native:create / native:save reklamacji i zwrotów wymagają prawa zmian w „Zwrotach” — shared/panelAuth.js).
-import { el } from '../core/ui.js?v=1ab7f940';
-import { canWriteSection, api } from '../core/client.js?v=1ab7f940';
-import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=1ab7f940';
+import { el } from '../core/ui.js?v=ecf6eeb6';
+import { canWriteSection, api } from '../core/client.js?v=ecf6eeb6';
+import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=ecf6eeb6';
 
 const SECTION = 'zwroty';
 const NO_RIGHT = 'Wyłączone: zgłaszanie zwrotów i reklamacji wymaga prawa zmian w sekcji „Zwroty” (nadaje administrator panelu)';
@@ -39,7 +39,7 @@ export function afterSaleItems(C, item, docs = PRINT_DOCS) {
     : off('ordComplaint', 'Zgłoś reklamację…', 'wymaga prawa zmian w „Zwrotach”'));
   out.push(can
     ? item('button', { type: 'button', id: 'ordReturnCreate', title: 'Otwiera formularz nowego zwrotu z Selly dla tego zamówienia (pozycje, kwota, status). Przed zapisem pokażemy podsumowanie; e-mail, etykieta i formularz zwrotu do klienta nie wychodzą.',
-      onclick: () => import('./zamowieniaZwrot.js?v=1ab7f940').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
+      onclick: () => import('./zamowieniaZwrot.js?v=ecf6eeb6').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
     : off('ordReturnCreate', 'Utwórz zwrot…', 'wymaga prawa zmian w „Zwrotach”'));
   if (safe) {
     out.push(can

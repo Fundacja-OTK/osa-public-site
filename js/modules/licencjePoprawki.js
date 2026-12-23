@@ -1,8 +1,8 @@
 // Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
 // poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, asCards } from './licencjeWspolne.js?v=1ab7f940';
+import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, asCards, foldDesc } from './licencjeWspolne.js?v=ecf6eeb6';
 
 /**
  * „Licencje bez danych” — grupa w „Dane do poprawienia w Selly”: zamówienia licencji (liczone statusy), którym komentarze ani adres
@@ -391,10 +391,10 @@ export function renderAnomalies(Y) {
     el('div', null,
       el('h2', null, el('span', { class: 'step', 'aria-hidden': 'true' }, '3'), 'Dane do poprawienia w Selly',
         el('span', { class: 'muted small', style: 'font-weight:400' }, 'licencje ' + Y)),
-      el('p', { class: 'sub' }, 'Zamówienia, przez które zestawienie może być niedokładne: zdublowane zakupy, licencje bez orszaku, statusy, licencje bez danych orszaku (miejscowość, województwo, podmiot), ' +
+      foldDesc(el('p', { class: 'sub' }, 'Zamówienia, przez które zestawienie może być niedokładne: zdublowane zakupy, licencje bez orszaku, statusy, licencje bez danych orszaku (miejscowość, województwo, podmiot), ' +
         'a także klienci z licencją i detalicznym poziomem cen oraz kupujący korony, śpiewniki lub produkty zlokalizowane bez licencji. ' +
         'Pokazujemy wszystko, niezależnie od ustawień zestawienia. Linki otwierają zamówienie lub klienta w panelu OSA. ' +
-        'Pobierz wszystko jednym plikiem albo jedną grupę przyciskiem w jej środku.')),
+        'Pobierz wszystko jednym plikiem albo jedną grupę przyciskiem w jej środku.'))),
     A.groups.length ? el('div', { class: 'toolbar', style: 'margin-top:0' }, anGroupsMenu(A), anDownload(A)) : null));
   box.append(howToPanel());
   if (fix.loading || fix.error) {
@@ -415,7 +415,7 @@ export function renderAnomalies(Y) {
     const full = an.full.has(g.key);
     const shown = full ? g.items : g.items.slice(0, AN_LIMIT);
     const d = el('details', { class: 'an-group sev-' + g.sev, id: 'an-' + g.key, open: an.open.has(g.key) },
-      el('summary', null, el('span', { class: 'an-count', title: g.n !== undefined ? g.n + ' do poprawienia z ' + g.items.length + ' w grupie' : null }, String(gCount(g))),
+      el('summary', null, el('span', { class: 'an-count', title: g.n !== undefined ? g.n + ' do poprawienia z ' + g.items.length + ' w grupie' : 'Liczba pozycji w tej grupie' }, String(gCount(g))),
         el('span', null, el('b', null, g.title), el('div', { class: 'muted small' }, g.why))),
       el('div', { class: 'an-body' },
         el('div', { class: 'toolbar', style: 'margin-top:0;justify-content:flex-end' },
@@ -438,7 +438,7 @@ const anSelected = A => A.groups.filter(g => !an.excl.has(g.key));
 function anDownload(A) {
   const sel = anSelected(A), n = sel.reduce((s, g) => s + g.items.length, 0);
   return downloadMenuButton('anMenu', () => anomaliesTable(A, anSelected(A)), 'anToast', !sel.length, {
-    label: sel.length === A.groups.length ? 'Pobierz wszystko' : 'Pobierz zaznaczone',
+    label: sel.length === A.groups.length ? 'Pobierz wszystko' : 'Pobierz zaznaczone', cls: 'secondary',
     title: sel.length ? 'Pobierz jednym plikiem: ' + sel.map(g => g.short).join(', ') + ' (' + n + ' pozycji). Kolumna „Grupa” mówi, czego dotyczy wiersz.'
       : 'Zaznacz co najmniej jedną grupę w „Grupy w pliku”' });
 }

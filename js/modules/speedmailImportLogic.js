@@ -5,8 +5,8 @@
 // przypisać ręcznie — przypisanie zapamiętujemy po „podpisie” nagłówków (headerSignature). Plik czytamy WYŁĄCZNIE w przeglądarce:
 // raport wysyłek może zawierać dane odbiorców — na serwer idą tylko numery zamówień / paczek, a potem (po potwierdzeniu) numery przesyłek.
 // Parser CSV, kodowanie, kwoty i maskowanie: wspólne z importem wpłat (wplatyCsv.js); .xlsx: lib/xlsxRead.js.
-import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature, parseAmount, maskCell } from './wplatyCsv.js?v=1ab7f940';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=1ab7f940';
+import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature, parseAmount, maskCell } from './wplatyCsv.js?v=ecf6eeb6';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=ecf6eeb6';
 
 export { headerSignature, maskCell };
 export const MAX_BYTES = 10 * 1024 * 1024;
@@ -362,6 +362,15 @@ export function trackingPlan(an, { overwrite = false, outside = false } = {}) {
   return list;
 }
 /** Zamówienia do zmiany statusu: wysłane wg raportu, z czynnym zleceniem, z innym statusem niż docelowy. */
+/**
+ * Zmiana statusu po wpisaniu numerów (runBoth): tylko zamówienia z planu POTWIERDZONEGO przez użytkownika (confirmed), które według świeżego
+ * planu (fresh; null = bez przeliczenia) nadal wymagają zmiany i nie zniknęły z Selly (goneIds). Nic spoza potwierdzonej listy.
+ */
+export function statusLeft(confirmed, fresh, goneIds) {
+  const ok = new Set((confirmed || []).map(o => String(o.orderId))), gone = new Set([...(goneIds || [])].map(String));
+  return (fresh || confirmed || []).filter(o => ok.has(String(o.orderId)) && !gone.has(String(o.orderId)));
+}
+
 export function statusPlan(an, target, { outside = false } = {}) {
   const ids = new Map();
   for (const b of an.batches) for (const o of b.orders) if (o.shipped && o.statusId !== String(target)) ids.set(o.orderId, o.orderNumber);

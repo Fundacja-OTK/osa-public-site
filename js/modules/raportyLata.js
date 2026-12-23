@@ -1,11 +1,11 @@
 // Widok „Lata” raportów sprzedaży — odpowiednik „Analizy OSA” z rozszerzenia (extension/content/reportsAnalysis.js), ale z danych D1:
 // kilka okresów (lat, sezonów albo tych samych dni w każdym roku) obok siebie. Ostatni okres = „bieżący”, przedostatni = „porównanie”.
 // Kolory jak w widoku „Okres”: bieżący = pełna brązowa linia, porównanie = przerywana niebieska, wcześniejsze = cienkie.
-import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=1ab7f940';
-import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=1ab7f940';
-import { variantsBox } from './raportyWarianty.js?v=1ab7f940';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=ecf6eeb6';
+import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=ecf6eeb6';
+import { variantsBox } from './raportyWarianty.js?v=ecf6eeb6';
 
-import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=1ab7f940';
+import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=ecf6eeb6';
 export { lataPeriods, partialMonth };
 const nfCompact = new Intl.NumberFormat('pl-PL', { notation: 'compact', maximumFractionDigits: 1 });
 const pad = n => String(n).padStart(2, '0');
@@ -209,7 +209,7 @@ export function lataRender(c) {
   const heat = el('section', { class: 'card rp-card' }, el('div', { class: 'rp-head' }, el('h2', { class: 'tip', title: 'Wiersz = okres, kolumna = ' + unit + '. Im ciemniejsze pole, tym większa wartość miary „' + M.short + '” (najciemniejsze = największa wartość ze wszystkich pól).' }, 'Mapa ' + (d.group === 'month' ? 'miesięcy' : 'dni')), el('span', { class: 'muted small' }, M.label + ' — im ciemniej, tym więcej')),
     el('div', { class: 'table-wrap' }, el('table', { class: 'rp-heat', id: 'lataHeat' },
       el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Okres' }, 'Okres')), axis.map((a, k) => el('th', { class: 'n' }, el('span', { title: axisFull(k) }, a))), el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Suma (albo średnia — dla średniego koszyka) miary w całym okresie' }, 'Razem')))),
-      el('tbody', null, [...P.keys()].reverse().map(i => el('tr', { 'data-p': P[i].label }, el('th', { scope: 'row' }, swatch(i, n), P[i].label), axis.map((a, k) => {
+      el('tbody', null, [...P.keys()].reverse().map(i => el('tr', { 'data-p': P[i].label }, el('th', { scope: 'row', title: 'Okres ' + P[i].label + ' (' + roleOf(i, n) + ', ' + rangeOf(i) + ')' }, swatch(i, n), P[i].label), axis.map((a, k) => {
         const v = bucketVal(m, P[i], k);
         if (v == null) return el('td', { class: 'n rp-hna', title: 'Po zakończeniu okresu (tego dnia jeszcze nie było)' }, '·');
         if (!heatMax || v <= 0) return el('td', { class: 'n rp-hzero', title: P[i].label + ', ' + a + ': ' + fmt(v) }, '0');
@@ -224,7 +224,7 @@ export function lataRender(c) {
       rows: P.map((p, i) => [p.label, roleOf(i, n), rangeOf(i), ...sumCols.map(s => totalOf(s[0], p))]), note: c.sentence() }), null, false, { cls: 'secondary', label: 'Pobierz', title: 'Pobierz podsumowanie okresów jako Excel albo CSV' })),
     el('div', { class: 'table-wrap' }, el('table', { class: 'rp-small' }, el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Okres i jego rola w porównaniu' }, 'Okres')), el('th', null, el('span', { title: 'Dokładne daty okresu' }, 'Zakres')),
       ...sumCols.map(s => el('th', { class: 'n' }, el('span', { class: 'tip', title: s[2] }, s[1]))), cmp ? el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Zmiana sprzedaży względem poprzedniego okresu z listy' }, 'Zmiana sprzedaży')) : null)),
-      el('tbody', null, P.map((p, i) => el('tr', { 'data-p': p.label }, el('th', { scope: 'row' }, swatch(i, n), p.label, el('span', { class: 'rp-role' }, ' ' + roleOf(i, n))), el('td', null, rangeOf(i) + cutNote(E.periods[i])),
+      el('tbody', null, P.map((p, i) => el('tr', { 'data-p': p.label }, el('th', { scope: 'row', title: 'Okres ' + p.label + ' — ' + roleOf(i, n) }, swatch(i, n), p.label, el('span', { class: 'rp-role' }, ' ' + roleOf(i, n))), el('td', null, rangeOf(i) + cutNote(E.periods[i])),
         ...sumCols.map(s => el('td', { class: 'n' }, s[3](totalOf(s[0], p)))), cmp ? el('td', { class: 'n' }, i ? deltaEl(p.value, P[i - 1].value, { fmt: zl0, cmp: true, curLabel: p.label, prevLabel: P[i - 1].label }) : '—') : null))))));
 
   // ── produkty
@@ -302,8 +302,8 @@ export function lataRender(c) {
     el('div', { class: 'rp-head' }, el('span', { class: 'rp-grow' }), downloadMenuButton('lataRawDl', () => ({ sheet: 'Dane wykresu', file: 'raport-sprzedazy-lata-' + m, columns: [{ header: unit[0].toUpperCase() + unit.slice(1), type: 'text', width: 16 }, ...P.map(p => ({ header: p.label, type: 'number', width: 14 }))],
       rows: axis.map((a, k) => [axisFull(k), ...P.map(p => { const v = bucketVal(m, p, k); return v == null ? '' : v; })]), note: c.sentence() + ' · miara: ' + M.label }), null, false, { cls: 'secondary', label: 'Pobierz', title: 'Pobierz dane wykresu jako Excel albo CSV' })),
     el('div', { class: 'table-wrap rp-wrap' }, el('table', { class: 'rp-small' }, el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Przedział osi czasu (według okresu bieżącego)' }, unit[0].toUpperCase() + unit.slice(1))), ...P.map((p, i) => el('th', { class: 'n' }, el('span', { class: 'tip', title: M.label + ' w okresie ' + p.label + ' (' + roleOf(i, n) + ')' }, p.label))))),
-      el('tbody', null, axis.map((a, k) => el('tr', null, el('th', { scope: 'row' }, axisFull(k)), ...P.map(p => { const v = bucketVal(m, p, k); return el('td', { class: 'n' }, v == null ? '·' : fmt(v)); }))),
-        el('tr', { class: 'rp-total' }, el('th', { scope: 'row' }, 'Razem'), ...P.map(p => el('td', { class: 'n' }, fmt(totalOf(m, p)))))))));
+      el('tbody', null, axis.map((a, k) => el('tr', null, el('th', { scope: 'row', title: 'Przedział osi czasu: ' + axisFull(k) }, axisFull(k)), ...P.map(p => { const v = bucketVal(m, p, k); return el('td', { class: 'n' }, v == null ? '·' : fmt(v)); }))),
+        el('tr', { class: 'rp-total' }, el('th', { scope: 'row', title: 'Suma (dla średniego koszyka — średnia) wszystkich przedziałów okresu' }, 'Razem'), ...P.map(p => el('td', { class: 'n' }, fmt(totalOf(m, p)))))))));
 
   const itemBox = el('div', { id: 'lataItemBox' });
   const nodes = [top, legend, kpis, chartCard, heat, summary, ...(movers ? [movers] : []), catCard, prodCard, itemBox, raw];

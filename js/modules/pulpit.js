@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=1ab7f940';
-import { api, ctx } from '../core/client.js?v=1ab7f940';
-import { liveRefresh } from '../core/liveRefresh.js?v=1ab7f940';
-import { canSee } from '../lib/panelAuth.js?v=1ab7f940';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=1ab7f940';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=ecf6eeb6';
+import { api, ctx } from '../core/client.js?v=ecf6eeb6';
+import { liveRefresh } from '../core/liveRefresh.js?v=ecf6eeb6';
+import { canSee } from '../lib/panelAuth.js?v=ecf6eeb6';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=ecf6eeb6';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -68,13 +68,14 @@ function trend(cur, prev, what) {
   if (!prev) return el('span', { class: 'pl-trend flat tip', title: 'Brak zamówień w poprzednich 30 dniach — nie ma z czym porównać.' }, 'brak porównania');
   const pct = Math.round((cur - prev) / prev * 100);
   const cls = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
-  return el('span', { class: 'pl-trend tip ' + cls, title: 'Zmiana względem poprzednich 30 dni (' + what + ': ' + prev + ' → ' + cur + ').' },
-    (pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : '● ') + pct + '% vs poprzednie 30 dni');
+  return el('span', { class: 'pl-trend-row' },
+    el('span', { class: 'pl-trend tip ' + cls, title: 'Zmiana względem poprzednich 30 dni (' + what + ': ' + prev + ' → ' + cur + ').' }, (pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : '● ') + pct + '%'),
+    el('span', { class: 'pl-trend-note' }, 'do poprzednich 30 dni'));
 }
 
 function tile(id, label, main, sub, tip, href) {
   const body = [el('div', { class: 'pl-tile-label tip', title: tip }, label), el('div', { class: 'pl-tile-main' }, ...main), sub ? el('div', { class: 'pl-tile-sub' }, sub) : null];
-  return href ? el('a', { class: 'pl-tile', id, href }, ...body) : el('div', { class: 'pl-tile', id }, ...body);
+  return href ? el('a', { class: 'pl-tile', id, href }, ...body, el('span', { class: 'pl-tile-go', 'aria-hidden': 'true' }, '›')) : el('div', { class: 'pl-tile', id }, ...body);
 }
 
 function tiles(d) {
@@ -103,7 +104,8 @@ function niceMax(v) {
 }
 
 function chart(d, m) {
-  const W = 720, H = 250, L = 56, R = 8, T = 10, B = 28, iw = W - L - R, ih = H - T - B;
+  const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;   // telefon: mniejszy układ współrzędnych = większe napisy osi
+  const W = narrow ? 380 : 720, H = narrow ? 230 : 250, L = 56, R = 8, T = 10, B = 28, iw = W - L - R, ih = H - T - B, step = narrow ? 10 : 5;
   const vals = d.days.map(x => (m === 'value' ? x.value : x.count));
   const withCost = m === 'value' && costShown() && d.days.some(x => x.cost);   // koszt zakupu w słupku wartości (chartCost.js)
   const max = niceMax(Math.max(...vals, ...(withCost ? d.days.map(x => costValue(x.cost)) : []), 0));
@@ -137,7 +139,7 @@ function chart(d, m) {
     g.addEventListener('mouseenter', show);
     g.addEventListener('mouseleave', () => { tip.hidden = true; });
     s.append(g);
-    if (i % 5 === 0 || i === d.days.length - 1) s.append(svg('text', { x: bx + bw / 2, y: H - 8, class: 'pl-axis', 'text-anchor': i === 0 ? 'start' : i === d.days.length - 1 ? 'end' : 'middle' }, ddmm(x.date)));
+    if (i % step === 0 ? d.days.length - 1 - i >= step / 2 : i === d.days.length - 1) s.append(svg('text', { x: bx + bw / 2, y: H - 8, class: 'pl-axis', 'text-anchor': i === 0 ? 'start' : i === d.days.length - 1 ? 'end' : 'middle' }, ddmm(x.date)));
   });
   return wrap;
 }
@@ -161,7 +163,7 @@ function chartCard(d) {
 
 function todoCard(d) {
   const rows = d.byStatus.length ? d.byStatus.map(s => el('a', { class: 'pl-row pl-todo', href: '#/zamowienia?status=' + encodeURIComponent(s.statusId), 'data-status': s.statusId,
-    title: 'Pokaż zamówienia w statusie „' + s.name + '” (' + s.count + ' z ostatnich 60 dni)' }, el('span', null, s.name), el('span', { class: 'pl-count' }, String(s.count))))
+    title: 'Pokaż zamówienia w statusie „' + s.name + '” (' + s.count + ' z ostatnich 60 dni)' }, el('span', null, s.name), el('span', { class: 'pl-count' }, String(s.count)), el('span', { class: 'pl-chev', 'aria-hidden': 'true' }, '›')))
     : [el('div', { class: 'muted pl-none' }, 'Brak otwartych zamówień z ostatnich 60 dni.')];
   return el('section', { class: 'card pl-card', id: 'plTodo' }, el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Zamówienia z ostatnich 60 dni w statusach, które jeszcze nie są zamknięte (poza wysłanymi, zrealizowanymi, anulowanymi i zwrotami).' }, 'Otwarte zamówienia wg statusu')), ...rows);
 }
@@ -333,7 +335,7 @@ function eventsCard(d) {
 }
 
 function quick() {
-  return el('div', { class: 'pl-quick' }, ...QUICK.map(([id, t, tip]) => el('a', { class: 'pl-q', href: '#/' + id, title: tip }, t)));
+  return el('nav', { class: 'pl-quick', 'aria-label': 'Skróty do najczęściej używanych ekranów' }, ...QUICK.map(([id, t, tip]) => el('a', { class: 'pl-q', href: '#/' + id, title: tip }, t)));
 }
 
 // ─── Moduł ──────────────────────────────────────────────────────────────────
@@ -362,8 +364,9 @@ function load(kind = {}) {
   }).catch(err => {
     if (my !== seq || !root || quiet) return;   // w tle: zostaje poprzedni widok
     root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', id: 'plError' },
-      isUnavailable(err) ? 'Pulpit potrzebuje backendu Cloudflare — ten serwer go nie obsługuje.' : 'Nie udało się wczytać pulpitu: ' + err.message,
-      el('div', null, el('button', { type: 'button', class: 'secondary', onclick: load }, 'Spróbuj ponownie')))));
+      el('div', { class: 'pl-err-text' }, isUnavailable(err) ? 'Pulpit potrzebuje backendu Cloudflare — ten serwer go nie obsługuje.' : 'Nie udało się wczytać pulpitu: ' + err.message),
+      el('div', { class: 'pl-err-hint' }, isUnavailable(err) ? 'Pozostałe ekrany działają — wybierz je z menu.' : 'Twoje dane są bezpieczne — to tylko podgląd. Spróbuj ponownie za chwilę; pozostałe ekrany otworzysz z menu.'),
+      el('div', { class: 'pl-err-act' }, el('button', { type: 'button', class: 'secondary', onclick: () => load() }, 'Spróbuj ponownie')))));
   });
 }
 

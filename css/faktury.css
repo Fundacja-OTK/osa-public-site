@@ -10,6 +10,20 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-acts > * + * { margin-left: var(--s1); }
 .inv-acts .small-btn { margin-top: 0; }
 .inv-late { color: var(--no); font-weight: 700; }
+/* Dopracowanie listy faktur (fala 8): opis z odstępem, akcje wiersza w jednym rzędzie (rzadkie w „Więcej ▾”), nabywca w jednej linii */
+.inv-root .sub { margin: var(--s1) 0 var(--s3); max-width: 90ch; }
+.inv-acts-in { display: inline-flex; align-items: center; gap: var(--s1); }
+.inv-acts-in .small-btn { margin-top: 0; }
+.inv-acts .menu-item[id^="invDel-"] { color: var(--no); }
+@media (min-width: 901px) { #invTable th, #invTable td { padding-left: 8px; padding-right: 8px; } #invTable th:first-child, #invTable td:first-child { padding-left: var(--s3); } } /* 9 kolumn mieści się bez przewijania w bok przy 1366 px */
+@media (max-width: 900px) { .inv-acts-in { flex-wrap: wrap; } } /* tablet: akcje mogą się złamać — tabela bez przewijania w bok */
+@media (max-width: 640px) {
+  .inv-acts-in { display: flex; flex-wrap: wrap; gap: var(--s2); width: 100%; }
+  .inv-acts-in > * { flex: 1 1 auto; }
+  .inv-acts-in > .menu > button { width: 100%; }
+  #invTable.lv-cards .ord-st { justify-self: start; }
+  #invTable.lv-cards td:nth-child(2), #invTable.lv-cards td:nth-child(6) { display: grid; } /* karty mają miejsce: Data obok Zamówienia, Zapłacono obok Wartości */
+}
 /* Formularz rozliczenia (karta zamówienia i lista) */
 .inv-edit { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); }
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2) var(--s3); }
@@ -22,61 +36,99 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 @media (max-width: 900px) {
   /* nabywca w jednej linii z wielokropkiem (pełna nazwa w title), kolumny „Data” i „Zapłacono” ukryte — kluczowe „Termin” mieści się bez przewijania */
   .inv-buyer { max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .inv-table th:nth-child(2), .inv-table td:nth-child(2), .inv-table th:nth-child(6), .inv-table td:nth-child(6) { display: none; } /* Data i Zapłacono — dostępne w karcie faktury / eksporcie */
+  #invTable th:nth-child(2), #invTable td:nth-child(2), #invTable th:nth-child(6), #invTable td:nth-child(6) { display: none; } /* Data i Zapłacono — dostępne w karcie faktury / eksporcie; tylko lista faktur (nie „Zamówienia bez faktury”) */
   .inv-table th, .inv-table td { padding-left: 4px; padding-right: 4px; }
   td.inv-acts { white-space: normal; }
   .inv-table th { letter-spacing: 0; }
   .inv-table .small-btn { padding-left: 6px; padding-right: 6px; }
 }
+/* Wydruk (faktura, lista kompletacyjna): zawsze czarno na białym, niezależnie od motywu — odcienie zdefiniowane raz, tutaj */
+#invPrint, #pickPrint { --pr-ink: black; --pr-paper: white; --pr-muted: color-mix(in srgb, black 72%, white); --pr-faint: color-mix(in srgb, black 60%, white);
+  --pr-line: color-mix(in srgb, black 45%, white); --pr-fill: color-mix(in srgb, black 7%, white); }
 /* Wydruk faktury: w tej samej karcie, tylko dokument (body.inv-printing) */
 .inv-print { display: none; }
 @media print {
   body.inv-printing > *:not(#invPrint) { display: none !important; }
-  body.inv-printing { background: #fff !important; }
-  body.inv-printing #invPrint { display: block; color: #000; font: 11pt/1.4 var(--font); }
+  body.inv-printing { background: white !important; }
+  body.inv-printing #invPrint { display: block; color: var(--pr-ink); font: 11pt/1.4 var(--font); }
   .ip-doc h1 { font-size: 18pt; margin: 0 0 4pt; }
-  .ip-doc h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4pt; color: #444; }
+  .ip-doc h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4pt; color: var(--pr-muted); }
   .ip-head { display: flex; justify-content: space-between; gap: 16pt; margin-bottom: 14pt; }
   .ip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; margin-bottom: 14pt; }
   .ip-doc table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
-  .ip-doc th, .ip-doc td { border: 1px solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
-  .ip-doc th { background: #eee; font-size: 9pt; }
+  .ip-doc th, .ip-doc td { border: 1px solid var(--pr-line); padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  .ip-doc th { background: var(--pr-fill); font-size: 9pt; }
   .ip-doc .n { text-align: right; white-space: nowrap; }
-  .ip-doc .small { font-size: 9pt; color: #444; }
+  .ip-doc .small { font-size: 9pt; color: var(--pr-muted); }
   .ip-vat { width: auto !important; margin-left: auto; }
   .ip-sum { text-align: right; margin: 6pt 0 12pt; }
   .ip-note, .ip-sign { margin-top: 10pt; }
-  .ip-foot { margin-top: 18pt; font-size: 8pt; color: #666; }
+  .ip-foot { margin-top: 18pt; font-size: 8pt; color: var(--pr-faint); }
 }
 
 /* (dołączone tu, by nie dokładać żądania HTTP — budżet perf) */
 /* Lista kompletacyjna (zamowieniaKompletacja.js): ekran + wydruk A4 (body.pk-printing) */
 .pk-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .pk-tbl { width: 100%; border-collapse: collapse; margin: 8px 0 14px; }
-.pk-tbl th, .pk-tbl td { border-bottom: 1px solid var(--border, #ccc); padding: 4px 6px; text-align: left; vertical-align: top; }
+.pk-tbl th, .pk-tbl td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; vertical-align: top; }
 .pk-tbl .n { text-align: right; white-space: nowrap; }
 .pk-tbl .c { width: 28px; text-align: center; }
-.pk-slip { border-top: 2px dashed var(--border, #bbb); margin-top: 18px; padding-top: 10px; }
+.pk-slip { border-top: 2px dashed var(--border); margin-top: 18px; padding-top: 10px; }
 .pk-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
 .pk-addr { margin: 6px 0; }
 .pk-addr strong { display: block; }
-.pk-foot { font-size: .85em; color: #666; }
+.pk-foot { font-size: .85em; color: var(--muted); }
 #pickPrint { display: none; }
 @media print {
   @page { size: A4; margin: 12mm; }
   body.pk-printing > *:not(#pickPrint) { display: none !important; }
-  body.pk-printing { background: #fff !important; }
-  body.pk-printing #pickPrint { display: block; color: #000; background: #fff; font: 11pt/1.35 var(--font, sans-serif); }
-  body.pk-printing #pickPrint * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
-  body.pk-printing .pk-tbl th, body.pk-printing .pk-tbl td { border: 1px solid #888; }
+  body.pk-printing { background: white !important; }
+  body.pk-printing #pickPrint { display: block; color: var(--pr-ink); background: var(--pr-paper); font: 11pt/1.35 var(--font, sans-serif); }
+  body.pk-printing #pickPrint * { color: var(--pr-ink) !important; background: transparent !important; box-shadow: none !important; }
+  body.pk-printing .pk-tbl th, body.pk-printing .pk-tbl td { border: 1px solid var(--pr-line); }
   body.pk-printing .pk-tbl tr { break-inside: avoid; }
   body.pk-printing .pk-slip { break-before: page; page-break-before: always; border-top: 0; margin-top: 0; padding-top: 0; }
-  body.pk-printing .pk-foot { color: #555 !important; }
+  body.pk-printing .pk-foot { color: var(--pr-muted) !important; }
 }
 
 /* Wystawianie faktury z panelu (fakturaWystaw.js) i „Zamówienia bez faktury” */
 .inv-todo { margin: var(--s3) 0; }
-.inv-todo > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.inv-todo { border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
+.inv-todo > summary { cursor: pointer; font-weight: 600; color: var(--accent-strong); padding: var(--s2) var(--s3); min-height: var(--ctl-h); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); list-style: none; }
+.inv-todo > summary::-webkit-details-marker { display: none; }
+.inv-todo > summary::before { content: "▸"; display: inline-block; width: 1em; transition: transform var(--dur) var(--ease); }
+.inv-todo[open] > summary::before { transform: rotate(90deg); }
+.inv-todo > summary .inv-todo-hint { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
+.inv-todo[open] > summary { border-bottom: 1px solid var(--border); }
+.inv-todo > #invTodoBody { padding: var(--s2) var(--s3) var(--s3); }
+.inv-todo .ord-actions { align-items: center; }
+#invTodoMsg:empty, #invIssueWarn:empty, #invZbWarn:empty { display: none; }
+.inv-issue-step { margin: var(--s3) 0 var(--s1); }
+#invTodoMsg { flex-basis: 100%; }
+.inv-issue > .card-head { position: relative; padding-right: 96px; }
+.inv-issue > .card-head > #invIssueClose, .inv-issue > .card-head > #invZbClose { position: absolute; top: 0; right: 0; }
+.inv-issue-items td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .inv-issue-fields .field { min-width: 0; flex: 1 1 100%; }
+  .inv-issue .ord-actions > button, .inv-todo .ord-actions > button { flex: 1 1 100%; }
+  #invTodoTable td.inv-buyer { max-width: none; white-space: normal; }
+  #invTodoTable td.inv-todo-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  #invTodoTable td.inv-todo-acts::before { flex-basis: 100%; }
+}
+/* Dopracowanie (fala 8): formularz rozliczenia z nagłówkiem (której faktury dotyczy), odstępy akcji w wierszach, podgląd faktury na telefonie */
+.inv-edit-h { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 600; }
+.inv-edit-val { font-weight: 400; font-size: var(--fs-sm); }
+td.inv-acts > :not(:first-child) { margin-left: var(--s2); }
+td.inv-todo-acts > :not(:first-child) { margin-left: var(--s2); }
+.inv-issue-sums { display: none; margin: var(--s2) 0 0; }
+@media (max-width: 640px) {
+  td.inv-acts > :not(:first-child), #invTodoTable td.inv-todo-acts > :not(:first-child) { margin-left: 0; }
+  #invIssueItems:not(.inv-corr) :is(th, td):nth-child(3), #invIssueItems:not(.inv-corr) :is(th, td):nth-child(5) { display: none; }
+  #invIssueItems:not(.inv-corr) :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  #invIssueItems:not(.inv-corr) { min-width: 0; width: 100%; } #invIssueItems:not(.inv-corr) th { letter-spacing: 0; white-space: normal; }
+  .inv-issue-sums { display: block; }
+  .inv-edit .ord-actions > button { flex: 1 1 auto; }
+}
 .inv-issue { margin-top: var(--s3); }
 .inv-issue-fields { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin: var(--s3) 0; }
 .inv-issue-fields .field { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
@@ -96,8 +148,8 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .pz-count { font-weight: 600; font-size: 1.1em; }
 .pz-bar { width: 100%; }
 .pz-only { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.pz-loc { margin: 14px 0 4px; font-size: 1em; color: var(--muted, #666); }
-.pz-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--border, #ddd); cursor: pointer; }
+.pz-loc { margin: 14px 0 4px; font-size: 1em; color: var(--muted); }
+.pz-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .pz-row input[type=checkbox] { width: 44px; height: 44px; flex: 0 0 44px; margin: 0; }
 .pz-main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .pz-qty { flex: 0 0 auto; font-weight: 700; font-size: 1.2em; white-space: nowrap; }
@@ -108,7 +160,7 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 /* Skanowanie przy zbieraniu i kontrola paczki (zamowieniaZbieranie.js); rozmiary przycisków — z systemu kontrolek */
 .pz-nav, .pz-tools, .pz-counts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pz-title { margin: 0; font-size: 1.15em; }
-.pz-pcs { color: var(--muted, #666); }
+.pz-pcs { color: var(--muted); }
 .pz-scan { display: flex; gap: 8px; align-items: center; }
 .pz-code { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 1.1em; }
 .pz-msg { margin: 0; min-height: 1.3em; }
@@ -125,5 +177,5 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .pz-row.pz-hit { background: var(--ok-soft); transition: background .2s; }
 .pz-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .pz-opt { text-align: left; }
-.pz-alarm { position: fixed; inset: 0; z-index: 10000; background: #b3261e; color: #fff; display: flex; align-items: center; justify-content: center; padding: 24px;
+.pz-alarm { position: fixed; inset: 0; z-index: 10000; background: var(--no); color: var(--surface); display: flex; align-items: center; justify-content: center; padding: 24px;
   font-size: 1.6em; font-weight: 700; text-align: center; overflow-wrap: anywhere; pointer-events: none; }

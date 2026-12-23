@@ -1,9 +1,9 @@
 // Moduł „Magazyny” — porównanie, do rozliczenia i ruch ewidencji. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, store, norm, filterSection } from '../core/ui.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { listView } from '../core/listView.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
-import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=1ab7f940';
+import { $, el, store, norm, filterSection } from '../core/ui.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
+import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=ecf6eeb6';
 
 export function magPorownanie() {
   const d = mag.data, hasSs = !!(mag.ss && mag.ss.stock);
@@ -131,7 +131,7 @@ export function magRuch() {
       field(f.type === 'korekta' ? 'Magazyn' : 'Do magazynu', null, whSelect(f.to, v => { f.to = v; }, 'Magazyn docelowy')),
       field('Notatka', null, note));
   };
-  const go = el('button', { type: 'button', write: 'magazyny' }, 'Zapisz ruch');
+  const go = el('button', { type: 'button', class: 'primary', id: 'magMoveSave', write: 'magazyny', title: 'Zapisuje ruch w ewidencji fizycznej panelu — stanów w Selly nie zmienia' }, 'Zapisz ruch');
   go.addEventListener('click', async () => {
     const err = t => msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, t));
     const p = findProduct(f.product), q = parseFloat(String(f.qty).replace(',', '.'));

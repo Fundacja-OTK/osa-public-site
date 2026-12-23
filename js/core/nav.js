@@ -89,6 +89,8 @@ export const SECTIONS = [
     { id: 'grupy-cech', title: 'Grupy cech', a: 'grupyCech', kind: 'osa', tip: 'Grupy porządkujące wzorce cech: lista, edycja, dodawanie (na Twojej sesji Selly)' },
     { id: 'kategorie-ust', title: 'Kategoria: dodatki', a: 'kategorie.promowaniProducenci', kind: 'osa', tip: 'Promowani producenci, tagi i cechy produktów wybranej kategorii (na Twojej sesji Selly)' },
     { id: 'gwarancje', title: 'Gwarancje', a: 'gwarancje', kind: 'osa', tip: 'Gwarancje i ich ceny: lista i edycja zasad (progi cenowe w Selly)' },
+    { id: 'statusy-dostepnosci', title: 'Statusy dostępności — lista', a: 'configuration.productsAvailability', kind: 'osa', tip: 'Statusy dostępności produktów: lista, edycja nazwy, liczby dni i progu ilości oraz dodawanie nowych (z podglądem zmian, na Twojej sesji Selly; usuwanie w Selly)' },
+    { id: 'kategorie-tagi', title: 'Tagi w kategoriach', a: 'kategorie.kategorieTagi', kind: 'osa', tip: 'Wybierz tag i zobacz, w których kategoriach jest przypisany (tylko odczyt; przypisanie tagów do kategorii zmienisz w „Kategoria: dodatki”)' },
   ] },
   { id: 'marketing', title: 'Marketing', icon: 'megaphone', items: [
     // === sprzedaż (kupony, koszyki) ===
@@ -145,7 +147,7 @@ export const SECTIONS = [
     '-',
     { id: 'cms', title: 'Strony informacyjne', a: 'cms', kind: 'osa', tip: 'Strony sklepu (regulamin, kontakt…): widoczność, SEO i treść HTML z podglądem' },
     { id: 'blog', title: 'Blog', a: 'artykulyAdm', kind: 'resource' },
-    { id: 'aktualnosci', title: 'Aktualności', a: 'news', kind: 'osa', tip: 'Aktualności sklepu z Selly: lista i dodawanie nowej (edycja i wycofanie w Selly)' },
+    { id: 'aktualnosci', title: 'Aktualności', a: 'news', kind: 'osa', tip: 'Aktualności sklepu z Selly: lista, dodawanie, edycja, „Wycofaj dziś” i usuwanie (administrator). Zdjęcie zmienisz w Selly' },
     { id: 'slajdy', title: 'Pokaz slajdów', a: 'scripts.slider', kind: 'osa', tip: 'Slajdy strony głównej: pozycja, zdjęcia, odnośnik, czas wyświetlania — z podglądem zmian przed zapisem' },
     '-',
     { id: 'menu-ed', title: 'Edytor menu', a: 'menu.main', kind: 'osa', tip: 'Menu sklepu: lista, zmiana nazwy / zmiennej / włączenia i dodawanie menu (pozycje menu w Selly)' },
@@ -157,8 +159,8 @@ export const SECTIONS = [
     { id: 'formularze', title: 'Formularze online', a: 'form.lista', kind: 'osa', tip: 'Zgłoszenia z formularzy sklepu — podgląd listy z filtrami (dane klientów: tylko z dostępem do sekcji Klienci)' },
     { id: 'rejestracja', title: 'Formularze rejestracji', a: 'registerform', kind: 'osa', tip: 'Pytania w formularzu rejestracji klientów: lista, edycja i dodawanie' },
     { id: 'rejestracja-odpowiedzi', title: 'Formularze rejestracji — odpowiedzi', a: 'registerform.answers', kind: 'osa', tip: 'Odpowiedzi klientów na pytania formularza rejestracji (tylko podgląd; dane klientów — tylko z dostępem do sekcji Klienci)' },
-    { id: 'blog-kategorie', title: 'Blog — kategorie', a: 'artykulyAdm.kategorie', kind: 'osa', tip: 'Kategorie bloga: lista i dodawanie (edycja w Selly)' },
-    { id: 'blog-tagi', title: 'Blog — tagi', a: 'artykulyAdm.tagi', kind: 'osa', tip: 'Tagi bloga: lista i dodawanie (edycja w Selly)' },
+    { id: 'blog-kategorie', title: 'Blog — kategorie', a: 'artykulyAdm.kategorie', kind: 'osa', tip: 'Kategorie bloga: lista, dodawanie, edycja i usuwanie (administrator)' },
+    { id: 'blog-tagi', title: 'Blog — tagi', a: 'artykulyAdm.tagi', kind: 'osa', tip: 'Tagi bloga: lista, dodawanie, edycja i usuwanie (administrator)' },
     { id: 'blog-komentarze', title: 'Blog — komentarze', a: 'artykulyAdm.komentarze', kind: 'osa', tip: 'Komentarze do wpisów bloga: podgląd, zatwierdzanie i odrzucanie (gdy Selly pokazuje przyciski), usuwanie — administrator' },
   ] },
   { id: 'konfiguracja', title: 'Konfiguracja', icon: 'sliders', items: [

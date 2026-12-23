@@ -44,6 +44,10 @@ export const pageSlice = (rows, page, size) => rows.slice((page - 1) * size, pag
 // spec: { sorts: [{ key, num?, firstDir? }], defaultSort: { key, dir } | null, filters: [{ key, param? }], filterPrefix: '',
 //         sizes: [25, 50, …], defaultSize, extra?: { read(get) → obj, write(state, URLSearchParams), clear: obj, active(state) → liczba } }
 // Stan: { q, page, size, sort, dir, filters: { klucz: napis }, …pola z extra.read }
+// Dane osobowe poza adresem: spec.memQ (fraza wyszukiwania) i filtry z `mem: true` żyją tylko w spec.mem (pamięć karty przeglądarki) —
+// nie trafiają do adresu, historii przeglądarki, „Wróć do listy” ani zapisanych widoków. Wartość przyniesiona linkiem (np. #/lista?q=…) jest
+// przyjmowana raz — listView zapamiętuje ją i od razu usuwa z adresu (inLink + history.replaceState).
+const memOf = (spec, k) => str(spec.mem && spec.mem[k]);
 
 const paramOf = (spec, f) => f.param || (spec.filterPrefix || '') + f.key;
 export const defaultSizeOf = spec => spec.defaultSize || (spec.sizes && spec.sizes[0]) || 50;
@@ -58,24 +62,35 @@ export function readState(get, spec, storedSize) {
   const scol = sorts.find(c => c.key === sort);
   const dir = dq === 'asc' || dq === 'desc' ? dq : ds && sort === ds.key ? ds.dir : scol ? firstDir(scol) : 'asc';
   const filters = {};
-  for (const f of spec.filters || []) { const v = g(paramOf(spec, f)); if (v !== '') filters[f.key] = v; }
+  for (const f of spec.filters || []) { const v = f.mem ? (g(paramOf(spec, f)) || memOf(spec, f.key)) : g(paramOf(spec, f)); if (v !== '') filters[f.key] = v; }
   const sizes = spec.sizes || [], qs = parseInt(g('size'), 10);
   const size = sizes.includes(qs) ? qs : sizes.includes(storedSize) ? storedSize : defaultSizeOf(spec);
-  return { q: g('q'), page: Math.max(1, parseInt(g('page'), 10) || 1), size, sort, dir, filters, ...(spec.extra ? spec.extra.read(g) : {}) };
+  return { q: spec.memQ ? (g('q') || memOf(spec, 'q')) : g('q'), page: Math.max(1, parseInt(g('page'), 10) || 1), size, sort, dir, filters, ...(spec.extra ? spec.extra.read(g) : {}) };
 }
 
 /** Stan → „?q=…&f_x=…&page=2&size=100&sort=…&dir=…” (tylko wartości różne od domyślnych; '' gdy nic). */
 export function writeState(st, spec) {
   const p = new URLSearchParams();
-  if (st.q) p.set('q', st.q);
+  if (st.q && !spec.memQ) p.set('q', st.q);
   if (spec.extra) spec.extra.write(st, p);
-  for (const f of spec.filters || []) { const v = st.filters && st.filters[f.key]; if (!isEmptyVal(v)) p.set(paramOf(spec, f), str(v)); }
+  for (const f of spec.filters || []) { if (f.mem) continue; const v = st.filters && st.filters[f.key]; if (!isEmptyVal(v)) p.set(paramOf(spec, f), str(v)); }
   if (st.page > 1) p.set('page', String(st.page));
   if (st.size && st.size !== defaultSizeOf(spec)) p.set('size', String(st.size));
   const ds = spec.defaultSort;
   if (st.sort && (!ds || st.sort !== ds.key || st.dir !== ds.dir)) { p.set('sort', st.sort); p.set('dir', st.dir); }
   const s = p.toString();
   return s ? '?' + s : '';
+}
+
+/** Czy adres niesie wartości trzymane w pamięci (link z ?q= / filtrem `mem`) — wtedy trzeba je zapamiętać i usunąć z adresu. */
+export function inLink(get, spec) {
+  return !!((spec.memQ && str(get('q'))) || (spec.filters || []).some(f => f.mem && str(get(paramOf(spec, f)))));
+}
+/** Zapamiętuje w spec.mem wartości trzymane poza adresem (spec.memQ, filtry `mem`) — wołać przed zapisem stanu do adresu. */
+export function keepMem(st, spec) {
+  if (!spec.mem) return;
+  if (spec.memQ) spec.mem.q = str(st.q);
+  for (const f of spec.filters || []) if (f.mem) spec.mem[f.key] = isEmptyVal(st.filters && st.filters[f.key]) ? '' : str(st.filters[f.key]);
 }
 
 /** Zmiana stanu: każda zmiana poza samą stroną wraca na stronę 1; `filters` w patch zastępuje cały obiekt filtrów. */

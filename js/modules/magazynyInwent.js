@@ -1,10 +1,10 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { listView } from '../core/listView.js?v=1ab7f940';
-import { go } from '../core/router.js?v=1ab7f940';
-import { stepper } from './magazynyKrok.js?v=1ab7f940';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=1ab7f940';
+import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { go } from '../core/router.js?v=ecf6eeb6';
+import { stepper } from './magazynyKrok.js?v=ecf6eeb6';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=ecf6eeb6';
 
 const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
 // Wpisane ilości (ID produktu → liczba; bez danych osobowych) przetrwają przeładowanie karty — np. po utracie zasięgu w trakcie liczenia
@@ -26,8 +26,9 @@ export function magInwent() {
   const cor = p => { const c = cnt(p); return c == null ? null : c - now(p); };
   const corNode = p => { const x = cor(p); return x == null ? '—' : el('span', { class: x !== 0 ? 'diffbad' : 'muted' }, (x > 0 ? '+' : '') + nf(x)); };
   const diffs = () => d.products.map(p => ({ p, d: cor(p) })).filter(x => x.d != null && x.d !== 0);
-  const save = el('button', { type: 'button', write: 'magazyny' }, 'Zapisz inwentaryzację');
-  const upd = () => { const n = diffs().length; save.disabled = (!n && !first) || !iv.wh; info.textContent = n ? 'Do zapisania: ' + n + ' ' + plural(n, 'korekta', 'korekty', 'korekt') + '.' : 'Wpisz ilości w kolumnie „Policzono” — zapisane zostaną tylko produkty, w których różnią się od „Teraz”.'; };
+  const save = el('button', { type: 'button', class: 'primary', id: 'magInvSave', write: 'magazyny' }, 'Zapisz inwentaryzację');
+  const SAVE_TIP = 'Zapisuje policzone ilości w ewidencji fizycznej panelu — stanów w Selly nie zmienia';
+  const upd = () => { const n = diffs().length; save.disabled = (!n && !first) || !iv.wh; if (!save.classList.contains('write-locked')) save.title = save.disabled ? (iv.wh ? 'Nie ma jeszcze czego zapisać — wpisz policzone ilości w kolumnie „Policzono”' : 'Najpierw wybierz magazyn') : SAVE_TIP; info.textContent = n ? 'Do zapisania: ' + n + ' ' + plural(n, 'korekta', 'korekty', 'korekt') + '.' : 'Wpisz ilości w kolumnie „Policzono” — zapisane zostaną tylko produkty, w których różnią się od „Teraz”.'; };
   const lv = listView({
     id: 'magInv', route: '/magazyny/inwentaryzacja', noun: PRODUCTS_NOUN, search: PRODUCT_SEARCH, sizes: [100, 200, 500], defaultSize: 200, sizeStore: 'osa-mag-size', keys: false, fresh: false,
     columns: [

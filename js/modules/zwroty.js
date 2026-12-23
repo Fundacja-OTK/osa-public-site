@@ -2,9 +2,9 @@
 // komentarz do historii (podgląd → potwierdzenie → zapis; e-mail, etykieta i formularz zwrotu nie są wysyłane), dodawanie pozycji i załączników, usuwanie (administrator).
 // API Selly podaje zwroty tylko do odczytu (bez pozycji i nazw statusów) — dawny widok z API zostaje pod #/zwroty (bez pozycji menu).
 // Zdarzenia wszystkich zwrotów (podgląd) i słownik statusów — eksporty `zdarzenia`, `statusy`.
-import { createNative } from './sellyNative.js?v=1ab7f940';
-import { createSettings } from './sellyNativeSettings.js?v=1ab7f940';
-import { createCases } from './sprawy.js?v=1ab7f940';
+import { createNative } from './sellyNative.js?v=ecf6eeb6';
+import { createSettings } from './sellyNativeSettings.js?v=ecf6eeb6';
+import { createCases } from './sprawy.js?v=ecf6eeb6';
 
 const LINKS = [
   { href: '#/zwroty-obsluga', label: 'Zwroty', tip: 'Lista zwrotów' },
@@ -25,8 +25,8 @@ export default createCases({
   server: [
     { key: 'nr', param: 'zn', label: 'Numer zwrotu', tip: 'Szuka w Selly po numerze zwrotu (wszystkie strony)' },
     { key: 'kod', param: 'zk', label: 'Kod kreskowy', tip: 'Szuka w Selly po kodzie kreskowym z formularza zwrotu' },
-    { key: 'nazwisko', param: 'nazwisko', label: 'Nazwisko klienta', tip: 'Szuka w Selly po nazwisku zgłaszającego' },
-    { key: 'email', param: 'email', label: 'E-mail klienta', tip: 'Szuka w Selly po adresie e-mail zgłaszającego' },
+    { key: 'nazwisko', param: 'nazwisko', label: 'Nazwisko klienta', tip: 'Szuka w Selly po nazwisku zgłaszającego', mem: true },
+    { key: 'email', param: 'email', label: 'E-mail klienta', tip: 'Szuka w Selly po adresie e-mail zgłaszającego', mem: true },
   ],
   steps: [
     { when: /nowy/, text: 'Sprawdź zgłoszenie (pozycje, kwotę i zamówienie) i przyjmij zwrot — albo zmień status na „zwrot anulowany”, jeśli nie spełnia warunków.', to: /przyjet/ },

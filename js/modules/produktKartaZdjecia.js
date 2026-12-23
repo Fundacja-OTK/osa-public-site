@@ -1,10 +1,10 @@
 // Karta produktu — zakładka „Zdjęcia”: galeria (opis, kolejność, główne, blokada w aukcjach, usuwanie), dodawanie z dysku / z adresu
-// i zdjęcie wariantu (produktKartaPliki.js).
+// (zdjęcie wariantu — zakładka „Warianty”, produktKartaPliki.variantPhotoSection).
 // Zdjęcia zapisują się od razu (nie przez pasek zapisu karty). Przeniesione z produktKarta.js bez zmian zachowania.
-import { el, flash, sellyLink } from '../core/ui.js?v=1ab7f940';
-import { askConfirm } from '../core/confirm.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { fileToBase64, variantPhotoBox } from './produktKartaPliki.js?v=1ab7f940';
+import { el, flash, sellyLink } from '../core/ui.js?v=ecf6eeb6';
+import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { fileToBase64 } from './produktKartaPliki.js?v=ecf6eeb6';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -61,7 +61,8 @@ export function photosPanel(host, o) {
   host.replaceChildren(
     list.length ? el('ul', { class: 'pk-photos' }, cards) : el('div', { class: 'empty' }, 'Produkt nie ma jeszcze zdjęć.'),
     el('div', { class: 'pk-sec' }, el('h3', null, 'Dodaj zdjęcia'), el('div', { class: 'pk-upload' }, fileIn, upBtn), el('div', { class: 'pk-upload' }, urlIn, urlBtn), msg),
-    variantPhotoBox({ id, variants: o.variants }),
+    (o.variants || []).length ? el('div', { class: 'pk-note', id: 'prodVarPhotoHint' }, 'Zdjęcie wariantu (z tej galerii albo z dysku) ustawisz w zakładce ',
+      el('a', { href: '#/produkty/' + encodeURIComponent(id) + '?tab=warianty', class: 'btn-link', title: 'Przechodzi do zakładki „Warianty” → „Zdjęcie wariantu”' }, 'Warianty → Zdjęcie wariantu'), '.') : null,
     el('div', { class: 'pk-note' }, 'Zdjęcia zapisują się od razu (nie przez pasek zapisu). Kolejność: strzałki ◀ ▶. Rodzaj zdjęcia dla opisów AI i planowane blokady — w Selly: ',
       sellyLink('Zdjęcia w Selly ↗', sellyRoute('produkty.zmienProdukt', id), 'Otwiera produkt w Selly')));
 }

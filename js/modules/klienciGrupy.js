@@ -3,12 +3,13 @@
 // limit zamówień klienta (natywny ekran `klient-limit`: formularz klienta w Selly, tylko 4 pola limitu).
 // Przypisanie: Selly REST API (PUT /api/clients/{id}, pole group_id) przez clients:save. Tworzenie / nazwy / limity grup: API ich nie ma —
 // natywny ekran na sesji Selly użytkownika; edycja istniejącej grupy (nazwa, limit) — karta z linku wiersza listy Selly (parametr numeru niesprawdzony, docs/verification.md); usuwanie grupy → „↗ Selly”.
-import { el, flash, loadingBox, sellyLink, cnt } from '../core/ui.js?v=1ab7f940';
-import { confirmDialog } from '../core/confirm.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { sellyCall, createNative } from './sellyNative.js?v=1ab7f940';
-import { lazyFold } from './klienciExtra.js?v=1ab7f940';
-import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=1ab7f940';
+import { el, flash, sellyLink, cnt } from '../core/ui.js?v=ecf6eeb6';
+import { listView } from '../core/listView.js?v=ecf6eeb6';
+import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { sellyCall, createNative } from './sellyNative.js?v=ecf6eeb6';
+import { lazyFold } from './klienciExtra.js?v=ecf6eeb6';
+import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=ecf6eeb6';
 
 const SCREEN = 'klienci-grupy';
 let sellyCache = null;   // { ms, groups } — nazwy grup z Selly (5 min), wspólne dla listy, karty i importu
@@ -200,7 +201,7 @@ export function limitFold(id, sellyUrl) {
       save.disabled = false;
       if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
       if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
-      const table = el('table', { id: 'cliLimitDiff' }, el('thead', null, el('tr', null, el('th', null, 'Pole'), el('th', null, 'Było'), el('th', null, 'Będzie'))),
+      const table = el('table', { id: 'cliLimitDiff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
         el('tbody', null, pre.data.diff.map(d => el('tr', null, el('td', null, LIMIT_LABELS[d.name] || d.label), el('td', { class: 'nat-before' }, d.beforeText || '—'), el('td', null, el('strong', null, d.afterText || '—'))))));
       confirmModal('cliLimitConfirm', 'Zapisać limit zamówień w Selly?', el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), 'Zapisz w Selly', async close => {
         const res = await sellyCall({ op: 'save', screen: 'klient-limit', id, changes, expect });
@@ -218,52 +219,80 @@ export function limitFold(id, sellyUrl) {
 
 // ─── Ekran „Grupy klientów” ─────────────────────────────────────────────────
 
-export async function renderGroups(box, { sellyUrl, back, isCurrent }) {
-  box.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram grupy…')));
-  let g;
-  try { g = await api('clients:groups', {}); } catch (e) { box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, e.message || 'Nie udało się pobrać grup.'))); return; }
-  if (isCurrent && !isCurrent()) return;
-  const meta = (g && g.groups) || [];
-  const tableHost = el('div', { id: 'grpTableHost' });
-  const sellyNote = el('div', { id: 'grpSellyNote', class: 'muted small' }, 'Pobieram nazwy grup z Selly…');
-  const nativeHost = el('div', { id: 'grpNative' });
-  const native = createNative({ id: SCREEN, title: 'Grupy klientów w Selly (na żywo)', screen: SCREEN, a: 'klienci.klienciGrupy', recordRoute: 'klienci.klienciGrupa', noun: 'grupy', recordTitle: id => 'grupa nr ' + id,
-    headerTips: { Id: 'Numer grupy w Selly', 'Nazwa grupy': 'Nazwa grupy w Selly', 'Liczba klientów': 'Liczba klientów w grupie według Selly' },
+/** Stan ekranu (jeden na sesję strony): lista (core/listView.js, cała w przeglądarce), sekcja natywna Selly, nazwy grup z Selly. */
+const G = { lv: null, node: null, native: null, meta: [], noGroup: null, selly: [], sellyState: 'idle', sellyError: '', sellyUrl: '', back: '#/klienci' };
+
+function groupsList() {
+  const back = el('a', { href: G.back, class: 'btn-secondary', id: 'grpBack', title: 'Wraca do listy klientów (z ostatnimi filtrami)' }, '← Klienci');
+  const fold = el('details', { class: 'card fold', id: 'grpSellyFold' },
+    el('summary', { title: 'Lista grup prosto z Selly, dodawanie nowej grupy i zmiana nazwy lub limitu istniejącej (na Twojej sesji Selly)' }, el('h2', null, 'Grupy w Selly: nowa grupa i edycja'), el('span', { class: 'muted small' }, 'Dodawanie i edycja grupy (nazwa, limit zamówień)')),
+    el('div', { id: 'grpNative' }));
+  let mounted = false;
+  const openNative = () => { if (!mounted) { mounted = true; G.native.mount(fold.querySelector('#grpNative')); } };
+  fold.addEventListener('toggle', () => { if (fold.open) openNative(); });
+  G.native = createNative({ id: SCREEN, title: 'Grupy klientów w Selly (na żywo)', screen: SCREEN, a: 'klienci.klienciGrupy', recordRoute: 'klienci.klienciGrupa', noun: 'grupy', recordTitle: id => 'grupa nr ' + id,
+    headerTips: { Id: 'Numer grupy w Selly', 'Nazwa grupy': 'Nazwa grupy w Selly', 'Liczba klientów': 'Liczba klientów w grupie według Selly', 'Działania': 'Działania' },
     labels: { klienci_grupa: 'Nazwa grupy', ...LIMIT_LABELS }, fieldTips: { klienci_grupa: 'Nazwa nowej grupy w Selly (wymagana)', ...LIMIT_TIPS },
     create: { label: '+ Nowa grupa', title: 'Nowa grupa klientów', tip: 'Tworzy grupę w Selly (z opcjonalnym limitem zamówień). Przed wysłaniem pokażemy podsumowanie.' } });
-  const fold = el('details', { class: 'card fold', id: 'grpSellyFold' },
-    el('summary', { title: 'Lista grup prosto z Selly, dodawanie nowej grupy i zmiana nazwy lub limitu istniejącej (na Twojej sesji Selly)' }, el('h2', null, 'Grupy w Selly: nowa grupa i edycja'), el('span', { class: 'muted small' }, 'Dodawanie i edycja grupy (nazwa, limit zamówień)')), nativeHost);
-  let mounted = false;
-  const openNative = () => { if (!mounted) { mounted = true; native.mount(nativeHost); } };
-  fold.addEventListener('toggle', () => { if (fold.open) openNative(); });
+  const showFold = () => { fold.open = true; openNative(); if (fold.scrollIntoView) fold.scrollIntoView({ block: 'start' }); };
 
-  const paint = selly => {
-    const rows = mergeGroups(meta, selly);
-    tableHost.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { id: 'grpTable' }, el('thead', null, el('tr', null,
-      el('th', null, el('span', { title: 'Numer grupy w Selly' }, 'Nr')),
-      el('th', null, el('span', { class: 'tip', title: 'Nazwa grupy w Selly (odczyt na Twojej sesji Selly); „—”, gdy Selly jej nie podało' }, 'Nazwa w Selly')),
-      el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Liczba klientów z tej grupy w kopii panelu (odświeżanej w tle)' }, 'Klientów')),
-      el('th', null, el('span', { class: 'tip', title: 'Nazwa własna widoczna tylko w panelu OSA (nie zmienia Selly) — przydaje się, gdy Selly nie poda nazwy' }, 'Nazwa w panelu')),
-      el('th', null, el('span', { title: 'Działania' }, 'Działania')))),
-    el('tbody', null, rows.map(r => {
-      const name = el('input', { type: 'text', value: r.localName, maxlength: '80', placeholder: r.sellyName || 'Grupa nr ' + r.id, 'aria-label': 'Nazwa w panelu dla grupy ' + r.id, 'data-gid': r.id });
-      return el('tr', { 'data-gid': r.id }, el('td', { class: 'nw' }, r.id), el('td', null, r.sellyName || el('span', { class: 'muted' }, '—')), el('td', { class: 'n' }, String(r.count || 0)), el('td', null, name),
-        el('td', { class: 'nw' }, el('button', { type: 'button', class: 'secondary', write: 'klienci', title: 'Zapisz nazwę grupy w panelu OSA (Selly bez zmian)', onclick: async () => {
-          try { await api('clients:groupName', { groupId: r.id, name: name.value }); flash('', 'Nazwa grupy zapisana w panelu'); } catch (e) { flash('', e.message || 'Nie udało się zapisać'); }
-        } }, 'Zapisz nazwę'), ' ', el('a', { class: 'btn-secondary', href: '#/klienci?group=' + encodeURIComponent(r.id), title: 'Pokaż klientów z tej grupy (tam zaznaczysz klientów i przypiszesz ich do innej grupy)' }, 'Klienci grupy')));
-    }), rows.length ? null : el('tr', null, el('td', { colspan: '5', class: 'empty' }, 'Brak grup.'))))));
+  const saveName = async (r, input, btn) => {
+    btn.disabled = true;
+    try { await api('clients:groupName', { groupId: r.id, name: input.value }); r.localName = input.value.trim(); flash('', 'Nazwa grupy zapisana w panelu'); }
+    catch (e) { flash('', e.message || 'Nie udało się zapisać'); }
+    btn.disabled = false;
   };
-  paint([]);
-  box.replaceChildren(el('div', { class: 'card' },
-    el('div', { class: 'ord-detail-top' }, el('a', { href: back, class: 'btn-secondary', id: 'grpBack' }, '← Wróć do listy klientów'), el('span', { class: 'spacer' }),
-      el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'grpNew', title: 'Utwórz nową grupę w Selly (nazwa i opcjonalny limit zamówień)', onclick: () => { fold.open = true; openNative(); fold.scrollIntoView && fold.scrollIntoView({ block: 'start' }); } }, '+ Nowa grupa'),
-      sellyLink('Grupy w Selly ↗', sellyUrl + '?a=klienci.klienciGrupy', 'Usuwanie grupy i pozostałe ustawienia — w panelu Selly (nazwę i limit zmienisz tutaj, w sekcji „Grupy w Selly”)')),
-    el('div', { class: 'card-head' }, el('h2', { id: 'grpTitle' }, 'Grupy klientów'),
-      el('div', { class: 'sub' }, 'Nazwy z Selly, liczba klientów z kopii panelu. Przypisanie: na liście klientów zaznacz klientów → „Przypisz do grupy”, albo na karcie klienta → „Zmień”.')),
-    sellyNote, tableHost,
-    el('p', { class: 'muted small' }, 'Klientów bez grupy: ' + (g.noGroup == null ? '—' : g.noGroup) + '.')), fold);
-  const s = await sellyGroups(true);
-  if (isCurrent && !isCurrent()) return;
-  if (s.ok) { sellyNote.replaceChildren(); paint(s.groups); }
-  else sellyNote.replaceChildren(el('span', { class: 'tip', title: s.error }, 'Nazwy grup z Selly niedostępne — pokazuję numery i nazwy własne panelu. Szczegóły: ' + s.error));
+  G.lv = listView({
+    id: 'grp', route: '/klienci/grupy', title: 'Grupy klientów', titleId: 'grpTitle', noun: ['grupa', 'grupy', 'grup'], keys: false, more: false, resize: false, fresh: false,
+    headActions: [back, sellyLink('Grupy w Selly ↗', G.sellyUrl + '?a=klienci.klienciGrupy', 'Usuwanie grupy i pozostałe ustawienia — w panelu Selly (nazwę i limit zmienisz tutaj, w sekcji „Grupy w Selly”)'),
+      el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'grpNew', title: 'Utwórz nową grupę w Selly (nazwa i opcjonalny limit zamówień)', onclick: showFold }, '+ Nowa grupa')],
+    intro: [el('div', { class: 'sub' }, 'Nazwy z Selly, liczba klientów z kopii panelu. Przypisanie: na liście klientów zaznacz klientów → „Przypisz do grupy”, albo na karcie klienta → „Zmień”.')],
+    search: { placeholder: 'Szukaj grupy: nazwa lub numer', label: 'Szukaj grupy', tip: 'Szuka w numerze, nazwie z Selly i nazwie w panelu' },
+    local: { searchFields: r => [r.id, r.sellyName, r.localName] },
+    defaultSort: { key: 'name', dir: 'asc' }, sizes: [50, 100, 200], defaultSize: 100,
+    rowAttrs: r => ({ 'data-gid': r.id }),
+    columns: [
+      { key: 'id', label: 'Nr', tip: 'Numer grupy w Selly', sort: true, num: true, cls: 'nw', value: r => Number(r.id), cell: r => r.id },
+      { key: 'name', label: 'Nazwa w Selly', tip: 'Nazwa grupy w Selly (odczyt na Twojej sesji Selly); „—”, gdy Selly jej nie podało', sort: true, value: r => r.sellyName || '',
+        cell: r => r.sellyName || el('span', { class: 'muted' }, '—') },
+      { key: 'count', label: 'Klientów', tip: 'Liczba klientów z tej grupy w kopii panelu (odświeżanej w tle)', sort: true, num: true, value: r => r.count || 0, cell: r => String(r.count || 0) },
+      { key: 'local', label: 'Nazwa w panelu', tip: 'Nazwa własna widoczna tylko w panelu OSA (nie zmienia Selly) — przydaje się, gdy Selly nie poda nazwy', sort: true, value: r => r.localName || '',
+        cell: r => el('input', { type: 'text', value: r.localName, maxlength: '80', placeholder: r.sellyName || 'Grupa nr ' + r.id, 'aria-label': 'Nazwa w panelu dla grupy ' + r.id, title: 'Nazwa własna grupy w panelu OSA (Selly bez zmian)', 'data-gid': r.id }) },
+      { key: 'act', label: 'Działania', tip: 'Działania', cls: 'nw', cell: r => {
+        const save = el('button', { type: 'button', class: 'secondary', write: 'klienci', title: 'Zapisz nazwę grupy w panelu OSA (Selly bez zmian)' }, 'Zapisz nazwę');
+        save.addEventListener('click', ev => { const tr = ev.target.closest('tr'); saveName(r, tr.querySelector('input[data-gid]'), save); });
+        return [save, ' ', el('a', { class: 'btn-secondary', href: '#/klienci?group=' + encodeURIComponent(r.id), title: 'Pokaż klientów z tej grupy (tam zaznaczysz klientów i przypiszesz ich do innej grupy)' }, 'Klienci grupy')];
+      } },
+    ],
+    empty: 'Brak grup.', emptyHint: 'Nową grupę utworzysz przyciskiem „+ Nowa grupa”.',
+    above: () => [
+      G.sellyState === 'loading' ? el('div', { id: 'grpSellyNote', class: 'muted small' }, 'Pobieram nazwy grup z Selly…') : null,
+      G.sellyState === 'err' ? el('div', { id: 'grpSellyNote', class: 'muted small' }, el('span', { class: 'tip', title: G.sellyError }, 'Nazwy grup z Selly niedostępne — pokazuję numery i nazwy własne panelu. Szczegóły: ' + G.sellyError)) : null,
+      el('p', { class: 'muted small', id: 'grpNoGroup', title: 'Klienci z kopii panelu bez przypisanej grupy' }, 'Klientów bez grupy: ' + (G.noGroup == null ? '—' : G.noGroup) + '.')],
+    load: async () => {
+      const g = await api('clients:groups', {});
+      G.meta = (g && g.groups) || []; G.noGroup = g ? g.noGroup : null;
+      if (G.sellyState === 'idle') {
+        G.sellyState = 'loading';
+        sellyGroups(true).then(r => {
+          if (r.ok) { G.selly = r.groups; G.sellyState = 'ok'; } else { G.sellyError = r.error; G.sellyState = 'err'; }
+          if (G.node && G.node.isConnected) G.lv.reload();
+        });
+      }
+      const rows = mergeGroups(G.meta, G.selly);
+      return { rows, total: rows.length };
+    },
+  });
+  G.node = el('div', { id: 'grpScreen' }, G.lv.node, fold);
+}
+
+/** Ekran „Grupy klientów” (#/klienci/grupy): lista grup (listView, stan w adresie) + sekcja Selly (dodawanie / edycja grupy). */
+export function renderGroups(box, { sellyUrl, back, query }) {
+  const again = !!(G.node && box.contains(G.node));   // ta sama lista: zmiana sortowania / szukania — bez ponownego pytania Selly
+  if (!again) { G.sellyState = 'idle'; G.selly = []; }
+  G.back = back || '#/klienci';
+  if (!G.node) { G.sellyUrl = sellyUrl; groupsList(); }
+  const b = G.node.querySelector('#grpBack'); if (b) b.setAttribute('href', G.back);
+  if (!again) box.replaceChildren(G.node);
+  return G.lv.mount(query);
 }

@@ -3,18 +3,18 @@
 // paczki — przekazane paczki zleceń (plik .xlsx, statusy, anulowanie); tempo — sprzedaż wobec prognozy; ustawienia — lista produktów SM,
 // rozbicia, terminy, progi. Dane i zapisy: akcje sm:* (Worker + D1), zmiana statusu: orders:setStatus porcjami (lib/statusBatch.js).
 // Logika bez DOM: shared/speedmail.js → lib/speedmailLogic.js (ta sama na serwerze). Bez danych osobowych.
-import { $, el } from '../core/ui.js?v=1ab7f940';
-import { go, addLeaveGuard } from '../core/router.js?v=1ab7f940';
-import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=1ab7f940';
-import { importRetry } from '../core/preload.js?v=1ab7f940';
-import { viewOrders } from './speedmailZam.js?v=1ab7f940';
+import { $, el } from '../core/ui.js?v=ecf6eeb6';
+import { go, addLeaveGuard } from '../core/router.js?v=ecf6eeb6';
+import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=ecf6eeb6';
+import { importRetry } from '../core/preload.js?v=ecf6eeb6';
+import { viewOrders } from './speedmailZam.js?v=ecf6eeb6';
 // Zakładki poza domyślną (Zamówienia) ładują się dopiero po otwarciu — mniej plików przy pierwszym wejściu.
 // [() => import('…') (dosłownie — scripts/bust-cache.js), moduł → widok]; nieudane pobranie: jedno ponowienie z ominięciem pamięci (importRetry).
 const LAZY = {
-  stan: [() => import('./speedmailStan.js?v=1ab7f940'), m => m.viewStock],
-  paczki: [() => import('./speedmailPaczki.js?v=1ab7f940'), m => m.viewBatches],
-  tempo: [() => import('./speedmailTempo.js?v=1ab7f940'), m => m.viewPace],
-  ustawienia: [() => import('./speedmailUst.js?v=1ab7f940'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
+  stan: [() => import('./speedmailStan.js?v=ecf6eeb6'), m => m.viewStock],
+  paczki: [() => import('./speedmailPaczki.js?v=ecf6eeb6'), m => m.viewBatches],
+  tempo: [() => import('./speedmailTempo.js?v=ecf6eeb6'), m => m.viewPace],
+  ustawienia: [() => import('./speedmailUst.js?v=ecf6eeb6'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
 };
 const tabLoading = {};
 const VIEWS = { zamowienia: viewOrders };
@@ -111,6 +111,7 @@ export default {
     if (!tabOf(v)) { go('/speedmail/' + (tabOf(S.view) ? S.view : 'zamowienia'), { replace: true }); return; }
     if (S.view !== v) S.dlg = null;   // okno potwierdzenia należy do zakładki
     S.view = v; S.query = (params && params.query) || new URLSearchParams();
+    S.nav = (S.nav || 0) + 1;   // każde wejście z routera (także zmiana filtrów w adresie) — lista zamówień czyta wtedy stan z adresu
     // Dane zakładki równolegle; każda część rysuje się, gdy tylko przyjdzie (z kopii — od razu)
     ensure('init');
     for (const k of tabOf(v)[4]) ensure(k);

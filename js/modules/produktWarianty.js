@@ -1,12 +1,13 @@
 // Karta produktu → zakładka „Warianty”: edycja w wierszu (z polami zaawansowanymi), dodawanie, usuwanie i kolejność wariantów (▲ ▼ → pozycje przez API),
-// sekcja „Sposób wyświetlania wariantów” (ekran Selly produkt-warianty-ust, wczytywana po rozwinięciu — produktZakladki.mountSellySection).
+// sekcja „Sposób wyświetlania wariantów” (ekran Selly produkt-warianty-ust, wczytywana po rozwinięciu — produktZakladki.mountSellySection),
+// sekcja „Zdjęcie wariantu” (z galerii produktu albo z dysku — produktKartaPliki.variantPhotoSection, wczytywana po rozwinięciu).
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=1ab7f940';
-import { api } from '../core/client.js?v=1ab7f940';
-import { cachedRead } from '../core/cache.js?v=1ab7f940';
-import { previewModal } from './produktPodglad.js?v=1ab7f940';
+import { el, flash, money, filterSection } from '../core/ui.js?v=ecf6eeb6';
+import { api } from '../core/client.js?v=ecf6eeb6';
+import { cachedRead } from '../core/cache.js?v=ecf6eeb6';
+import { previewModal } from './produktPodglad.js?v=ecf6eeb6';
 
 const str = v => (v == null ? '' : String(v));
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -70,10 +71,21 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=1ab7f940').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=ecf6eeb6').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
-  host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem); kolejność — strzałkami ▲ ▼. Zdjęcie wariantu, blokady importu i blokady form dostawy — w Selly: ',
+  if (!variantsError && vs.length) {   // zdjęcie wariantu: z galerii produktu albo z dysku — moduł i opcje z Selly wczytywane dopiero po rozwinięciu
+    const body = el('div', { class: 'pz-body' });
+    const det = el('details', { class: 'pz-sec', id: 'prodVarPhotoSec' }, el('summary', { title: 'Zdjęcie pokazywane po wybraniu wariantu na stronie produktu — wybór z galerii produktu albo nowe z dysku' }, 'Zdjęcie wariantu'), body);
+    let photo = null;
+    det.addEventListener('toggle', () => {
+      if (!det.open) return;
+      if (photo) { photo.load(); return; }
+      import('./produktKartaPliki.js?v=ecf6eeb6').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
+    });
+    host.append(det);
+  }
+  host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem); kolejność — strzałkami ▲ ▼. Blokady importu i blokady form dostawy wariantu — w Selly: ',
     el('a', { href: sellyRoute('produkty.produktWarianty', id), target: '_blank', rel: 'noopener', class: 'btn-link', title: 'Otwiera warianty tego produktu w Selly' }, 'Warianty w Selly ↗')));
 }
 
@@ -242,7 +254,7 @@ export function addVariantForm(host, o) {
     const txt = s => s.options[s.selectedIndex] ? s.options[s.selectedIndex].textContent : '';
     const rows = chosen.map(x => ({ label: txt(x.g), before: '', after: txt(x.v) })).concat(Object.keys(fields).map(k => ({ label: LABEL[k] || k, before: '', after: showVal(k, fields[k]) })));
     previewModal({ id: 'prodVarNewPreview', title: 'Dodać wariant?', write: 'produkty', okLabel: 'Dodaj w Selly', rows,
-      intro: 'Nowy wariant produktu „' + (product.name || id) + '”:', note: 'Zdjęcie wariantu ustawisz później w Selly.',
+      intro: 'Nowy wariant produktu „' + (product.name || id) + '”:', note: 'Zdjęcie wariantu ustawisz potem w sekcji „Zdjęcie wariantu” pod listą wariantów.',
       onOk: async (close, fail) => {
         try { await api('products:variantAdd', { id, attributes: attrs, fields }); close(); flash('', 'Wariant dodany w Selly'); reload(); }
         catch (e) { fail('Nie udało się dodać wariantu: ' + (e.message || 'błąd')); }
