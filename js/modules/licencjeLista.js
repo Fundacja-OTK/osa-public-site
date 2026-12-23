@@ -2,17 +2,18 @@
 // kafelki (cztery listy), wyszukiwarka, filtr województwa, sortowanie nagłówkiem, strony, telefon: karty, duplikaty, kopiowanie i eksport.
 // Dane: jedna odpowiedź „report” (state.report) — szukanie, filtr, sortowanie i strony po stronie przeglądarki (`local`).
 // Stan w adresie: ?lista=kupili|nowi|wszyscy&woj=…&q=…&sort=…&dir=…&page=…&size=… (domyślne wartości pomijane).
-import { $, el, plural, copyMenuButton, downloadMenuButton, matchSearch } from '../core/ui.js?v=ecf6eeb6';
-import { listView } from '../core/listView.js?v=ecf6eeb6';
-import { matchQuery, sortRows } from '../core/listLogic.js?v=ecf6eeb6';
-import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=ecf6eeb6';
+import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=52f6e084';
 
 // ─── Listy (kafelki) i ich nazwy w adresie ─────────────────────────────────
 const LISTS = { notBought: '', bought: 'kupili', first: 'nowi', all: 'wszyscy' };
 const listOf = v => Object.keys(LISTS).find(k => LISTS[k] === v) || 'notBought';
 const source = (r, list) => (list === 'first' ? (r.firstRows || []) : list === 'all' ? r.rows.concat(r.extraRows || []) : r.rows);
 const tabRows = (r, list) => source(r, list).filter(row => list === 'all' || list === 'first' || (list === 'bought') === row.licenses[2]);
-const wojPresent = (r, list) => new Set(source(r, list).map(row => row.woj || ''));
+// zbiór liczony raz dla raportu i listy (filtr pyta o niego przy każdym wierszu)
+let wojMemo = {};
+const wojPresent = (r, list) => (wojMemo.r === r && wojMemo.list === list ? wojMemo : (wojMemo = { r, list, set: new Set(source(r, list).map(row => row.woj || '')) })).set;
 const searchFields = row => [row.email, row.firstName, row.lastName, row.phone, wojText(row), row.town, (row.emails || []).join(' ')];
 // Sortowania: nazwisko / e-mail (dwa przyciski w nagłówku „Osoba”), województwo, liczba licencji, data zakupu; puste zawsze na końcu
 const SORT = {
@@ -24,16 +25,13 @@ const SORT = {
 };
 const rowId = rowKeys('p');
 
-/** Wiersze bieżącej listy po filtrze województwa, wyszukiwaniu i sortowaniu — wszystkie strony (eksport i kopiowanie biorą całość). */
-function visible(st) {
-  const r = state.report;
-  st = st || lv.state;
-  if (!r || !st) return [];
-  const woj = st.woj && wojPresent(r, st.lista).has(st.woj) ? st.woj : '';
-  const q = String(st.q || '').trim();
-  const rows = tabRows(r, st.lista).filter(row => (!woj || (row.woj || '') === woj) && (!q || matchQuery(row, q, searchFields, matchSearch)));
-  return SORT[st.sort] ? sortRows(rows, { value: SORT[st.sort], dir: st.dir }) : rows;
+/** Filtr województwa (tylko województwo obecne na bieżącej liście — inne nic nie ukrywają); szukanie, sortowanie i strony robi lista (`local`). */
+function wojMatch(row, st) {
+  const woj = st.woj && wojPresent(state.report, st.lista).has(st.woj) ? st.woj : '';
+  return !woj || (row.woj || '') === woj;
 }
+/** Wiersze bieżącej listy po filtrze, wyszukiwaniu i sortowaniu — wszystkie strony (eksport i kopiowanie biorą całość). */
+const visible = () => (state.report && lv.state ? lv.allRows() : []);
 const totalOf = (r, list) => (list === 'first' ? r.counts.newcomers : list === 'all' ? (r.counts.everyone != null ? r.counts.everyone : r.counts.base) : list === 'bought' ? r.counts.bought : r.counts.notBought);
 
 // ─── Komórki ───────────────────────────────────────────────────────────────
@@ -57,32 +55,26 @@ function matchTag(r) {
   return el('span', { class: 'tag tip', title: tip }, 'połączono');
 }
 const years = () => (state.report ? state.report.years : [0, 0, 0]);
-// Etykiety i podpowiedzi kolumn „Licencje” i „Zakup” zależą od roku i pakietów — odświeżane przy każdym wczytaniu (syncColumns)
+const pk = () => { const [y2, y1, y] = years(); return packsActive([y2, y1, y]); };
+// Etykiety i podpowiedzi kolumn „Licencje” i „Zakup” zależą od roku i pakietów — funkcje (lista liczy je przy każdym rysowaniu)
 const COLS = [
   { key: 'name', label: 'Osoba', tip: 'Osoba z najnowszego zamówienia orszaku. Zakupy z różnych lat to ten sam orszak, gdy zgadza się konto w sklepie, e-mail, dwie z trzech danych (e-mail, telefon, imię i nazwisko) z tym samym kodem pocztowym albo podmiot z kodem pocztowym — wtedy znacznik „połączono” (najedź).',
-    sorts: [{ label: 'nazwisko', sort: 'name', tip: 'Sortuj wg nazwiska i imienia' }, { label: 'e-mail', sort: 'email', tip: 'Sortuj wg adresu e-mail' }],
+    sorts: [{ label: 'nazwisko', sort: 'name', value: SORT.name, tip: 'Sortuj wg nazwiska i imienia' }, { label: 'e-mail', sort: 'email', value: SORT.email, tip: 'Sortuj wg adresu e-mail' }],
     cell: r => el('div', null,
       el('div', { class: 'cell-name' }, [r.lastName, r.firstName].filter(Boolean).join(' ') || el('span', { class: 'muted' }, '—'), ' ', matchTag(r)),
       contactLines(r.email, r.phone)) },
   { key: 'woj', label: 'Województwo', sort: true, value: SORT.woj,
     tip: 'Województwo z komentarza zamówienia licencji (a bez niego — wg kodu pocztowego); pod spodem miejscowość, podmiot i rodzaj podmiotu. Znacznik „kom.” / „adres” — skąd dane (najedź).', cell: wojCell },
-  { key: 'lic', label: 'Licencje', sort: true, firstDir: 'desc', value: SORT.lic, tip: '', cell: r => licPills(r.licenses, years(), r.packs) },
-  { key: 'date', label: 'Zakup', sort: true, firstDir: 'desc', value: SORT.date, tip: '', cell: r => (r.purchaseDate || r.orders
+  { key: 'lic', label: () => (pk() ? 'Licencja lub pakiet' : 'Licencje'), sort: true, firstDir: 'desc', value: SORT.lic,
+    tip: () => { const [y2, y1, y] = years(); return (pk() ? 'Licencja lub pakiet startowy ' : 'Licencje ') + y2 + ', ' + y1 + ' i ' + y + ': ✓ kupiona, — brak' +
+      (pk() ? '; „pakiet” = pakiet startowy (najedź, by zobaczyć składniki)' : '') + '. Sortowanie wg liczby kupionych.'; }, cell: r => licPills(r.licenses, years(), r.packs) },
+  { key: 'date', label: () => 'Zakup ' + years()[2], sort: true, firstDir: 'desc', value: SORT.date,
+    tip: () => 'Data zakupu licencji ' + years()[2] + ', numer zamówienia (otwiera kartę w panelu, obok „↗ Selly”) i jego status', cell: r => (r.purchaseDate || r.orders
     ? el('div', null, el('div', { class: 'nw' }, r.purchaseDate || ''),
       el('div', { class: 'cell-sub' }, orderLinksCell(r)),
       r.status ? el('div', { class: 'cell-sub', title: 'Status zamówienia' }, r.status) : null)
     : nil('Bez zakupu licencji na ten rok')) },
 ];
-function syncColumns() {
-  const [y2, y1, y] = years(), pk = packsActive([y2, y1, y]);
-  const lic = COLS[2], date = COLS[3];
-  lic.label = pk ? 'Licencja lub pakiet' : 'Licencje';
-  lic.tip = (pk ? 'Licencja lub pakiet startowy ' : 'Licencje ') + y2 + ', ' + y1 + ' i ' + y + ': ✓ kupiona, — brak' +
-    (pk ? '; „pakiet” = pakiet startowy (najedź, by zobaczyć składniki)' : '') + '. Sortowanie wg liczby kupionych.';
-  date.label = 'Zakup ' + y;
-  date.tip = 'Data zakupu licencji ' + y + ', numer zamówienia (otwiera kartę w panelu, obok „↗ Selly”) i jego status';
-}
-
 // ─── Kafelki, filtr województwa, licznik ───────────────────────────────────
 const tabsBox = el('div', { class: 'tabs lic-tabs', id: 'licTabs', role: 'group', 'aria-label': 'Która lista' });
 const count = el('span', { class: 'muted count', id: 'count', role: 'status' });
@@ -197,7 +189,7 @@ const lv = listView({
   sizes: [100, 250, 500, 1000], defaultSize: 250, sizeStore: 'osa-lic-size',
   memQ: true,   // fraza (nazwiska, e-maile, telefony) tylko w pamięci karty — nie w adresie ani historii przeglądarki
   search: { placeholder: 'Szukaj: nazwisko, e-mail, telefon, województwo…', label: 'Szukaj na liście' },
-  local: { searchFields },
+  local: { searchFields, match: wojMatch },
   extra: {
     read: g => ({ lista: listOf(g('lista')), woj: WOJ_LABEL[g('woj')] ? g('woj') : '' }),
     write: (st, p) => { if (LISTS[st.lista]) p.set('lista', LISTS[st.lista]); if (st.woj) p.set('woj', st.woj); },
@@ -205,8 +197,7 @@ const lv = listView({
   },
   intro: [tabsBox], actions: [wojSel, copyMenu, dlMenu], info: count,
   fresh: false, more: false, loadingText: 'Przygotowuję raport…',
-  // nagłówek „Osoba” ma dwa sortowania (`sorts`) — lista w trybie `local` ich nie zna, więc kolejność ustawiamy tutaj
-  load: st => { syncColumns(); return { rows: visible(st) }; },
+  load: st => ({ rows: tabRows(state.report, st.lista) }),
   onData: (d, st) => {
     const r = state.report, n = lv.total;
     renderTabs(st); renderWoj(st); renderNotes();
@@ -218,9 +209,9 @@ const lv = listView({
     if (nav) nav.setAttribute('href', lv.hrefOf(st));
   },
   emptyBox,
+  below: [dupesHost, notes],
 });
 lv.node.id = 'licList';
-lv.node.append(dupesHost, notes);
 
 let query = null;
 /** Parametry adresu (#/licencje?…) — z routera przy każdym wejściu i zmianie stanu listy. */

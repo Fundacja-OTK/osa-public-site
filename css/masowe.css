@@ -31,3 +31,23 @@
 .bm-dialog h3 { margin: 0 0 var(--s3); font-size: var(--fs-lg); }
 .bm-dlg-actions { justify-content: flex-end; margin-top: var(--s4); }
 @media (max-width: 600px) { .bm-in { min-width: 0; width: 100%; } .bm-row .field-inline { flex: 1 1 100%; } }
+/* Telefon: tabele kroków jako karty „etykieta – wartość” (asCards w masowe.js) — bez poziomego przewijania; nagłówek zostaje tylko jako „zaznacz wszystkie”. */
+@media (max-width: 640px) {
+  .bm-wrap:has(> table.bm-cards) { max-height: none; overflow: visible; border: 0; background: transparent; }
+  table.bm-cards, table.bm-cards > tbody, table.bm-cards > tbody > tr { display: block; width: auto; min-width: 0; }
+  table.bm-cards > thead { display: block; position: static; }
+  table.bm-cards > thead > tr { display: block; }
+  table.bm-cards > thead th { display: none; }
+  table.bm-cards > thead th.c { display: flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3); border: 0; background: transparent; font-size: var(--fs-sm); color: var(--muted); }
+  table.bm-cards > thead th.c::after { content: "Zaznacz wszystkie"; }
+  table.bm-cards > tbody > tr { position: relative; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  table.bm-cards > tbody > tr > td { display: grid; grid-template-columns: minmax(84px, 34%) minmax(0, 1fr); gap: 2px var(--s3); padding: 2px 0; border: 0; text-align: left; overflow-wrap: anywhere; }
+  table.bm-cards > tbody > tr > td::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  table.bm-cards > tbody > tr > td:not([data-label]) { display: block; font-weight: 600; }
+  table.bm-cards > tbody > tr > td:not([data-label])::before { content: none; }
+  table.bm-cards > tbody > tr > td:empty { display: none; }
+  #bmTable.bm-cards > tbody > tr { padding-right: 52px; }
+  #bmTable.bm-cards > tbody > tr > td.c { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; grid-template-columns: none; }
+  .bm-chg { gap: 2px var(--s2); } .bm-k { min-width: 0; flex: 1 1 100%; }
+  .bm-row > button:not(.chip) { flex: 1 1 100%; }
+}

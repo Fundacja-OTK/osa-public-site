@@ -1,21 +1,21 @@
 // „Wysyłka SpeedMail” → zakładka Zamówienia: lista wszystkich otwartych zamówień z podpowiedzią „SpeedMail / pakujemy sami” i powodem
 // (reguły 1–5 specyfikacji) na wspólnej liście core/listView.js (pasek, wyszukiwarka, panel filtrów, „Kolumny ▾”, szerokości kolumn, sortowanie,
-// stany pusto / błąd, karty na telefonie, skróty). Własne zostają: zakładki decyzji, filtry wielokrotnego wyboru z licznikami, zaznaczanie
-// CAŁEJ listy pasującej do filtrów (bez stron — decyzja właściciela), plan przeliczany z zaznaczeniem, pasek zaznaczenia ze stanem SpeedMail,
+// stany pusto / błąd, karty na telefonie, skróty, lista bez stron rysowana porcjami, pole „zaznacz wszystkie pasujące”). Własne zostają: zakładki
+// decyzji, filtry wielokrotnego wyboru z licznikami, plan przeliczany z zaznaczeniem (`select.onChange`), pasek zaznaczenia ze stanem SpeedMail (`select.bar`),
 // ręczna zmiana decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payMatches, PAY_FILTERS } from '../lib/payState.js?v=ecf6eeb6';
-import { registerListKeys } from '../core/shortcuts.js?v=ecf6eeb6';
-import { el, cnt, multiSelect, filterSection, dateRange, store, matchSearch } from '../core/ui.js?v=ecf6eeb6';
-import { listView } from '../core/listView.js?v=ecf6eeb6';
-import { commentsOf, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=ecf6eeb6';
-import { PN } from '../lib/paymentNote.js?v=ecf6eeb6';
-import { S, SM, plan, planSel, nf, notice, statusName, prodOf, liveCtl } from './speedmailKit.js?v=ecf6eeb6';
-import { bindU, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, selCell, changeCell, dialog, batchDone } from './speedmailZamRows.js?v=ecf6eeb6';
+import { payMatches, PAY_FILTERS } from '../lib/payState.js?v=52f6e084';
+import { registerListKeys } from '../core/shortcuts.js?v=52f6e084';
+import { el, cnt, multiSelect, filterSection, dateRange, store, matchSearch } from '../core/ui.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { commentsOf, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=52f6e084';
+import { PN } from '../lib/paymentNote.js?v=52f6e084';
+import { S, SM, plan, planSel, nf, notice, statusName, prodOf, liveCtl } from './speedmailKit.js?v=52f6e084';
+import { bindU, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, changeCell, dialog, batchDone } from './speedmailZamRows.js?v=52f6e084';
 
 // Filtry modułu w adresie (poza q / sort / dir, które prowadzi lista) — te same nazwy co dotąd, stare linki i zakładki działają dalej
 const FKEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'nr'];
-// Bez stronicowania: cała lista pasująca do filtrów to jeden zbiór roboczy. Wiersze rysujemy porcjami (kolejne przy przewijaniu),
-// żeby przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień.
+// Bez stronicowania (`paging: false` listy): cała lista pasująca do filtrów to jeden zbiór roboczy. Lista rysuje wiersze porcjami (kolejne
+// przy przewijaniu), żeby przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień.
 const CHUNK = 300;
 const NOUN = ['zamówienie', 'zamówienia', 'zamówień'];
 const DEC_ORDER = { sm: 0, my: 1, sent: 2 }, STOCK_ORDER = { ok: 0, brak: 1, '': 2 };
@@ -94,8 +94,7 @@ let M = null;   // model bieżącego widoku: { v, st, all, shown, visible, selRo
 const setQ = (patch, replace) => u.lv.set(patch, replace ? { replace: true } : undefined);
 
 function build() {
-  u = { limit: CHUNK, dropped: 0 }; bindU(u);
-  u.toggle = (id, on) => { if (on) S.sel.add(id); else S.sel.delete(id); u.dropped = 0; refresh(); };
+  u = { dropped: 0 }; bindU(u);
   const ms = (id, all, short, noun, tip, field) => multiSelect({ id, all, short, noun, tip, none: false, onChange: csv => setQ({ [field]: csv }) });
   u.reason = ms('smFReason', 'Każdy powód', 'Powód', 'powody decyzji', 'Pokaż tylko zamówienia z wybranym powodem decyzji (np. forma dostawy, brak towaru w SpeedMail)', 'reason');
   u.status = ms('smFStatus', 'Każdy status', 'Status', 'statusy zamówień', 'Status zamówienia w Selly', 'status');
@@ -128,16 +127,14 @@ function build() {
   u.picks = el('div', { class: 'toolbar sm-picks', id: 'smPicks' });
   u.headBox = el('div', { id: 'smHead' });
   u.hint = el('p', { class: 'muted small' }, 'Panel sam nie rozpozna wysyłki pilnej ani prośby klienta o innego kuriera niż FedEx — takie zamówienia oznacz ręcznie: „Zmień” → „pakujemy sami”.');
-  u.bar = el('div', { hidden: true });   // pasek zaznaczenia stoi bezpośrednio pod listą (sticky w obrębie całej zakładki)
   u.modalBox = el('div', { id: 'smModalBox' });
   u.view = normView(store(VIEW_KEY));   // „Kolumny ▾ → Widok produktów” (jak w Zamówieniach)
   u.root = el('div', { id: 'smOrders' });
 }
 
-/** Kolumny listy: pole wyboru, kolumny zamówienia (speedmailZamRows.js) i „Zmień”. */
+/** Kolumny listy: kolumny zamówienia (speedmailZamRows.js) i „Zmień” (pola wyboru dodaje lista — `select`). */
 function columns(v) {
   return [
-    { key: 'sel', label: 'Zaznaczenie', locked: true, tip: 'Pola wyboru zamówień (zawsze widoczne). Pole w nagłówku zaznacza wszystkie zamówienia pasujące do filtrów.', cell: x => selCell(x) },
     ...colDefs(v),
     { key: 'chg', label: 'Zmień', locked: true, tipHeader: true, tip: 'Ręczna zmiana decyzji dla jednego zamówienia (z powodem, który zostaje w tabeli)', cell: x => el('td', { class: 'nw' }, changeCell(x)) },
   ];
@@ -151,16 +148,19 @@ function makeList(v) {
     id: 'sm', route: '/speedmail/zamowienia', storeKey: 'speedmail', noun: NOUN, columns: u.cols,
     columnsStore: 'osa-sm-cols', columnsId: 'smCols',
     columnsExtra: [viewControls({ id: 'smCols', view: () => u.view, set: patch => { u.view = { ...u.view, ...patch }; store(VIEW_KEY, u.view); u.lv.render(); } })],
-    defaultSort: { key: 'date', dir: 'asc' }, sizes: [CHUNK], defaultSize: CHUNK, fresh: false, keys: { screen: 'speedmail' }, tableClass: 'sm-table rich',
+    defaultSort: { key: 'date', dir: 'asc' }, paging: false, chunk: CHUNK, fresh: false, keys: { screen: 'speedmail' }, tableClass: 'sm-table rich',
     search: { placeholder: 'Szukaj numeru zamówienia…', label: 'Szukaj numeru zamówienia', tip: 'Fragment numeru zamówienia.' },
     filtersTip: 'Pokaż albo ukryj filtry: decyzja, powód, status, dostawa, płatność, data, produkt, towar w SpeedMail, przedsprzedaż, komentarze, status zlecenia',
     extra: { read: g => Object.fromEntries(FKEYS.map(k => [k, g(k)])), write: (st, p) => { for (const k of FKEYS) if (st[k]) p.set(k, st[k]); },
       clear: Object.fromEntries(FKEYS.map(k => [k, ''])), active: activeFilters, panel: panelFilters },
-    panelNodes: u.panelNodes, top: [u.segs],
-    // `above` to jedyne miejsce wywoływane przy KAŻDYM rysowaniu listy — po nim (mikrozadanie) dopinamy pole w nagłówku i wiersz „Pokaż kolejne”
-    above: () => { queueMicrotask(afterRender); return [u.picks]; },
-    load: st => { compute(st); paintFilters(); paintSel(); return { rows: M.visible, total: M.shown.length, pageSize: Math.max(1, M.shown.length) }; },
-    view: () => M.visible,
+    panelNodes: u.panelNodes, top: [u.segs], above: () => [u.picks], below: [u.hint],
+    load: st => { compute(st); paintFilters(); paintSel(); return { rows: M.shown, total: M.shown.length }; },
+    // Zaznaczenie = podzbiór listy pasującej do filtrów; pole w nagłówku zaznacza CAŁĄ listę (decyzja właściciela). Zmiana przelicza plan
+    // (zaznaczone dostają towar pierwsze) i rysuje listę od nowa; pasek ze stanem SpeedMail i akcjami rysuje moduł (`bar`).
+    select: { mode: 'all', noun: NOUN, label: x => 'zamówienie ' + x.num, disabled: x => (x.result === 'sent' ? 'To zamówienie jest już w paczce zleceń' : ''),
+      onChange: lv => { S.sel = new Set(lv.selection.keys()); u.dropped = 0; refresh(); return true; },
+      bar: () => (M ? selBar(M.v, M.selRows, M.selSm, M.selMy, M.short, clearSel) : null) },
+    afterRender,
     rowId: x => x.id,
     rowAttrs: x => ({ 'data-dec': x.result, 'data-code': x.code, 'data-short': u.shortIds && u.shortIds.has(x.id) ? '1' : null }),
     rowClass: x => [S.flashIds && S.flashIds.has(x.id) ? 'live-chg' : '', u.shortIds && u.shortIds.has(x.id) ? 'sm-row-short' : ''].filter(Boolean).join(' '),
@@ -186,9 +186,7 @@ const opts = (m, labelOf) => [...m].map(([key, n]) => ({ key: String(key), label
 function compute(st) {
   const v = S.d.v, base = plan();
   const f = { dec: set(st.dec), reason: set(st.reason), status: set(st.status), delivery: set(st.delivery), product: set(st.product), zl: set(st.zl), nr: nrSet(st.nr), pay: new Set([...set(st.pay)].filter(k => PAY_FILTERS.some(p => p.key === k))), q: String(st.q || '').trim() };
-  // Porcje wierszy: liczba narysowanych rośnie przy przewijaniu; nowe filtry / sortowanie zaczynają od pierwszej porcji
   const viewKey = JSON.stringify([st.q, st.sort, st.dir, FKEYS.map(k => st[k])]);
-  if (u.viewKey !== viewKey) { u.viewKey = viewKey; u.limit = CHUNK; }
   // co da się zaznaczyć, zależy tylko od danych i filtrów (decyzje bez zaznaczenia) — liczone raz, nie przy każdym kliknięciu pola wyboru
   if (!u.pick || u.pick.of !== S.d || u.pick.key !== viewKey) u.pick = { of: S.d, key: viewKey, ids: new Set(rowsOf(base, base).filter(x => x.b.result !== 'sent' && match(x, st, f)).map(x => x.id)) };
   const pickable = u.pick.ids;
@@ -205,7 +203,9 @@ function compute(st) {
   // zaznaczone ręcznie „do SM” mimo braku (serwer przyjmie, stan zejdzie poniżej zera) i inne, którym zabraknie przez zaznaczenie
   const short = shortInfo(v, selRows, selSm, all);
   u.shortIds = short.ids;
-  M = { v, st, all, shown, visible: shown.slice(0, u.limit), selRows, selSm, selMy, short, work };
+  M = { v, st, all, shown, selRows, selSm, selMy, short, work };
+  // zaznaczenie listy (pola wyboru, pole w nagłówku) = zaznaczenie modułu (S.sel), z bieżącymi wierszami
+  if (u.lv) { const ls = u.lv.selection; ls.clear(); for (const x of selRows) ls.set(x.id, x); }
 }
 
 const setSel = ids => { S.sel = new Set(ids); u.dropped = 0; refresh(); };
@@ -217,7 +217,7 @@ function refresh() {
   if (!lv || !lv.state || !S.d) return;
   const a = document.activeElement, fid = a && a.id && u.root.contains(a) ? a.id : '';
   compute(lv.state);
-  if (lv.data) { lv.data.rows = M.visible; lv.data.total = M.shown.length; lv.data.pageSize = Math.max(1, M.shown.length); }
+  if (lv.data) { lv.data.rows = M.shown; lv.data.total = M.shown.length; }
   lv.render();
   paintSel();
   if (fid) { const n = document.getElementById(fid); if (n && n !== document.activeElement) n.focus({ preventScroll: true }); }
@@ -255,7 +255,7 @@ function paintFilters() {
   u.headBox.replaceChildren(...head(v, all));
 }
 
-/** Części poza tabelą zależne od zaznaczenia: „Zaznacz: …”, pasek zaznaczenia, okno potwierdzenia. */
+/** Części poza tabelą zależne od zaznaczenia: „Zaznacz: …” i okno potwierdzenia (pasek zaznaczenia rysuje lista — `select.bar`). */
 function paintSel() {
   const { v, all, shown, selRows, selSm, selMy, short, work } = M;
   // Gotowe zaznaczenia: ZASTĘPUJĄ zaznaczenie wszystkimi zamówieniami z listy o danej decyzji — wg decyzji BEZ zaznaczenia (x.b): zaznaczenie
@@ -276,55 +276,24 @@ function paintSel() {
       'Odznaczono ' + cnt(u.dropped, 'zamówienie ukryte', 'zamówienia ukryte', 'zamówień ukrytych') + ' przez filtry lub odświeżenie.') : null,
     el('span', { class: 'muted small', id: 'smShown', title: 'Ile zamówień pasuje do filtrów / ile jest wszystkich' }, 'Pokazano ' + shown.length + ' z ' + all.length));
 
-  const bar = selBar(v, selRows, selSm, selMy, short, clearSel);
-  u.bar.replaceWith(bar); u.bar = bar;
   const box = modal(v);
   u.modalBox.replaceChildren(...(box ? [box] : []));
 }
 
 /**
- * Po każdym narysowaniu listy (core/listView.js nie ma na to zaczepu — patrz `above` w makeList): pole „zaznacz wszystkie pasujące” w nagłówku,
- * znacznik „◆ liczone z zaznaczeniem”, wiersz „Pokaż kolejne” (porcje) i id ramki tabeli (przewinięcie przeżywa przerysowanie zakładki).
+ * Po każdym narysowaniu listy (`afterRender`): znacznik „◆ liczone z zaznaczeniem” w nagłówku „Towar w SM” i id ramki tabeli
+ * (przewinięcie przeżywa przerysowanie zakładki — speedmail.js, [data-keep-scroll]); fokus wraca na pole sprzed przerysowania.
  */
-function afterRender() {
-  const table = document.getElementById('smTable');
-  if (!table || !M || table.dataset.smDone || !u.lv) return;
-  table.dataset.smDone = '1';
-  const wrap = table.parentElement, hr = table.tHead && table.tHead.rows[0], body = table.tBodies[0];
-  const top = wrap ? wrap.scrollTop : 0;   // dopięcie nagłówka nie może przesunąć przewiniętej tabeli (kotwiczenie przewijania)
+function afterRender(lv, { table }) {
+  if (!table || !M) return;
+  const wrap = table.parentElement, hr = table.tHead && table.tHead.rows[0];
   if (wrap) { wrap.id = 'smTableWrap'; wrap.setAttribute('data-keep-scroll', '1'); }
-  // bez stronicowania (cała lista to jeden zbiór roboczy) — pasek stron listy jest zbędny; licznik jest w „Pokazano N z M”
-  const pg = u.lv.u.results.querySelector('.ord-pager'); if (pg) pg.remove();
-  const { work, shown, visible } = M;
   if (hr && hr.cells.length) {
-    // Pole w nagłówku = wszystkie zamówienia pasujące do filtrów (cała lista). Gdy wszystkie są zaznaczone, klik = „Wyczyść zaznaczenie” (to samo działanie)
-    const nSel = work.filter(id => S.sel.has(id)).length;
-    const allCb = el('input', { type: 'checkbox', id: 'smSelAll', 'aria-label': 'Zaznacz wszystkie zamówienia pasujące do filtrów',
-      title: work.length ? 'Zaznacza wszystkie zamówienia pasujące do filtrów (' + work.length + ', cała lista), a gdy wszystkie są zaznaczone — czyści zaznaczenie' : 'Brak zamówień do zaznaczenia (już przekazanych nie da się zaznaczyć)' });
-    allCb.checked = work.length > 0 && nSel === work.length;
-    allCb.indeterminate = nSel > 0 && nSel < work.length;
-    allCb.disabled = !work.length;
-    allCb.addEventListener('change', () => (nSel === work.length ? clearSel() : setSel(work)));
-    hr.cells[0].className = 'c';
-    hr.cells[0].replaceChildren(allCb);
     // Znacznik zawsze w nagłówku (niewidoczny bez zaznaczenia) — zaznaczenie nie zmienia wysokości nagłówka ani układu tabeli
-    const keys = u.cols.filter(c => u.lv.u.cols.isOn(c.key)).map(c => c.key), sel = S.sel.size > 0;
-    const stockTh = hr.cells[keys.indexOf('stock')] || hr.cells[hr.cells.length - 1];
+    const vis = u.cols.filter(c => lv.u.cols.isOn(c.key)), sel = S.sel.size > 0, i = vis.findIndex(c => c.key === 'stock');
+    const stockTh = (i >= 0 && hr.cells[i + 1]) || hr.cells[hr.cells.length - 1];
     stockTh.append(el('span', { class: 'sm-selnote tip' + (sel ? ' on' : ''), id: 'smSelNote', 'aria-hidden': sel ? null : 'true', title: 'Liczby i decyzje uwzględniają zaznaczone zamówienia: dostają one towar jako pierwsze (tak policzy go serwer przy przekazaniu), a pozostałe — z tego, co zostanie. Wyczyść zaznaczenie, aby wrócić do zwykłej kolejności (od najstarszych).' }, '◆'));
   }
-  if (u.moreObs) { u.moreObs.disconnect(); u.moreObs = null; }
-  const more = shown.length - visible.length;
-  if (more > 0 && body && hr) {
-    const grow = () => { u.limit += CHUNK; refresh(); };
-    const moreRow = el('tr', { id: 'smMore' }, el('td', { colspan: String(hr.cells.length), class: 'muted small' }, 'Pokazano ' + visible.length + ' z ' + shown.length + ' — kolejne pojawią się przy przewijaniu. ',
-      el('button', { type: 'button', class: 'link', id: 'smMoreBtn', title: 'Dorysuj kolejne zamówienia (zaznaczanie i liczby i tak obejmują całą listę)', onclick: grow }, 'Pokaż kolejne ' + Math.min(CHUNK, more))));
-    body.append(moreRow);
-    if (typeof IntersectionObserver !== 'undefined') {
-      u.moreObs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && moreRow.isConnected) { u.moreObs.disconnect(); grow(); } }, { rootMargin: '600px 0px' });
-      u.moreObs.observe(moreRow);
-    }
-  }
-  if (wrap && wrap.scrollTop !== top) wrap.scrollTop = top;
   if (u.refocus) { const n = document.getElementById(u.refocus); u.refocus = ''; if (n && n !== document.activeElement) n.focus({ preventScroll: true }); }
 }
 
@@ -334,7 +303,7 @@ export function viewOrders() {
   if (!u.lv || u.sig !== sig) {
     if (u.lv) u.lv.stop();
     u.sig = sig; u.lv = makeList(v); u.nav = null;
-    u.root.replaceChildren(u.headBox, u.lv.node, u.hint, u.bar, u.modalBox);
+    u.root.replaceChildren(u.headBox, u.lv.node, u.modalBox);
   }
   // fokus w liście (pole wyboru) przeżywa przerysowanie zakładki: lista rysuje się chwilę po przepięciu węzłów
   const a = document.activeElement;

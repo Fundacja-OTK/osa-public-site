@@ -1,9 +1,10 @@
 // Lista kompletacyjna do druku (#/zamowienia/kompletacja?ids=1,2,3): zbiorcza lista produktów + kartki pakowania per zamówienie.
 // Dane: orders:get z kopii D1 (live:false — bez zapytań do Selly) i products:list (lokalizacja magazynowa, też D1). Tylko odczyt;
 // adres odbiorcy jest wyłącznie na kartce (potrzebny fizycznie), renderowany z wczytanych danych — nic nie jest zapisywane ani logowane.
-import { el, loadingBox, downloadCsv, plural, dateStr, fullName } from '../core/ui.js?v=ecf6eeb6';
-import { api } from '../core/client.js?v=ecf6eeb6';
-import { buildPicking, stopPicking } from './zamowieniaZbieranie.js?v=ecf6eeb6';
+import { el, loadingBox, downloadCsv, plural, dateStr, fullName, money } from '../core/ui.js?v=52f6e084';
+import { api } from '../core/client.js?v=52f6e084';
+import { buildPicking, stopPicking } from './zamowieniaZbieranie.js?v=52f6e084';
+import { payInfo } from './kompletacjaLogic.js?v=52f6e084';
 
 const MAX_ORDERS = 100, MAX_LOOKUPS = 80, PAR = 4;
 const V = { box: null, seq: 0 };
@@ -53,14 +54,18 @@ function slip(o, nr) {
   const locker = txt(o.inpost_parcel_locker) || txt(o.poczta_polska_pickup_point);
   const notes = [['Uwagi do zamówienia', txt(o.order_attention)], ['Komentarz klienta', txt(o.client_comment)]].filter(x => x[1]);
   const prods = (o.products || []).filter(p => qtyOf(p));
+  const pay = payInfo(o);
   return el('section', { class: 'pk-slip', 'data-order': txt(o.order_id) },
     el('h2', null, 'Zamówienie ' + txt(o.order_number || o.order_id)),
     el('div', { class: 'pk-meta' }, el('span', null, 'Data: ' + dateStr(o.date)), el('span', null, 'Dostawa: ' + (txt(o.delivery_name) || '—')),
-      locker ? el('span', { class: 'pk-locker' }, 'Punkt odbioru / paczkomat: ' + locker) : null),
+      locker ? el('span', { class: 'pk-locker' }, 'Punkt odbioru / paczkomat: ' + locker) : null,
+      el('span', { class: 'pk-pay' }, 'Płatność: ' + (pay.name || '—'))),
+    pay.cod ? el('div', { class: 'pk-cod' }, el('strong', null, pay.amount > 0 ? 'Pobranie: ' + money(pay.amount) + ' zł' : 'Pobranie: nic do pobrania (wpłacono całość)')) : null,
     el('div', { class: 'pk-addr' }, el('strong', null, 'Odbiorca'), addr.length ? addr.map(l => el('div', null, l)) : el('div', null, 'brak danych')),
     el('table', { class: 'pk-tbl' }, el('thead', null, el('tr', null, el('th', null, '✓'), el('th', null, 'Produkt'), el('th', null, 'Kod'), el('th', { class: 'n' }, 'Ilość'))),
       el('tbody', null, prods.map(p => el('tr', null, el('td', { class: 'c' }, el('input', { type: 'checkbox', 'aria-label': 'Spakowano' })),
-        el('td', null, txt(p.name) + (featText(p.variant_features) ? ' (' + featText(p.variant_features) + ')' : '')), el('td', null, txt(p.producer_code || p.symbol || p.code)), el('td', { class: 'n' }, String(qtyOf(p))))))),
+        el('td', null, txt(p.name) + (featText(p.variant_features) ? ' (' + featText(p.variant_features) + ')' : ''),
+          txt(p.personel_comment) ? el('div', { class: 'pk-cmt' }, 'Komentarz: ' + txt(p.personel_comment)) : null), el('td', null, txt(p.producer_code || p.symbol || p.code)), el('td', { class: 'n' }, String(qtyOf(p))))))),
     notes.length ? el('div', { class: 'pk-notes' }, notes.map(([k, v]) => el('div', null, el('strong', null, k + ': '), v))) : null,
     el('div', { class: 'pk-foot' }, 'Karta ' + nr));
 }

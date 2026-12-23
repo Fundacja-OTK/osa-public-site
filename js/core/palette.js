@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=ecf6eeb6';
-import { api } from './client.js?v=ecf6eeb6';
-import { go } from './router.js?v=ecf6eeb6';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=ecf6eeb6';
-import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=ecf6eeb6';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote } from './recents.js?v=ecf6eeb6';
-import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=ecf6eeb6';
+import { el } from './ui.js?v=52f6e084';
+import { api } from './client.js?v=52f6e084';
+import { go } from './router.js?v=52f6e084';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=52f6e084';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=52f6e084';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote, handQ } from './recents.js?v=52f6e084';
+import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=52f6e084';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -45,7 +45,7 @@ const REC = {
 };
 
 // Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
-const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=ecf6eeb6').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=52f6e084').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
   tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
 const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
 
@@ -56,15 +56,17 @@ function pasteRows(raw) {
   const c = classifyPaste(raw);
   if (!c.value) return [];
   const e = encodeURIComponent(c.value), row = (label, sub, href, tip, run) => ({ type: 'action', label, sub, icon: 'search', href, tip, run, q: '' });
+  // NIP i e-mail nie idą do adresu: fraza trafia do pamięci listy klientów (ten sam mechanizm co memQ)
+  const toClients = () => { handQ('/klienci', c.value); go('/klienci', location.hash === '#/klienci' ? { replace: true } : undefined); };
   const parcel = v => row('Szukaj zamówienia po numerze przesyłki ' + v, 'List przewozowy', '#/zamowienia?q=' + encodeURIComponent(v), 'Lista zamówień z tym numerem przesyłki');
   switch (c.kind) {
     case 'order': return [row('Otwórz zamówienie ' + c.value, 'Numer zamówienia', '#/zamowienia?q=' + e, 'Otwiera kartę zamówienia o tym numerze (bez roku: bieżący rok, a gdy go brak — poprzedni); gdy nie istnieje, pokazuje wyszukiwanie',
-      () => import('./scan.js?v=ecf6eeb6').then(m => m.routeCode(c.value)))];
+      () => import('./scan.js?v=52f6e084').then(m => m.routeCode(c.value)))];
     case 'ean': return [row('Szukaj produktu po EAN ' + c.value, 'Kod kreskowy', '#/produkty/tryb-magazynowy?q=' + e, 'Otwiera Tryb magazynowy z tym kodem EAN (stan, lokalizacje)')];
     case 'parcel': return [parcel(c.value)];
-    case 'nip': return [row('Szukaj klienta po NIP ' + c.value, 'NIP', '#/klienci?q=' + e, 'Lista klientów z tym NIP w danych do faktury (NIP trafia tylko do wyszukiwania listy, nie do historii)'),
+    case 'nip': return [row('Szukaj klienta po NIP ' + c.value, 'NIP', '#/klienci', 'Lista klientów z tym NIP w danych do faktury (NIP nie trafia do adresu strony)', toClients),
       ...(c.alt && c.alt.kind === 'parcel' ? [parcel(c.alt.value)] : [])];
-    case 'email': return [row('Szukaj klienta po e-mailu ' + c.value, 'E-mail', '#/klienci?q=' + e, 'Lista klientów z tym adresem e-mail (adres trafia tylko do wyszukiwania listy, nie do historii)')];
+    case 'email': return [row('Szukaj klienta po e-mailu ' + c.value, 'E-mail', '#/klienci', 'Lista klientów z tym adresem e-mail (adres nie trafia do adresu strony)', toClients)];
     case 'invoice': return [row('Szukaj faktury ' + c.value, 'Numer faktury', '#/zamowienia/faktury?q=' + e, 'Lista faktur ze wszystkich zamówień, wyszukana po tym numerze')];
     default: return [];
   }

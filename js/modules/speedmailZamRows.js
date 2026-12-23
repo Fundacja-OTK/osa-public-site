@@ -1,10 +1,10 @@
 // „Wysyłka SpeedMail” → Zamówienia: kolumny i komórki listy (core/listView.js), pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy.
-import { payState } from '../lib/payState.js?v=ecf6eeb6';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=ecf6eeb6';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=ecf6eeb6';
-import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
-import { go } from '../core/router.js?v=ecf6eeb6';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=ecf6eeb6';
+import { payState } from '../lib/payState.js?v=52f6e084';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=52f6e084';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=52f6e084';
+import { askConfirm } from '../core/confirm.js?v=52f6e084';
+import { go } from '../core/router.js?v=52f6e084';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=52f6e084';
 
 // stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
 let u = null;
@@ -234,16 +234,6 @@ export function colDefs(v) {
       cell: x => el('td', null, commentsCell(x.r.o)) },
     ...cm.map(c => ({ ...c, cell: x => el('td', null, c.cell(x.r.o)) })),
   ];
-}
-
-/** Pole wyboru zamówienia (pierwsza kolumna listy). Zmiana zaznaczenia przelicza plan — obsługuje ją speedmailZam.js (u.toggle). */
-export function selCell(x) {
-  const cb = el('input', { type: 'checkbox', id: 'smCb_' + x.id, 'aria-label': 'Zaznacz zamówienie ' + x.num, disabled: x.result === 'sent', title: x.result === 'sent' ? 'To zamówienie jest już w paczce zleceń' : null });
-  cb.checked = S.sel.has(x.id);
-  cb.addEventListener('change', () => u.toggle(x.id, cb.checked));
-  const td = el('td', { class: 'c' }, cb);
-  td.setAttribute('data-label', '');
-  return td;
 }
 
 /** Ostatnia kolumna „Zmień”: ręczna zmiana decyzji dla jednego zamówienia albo link do paczki (już przekazane). */

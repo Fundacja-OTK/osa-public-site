@@ -1,9 +1,9 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=ecf6eeb6';
-import { api, ctx } from '../core/client.js?v=ecf6eeb6';
-import { sellyExitsCard } from './sellyExitsCard.js?v=ecf6eeb6';
-import { intHealthCard } from './intHealthCard.js?v=ecf6eeb6';
+import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=52f6e084';
+import { api, ctx } from '../core/client.js?v=52f6e084';
+import { sellyExitsCard } from './sellyExitsCard.js?v=52f6e084';
+import { intHealthCard } from './intHealthCard.js?v=52f6e084';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
@@ -78,11 +78,19 @@ function renderTodo(i) {
       : (i.link ? el('code', { title: 'Polecenie do uruchomienia na komputerze administratora' }, i.link) : null));
 }
 
-function renderHealth(h, events) {
+// Awaria serwera zapasowego / e-maili po ludzku (health:get → backup, Worker lib/health.js backupStatus)
+function renderBackup(b) {
+  if (!b) return null;
+  return el('div', { class: 'notice warn', id: 'fbkBackup' }, el('strong', null, b.exec ? 'Serwer zapasowy Google nie działa — panel działa bez niego.' : 'E-maile z panelu teraz nie wychodzą — panel działa bez nich.'),
+    el('div', null, el('strong', null, 'Działa dalej (nie zależy od Google): '), b.works + '.'), el('div', null, el('strong', null, 'Nie działa: '), b.broken + '.'),
+    el('div', { class: 'small tip', title: 'Zadanie w GitHubie sprawdza panel kilka razy na dobę niezależnie od Google i zakłada zgłoszenie; GitHub wysyła wtedy e-mail. Bywa opóźnione o kilka godzin.' },
+      'O poważnych problemach powiadomią w tym czasie zgłoszenia w GitHubie. Panel sam sprawdza co 10 minut, czy serwer zapasowy wrócił.'));
+}
+
+function renderHealth(h, events, backup) {
   if (!h) return el('div', { class: 'small muted' }, 'Stan Workera jeszcze nie został oceniony (ocena co 10 minut).');
-  const lines = (h.issues || []).map(i => el('div', { class: 'notice ' + (i.level === 'broken' ? 'error' : 'warn'), 'data-issue': i.id }, el('strong', null, i.title), ' — ' + i.detail, renderTodo(i)));
-  return el('div', { class: 'fbk-health' }, ...(lines.length ? lines : [el('div', { class: 'notice ok' }, 'Worker: wszystko działa (sprawdzono ' + ms(h.checkedMs) + ').')]),
-    h.notifyFailedMs ? el('div', { class: 'notice warn' }, 'Ostatnie powiadomienie e-mail nie dotarło (Apps Script nie odpowiedział) — sprawdź wyzwalacze i wdrożenie backendu Apps Script.') : null,
+  const lines = (h.issues || []).filter(i => !backup || (i.id !== 'gas-exec' && i.id !== 'notify-failed')).map(i => el('div', { class: 'notice ' + (i.level === 'broken' ? 'error' : 'warn'), 'data-issue': i.id }, el('strong', null, i.title), ' — ' + i.detail, renderTodo(i)));
+  return el('div', { class: 'fbk-health' }, renderBackup(backup), ...(lines.length ? lines : [el('div', { class: 'notice ok' }, (backup ? 'Pozostałe sprawdzenia: w porządku' : 'Worker: wszystko działa') + ' (sprawdzono ' + ms(h.checkedMs) + ').')]),
     renderEvents(events));
 }
 
@@ -140,7 +148,7 @@ async function load() {
     // liczniki przy statusach filtra — od razu widać, ile zgłoszeń czeka
     for (const o of u.filter.options) { const n = (f.items || []).filter(x => !o.value || x.status === o.value).length; o.textContent = (o.value ? STATUS[o.value] : 'Wszystkie') + ' (' + n + ')'; }
     u.errors.replaceChildren(renderErrors(e.items || []));
-    u.health.replaceChildren(...[renderHealth(h.health, h.events), renderJobs(h.jobs)].filter(Boolean));
+    u.health.replaceChildren(...[renderHealth(h.health, h.events, h.backup), renderJobs(h.jobs)].filter(Boolean));
   } catch (err) {
     if (my !== S.seq) return;
     u.items.replaceChildren(el('div', { class: 'empty error' }, isUnavailable(err) ? 'Ten moduł wymaga backendu Cloudflare — chwilowo niedostępny. Zgłoszenia wysłane zapasową drogą są w arkuszu „Zgłoszenia” i w e-mailu.' : 'Nie udało się pobrać zgłoszeń: ' + (err.message || 'błąd'),

@@ -1,14 +1,14 @@
 // Karta zamówienia — działania „po sprzedaży” w menu „Więcej ▾”: zgłoszenie reklamacji / zwrotu i wydruki Selly.
-// • „Zgłoś reklamację…” = link do natywnego dodawania (#/reklamacje/nowa) z numerem zamówienia w adresie — formularz wypełnia pole „Zamówienie”
+// • „Zgłoś reklamację…” = link do natywnego dodawania (#/reklamacje/nowa) z numerem zamówienia w adresie — formularz wypełnia pole „Zamówienie”, numer klienta i pozycję (wybór z zamówienia)
 //   (sprawyKarta.js, allowlista PREFILL). Zapis dopiero tam: podgląd → potwierdzenie, bez e-maila do klienta.
 // • „Utwórz zwrot…” — okno z formularzem nowego zwrotu z Selly (zamowieniaZwrot.js → Worker returns:create; trasa przycisku „Utwórz zwrot” poznawana podglądem
 //   administratora); gdy panel nie umie (jeszcze) — wyjaśnienie i link ↗. Obok zawsze „Zgłoś zwrot w Selly ↗” (przycisk „Utwórz zwrot” na karcie Selly).
 // • Wydruki (zamówienie, list przewozowy, do magazynu) — adresy wydruków Selly: zamowieniaWydruki.js (znane trasy → link do dokumentu); nieznane (dziś wszystkie) → link ↗ do karty w Selly z wyjaśnieniem.
 // Uprawnienie: zgłoszenia tylko z prawem zmian w sekcji „Zwroty” (decyzja właściciela) — bez prawa pozycja jest wyłączona z wyjaśnieniem.
 // Ukrycie w przeglądarce to nie ochrona: zapis rozstrzyga serwer (native:create / native:save reklamacji i zwrotów wymagają prawa zmian w „Zwrotach” — shared/panelAuth.js).
-import { el } from '../core/ui.js?v=ecf6eeb6';
-import { canWriteSection, api } from '../core/client.js?v=ecf6eeb6';
-import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=ecf6eeb6';
+import { el } from '../core/ui.js?v=52f6e084';
+import { canWriteSection, api } from '../core/client.js?v=52f6e084';
+import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=52f6e084';
 
 const SECTION = 'zwroty';
 const NO_RIGHT = 'Wyłączone: zgłaszanie zwrotów i reklamacji wymaga prawa zmian w sekcji „Zwroty” (nadaje administrator panelu)';
@@ -34,12 +34,12 @@ export function afterSaleItems(C, item, docs = PRINT_DOCS) {
   const out = [el('div', { class: 'menu-head tip', role: 'presentation', title: 'Zgłoszenie reklamacji lub zwrotu do tego zamówienia i wydruki z Selly' }, 'Zwrot, reklamacja, wydruki')];
   out.push(can
     ? item('a', { href: complaintHref(nr), id: 'ordComplaint',
-      title: 'Otwiera formularz nowej reklamacji w panelu' + (nr ? ' z wpisanym numerem zamówienia ' + nr : '') + '. Przed zapisem pokażemy podsumowanie; e-mail do klienta nie wychodzi.' },
+      title: 'Otwiera formularz nowej reklamacji w panelu' + (nr ? ' z wpisanym numerem zamówienia ' + nr + ', numerem klienta i wyborem pozycji' : '') + '. Przed zapisem pokażemy podsumowanie; e-mail do klienta nie wychodzi.' },
     'Zgłoś reklamację…', 'nowa reklamacja do tego zamówienia')
     : off('ordComplaint', 'Zgłoś reklamację…', 'wymaga prawa zmian w „Zwrotach”'));
   out.push(can
     ? item('button', { type: 'button', id: 'ordReturnCreate', title: 'Otwiera formularz nowego zwrotu z Selly dla tego zamówienia (pozycje, kwota, status). Przed zapisem pokażemy podsumowanie; e-mail, etykieta i formularz zwrotu do klienta nie wychodzą.',
-      onclick: () => import('./zamowieniaZwrot.js?v=ecf6eeb6').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
+      onclick: () => import('./zamowieniaZwrot.js?v=52f6e084').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
     : off('ordReturnCreate', 'Utwórz zwrot…', 'wymaga prawa zmian w „Zwrotach”'));
   if (safe) {
     out.push(can

@@ -771,9 +771,12 @@ a.ord-mark.sm:hover { text-decoration: underline; }
   .ord-list .lv-bar > button:not(#ordSelClear), .ord-list .lv-bar > .menu > button { padding-left: 6px; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.15; white-space: normal; }
   .ord-list .lv-bar > .menu > button { width: 100%; }
   /* Karta: pasek w jednej linii (wiek danych jest w podpowiedzi „↻ Odśwież”), poprzednie / następne pod spodem na całą szerokość */
-  #mod-zamowienia .ord-detail-top { gap: var(--s2); }
+  /* siatka, nie zawijanie: przy szerszej czcionce zawija się tekst „← …”, a „Odśwież” i „Więcej” zostają w tym samym rzędzie */
+  #mod-zamowienia .ord-detail-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s2); }
+  #mod-zamowienia .ord-detail-top > .btn-link:first-child { justify-self: start; min-width: 0; white-space: normal; }
+  #mod-zamowienia .ord-detail-top > #ordFresh { grid-column: 1 / -1; order: 4; }
   #mod-zamowienia .ord-detail-top > #ordFresh[data-live="1"] { display: none; }   /* „odświeżono teraz” — tylko gdy dane NIE są świeże, trzeba to widzieć */
-  #mod-zamowienia .ord-detail-top > .ord-nbs { flex: 1 1 100%; }
+  #mod-zamowienia .ord-detail-top > .ord-nbs { grid-column: 1 / -1; display: flex; }
   #mod-zamowienia .ord-detail-top > .ord-nbs > * { flex: 1 1 0; justify-content: center; }
   #mod-zamowienia .ord-detail-top > :is(.menu, details):last-child { margin-left: auto; }
   /* Nagłówek sekcji: tytuł i „Edytuj” w jednej linii */

@@ -24,7 +24,7 @@
 /* plakietka „tylko podgląd — zmiany w Selly ↗” (link do Selly, powód w podpowiedzi) — w linii opisu pod tytułem */
 .nat-ro { display: inline-flex; align-items: center; min-height: 26px; margin: 0 var(--s2) 4px 0; padding: 1px 10px; border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--surface-2); color: var(--text); font-size: var(--fs-xs); font-weight: 600; text-decoration: none; vertical-align: middle; }
-.nat-ro:hover { border-color: var(--accent); }
+.nat-ro.tip { cursor: help; }
 /* filtry listy: każdy z etykietą nad polem; przyciski na końcu rzędu */
 .nat-frow { align-items: flex-end; }
 .nat-qf { flex: 1 1 170px; min-width: 0; max-width: 320px; }
@@ -39,8 +39,16 @@
 .nat-loaded { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); font-size: var(--fs-sm); }
 .nat-loaded:focus { outline: none; }
 /* karta / formularz: grupy pól, przełączniki jako klikalne wiersze, gwiazdka pola wymaganego */
-.nat-group { margin: var(--s3) 0 0; padding: var(--s2) var(--s3) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); min-width: 0; }
-.nat-group > legend { padding: 0 var(--s1); font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+/* grupa = podpis na linii oddzielającej, bez ramki i wcięcia — pola wszystkich grup i pola luzem stoją w jednej siatce (równe kolumny) */
+.nat-group { margin: var(--s4) 0 0; padding: var(--s2) 0 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
+.nat-group > legend { padding: 0 var(--s2) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.nat-form + .nat-form, .nat-group + .nat-form { margin-top: var(--s3); }
+.nat-form .nat-field :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; }
+.nat-form .nat-field:has(> textarea) { grid-column: 1 / -1; }
+.nat-flags .nat-checks { margin-top: 0; gap: 0 var(--s4); }
+/* rząd pod paskiem karty: powrót, kopiowanie; usuwanie odsunięte na koniec */
+.nat-recbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); }
+.nat-recbar > .danger { margin-left: auto; }
 .nat-lbl-wrap { color: var(--muted); }
 .nat-req { color: var(--no); font-weight: 700; }
 .nat-switchrow { flex-direction: row; align-items: center; gap: var(--s2); min-height: 36px; color: var(--text); cursor: pointer; }
@@ -62,7 +70,6 @@
   /* karty listy: przyciski kolumn „Karta” / „Usuń” na całą szerokość karty (cel dotyku), link w pierwszej kolumnie jako duży nagłówek */
   #natTable.lv-cards > tbody > tr > td.nat-open > button { width: 100%; }
   #natTable.lv-cards > tbody > tr > td a { display: inline-flex; align-items: center; min-height: 44px; }
-  .nat-ro { min-height: 44px; }
   .nat-fold > summary { margin: calc(-1 * var(--s2)) 0; }
   /* „arkusz” edycji na telefonie: pasek zapisu na całą szerokość przy dolnej krawędzi, przyciski równe i duże */
   .nat-savebar { bottom: 0; margin-left: calc(-1 * var(--s3)); margin-right: calc(-1 * var(--s3)); border-radius: var(--r2) var(--r2) 0 0; padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }

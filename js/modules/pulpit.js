@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=ecf6eeb6';
-import { api, ctx } from '../core/client.js?v=ecf6eeb6';
-import { liveRefresh } from '../core/liveRefresh.js?v=ecf6eeb6';
-import { canSee } from '../lib/panelAuth.js?v=ecf6eeb6';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=ecf6eeb6';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=52f6e084';
+import { api, ctx } from '../core/client.js?v=52f6e084';
+import { liveRefresh } from '../core/liveRefresh.js?v=52f6e084';
+import { canSee } from '../lib/panelAuth.js?v=52f6e084';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=52f6e084';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -42,11 +42,11 @@ let root = null, seq = 0, mode = 'value', live = null, touchedAt = 0, lastData =
 const touchHosts = new WeakSet();
 // Kafel „Zadania w tle” (tylko administrator): puls crona z health:get (Worker lib/jobPulse.js); pobierany najwyżej co 5 min (ocena stanu co 10 min)
 const JOBS_EVERY_MS = 5 * 60 * 1000;
-let jobs = null, jobsAt = 0;
+let jobs = null, jobsAt = 0, backup = null;
 function loadJobs() {
   if (!(ctx.boot && ctx.boot.isAdmin)) return Promise.resolve();
   if (jobs && Date.now() - jobsAt < JOBS_EVERY_MS) return Promise.resolve();
-  return api('health:get', {}).then(h => { jobs = h && h.jobs ? h.jobs : null; jobsAt = Date.now(); }).catch(() => { /* kafel po prostu się nie pokaże */ });
+  return api('health:get', {}).then(h => { jobs = h && h.jobs ? h.jobs : null; backup = (h && h.backup) || null; jobsAt = Date.now(); }).catch(() => { /* kafel po prostu się nie pokaże */ });
 }
 function jobsTile() {
   if (!jobs || !Array.isArray(jobs.rows) || !(ctx.boot && ctx.boot.isAdmin)) return null;
@@ -54,6 +54,14 @@ function jobsTile() {
   return tile('plJobs', 'Zadania w tle', [el('span', { class: 'pl-big' }, bad.length ? String(bad.length) : '✓'), el('span', { class: 'pl-unit' }, bad.length ? (bad.length === 1 ? 'nie działa' : 'nie działają') : 'działają')],
     bad.length ? el('span', { class: 'pl-warn' }, bad.map(r => r.title).join(', ')) : jobs.rows.length + ' zadań bez problemu',
     'Synchronizacja, samosprawdzenie 05:30, strażnik SpeedMail, automat cen, obserwator Selly, zdjęcia, uzgadnianie. O problemie przychodzi e-mail; szczegóły w „Stan systemu” (tylko administrator).', '#/zgloszenia-osa');
+}
+
+/** Kafel tylko w czasie awarii Apps Script / wysyłki e-maili (administrator). */
+function backupTile() {
+  if (!backup || !(ctx.boot && ctx.boot.isAdmin)) return null;
+  return tile('plBackup', backup.exec ? 'Serwer zapasowy' : 'E-maile z panelu', [el('span', { class: 'pl-big' }, '!'), el('span', { class: 'pl-unit' }, backup.exec ? 'nie działa' : 'nie wychodzą')],
+    el('span', { class: 'pl-warn' }, 'Panel działa bez tego' + (backup.pending ? '; e-maile czekają: ' + backup.pending : '')),
+    'Działa dalej: ' + backup.works + '. Nie działa: ' + backup.broken + '. Szczegóły w „Stan systemu” (tylko administrator).', '#/zgloszenia-osa');
 }
 
 /** Progi „Dziś do zrobienia” zapamiętane w przeglądarce (z domyślnymi i w dozwolonych granicach). */
@@ -92,7 +100,7 @@ function tiles(d) {
     tile('plProducts', 'Dostępne produkty', big(k.availableProducts),
       k.lowStock ? el('span', { class: 'pl-warn' }, k.lowStock + ' bez stanu') : 'wszystkie ze stanem',
       'Produkty widoczne w sklepie. „Bez stanu” = widoczne, ale ze stanem 0 lub mniejszym (łącznie w magazynach wg Selly).', '#/produkty'),
-    jobsTile());
+    jobsTile(), backupTile());
 }
 
 // ─── Wykres słupkowy (SVG) ──────────────────────────────────────────────────

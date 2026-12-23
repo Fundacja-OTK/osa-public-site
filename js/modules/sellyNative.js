@@ -3,17 +3,20 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=ecf6eeb6';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=ecf6eeb6';
-import { api, ctx } from '../core/client.js?v=ecf6eeb6';
-import { freshStamp } from '../core/liveRefresh.js?v=ecf6eeb6';
-import { sellyUrl } from './_placeholder.js?v=ecf6eeb6';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=ecf6eeb6';
-import { addLeaveGuard } from '../core/router.js?v=ecf6eeb6';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=ecf6eeb6';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=ecf6eeb6';
+import { el, loadingBox, tapOpen, sortMark, emptyState } from '../core/ui.js?v=52f6e084';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=52f6e084';
+import { api, ctx } from '../core/client.js?v=52f6e084';
+import { freshStamp } from '../core/liveRefresh.js?v=52f6e084';
+import { sellyUrl } from './_placeholder.js?v=52f6e084';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=52f6e084';
+import { addLeaveGuard } from '../core/router.js?v=52f6e084';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=52f6e084';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=52f6e084';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
+/** Tytuł komunikatu błędu ekranu natywnego wg klasy odmowy (Worker modules/auth.js nativeCall; silnik 03-parse.js page()); inaczej `fallback`. */
+const ERR_TITLES = { login: 'Selly poprosiło o logowanie', denied: 'Brak uprawnień w Selly', redirect: 'Selly otworzyło inny ekran', layout: 'Selly chwilowo niedostępne', budget: 'Limit zapytań do Selly', uncertain: 'Nie wiadomo, czy Selly zapisało', forbidden: 'Brak dostępu' };
+export const nativeErrTitle = (code, fallback = 'Nie udało się pobrać danych z Selly') => Object.prototype.hasOwnProperty.call(ERR_TITLES, code) ? ERR_TITLES[code] : fallback;
 export function sellyCall(req) {
   return api('native:' + req.op, req).catch(e => ({ ok: false, code: e.code === 403 ? 'forbidden' : e.code === 501 ? 'unavailable' : 'backend', error: e.code === 501
     ? 'Ten ekran działa tylko przez serwer główny panelu, który chwilowo nie odpowiada — spróbuj za kilka minut albo otwórz go w Selly.' : e.message }));
@@ -44,15 +47,39 @@ export function safePreview(html) {
  *  rozdzielamy je „ / ” na granicy małej i wielkiej litery (wyjątki: nazwy własne pisane w ten sposób). Klucz tooltipa (headerTips) = surowy nagłówek. */
 const CAMEL_OK = /^(PayPal|PayU|InPost|BaseLinker|WooCommerce|PrestaShop|FedEx|YouTube|TikTok|LinkedIn|WhatsApp|SpeedMail|OpenAI|ChatGPT|GitHub|iPhone|eBay|AliExpress|PocztexKurier|DHLParcel)$/;
 export const cleanHead = h => String(h == null ? '' : h).replace(/\p{L}+/gu, w => (CAMEL_OK.test(w) ? w : w.replace(/(\p{Ll}{2})(?=\p{Lu})/gu, '$1 / '))).replace(/\s+/g, ' ').trim();
-/** Etykieta z technicznej nazwy pola (gdy Selly nie podało podpisu): „rabat_typ” → „Rabat typ”, „pola[3][x]” → „Pola 3 x”. */
-// słownik polskich znaków dla nazw pól Selly (pisanych bez diakrytyków)
-const PL_WORDS = {"stala":"stała","kuponow":"kuponów","uzycie":"użycie","uzyc":"użyć","wartosc":"wartość","ilosc":"ilość","zamowien":"zamówień","zamowienie":"zamówienie","zamowienia":"zamówienia","platnosc":"płatność","platnosci":"płatności","wysylka":"wysyłka","wysylki":"wysyłki","waznosc":"ważność","wazny":"ważny","wazne":"ważne","zakonczenia":"zakończenia","rozpoczecia":"rozpoczęcia","tresc":"treść","produktow":"produktów","uzytkownik":"użytkownik","uzytkownika":"użytkownika","wieksza":"większa","wiecej":"więcej","jednorazowy":"jednorazowy","wlaczony":"włączony","wylaczony":"wyłączony","widocznosc":"widoczność","domyslny":"domyślny","domyslna":"domyślna","jezyk":"język","panstwo":"państwo","moze":"może","mozna":"można"};
+// Selly często nie podpisuje pól formularza — wtedy etykietę składamy z nazwy pola: najpierw gotowe nazwy całych pól (NAMES), potem słowo po słowie (WORDS:
+// polskie znaki i angielskie nazwy). Ekran może to zawsze nadpisać przez cfg.labels.
+const dict = t => Object.fromEntries(t.split(',').map(p => p.split('=')));
+const NAMES = dict('kupon_prefiks=Kod kuponu (prefiks),kupon_id_new=Kody nowych kuponów,rabat_typ=Typ rabatu,rabat_przecenione=Rabat na produkty przecenione,cena_stala=Stała cena,kupon_od=Ważny od,kupon_do=Ważny do,'
+  + 'kupon_tekst=Tekst kuponu,liczba_kuponow=Liczba kuponów,klient_max_uzycie=Ile razy klient może użyć,produkty_wartosc_min=Wartość produktów od,produkty_wartosc_max=Wartość produktów do,produkty_ilosc_min=Liczba produktów od,'
+  + 'produkty_ilosc_max=Liczba produktów do,kupon_automatyczny=Naliczaj automatycznie w koszyku,position_shop=Pozycja znaku w sklepie,position_shop_dx=Przesunięcie w poziomie (sklep),position_shop_dy=Przesunięcie w pionie (sklep),'
+  + 'cover_shop=Pokrycie zdjęcia w sklepie (%),position_auctions=Pozycja znaku na aukcjach,position_auctions_dx=Przesunięcie w poziomie (aukcje),position_auctions_dy=Przesunięcie w pionie (aukcje),cover_auctions=Pokrycie zdjęcia na aukcjach (%),'
+  + 'full_name=Pełna nazwa,postal_code=Kod pocztowy,kod_pocztowy=Kod pocztowy,html_title=Tytuł strony (title),html_description=Opis strony (meta description),html_keywords=Słowa kluczowe (meta keywords),html_h1=Nagłówek H1,page_h1=Nagłówek H1,'
+  + 'meta_noindex=Nie indeksuj w wyszukiwarkach (noindex),for_logged_only=Tylko dla zalogowanych,ignore_query_string=Ignoruj parametry adresu,parent_id=Element nadrzędny,shop_id=Sklep,user_id=Użytkownik,status_id=Status,'
+  + 'reason_reject_id=Powód odrzucenia,reason_reject_text=Powód odrzucenia — opis,numer_rma=Numer RMA,kwota_min=Kwota minimalna,liczba_dni=Liczba dni,ilosc_min=Ilość minimalna,cost_by=Koszt liczony według,match_action=Adres docelowy,'
+  + 'output_limit=Limit długości odpowiedzi,prompt_style=Styl polecenia,is_range_filter=Filtr typu zakres,html_body=Treść HTML,html_editor=Edytor HTML,groupname=Nazwa grupy,paramters_active=Parametry aktywne');
+const WORDS = dict('stala=stała,staly=stały,kuponow=kuponów,uzycie=użycie,uzyc=użyć,wartosc=wartość,ilosc=ilość,zamowien=zamówień,zamowienie=zamówienie,zamowienia=zamówienia,platnosc=płatność,platnosci=płatności,wysylka=wysyłka,'
+  + 'wysylki=wysyłki,waznosc=ważność,wazny=ważny,wazne=ważne,zakonczenia=zakończenia,zakonczenie=zakończenie,rozpoczecia=rozpoczęcia,tresc=treść,produktow=produktów,uzytkownik=użytkownik,uzytkownika=użytkownika,wieksza=większa,'
+  + 'wiecej=więcej,wlaczony=włączony,wylaczony=wyłączony,wlacz=włącz,widocznosc=widoczność,domyslny=domyślny,domyslna=domyślna,jezyk=język,jezyki=języki,panstwo=państwo,moze=może,mozna=można,sposob=sposób,wyswietlania=wyświetlania,'
+  + 'wyswietlaj=wyświetlaj,wyswietlanie=wyświetlanie,tytul=tytuł,atrybutow=atrybutów,wariantow=wariantów,producentow=producentów,wybor=wybór,wzor=wzór,zaokraglenie=zaokrąglenie,prog=próg,przedsprzedaz=przedsprzedaż,dostepnosc=dostępność,'
+  + 'dostepny=dostępny,niedostepny=niedostępny,powiazane=powiązane,glowna=główna,glowny=główny,zdjecie=zdjęcie,zdjecia=zdjęcia,odbior=odbiór,reklamujacego=reklamującego,imie=imię,sprzedazy=sprzedaży,przesylka=przesyłka,przesylki=przesyłki,'
+  + 'skrot=skrót,specjalna=specjalna,ukrywanie=ukrywanie,znizka=zniżka,znizki=zniżki,ktory=który,miesiac=miesiąc,dzien=dzień,srednia=średnia,pol=pól,pelna=pełna,sledzenia=śledzenia,zrodlo=źródło,ksiegowy=księgowy,naglowek=nagłówek,'
+  + 'html=HTML,pdf=PDF,ean=EAN,nip=NIP,rma=RMA,seo=SEO,url=URL,api=API,pcn=PCN,h1=H1,vat=VAT,sms=SMS,id=nr,min=min.,max=maks.,wg=wg,'
+  + 'name=nazwa,description=opis,title=tytuł,street=ulica,city=miasto,phone=telefon,country=kraj,position=pozycja,cover=pokrycie,auctions=aukcje,shop=sklep,photos=zdjęcia,display=wyświetlanie,size=rozmiar,tags=tagi,code=kod,group=grupa,'
+  + 'page=strona,template=szablon,delivery=dostawa,cost=koszt,active=aktywne,reason=powód,text=tekst,user=użytkownik,match=dopasowanie,action=działanie,output=wynik,style=styl,new=nowe,body=treść,editor=edytor,parent=nadrzędny,'
+  + 'filter=filtr,range=zakres,keywords=słowa kluczowe,normal=zwykłe,email=e-mail,mail=e-mail,date=data,price=cena,weight=waga,order=zamówienie,client=klient,product=produkt,category=kategoria,value=wartość,type=typ,from=od,to=do');
+const SHORT_WORD = /^(tag|kod|typ|rok|dni|opis|stan|kraj)$/i;
+/** Etykieta z technicznej nazwy pola (gdy Selly nie podało podpisu): „rabat_typ” → „Typ rabatu”, „produkty_atrybuty_grupa” → „Produkty atrybuty grupa”, „alt[3]” → „Alt 3”. */
 export const prettyName = n => {
-  const s = String(n || '').replace(/[_[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
-  if (s.length <= 3) return s.toUpperCase();
-  const t = s.split(' ').map(w => PL_WORDS[w.toLowerCase()] || w).join(' ');
-  return t[0].toUpperCase() + t.slice(1);
+  const raw = String(n || '').trim(), m = /^(.*?)(?:\[(\d+)\]|(\d+))?$/.exec(raw), known = NAMES[raw.toLowerCase()] || (m[1] && NAMES[m[1].toLowerCase()]);
+  if (known) return known + (NAMES[raw.toLowerCase()] || !(m[2] || m[3]) ? '' : ' ' + (m[2] || m[3]));
+  const s = raw.replace(/([a-ząćęłńóśźż])([A-ZĄĆĘŁŃÓŚŹŻ])/g, '$1 $2').replace(/([a-zA-Z]{4,})(\d+)(?![a-zA-Z])/g, '$1 $2').replace(/[_[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length <= 3 && !SHORT_WORD.test(s)) return WORDS[s.toLowerCase()] && s.length > 2 ? tidyLabel(WORDS[s.toLowerCase()]) : s.toUpperCase();
+  const ws = s.split(' '), last = ws.length > 1 && /^id$/i.test(ws[ws.length - 1]);   // „pracownik_id” → „Pracownik”
+  return tidyLabel((last ? ws.slice(0, -1) : ws).map(w => WORDS[w.toLowerCase()] || w).join(' '));
 };
+/** Podpis z Selly w jednej postaci: bez końcowego dwukropka, wielką literą („stosuj znaki wodne:” → „Stosuj znaki wodne”). */
+export const tidyLabel = t => { const s = String(t == null ? '' : t).replace(/\s*:\s*$/, '').trim(); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 export const isRawName = (label, name) => !label || (label === name && /^[\w[\]]+$/.test(name));
 
 /** Podpis filtra listy, gdy Selly go nie podało (pola formularza wyszukiwania bez etykiet): rozpoznanie po opcjach i nazwie pola. */
@@ -66,6 +93,19 @@ export function filterName(f, next) {
   return prettyName(f.name) || 'Filtr';
 }
 
+const HIST_HEAD = /dat[ay]|zdarzeni|kiedy|zmian|wpis/i;
+const ACT_HEAD = /^(działani[ea]|akcj[ae]|operacje)$/i, ACT_WORD = /^(edytuj|edycja|zmień|usuń|skasuj|kopiuj|szczegóły|pokaż|zobacz|otwórz)$/i;
+/**
+ * Czy pominąć kolumnę „Działanie” z Selly (edytuj / usuń / kopiuj): tylko gdy każdy jej wiersz ma kartę w panelu, a w komórkach są wyłącznie te czynności
+ * (to samo robi „Otwórz”, „Usuń” i karta). Link bez tekstu (ikona) = czynność, której nie znamy (np. wydruk) — kolumna zostaje i pokazuje „↗”.
+ */
+export function dropActCol(head, rows, i) {
+  return ACT_HEAD.test(head) && rows.length > 0 && rows.every(r => {
+    const c = r.cells[i] || {}, t = String(c.text || '').trim();
+    if (!t) return !c.href && !(c.links && c.links.length);
+    return !!r.id && !c.links && t.split(/[\s|,/·]+/).every(w => ACT_WORD.test(w));
+  });
+}
 const numeric = vals => vals.length > 0 && vals.every(v => v === '' || /^-?[\d\s.,]+(\s?(zł|PLN|szt\.?))?$/.test(v));
 const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0;
 
@@ -88,7 +128,7 @@ export function createNative(cfg) {
   const S = { q: {}, page: 1, sort: null, dir: 'asc', data: null, rec: null, sel: new Map() };   // sel: zaznaczone wiersze działania zbiorczego (bulkRef → strona Selly)
   const sellyList = () => sellyUrl('', '?a=' + cfg.a);
   const sellyRecord = id => sellyUrl('', '?a=' + cfg.recordRoute + (id == null ? '' : '&' + (cfg.idParam || 'id') + '=' + encodeURIComponent(id)));
-  const lab = f => (cfg.labels && cfg.labels[f.name]) || (cfg.labelOf && cfg.labelOf(f)) || (isRawName(f.label, f.name) ? prettyName(f.name) : f.label);
+  const lab = f => (cfg.labels && cfg.labels[f.name]) || (cfg.labelOf && cfg.labelOf(f)) || (isRawName(f.label, f.name) ? prettyName(f.name) : tidyLabel(f.label));
   const ftip = f => (cfg.fieldTips && cfg.fieldTips[f.name]) || lab(f);
   const headerTips = cfg.headerTips || {};
   const isAdv = n => (cfg.advanced || []).some(e => e instanceof RegExp ? e.test(n) : e === n);
@@ -116,10 +156,11 @@ export function createNative(cfg) {
   const navLinks = () => (cfg.links || []).filter(l => /^#\/[\w/-]+$/.test(l.href)).map(l => el('a', { href: l.href, class: 'btn-secondary', title: l.tip || null }, l.label));
   const RO_WHY = cfg.roReason || 'Panel OSA nie zapisuje tego ekranu — Selly nie udostępnia tu bezpiecznego zapisu albo nie został on jeszcze sprawdzony na prawdziwym Selly.';
   const RO_TIP = 'Ten ekran w panelu OSA służy tylko do podglądu — niczego tu nie zmienisz. ' + RO_WHY + ' Kliknij, aby otworzyć go w Selly (nowa karta) i tam wprowadzić zmiany.';
+  const RO_NOTE = 'Ten ekran w panelu OSA służy tylko do podglądu — niczego tu nie zmienisz. ' + RO_WHY + ' Zmiany wprowadzisz w Selly: przycisk „Zmień w Selly ↗”.';
   const isRO = () => !!(S.data && S.data.readOnly);
   // h2 jest ukryty (tytuł strony pokazuje nagłówek panelu) — plakietka „tylko podgląd” stoi w linii opisu, pierwsza
   const toolbar = (sub, extra, primary, selly) => el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, cfg.title),
-    sub || isRO() ? el('div', { class: 'sub' }, isRO() ? el('a', { class: 'nat-ro', id: 'natRo', href: sellyList(), target: '_blank', rel: 'noopener', title: RO_TIP }, 'tylko podgląd — zmiany w Selly ↗') : null, sub || null) : null),
+    sub || isRO() ? el('div', { class: 'sub' }, isRO() ? el('span', { class: 'nat-ro tip', id: 'natRo', tabindex: '0', title: RO_NOTE }, 'tylko podgląd') : null, sub || null) : null),
     el('div', { class: 'pt-actions' }, extra, navLinks(),
       el('a', { href: selly || sellyList(), target: '_blank', rel: 'noopener', class: 'btn-secondary', title: isRO() ? RO_TIP : 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, isRO() ? 'Zmień w Selly ↗' : 'Otwórz w Selly ↗'), primary || null));   // akcja główna ostatnia (docs/ui-system.md)
   /** Komunikat wyniku (zapis, dodanie, usunięcie): czytniki ekranu go ogłaszają (błąd — od razu), fokus przechodzi na niego (przerysowanie usuwa przycisk, który otworzył okno). */
@@ -127,7 +168,7 @@ export function createNative(cfg) {
   const focusMsg = () => { const m = root && root.querySelector('#natMsg'); if (m && typeof m.focus === 'function') m.focus({ preventScroll: false }); };
 
   function errorBox(r, retry) {
-    const title = r.code === 'login' ? 'Selly nie otworzyło tego ekranu' : r.code === 'forbidden' ? 'Brak dostępu' : 'Nie udało się pobrać danych z Selly';
+    const title = nativeErrTitle(r.code);
     return el('div', { class: 'card nat-err', id: 'natErr', role: 'alert' }, el('p', null, el('strong', null, title)),
       el('p', { class: 'muted' }, r.error || 'Nieznany błąd'),
       el('div', { class: 'nat-actions' },
@@ -244,14 +285,19 @@ export function createNative(cfg) {
       const l = cfg.cellLink && cfg.cellLink(href);
       return l ? el('a', { href: l.href, title: l.tip }, text || '→') : el('a', { href, target: '_blank', rel: 'noopener', title: 'Otwiera w Selly' }, text || '↗');
     };
-    const cellBody = (c, hasCard) => c.links && !hasCard ? [el('span', null, c.text), el('div', { class: 'nat-links' }, c.links.map(l => [anchor(l.href, l.text), ' ']))] : c.href ? anchor(c.href, c.text) : c.text;
+    // link Selly do karty tego samego rekordu w wierszu, który ma kartę w panelu = zwykły tekst (kartę otwiera wiersz i „Otwórz”; do Selly prowadzi „Otwórz w Selly ↗” na karcie)
+    const ownRec = href => !!cfg.recordRoute && !(cfg.cellLink && cfg.cellLink(href)) && String(href).split(/[?&]/).includes('a=' + cfg.recordRoute);
+    const cellBody = (c, hasCard, i) => c.links && !hasCard ? [el('span', null, c.text), el('div', { class: 'nat-links' }, c.links.map(l => [anchor(l.href, l.text), ' ']))]
+      : c.href && !(hasCard && ownRec(c.href)) ? anchor(c.href, c.text) : hasCard && !i && c.text ? el('span', { class: 'cell-name' }, c.text) : c.text;
+    const skip = heads.map((h, i) => cards && dropActCol(h, rows, i));
+    const acted = skip.some(Boolean);
     const roEmpty = d.readOnly && !(d.extra || []).length && !(d.settings || []).length;
     const filtered = Object.keys(S.q).length > 0;
     // tabela = na telefonie karty „etykieta – wartość” (te same klasy co core/listView.js: lv-table lv-cards, td[data-label]; pierwsza kolumna = nagłówek karty)
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'natTable', class: 'lv-table lv-cards' },
-      el('thead', null, el('tr', null, d.headers.map(th), cards ? el('th', { title: 'Otwiera kartę w panelu OSA' }, 'Karta') : null, modCol ? el('th', { title: 'Zatwierdza albo odrzuca wpis w Selly (przyciski pokazane przez Selly w tym wierszu)' }, 'Moderacja') : null, delCol ? el('th', { title: 'Usuwa wpis z Selly (tylko administrator, po potwierdzeniu)' }, 'Usuń') : null, bulkCol ? el('th', { class: 'nat-sel', title: 'Zaznacz wiersze do działania „' + bk.label + '” (przed wysłaniem pokażemy listę i poprosimy o potwierdzenie)' }, allBox) : null)),
+      el('thead', null, el('tr', null, d.headers.map((h, i) => (skip[i] ? null : th(h, i))), cards ? el('th', { title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA' + (acted ? ' — tam edycja' + (cfg.copy ? ', kopiowanie' : '') + ' i link do tej pozycji w Selly' : '') }, 'Karta') : null, modCol ? el('th', { title: 'Zatwierdza albo odrzuca wpis w Selly (przyciski pokazane przez Selly w tym wierszu)' }, 'Moderacja') : null, delCol ? el('th', { title: 'Usuwa wpis z Selly (tylko administrator, po potwierdzeniu)' }, 'Usuń') : null, bulkCol ? el('th', { class: 'nat-sel', title: 'Zaznacz wiersze do działania „' + bk.label + '” (przed wysłaniem pokażemy listę i poprosimy o potwierdzenie)' }, allBox) : null)),
       el('tbody', null, rows.map(r => el('tr', { class: cards && r.id ? 'pick' : null, 'data-id': r.id || null, onclick: tapOpen(() => open(r)) },
-        r.cells.map((c, i) => el('td', { 'data-label': i ? heads[i] || null : null }, cellBody(c, cards && !!r.id))),
+        r.cells.map((c, i) => (skip[i] ? null : el('td', { 'data-label': i ? heads[i] || null : null }, cellBody(c, cards && !!r.id, i)))),
         cards ? el('td', { class: 'nat-open' }, r.id ? el('button', { type: 'button', class: 'secondary small', 'data-open': r.id, title: 'Otwiera kartę ' + cfg.noun + ' w panelu OSA', onclick: ev => { ev.stopPropagation(); open(r); } }, 'Otwórz') : '') : null,
         modCol ? el('td', { class: 'nat-mod', 'data-label': 'Moderacja' }, (r.acts || []).map(k => modButton(r.actId, k, r.pg, safe))) : null,
         delCol ? el('td', { class: 'nat-open' }, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, disabled: safe ? true : null, title: safeModeTip(safe, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null,
@@ -440,9 +486,9 @@ export function createNative(cfg) {
     root.replaceChildren(
       toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id), null, null, !isNew && cfg.recordRoute ? sellyRecord(id) : null),
       message || null,
-      el('p', null, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
-        !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [' ', delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: d.paused ? true : null, title: safeModeTip(d.paused, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: () => confirmDelete(id) }, 'Usuń')] : null,
-        isNew || !cfg.copy || !d.canCreate ? null : [' ', el('button', { type: 'button', class: 'secondary', id: 'natCopy', title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label)],
+      el('div', { class: 'nat-recbar' }, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
+        isNew || !cfg.copy || !d.canCreate ? null : el('button', { type: 'button', class: 'secondary', id: 'natCopy', title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label),
+        !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: d.paused ? true : null, title: safeModeTip(d.paused, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         null),
       safeBanner(safeModeState(d), !isNew && cfg.recordRoute ? sellyRecord(id) : sellyList()),
       d.canSave || d.readOnly || d.paused ? null : el('div', { class: 'card nat-err', id: 'natNoSave' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ' + (isNew ? 'dodawanie' : 'edycja') + ' wyłączona. Użyj Selly.')),
@@ -460,9 +506,9 @@ export function createNative(cfg) {
       ...contentRO,
       !isNew && cfg.send && d.canSave ? sendBlock(id) : null,
       !isNew && cfg.recordExtra && d.canSave ? cfg.recordExtra({ id, d, admin: !!(ctx.boot && ctx.boot.isAdmin), reload: () => showRecord(id) }) : null,   // blok modułu (np. oferty: dodaj pozycję)
-      ...(d.tables || []).map((t, i) => t.rows.length ? el('div', { class: 'card' }, el('h3', null, i === 0 && d.tables.length > 1 ? 'Pozycje' : 'Historia zdarzeń'),
-        el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: h }, h)))),
-          el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))))) : null));
+      ...(d.tables || []).map((t, i) => { const hs = t.headers.map(cleanHead); return t.rows.length ? el('div', { class: 'card', 'data-rectable': String(i) }, el('h3', null, (i === 0 && d.tables.length > 1) || !HIST_HEAD.test(hs.join(' ')) ? 'Pozycje' : 'Historia zdarzeń'),
+        el('div', { class: 'table-wrap' }, el('table', { class: 'lv-table lv-cards' }, el('thead', null, el('tr', null, hs.map(h => el('th', { title: h }, h)))),
+          el('tbody', null, t.rows.map(r => el('tr', null, r.map((c, k) => el('td', { 'data-label': k ? hs[k] || null : null }, c)))))))) : null; }));
     base = new Map([...root.querySelectorAll('#natEdit [data-field]')].map(i => [i, ctlVal(i)]));
     if (message) focusMsg();
     if (pre0) { sync(); if (!message) root.querySelector('.page-toolbar').after(el('div', { class: 'card', id: 'natCopyNote' }, cfg.copy ? cfg.copy.note : 'Skopiowano wartości — sprawdź je i zapisz.')); }
@@ -472,7 +518,7 @@ export function createNative(cfg) {
     return confirmDialog({ id: 'natConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', onConfirm: ({ close }) => onOk(close) }).close;
   }
   const diffTable = (diff, head) => el('table', { id: 'natDiff' }, el('thead', null, el('tr', null, el('th', null, 'Pole'), head.map(h => el('th', null, h)))),
-    el('tbody', null, diff.map(x => el('tr', null, el('td', null, (cfg.labels && cfg.labels[x.name]) || x.label),
+    el('tbody', null, diff.map(x => el('tr', null, el('td', null, lab(x)),
       head.length > 1 ? el('td', { class: 'nat-before' }, x.beforeText || '—') : null, el('td', null, el('strong', null, x.afterText || '—'))))));
   /** Zmiany treści HTML w oknie potwierdzenia: różnica wierszy (zwinięta) + ostrzeżenie o elementach aktywnych. Liczone z wpisanego tekstu w przeglądarce. */
   function contentDiffs(changes, before) {

@@ -39,7 +39,7 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
   #invTable th:nth-child(2), #invTable td:nth-child(2), #invTable th:nth-child(6), #invTable td:nth-child(6) { display: none; } /* Data i Zapłacono — dostępne w karcie faktury / eksporcie; tylko lista faktur (nie „Zamówienia bez faktury”) */
   .inv-table th, .inv-table td { padding-left: 4px; padding-right: 4px; }
   td.inv-acts { white-space: normal; }
-  .inv-table th { letter-spacing: 0; }
+  .inv-table th { letter-spacing: 0; white-space: normal; }   /* „Wartość (zł)” w dwóch liniach — zapas na szerszą czcionkę */
   .inv-table .small-btn { padding-left: 6px; padding-right: 6px; }
 }
 /* Wydruk (faktura, lista kompletacyjna): zawsze czarno na białym, niezależnie od motywu — odcienie zdefiniowane raz, tutaj */
@@ -72,6 +72,9 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .pk-tbl { width: 100%; border-collapse: collapse; margin: 8px 0 14px; }
 .pk-tbl th, .pk-tbl td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; vertical-align: top; }
 .pk-tbl .n { text-align: right; white-space: nowrap; }
+/* kartka pakowania: komentarz pozycji i kwota pobrania */
+.pk-cmt { font-size: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pk-cod { font-size: 1.15em; margin: 4px 0; }
 .pk-tbl .c { width: 28px; text-align: center; }
 .pk-slip { border-top: 2px dashed var(--border); margin-top: 18px; padding-top: 10px; }
 .pk-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }

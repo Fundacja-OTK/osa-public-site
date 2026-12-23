@@ -2,13 +2,13 @@
 // Trasa #/dostawa/<id>; wejście z listy „Formy dostawy” (zasob.js → listView) i karty formy dostawy. Edycja: nazwa, aktywność, sposób liczenia,
 // progi kosztów (w tym darmowa dostawa = koszt 0), limity wagi / wartości, płatności z dopłatą, kraje. Zapis: tylko zmienione pola → podgląd (dryRun)
 // z różnicą → okno potwierdzenia (koszty = okno „niebezpieczne”) → zapis → ponowny odczyt. Usuwanie: tylko administrator (native:delete) z wpisaniem numeru.
-import { el, loadingBox } from '../core/ui.js?v=ecf6eeb6';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=ecf6eeb6';
-import { ctx } from '../core/client.js?v=ecf6eeb6';
-import { addLeaveGuard } from '../core/router.js?v=ecf6eeb6';
-import { invalidate } from '../core/cache.js?v=ecf6eeb6';
-import { sellyCall } from './sellyNative.js?v=ecf6eeb6';
-import { sellyUrl } from './_placeholder.js?v=ecf6eeb6';
+import { el, loadingBox } from '../core/ui.js?v=52f6e084';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=52f6e084';
+import { ctx } from '../core/client.js?v=52f6e084';
+import { addLeaveGuard } from '../core/router.js?v=52f6e084';
+import { invalidate } from '../core/cache.js?v=52f6e084';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=52f6e084';
+import { sellyUrl } from './_placeholder.js?v=52f6e084';
 
 const SCREEN = 'dostawa';
 const LABELS = { delivery: 'Nazwa w sklepie', paramters_active: 'Aktywna w sklepie', cost_by: 'Koszt liczony według', min_weight: 'Waga minimalna (kg)', max_weight: 'Waga maksymalna (kg)',
@@ -51,7 +51,7 @@ export const dostawa = (() => {
     const r = await sellyCall({ op: 'read', screen: SCREEN, view: 'record', id });
     if (my !== seq || !root) return;
     if (!r.ok) {
-      root.replaceChildren(toolbar(id, 'ID ' + id), el('div', { class: 'card nat-err', id: 'dlvErr' }, el('p', null, el('strong', null, r.code === 'login' ? 'Selly nie otworzyło tego ekranu' : 'Nie udało się pobrać danych z Selly')),
+      root.replaceChildren(toolbar(id, 'ID ' + id), el('div', { class: 'card nat-err', id: 'dlvErr' }, el('p', null, el('strong', null, nativeErrTitle(r.code))),
         el('p', { class: 'muted' }, r.error || 'Nieznany błąd'), el('button', { type: 'button', class: 'secondary', onclick: () => load(id), title: 'Pobiera dane z Selly ponownie' }, '↻ Odśwież')));
       return;
     }

@@ -3,14 +3,14 @@
 // Każdy zapis: podgląd (dryRun) → okno potwierdzenia → native:save z opId (ponowienie nie zdubluje wpisu w historii); usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, loadingBox, statusPill } from '../core/ui.js?v=ecf6eeb6';
-import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
-import { api, ctx } from '../core/client.js?v=ecf6eeb6';
-import { go, addLeaveGuard } from '../core/router.js?v=ecf6eeb6';
-import { sellyCall } from './sellyNative.js?v=ecf6eeb6';
-import { sellyUrl } from './_placeholder.js?v=ecf6eeb6';
-import { caseTone, nextStep } from './sprawy.js?v=ecf6eeb6';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=ecf6eeb6';
+import { el, loadingBox, statusPill } from '../core/ui.js?v=52f6e084';
+import { confirmDialog } from '../core/confirm.js?v=52f6e084';
+import { api, ctx } from '../core/client.js?v=52f6e084';
+import { go, addLeaveGuard } from '../core/router.js?v=52f6e084';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=52f6e084';
+import { sellyUrl } from './_placeholder.js?v=52f6e084';
+import { caseTone, nextStep } from './sprawy.js?v=52f6e084';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=52f6e084';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));
@@ -38,7 +38,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
   sellyCall({ op: 'read', screen: cfg.id, view: isNew ? 'new' : 'record', id: isNew ? undefined : part }).then(r => {
     if (!alive()) return;
     if (!r.ok) {
-      box.replaceChildren(toolbar(C.title(part)), el('div', { class: 'card nat-err', id: P + 'CardErr', role: 'alert' }, el('p', null, el('strong', null, r.code === 'login' ? 'Selly nie otworzyło karty' : 'Nie udało się pobrać karty z Selly')),
+      box.replaceChildren(toolbar(C.title(part)), el('div', { class: 'card nat-err', id: P + 'CardErr', role: 'alert' }, el('p', null, el('strong', null, nativeErrTitle(r.code, 'Nie udało się pobrać karty z Selly'))),
         el('p', { class: 'muted' }, r.error || 'Nieznany błąd'),
         el('div', { class: 'nat-actions' }, el('button', { type: 'button', class: 'secondary', onclick: () => showCaseCard(box, cfg, part, query, alive), title: 'Pobiera kartę ponownie' }, '↻ Odśwież'))));
       return;
@@ -67,7 +67,8 @@ export function showCaseCard(box, cfg, part, query, alive) {
     const orderA = orderNr ? el('a', { href: '#/zamowienia?q=' + encodeURIComponent(orderNr), id: P + 'Order', title: 'Otwiera zamówienie w panelu OSA' }, orderNr) : null;
     if (orderNr) api('orders:resolve', { q: orderNr }).then(x => { if (x && x.found && /^\d{1,12}$/.test(String(x.id)) && orderA) orderA.href = '#/zamowienia/' + x.id; }).catch(() => {});
     const uid = (F('user_id') || {}).value || '';
-    const clientA = /^\d{1,12}$/.test(uid) ? el('a', { href: '#/klienci/' + uid, title: 'Otwiera klienta w panelu OSA' }, 'klient nr ' + uid) : null;
+    // „Id użytkownika” w Selly to konto (clients.user_id), a #/klienci/<id> to numer klienta (client_id) — różne numery, więc bez linku (mógłby otworzyć inną osobę)
+    const clientA = /^\d{1,12}$/.test(uid) && uid !== '0' ? el('span', { id: P + 'Account', class: 'tip', title: 'Numer konta w sklepie („Id użytkownika” w Selly). To nie jest numer klienta w panelu — klienta otworzysz z listy albo z zamówienia.' }, 'konto nr ' + uid) : null;
     const posCount = d.fields.filter(f => /^produkt\[\d{1,3}\]$/.test(f.name)).length;
     const facts = C.facts(F, { orderA, clientA, shown, posCount }).filter(x => x && x[1] != null && x[1] !== '');
     const summary = el('div', { class: 'card cs-head', id: P + 'Head' }, el('dl', { class: 'ord-dl' }, facts.flatMap(([k, v, tip]) => [el('dt', { class: tip ? 'tip' : null, title: tip || null }, k), el('dd', null, v)])),
@@ -247,6 +248,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
       const i = v && re.test(v) ? form.querySelector('input[type="text"][data-field="' + name + '"]') : null;
       if (i && !i.value) i.value = v;
     }
+    orderFill(form);
     const collect = () => { const v = {}; for (const i of form.querySelectorAll('[data-field]')) if (i.value !== orig[i.dataset.field]) v[i.dataset.field] = i.value; return v; };
     const add = el('button', { type: 'button', class: 'primary', id: P + 'Create', title: 'Pokaże podsumowanie, potem doda wpis w Selly (bez e-maila do klienta)', onclick: async () => {
       const values = collect();
@@ -267,6 +269,49 @@ export function showCaseCard(box, cfg, part, query, alive) {
         el('div', { class: 'nat-actions' }, d.canSave ? add : el('span', { class: 'muted' }, 'Formularz w Selly wygląda inaczej niż oczekiwano — dodaj wpis w Selly.'))));
     cur = { box, dirty: () => Object.keys(collect()).length > 0 };
   }
+}
+
+const orderItemName = p => {
+  const v = p.variant_features, feat = v == null || v === '' ? '' : typeof v === 'object' ? Object.values(v).filter(x => x != null && typeof x !== 'object' && x !== '').join(', ') : String(v);
+  return (String(p.name || '').trim() + (feat ? ' (' + feat + ')' : '')).slice(0, 200);
+};
+
+/**
+ * Nowa reklamacja z numerem zamówienia (np. „Zgłoś reklamację…” z karty): wybór pozycji zamówienia wypełnia „Produkt”, a numer klienta — „Id użytkownika”.
+ * Dane z kopii panelu (orders:resolve → orders:get live:false — bez zapytań do Selly); nic nie trafia do adresu. Wpisanego ręcznie nie nadpisujemy;
+ * brak prawa do zamówień / nieznany numer = formularz zostaje jak dotąd (pola do wpisania ręcznie).
+ */
+function orderFill(form) {
+  const field = n => form.querySelector('[data-field="' + n + '"]');
+  const nrI = field('zamowienie_numer'), prodI = field('produkt'), userI = field('user_id');
+  if (!nrI || !prodI) return;
+  const auto = new Map();   // pole → wartość wpisana przez nas (tylko ją wolno zastąpić / wyczyścić po zmianie numeru)
+  const put = (i, v) => { if (i && (!i.value || i.value === auto.get(i))) { i.value = v; auto.set(i, v); } };
+  let seq = 0, box = null;
+  const load = async () => {
+    const my = ++seq, nr = nrI.value.trim();
+    if (box) { box.remove(); box = null; }
+    put(prodI, ''); put(userI, '');
+    if (!PREFILL[0][1].test(nr)) return;
+    let o;
+    try {
+      const x = await api('orders:resolve', { q: nr });
+      if (!x || !x.found) return;
+      o = ((await api('orders:get', { id: String(x.id), live: false, events: false })) || {}).order;
+    } catch (e) { return; }
+    if (!o || my !== seq || !form.isConnected) return;
+    const uid = String(o.user_id == null ? '' : o.user_id);
+    if (/^[1-9]\d{0,11}$/.test(uid)) put(userI, uid);
+    const names = [...new Set((o.products || []).map(orderItemName).filter(Boolean))];
+    if (!names.length) return;
+    if (names.length === 1) put(prodI, names[0]);
+    const sel = el('select', { id: 'csOrderItem', title: 'Pozycje zamówienia ' + (o.order_number || nr) + ' — wybrana wypełnia pole „Produkt”', onchange: () => { if (sel.value !== '') { prodI.value = names[Number(sel.value)]; auto.set(prodI, prodI.value); } } },
+      el('option', { value: '' }, '— wybierz pozycję —'), names.map((n, k) => el('option', { value: String(k), selected: n === prodI.value || null }, n)));
+    box = el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl tip', title: 'Pozycje z zamówienia ' + (o.order_number || nr) + ' (z kopii panelu)' }, 'Pozycja z zamówienia'), sel);
+    form.prepend(box);
+  };
+  nrI.addEventListener('change', load);
+  if (nrI.value.trim()) load();
 }
 
 const normText = s => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');

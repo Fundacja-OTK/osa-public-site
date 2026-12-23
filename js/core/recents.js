@@ -133,3 +133,73 @@ export function backLabel(title, hash, filterCount) {
   const i = listInfo(hash), n = typeof filterCount === 'number' ? filterCount : i.filters;
   return [title, ...(n > 0 ? [filtr(n)] : []), ...(i.page > 1 ? ['str. ' + i.page] : [])].join(' · ');
 }
+
+// ─── Fraza przekazana liście poza adresem (dane osób: NIP, e-mail) — tylko pamięć karty, odbiera ją listView przy wejściu na trasę ───
+const handed = new Map();
+export const handQ = (route, q) => { handed.set(route, String(q)); };
+export const takeQ = route => { const q = handed.get(route) || ''; handed.delete(route); return q; };
+
+// ─── Frazy list z danymi osób ───
+// (w tym pliku, a nie osobnym: każdy ekran z listą i tak go wczytuje — bez dodatkowego żądania)
+// Pamięć fraz list z danymi osób (listView: memQ, filtry `mem`) — KIEDY fraza wraca, skoro nie ma jej w adresie.
+// Fraza należy do jednego wpisu historii przeglądarki. We wpisie (history.state.lvm) jest tylko losowy znacznik; sama fraza zostaje w pamięci karty,
+// więc nie trafia do adresu, historii ani na dysk (F5 i zamknięcie karty ją kasują). Fraza wraca, gdy:
+//   • ten sam wpis historii: Wstecz / Dalej w przeglądarce, ponowne pokazanie tego samego widoku;
+//   • lista sama zmieniła swój adres (strona, sortowanie, filtr, zakładka w środku listy) — markOwn;
+//   • powrót z karty rekordu tej listy linkiem „← Wróć do listy” (ten sam adres, a poprzedni ekran leży pod adresem listy).
+// Każde inne wejście (kafel Pulpitu, menu, link, zakładka przeglądarki) zaczyna bez frazy — inaczej kafel „Nowe zamówienia (5)” pokazywałby pustą listę.
+const SNAPS_MAX = 60;
+const pathOf = h => String(h || '').split('?')[0];
+
+/** env: { hash(), state(), setState(obj) } — wstrzykiwane w testach. */
+export function createListMem(env) {
+  const snaps = new Map(), last = new Map(), run = Math.random().toString(36).slice(2, 10);   // run: znaczniki sprzed F5 nie pasują do nowych
+  let at = env.hash(), own = null, prev = '', menuTo = '', viaMenu = false, seq = 0;
+  const filled = m => Object.values(m || {}).some(v => v);
+  return {
+    /** Lista zaraz sama przejdzie pod adres `hash` z frazami `mem` (bieżący wpis historii zachowuje swoje). */
+    markOwn(key, hash, mem) { own = hash === env.hash() ? null : { key, hash, mem: { ...mem } }; },
+    /** Kliknięto link menu bocznego (adres) albo inny ('') — menu to nowe wejście, nawet z karty rekordu. */
+    clicked(hash) { menuTo = hash; },
+    /**
+     * Zmiana adresu. Bywa zgłoszona dopiero PO pokazaniu listy: nasłuchy na window Chrome wywołuje w kolejności rejestracji (także capture),
+     * a router rejestruje się pierwszy — dlatego recall() sam rozpoznaje zmianę, o której jeszcze nie słyszał (at ≠ bieżący adres).
+     */
+    moved(from, to) { if (at !== to || from !== prev) { prev = from; viaMenu = !!menuTo && menuTo === to; } at = to; menuTo = ''; if (own && own.hash !== to) own = null; },
+    /** Pamięć dla widoku listy `key` pokazywanego teraz: { q, … } albo {}. */
+    recall(key) {
+      const hash = env.hash(), o = own, st = env.state(), s = st && snaps.get(st.lvm), l = last.get(key);
+      own = null;
+      if (at !== hash) { prev = at; at = hash; viaMenu = !!menuTo && menuTo === hash; menuTo = ''; }
+      if (o && o.key === key && o.hash === hash) return { ...o.mem };
+      if (s && s.key === key) return { ...s.mem };
+      if (l && l.hash === hash && !viaMenu && pathOf(prev).startsWith(pathOf(hash) + '/')) return { ...l.mem };
+      return {};
+    },
+    /** Zapamiętuje frazy widoku `key` przy bieżącym wpisie historii. */
+    remember(key, mem) {
+      const hash = env.hash(), st = env.state() || {}, cur = snaps.get(st.lvm);
+      own = null;
+      last.set(key, { hash, mem: { ...mem } });
+      if (cur && cur.key === key) { cur.mem = { ...mem }; return; }
+      if (!filled(mem)) return;
+      const token = run + (++seq);
+      snaps.set(token, { key, mem: { ...mem } });
+      if (snaps.size > SNAPS_MAX) snaps.delete(snaps.keys().next().value);
+      env.setState({ ...st, lvm: token });
+    },
+  };
+}
+
+const web = typeof window !== 'undefined' && !!window.addEventListener && typeof history !== 'undefined' && typeof document !== 'undefined' && !!document.addEventListener;
+export const listMem = createListMem(web
+  ? { hash: () => location.hash, state: () => history.state, setState: s => { try { history.replaceState(s, '', location.href); } catch (e) { /* bez historii — fraza nie wróci */ } } }
+  : { hash: () => '', state: () => null, setState: () => {} });
+if (web) {
+  document.addEventListener('click', ev => {
+    const a = ev.target && ev.target.closest && ev.target.closest('a[href^="#"]');
+    if (a) listMem.clicked(a.closest('#sidebar') ? a.getAttribute('href') : '');
+  }, true);
+  const h = u => { const i = String(u || '').indexOf('#'); return i < 0 ? '' : String(u).slice(i); };
+  window.addEventListener('hashchange', ev => listMem.moved(h(ev.oldURL), h(ev.newURL)), true);
+}

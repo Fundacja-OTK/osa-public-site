@@ -1,23 +1,23 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=ecf6eeb6';
-import { freshStamp } from '../core/liveRefresh.js?v=ecf6eeb6';
-import { showWhenDirty } from '../core/dirty.js?v=ecf6eeb6';
-import { listView } from '../core/listView.js?v=ecf6eeb6';
-import { api, ctx } from '../core/client.js?v=ecf6eeb6';
-import { go, setLeaveGuard } from '../core/router.js?v=ecf6eeb6';
-import { noteVisit } from '../core/recents.js?v=ecf6eeb6';
-import { listHashOf, backLabel } from '../core/recents.js?v=ecf6eeb6';
-import { registerListKeys } from '../core/listKeys.js?v=ecf6eeb6';
-import { clientForm } from './klienciForm.js?v=ecf6eeb6';
-import { mountBlockToggle } from './klienciBlokada.js?v=ecf6eeb6';
-import { askConfirm } from '../core/confirm.js?v=ecf6eeb6';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=ecf6eeb6';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=ecf6eeb6';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=ecf6eeb6';
-import { renderImport } from './klienciImport.js?v=ecf6eeb6';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=ecf6eeb6';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=52f6e084';
+import { freshStamp } from '../core/liveRefresh.js?v=52f6e084';
+import { showWhenDirty } from '../core/dirty.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { api, ctx } from '../core/client.js?v=52f6e084';
+import { go, setLeaveGuard } from '../core/router.js?v=52f6e084';
+import { noteVisit } from '../core/recents.js?v=52f6e084';
+import { listHashOf, backLabel } from '../core/recents.js?v=52f6e084';
+import { registerListKeys } from '../core/listKeys.js?v=52f6e084';
+import { clientForm } from './klienciForm.js?v=52f6e084';
+import { mountBlockToggle } from './klienciBlokada.js?v=52f6e084';
+import { askConfirm } from '../core/confirm.js?v=52f6e084';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=52f6e084';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=52f6e084';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=52f6e084';
+import { renderImport } from './klienciImport.js?v=52f6e084';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=52f6e084';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -238,6 +238,7 @@ function buildList() {
   const sellyList = () => sellyLink('Panel Selly ↗', adminUrl() + '?a=klienci', 'Otwiera listę klientów w panelu Selly w nowej karcie');
   S.lv = listView({
     id: 'cli', route: '/klienci', title: 'Klienci', storeKey: 'klienci',
+    memQ: true,   // fraza (nazwiska, e-maile, telefony, NIP) tylko w pamięci karty — nie w adresie / historii przeglądarki
     intro: [el('div', { class: 'sub' }, 'Klienci sklepu (kopia odświeżana w tle). Kliknij klienta, aby zobaczyć dane, zamówienia i notatkę.')],
     hideCol: c => c.key === 'prevValue' && !(S.lv && S.lv.state.filters && S.lv.state.filters.lapsed),
     columns: COLS, columnsStore: 'osa-cli-cols', defaultSort: { key: 'created', dir: 'desc' }, sizes: SIZES, defaultSize: 50, sizeStore: 'osa-cli-size',
@@ -560,9 +561,9 @@ function mountRoute() {
   if (route.id === 'nowy' || (route.id && route.sub === 'edytuj')) { renderForm(route.id === 'nowy' ? '' : route.id); return; }
   if (route.id) { renderDetail(route.id); return; }
   S.routeSeq++;
-  S.listHash = location.hash || '#/klienci';
   loadMeta(); loadGroupOpts();
   S.lv.mount(route.query);
+  S.listHash = location.hash || '#/klienci';   // po mount: adres już bez frazy (?q= z linku)
 }
 
 export default {

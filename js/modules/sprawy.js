@@ -2,14 +2,14 @@
 // serwer główny czyta i zapisuje Selly sesją zalogowanego użytkownika (native:read / native:save / native:create / native:delete — docs/selly-embed.md).
 // Lista: Selly podaje po 20 wpisów na stronę; filtry statusu i pola „Szukaj w Selly” idą do Selly, wyszukiwarka (składnia matchSearch), daty i sortowanie
 // działają na wczytanych wpisach („Wczytaj kolejne z Selly” dobiera następną stronę — każda to jedno żądanie do Selly). Zapisane widoki: w tej przeglądarce.
-import { el, store, menuButton, norm, statusPill } from '../core/ui.js?v=ecf6eeb6';
-import { listView } from '../core/listView.js?v=ecf6eeb6';
-import { go } from '../core/router.js?v=ecf6eeb6';
-import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
-import { registerListKeys } from '../core/shortcuts.js?v=ecf6eeb6';
-import { sellyCall } from './sellyNative.js?v=ecf6eeb6';
-import { sellyUrl } from './_placeholder.js?v=ecf6eeb6';
-import { panelLink } from './koszyki.js?v=ecf6eeb6';
+import { el, store, menuButton, norm, statusPill } from '../core/ui.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { go } from '../core/router.js?v=52f6e084';
+import { confirmDialog } from '../core/confirm.js?v=52f6e084';
+import { registerListKeys } from '../core/shortcuts.js?v=52f6e084';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=52f6e084';
+import { sellyUrl } from './_placeholder.js?v=52f6e084';
+import { panelLink } from './koszyki.js?v=52f6e084';
 
 /** Ton plakietki statusu sprawy z nazwy (Selly podaje tylko nazwę): do zrobienia = warn, w toku = acc, trzeba oddać pieniądze = bad, zamknięte = ok / neutral. */
 export function caseTone(name) {
@@ -151,7 +151,7 @@ export function createCases(cfg) {
       return el('div', { class: 'cs-loaded muted', id: P + 'Loaded' }, 'Wczytano ' + n + ' z Selly' + (S.sellyPages > 1 ? ' (strony 1–' + S.pages + ' z ' + S.sellyPages + ')' : '') + '. ',
         rest ? el('button', { type: 'button', class: 'secondary small', id: P + 'More', title: 'Pobiera następną stronę listy z Selly (jedno żądanie do Selly); wyszukiwarka i daty obejmą też ją', onclick: more }, 'Wczytaj kolejne z Selly') : null);
     },
-    errorBox: (e, retry) => el('div', { class: 'card nat-err', id: P + 'Err', role: 'alert' }, el('p', null, el('strong', null, e.code === 'login' ? 'Selly nie otworzyło tego ekranu' : 'Nie udało się pobrać listy z Selly')),
+    errorBox: (e, retry) => el('div', { class: 'card nat-err', id: P + 'Err', role: 'alert' }, el('p', null, el('strong', null, nativeErrTitle(e.code, 'Nie udało się pobrać listy z Selly'))),
       el('p', { class: 'muted' }, e.message || 'Nieznany błąd'),
       el('div', { class: 'nat-actions' }, el('a', { href: sellyUrl('', '?a=' + cfg.a), target: '_blank', rel: 'noopener', class: 'btn-secondary', title: 'Otwiera ten sam ekran w Selly' }, '↗ Selly'),
         el('button', { type: 'button', class: 'secondary', onclick: retry, title: 'Pobiera listę z Selly ponownie' }, '↻ Odśwież'))),
@@ -173,7 +173,7 @@ export function createCases(cfg) {
   async function showCard(part, query) {
     const my = ++cardSeq;
     listBox.hidden = true; cardBox.hidden = false;
-    if (!cardMod) cardMod = await import('./sprawyKarta.js?v=ecf6eeb6');
+    if (!cardMod) cardMod = await import('./sprawyKarta.js?v=52f6e084');
     if (my !== cardSeq || !host) return;
     const backHref = () => { try { return lv.hrefOf(); } catch (e) { return '#' + route; } };   // wejście wprost na kartę: lista bez stanu
     cardMod.showCaseCard(cardBox, { ...cfg, route, backHref, invalidate: () => { S.key = null; } }, part, query, () => my === cardSeq && !!host);   // invalidate: po zapisie lista pobierze Selly od nowa

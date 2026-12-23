@@ -46,7 +46,8 @@ export function createRegistry(opts) {
     layer(id, title, entries) { if (entries && entries.length) layers.set(id, { title, entries: norm(entries) }); else layers.delete(id); if (o.onChange) o.onChange(); },
     /** Aktywne warstwy dla pomocy „?”: [{ title, entries: [{ label, desc, keys }] }] (tylko te z co najmniej jednym aktywnym wpisem). */
     layerList: () => [...layers.values()].map(l => ({ title: l.title, entries: l.entries.filter(on).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })) })).filter(l => l.entries.length),
-    setScreen(id) { screen = id || ''; pending = null; if (o.onChange) o.onChange(); },
+    setScreen(id) { const s = id || ''; if (s !== screen) pending = null; screen = s;   // ten sam ekran (np. następna karta po „]”) nie kasuje zaczętej sekwencji „G …”
+      if (o.onChange) o.onChange(); },
     /** Aktywne wpisy z kontrolkami: [{ tip, label }] (ekran + globalne) — dla podpowiedzi przy przyciskach. */
     tips: () => active().filter(e => e.tip).map(e => ({ tip: e.tip, label: e.label })),
     screen: () => screen,

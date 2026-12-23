@@ -381,6 +381,9 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-card, .cw-settings, .cw-pro { padding: var(--s3); }
   .cw-pro { padding-top: 0; padding-bottom: 0; }
   .cw-head-tools { flex-wrap: wrap; }
+  /* tytuł i wybór konfiguracji zawsze w jednym rzędzie (lista się zwęża), żeby przyklejony nagłówek miał najwyżej 2 rzędy także przy szerszej czcionce */
+  .cw-prof { flex: 1 1 110px; }
+  .cw-prof select { width: 100%; max-width: none; }
   .cw-acc > summary { min-height: 44px; align-items: center; }
   .cw-acc-b { padding-left: 0; }
   .cw-step-r { flex-basis: 100%; justify-content: flex-start; }

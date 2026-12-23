@@ -36,6 +36,27 @@ export function sortRows(rows, o) {
   }).map(x => x.r);
 }
 
+/**
+ * Sortowanie lokalne (`local`) dla klucza ze stanu: kolumna z `sort` (wartość `value(r)` albo pole `key`) albo jedno z jej `sorts`
+ * (kilka sortowań w jednym nagłówku: `{ sort, value?, num? }`, bez `value` — pole o nazwie klucza). → { value, num } | null
+ */
+export function localSortOf(cols, key) {
+  if (!key) return null;
+  for (const c of cols || []) {
+    if (sortKeyOf(c) === key) return { value: c.value || c.key, num: !!c.num };
+    const x = (c.sorts || []).find(s => s.sort === key);
+    if (x) return { value: x.value || x.sort, num: !!x.num };
+  }
+  return null;
+}
+/** Etykieta / podpowiedź kolumny: napis albo funkcja (nazwy zależne od danych, np. „Zakup 2027”). */
+export const textOf = v => str(typeof v === 'function' ? v() : v);
+
+/** Pole „zaznacz wszystkie” (strona albo wszystkie pasujące): klik zaznacza, chyba że wszystkie `ids` są już zaznaczone — wtedy odznacza. */
+export const headSelects = (sel, ids) => !selectionInfo(sel, ids).all;
+/** Lista bez stron (`paging: false`) rysowana porcjami: ile wierszy narysować (ta sama lista → bieżący limit, nowa → pierwsza porcja). */
+export const chunkLimit = (limit, chunk, sameView) => (sameView && limit > 0 ? limit : chunk);
+
 export const pageCount = (total, size) => Math.max(1, Math.ceil((Number(total) || 0) / (Number(size) || 1)));
 export const clampPage = (page, total, size) => Math.min(Math.max(1, parseInt(page, 10) || 1), pageCount(total, size));
 export const pageSlice = (rows, page, size) => rows.slice((page - 1) * size, page * size);
@@ -48,6 +69,8 @@ export const pageSlice = (rows, page, size) => rows.slice((page - 1) * size, pag
 // nie trafiają do adresu, historii przeglądarki, „Wróć do listy” ani zapisanych widoków. Wartość przyniesiona linkiem (np. #/lista?q=…) jest
 // przyjmowana raz — listView zapamiętuje ją i od razu usuwa z adresu (inLink + history.replaceState).
 const memOf = (spec, k) => str(spec.mem && spec.mem[k]);
+/** Czy tej frazy nie wolno zapisać w adresie: memQ = true (każda) albo funkcja q → bool (tylko wrażliwe, np. NIP na liście zamówień). */
+const hidesQ = (spec, q) => !!q && (typeof spec.memQ === 'function' ? !!spec.memQ(q) : !!spec.memQ);
 
 const paramOf = (spec, f) => f.param || (spec.filterPrefix || '') + f.key;
 export const defaultSizeOf = spec => spec.defaultSize || (spec.sizes && spec.sizes[0]) || 50;
@@ -71,7 +94,7 @@ export function readState(get, spec, storedSize) {
 /** Stan → „?q=…&f_x=…&page=2&size=100&sort=…&dir=…” (tylko wartości różne od domyślnych; '' gdy nic). */
 export function writeState(st, spec) {
   const p = new URLSearchParams();
-  if (st.q && !spec.memQ) p.set('q', st.q);
+  if (st.q && !hidesQ(spec, st.q)) p.set('q', st.q);
   if (spec.extra) spec.extra.write(st, p);
   for (const f of spec.filters || []) { if (f.mem) continue; const v = st.filters && st.filters[f.key]; if (!isEmptyVal(v)) p.set(paramOf(spec, f), str(v)); }
   if (st.page > 1) p.set('page', String(st.page));
@@ -84,12 +107,12 @@ export function writeState(st, spec) {
 
 /** Czy adres niesie wartości trzymane w pamięci (link z ?q= / filtrem `mem`) — wtedy trzeba je zapamiętać i usunąć z adresu. */
 export function inLink(get, spec) {
-  return !!((spec.memQ && str(get('q'))) || (spec.filters || []).some(f => f.mem && str(get(paramOf(spec, f)))));
+  return !!(hidesQ(spec, str(get('q'))) || (spec.filters || []).some(f => f.mem && str(get(paramOf(spec, f)))));
 }
 /** Zapamiętuje w spec.mem wartości trzymane poza adresem (spec.memQ, filtry `mem`) — wołać przed zapisem stanu do adresu. */
 export function keepMem(st, spec) {
   if (!spec.mem) return;
-  if (spec.memQ) spec.mem.q = str(st.q);
+  if (spec.memQ) spec.mem.q = hidesQ(spec, str(st.q)) ? str(st.q) : '';
   for (const f of spec.filters || []) if (f.mem) spec.mem[f.key] = isEmptyVal(st.filters && st.filters[f.key]) ? '' : str(st.filters[f.key]);
 }
 
@@ -126,6 +149,36 @@ export function selectionInfo(sel, pageIds) {
 export function matchQuery(row, q, fields, matchSearch) {
   const vals = typeof fields === 'function' ? fields(row) : fields.map(f => row[f]);
   return matchSearch(vals.map(str), q);
+}
+
+// ─── Konfiguracja listy (kontrakt `listView(o)`, docs/list-view.md) ──────────────────────
+/** Miejsca na węzły: tablica (także zagnieżdżona) albo pojedyncza wartość; null / undefined / false / '' = nic (np. `warunek && węzeł`). */
+export const asList = v => [v].flat(Infinity).filter(x => x != null && x !== false && x !== '');
+export const LIST_SLOTS = ['top', 'intro', 'below', 'actions', 'headActions', 'panelNodes'];
+const kindOf = v => (v === null ? 'null' : v === undefined ? 'brak' : typeof v === 'function' ? 'funkcja' : Array.isArray(v) ? 'tablica' : typeof v === 'object' ? 'obiekt' : typeof v === 'string' ? 'tekst' : typeof v === 'number' ? 'liczba' : typeof v);
+/**
+ * Sprawdzenie i ujednolicenie konfiguracji listy (`isNode(x)` podaje komponent — tu bez DOM). → `{ o, problems, fatal }`: `o` = kopia z miejscami na węzły
+ * jako tablicami, `problems` = błędne wartości, które pominięto (lista działa dalej), `fatal` = powód, dla którego listy nie da się zbudować (albo '').
+ * Komunikaty zawierają tylko nazwy opcji i rodzaje wartości — nigdy treść.
+ */
+export function listConfig(o0, isNode) {
+  // kopia z zachowaniem getterów (`get empty() {…}` czytany dopiero przy rysowaniu) — zwykłe { ...o0 } policzyłoby je od razu
+  const o = Object.defineProperties({}, Object.getOwnPropertyDescriptors(o0 || {})), put = (k, value) => Object.defineProperty(o, k, { value, writable: true, enumerable: true, configurable: true });
+  const name = 'listView „' + (o.id || 'bez id') + '”: ', problems = [], missing = [];
+  for (const k of LIST_SLOTS) {
+    if (k === 'below' && typeof o[k] === 'function') continue;   // below(d, st) → węzły przy każdym rysowaniu
+    const all = asList(o[k]), bad = all.filter(x => !isNode(x) && typeof x !== 'string' && typeof x !== 'number');
+    if (bad.length) problems.push(name + '`' + k + '` przyjmuje węzeł, tekst albo ich tablicę' + (k === 'below' ? ' lub funkcję' : '') + ', a jest: ' + [...new Set(bad.map(kindOf))].join(', ') + ' — pominięto');
+    put(k, all.filter(x => !bad.includes(x)));
+  }
+  if (o.filters != null && !Array.isArray(o.filters)) { problems.push(name + '`filters` musi być tablicą, a jest: ' + kindOf(o.filters) + ' — pominięto'); put('filters', []); }
+  const cols = Array.isArray(o.columns) ? o.columns : [], good = cols.filter(c => c && typeof c === 'object');
+  if (good.length < cols.length) problems.push(name + '`columns` zawiera ' + (cols.length - good.length) + ' × coś innego niż opis kolumny — pominięto');
+  if (!o.id || typeof o.id !== 'string') missing.push('`id` (tekst, prefiks identyfikatorów)');
+  if (!good.length) missing.push('`columns` (niepusta tablica kolumn, a jest: ' + kindOf(o.columns) + ')');
+  if (typeof o.load !== 'function' && !(o.source && typeof o.source.params === 'function')) missing.push('`load` (funkcja) albo `source` ({ action, params })');
+  put('columns', good);
+  return { o, problems, fatal: missing.length ? name + 'brak ' + missing.join('; ') : '' };
 }
 
 /** Indeksy wierszy między dwoma kliknięciami włącznie (Shift + klik w pole wyboru), rosnąco. */

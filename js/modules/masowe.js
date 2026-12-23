@@ -2,10 +2,10 @@
 // Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
 // 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
 // Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=ecf6eeb6';
-import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
-import { api, ctx } from '../core/client.js?v=ecf6eeb6';
-import { shortcuts } from '../core/shortcuts.js?v=ecf6eeb6';
+import { el, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=52f6e084';
+import { confirmDialog } from '../core/confirm.js?v=52f6e084';
+import { api, ctx } from '../core/client.js?v=52f6e084';
+import { shortcuts } from '../core/shortcuts.js?v=52f6e084';
 
 /** Nagłówek kolumny z tooltipem (bez wyjaśnienia tooltip = nazwa, bez kropkowanego podkreślenia). */
 const hd = (label, tip, num) => el('th', { class: num ? 'n' : null }, el('span', { title: tip || label, class: tip ? 'tip' : null }, label));
@@ -15,6 +15,8 @@ const zl = v => money(v) + ' zł';
 const STEP = 4;   // produktów na jedno wywołanie (każdy = 2 zapytania do Selly)
 const PAGE = 100;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Telefon (≤ 640 px): wiersze jako karty „etykieta – wartość” (CSS .bm-cards w masowe.css) — bez poziomego przewijania tabeli.
+const asCards = (table, labels) => { table.classList.add('bm-cards'); for (const tr of table.tBodies[0].rows) [...tr.cells].forEach((td, i) => { if (labels[i]) td.dataset.label = labels[i]; }); return table; };
 
 const MODES = {
   cen: { id: 'zmiana-cen', title: 'Masowa zmiana cen', sub: 'Podnieś lub obniż ceny wybranych produktów — najpierw zobaczysz podgląd każdej zmiany', a: 'produkty.zmianaCen' },
@@ -126,9 +128,9 @@ export function createMode(modeKey) {
     box.replaceChildren(
       el('div', { class: 'bm-count', id: 'bmCount' }, el('strong', null, 'Wybrano ' + n + ' z ' + all), ' ' + plural(all, 'znalezionego produktu', 'znalezionych produktów', 'znalezionych produktów'),
         S.truncated ? el('span', { class: 'bm-warn' }, ' — lista obcięta do ' + all + ' pozycji, zawęź filtry') : null),
-      el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'bmTable' }, el('thead', null, el('tr', null, el('th', { class: 'c' }, master), hd('Produkt'), el('th', null, el('span', { class: 'tip', title: 'Kod producenta' }, 'Kod')),
+      el('div', { class: 'table-wrap bm-wrap' }, asCards(el('table', { id: 'bmTable' }, el('thead', null, el('tr', null, el('th', { class: 'c' }, master), hd('Produkt'), el('th', null, el('span', { class: 'tip', title: 'Kod producenta' }, 'Kod')),
         el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Aktualna cena produktu (brutto)' }, 'Cena')), el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Łączny stan magazynowy wg Selly' }, 'Stan')), hd('Kategoria', 'Główna kategoria produktu w Selly'), hd('Uwagi', 'Oznaczenia produktu, np. „ukryty” = niewidoczny w sklepie'))),
-        el('tbody', null, rows))),
+        el('tbody', null, rows)), ['', '', 'Kod', 'Cena', 'Stan', 'Kategoria', 'Uwagi'])),
       S.shown < all ? el('button', { type: 'button', class: 'secondary', id: 'bmMoreRows', onclick: () => { S.shown += PAGE; paintList(); } }, 'Pokaż więcej (' + Math.min(PAGE, all - S.shown) + ')') : null);
   }
 
@@ -208,6 +210,8 @@ export function createMode(modeKey) {
   function paintPreview(msg) {
     const box = $('bmPreview');
     if (!box) return;
+    // Jeden przycisk główny w kroku: gdy podgląd jest gotowy, główny staje się „Zapisz zmiany”, a ponowne liczenie podglądu — drugorzędne.
+    const pvBtn = $('bmPreviewBtn'); if (pvBtn) pvBtn.className = S.preview && !msg ? 'secondary' : 'primary';
     if (msg) { box.replaceChildren(el('div', { class: 'empty error', id: 'bmPreviewError' }, msg)); return; }
     if (!S.preview) { box.replaceChildren(); $('bmPreviewHint').textContent = ''; return; }
     $('bmPreviewHint').textContent = '';
@@ -226,8 +230,8 @@ export function createMode(modeKey) {
       el('div', { class: 'bm-summary', id: 'bmSummary', role: 'status' }, el('strong', null, 'Zmieni się ' + c.changed + ' z ' + c.total + ' ' + plural(c.total, 'produktu', 'produktów', 'produktów')),
         c.unchanged ? ' · ' + c.unchanged + ' bez zmiany' : '', c.skipped ? ' · ' + c.skipped + ' pominiętych' : '', c.warned ? ' · ' + c.warned + ' z ostrzeżeniem' : ''),
       el('div', { class: 'bm-row bm-chips' }, chip('changed', 'Zmienione', c.changed, 'Produkty, które zostaną zmienione'), chip('warn', 'Ostrzeżenia', c.warned, 'Duże zmiany lub produkty z wariantami'), chip('skipped', 'Bez zmiany / pominięte', c.unchanged + c.skipped, 'Produkty, których ta operacja nie dotyka'), chip('all', 'Wszystkie', c.total, 'Wszystkie wybrane produkty')),
-      list.length ? el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'bmPvTable' }, el('thead', null, el('tr', null, hd('Produkt'), el('th', null, el('span', { class: 'tip', title: 'Wartość przed → po zmianie' }, 'Przed → po')),
-        el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Zmiana ceny w procentach' }, 'Zmiana')), hd('Uwagi', 'Ostrzeżenia do tej zmiany (np. duża zmiana ceny) albo powód pominięcia produktu'))), el('tbody', null, rows)))
+      list.length ? el('div', { class: 'table-wrap bm-wrap' }, asCards(el('table', { id: 'bmPvTable' }, el('thead', null, el('tr', null, hd('Produkt'), el('th', null, el('span', { class: 'tip', title: 'Wartość przed → po zmianie' }, 'Przed → po')),
+        el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Zmiana ceny w procentach' }, 'Zmiana')), hd('Uwagi', 'Ostrzeżenia do tej zmiany (np. duża zmiana ceny) albo powód pominięcia produktu'))), el('tbody', null, rows)), ['', 'Przed → po', 'Zmiana', 'Uwagi']))
         : emptyState({ text: 'Brak pozycji w tym widoku.', hint: 'Zmień zakres lub filtry, aby zobaczyć inne pozycje.' }),
       S.pvShown < list.length ? el('button', { type: 'button', class: 'secondary', onclick: () => { S.pvShown += PAGE; paintPreview(); } }, 'Pokaż więcej (' + Math.min(PAGE, list.length - S.pvShown) + ')') : null,
       tooMany ? el('p', { class: 'bm-warn', id: 'bmTooMany' }, 'Za dużo zmian naraz (maks. ' + p.maxItems + ' w jednej partii) — zawęź wybór.') : null,
@@ -315,8 +319,8 @@ export function createMode(modeKey) {
     if (b.errors || b.status === 'stopped') api('bulk:get', { batchId: b.id, only: 'problems' }).then(r => {
       const pb = box.querySelector('#bmProblems');
       if (!pb || !r.items.length) return;
-      pb.replaceChildren(el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'bmProblemsTable' }, el('thead', null, el('tr', null, hd('Produkt'), hd('Co się stało', 'Dlaczego zmiana tego produktu się nie zapisała — pozostałe produkty zapisały się normalnie'))),
-        el('tbody', null, r.items.map(i => el('tr', { 'data-id': i.id }, el('td', null, i.name), el('td', null, ({ skipped: 'niezapisany (zatrzymano)', error: 'błąd: ' + i.error, undo_error: 'nie cofnięto: ' + i.error, conflict: 'pominięty: ' + i.error })[i.status] || i.status)))))));
+      pb.replaceChildren(el('div', { class: 'table-wrap bm-wrap' }, asCards(el('table', { id: 'bmProblemsTable' }, el('thead', null, el('tr', null, hd('Produkt'), hd('Co się stało', 'Dlaczego zmiana tego produktu się nie zapisała — pozostałe produkty zapisały się normalnie'))),
+        el('tbody', null, r.items.map(i => el('tr', { 'data-id': i.id }, el('td', null, i.name), el('td', null, ({ skipped: 'niezapisany (zatrzymano)', error: 'błąd: ' + i.error, undo_error: 'nie cofnięto: ' + i.error, conflict: 'pominięty: ' + i.error })[i.status] || i.status))))), ['', 'Co się stało'])));
     }).catch(() => {});
     return box;
   }
@@ -341,11 +345,11 @@ export function createMode(modeKey) {
     if (!box) return;
     const list = S.history || [];
     box.replaceChildren(el('summary', { title: 'Ostatnie zmiany masowe — każdą z nich można cofnąć przez ' + (S.meta ? S.meta.undoDays : 7) + ' dni' }, 'Ostatnie zmiany masowe (' + list.length + ')'),
-      list.length ? el('div', { class: 'table-wrap bm-wrap' }, el('table', { id: 'bmHistTable' }, el('thead', null, el('tr', null, hd('Kiedy', 'Kiedy uruchomiono zmianę masową'), hd('Kto', 'Konto, z którego uruchomiono zmianę'), hd('Co', 'Co zmieniano (ceny, dane, kategorie) i w jaki sposób'), hd('Produkty', 'Ile produktów obejmowała zmiana', true), hd('Wynik', 'Ile produktów zapisano, ile pominięto i ile się nie udało; cofnięte zmiany są oznaczone'), el('th', null, el('span', { class: 'sr-only', title: 'Działania' }, 'Działania')))),
+      list.length ? el('div', { class: 'table-wrap bm-wrap' }, asCards(el('table', { id: 'bmHistTable' }, el('thead', null, el('tr', null, hd('Kiedy', 'Kiedy uruchomiono zmianę masową'), hd('Kto', 'Konto, z którego uruchomiono zmianę'), hd('Co', 'Co zmieniano (ceny, dane, kategorie) i w jaki sposób'), hd('Produkty', 'Ile produktów obejmowała zmiana', true), hd('Wynik', 'Ile produktów zapisano, ile pominięto i ile się nie udało; cofnięte zmiany są oznaczone'), el('th', null, el('span', { class: 'sr-only', title: 'Działania' }, 'Działania')))),
         el('tbody', null, list.map(b => el('tr', { 'data-id': b.id },
           el('td', null, dateStr(new Date(b.ms).toISOString())), el('td', null, b.email), el('td', null, b.label || (b.op && b.op.kind) || ''), el('td', { class: 'n' }, String(b.total)),
           el('td', null, (STATUS_TXT[b.status] || b.status) + (b.errors ? ' · błędy: ' + b.errors : '') + (b.undone ? ' · cofnięto: ' + b.undone : '')),
-          el('td', null, b.canUndo ? el('button', { type: 'button', class: 'secondary small', write: BULK_W, 'data-undo': b.id, onclick: () => { S.batch = b; confirmUndo(b); }, title: 'Cofnij tę zmianę (do ' + dateStr(new Date(b.undoUntilMs).toISOString()) + ')' }, 'Cofnij') : '')))))) : el('p', { class: 'muted' }, 'Brak zmian masowych.'));
+          el('td', null, b.canUndo ? el('button', { type: 'button', class: 'secondary small', write: BULK_W, 'data-undo': b.id, onclick: () => { S.batch = b; confirmUndo(b); }, title: 'Cofnij tę zmianę (do ' + dateStr(new Date(b.undoUntilMs).toISOString()) + ')' }, 'Cofnij') : ''))))), ['', 'Kto', 'Co', 'Produkty', 'Wynik', ''])) : el('p', { class: 'muted' }, 'Brak zmian masowych.'));
   }
 
   // ─── Moduł ───────────────────────────────────────────────────────────────

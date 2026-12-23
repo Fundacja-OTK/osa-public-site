@@ -1,7 +1,8 @@
 // Raport licencji — karta „Dane ze sklepu”: aktualność danych, „Co się zmieniło” i „↻ Odśwież dane” (wspólna dla widoków raportu).
-import { $, el, plural, store } from '../core/ui.js?v=ecf6eeb6';
-import { api } from '../core/client.js?v=ecf6eeb6';
-import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs, asCards } from './licencjeWspolne.js?v=ecf6eeb6';
+import { $, el, plural, store } from '../core/ui.js?v=52f6e084';
+import { api } from '../core/client.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=52f6e084';
 
 // ─── Dane i zmiany ─────────────────────────────────────────────────────────
 //
@@ -17,7 +18,30 @@ const CHG_KINDS = {
 };
 const CHG_GROUPS = [['lic', 'Licencje', 'Nowe licencje, zmiany statusu zamówień z licencją i usunięte licencje'], ['client', 'Notatki orszaków', 'Nowe orszaki i zmiany w notatkach klientów (miejscowość, województwo, tagi)'],
   ['order', 'Inne zamówienia', 'Pozostałe nowe zamówienia orszaków (bez licencji)']];
-const chg = { rows: null, runs: [], range: 'visit', show: { lic: true, client: true, order: false }, all: false, refreshSince: 0, msg: '' };
+const chg = { rows: null, runs: [], range: 'visit', show: { lic: true, client: true, order: false }, refreshSince: 0, msg: '', shown: [] };
+const kindOf = c => CHG_KINDS[c.type] || ['order', c.type, 'order'];
+
+// Tabela zmian: wspólna lista osadzona (core/listView.js, `embedded` — stan w pamięci, nie w adresie): sortowanie nagłówkiem, strony po 50, karty na telefonie
+const chgList = listView({
+  id: 'chg', embedded: true, noun: ['zmiana', 'zmiany', 'zmian'], search: false, fresh: false, more: false, resize: false,
+  rowId: c => c.type + ':' + c.id + ':' + c.ms,
+  columns: [
+    { key: 'at', label: 'Czas', tip: 'Kiedy zmianę wykryła synchronizacja ze sklepem', sort: true, num: true, value: c => c.ms, cls: 'cell-sub nw', cell: c => c.at },
+    { key: 'kind', label: 'Zmiana', tip: 'Rodzaj zmiany: zakup licencji, notatka klienta, zamówienie', sort: true, value: c => kindOf(c)[1],
+      // jedna otoczka na komórkę: na telefonie komórka jest siatką „etykieta – wartość” (kilka węzłów rozjeżdżało się po kolumnach)
+      cell: c => { const k = kindOf(c); return el('div', null, el('span', { class: 'kind ' + k[2] }, k[1]), el('div', null, k[0] === 'client' ? clientLink(c.id, 'klient ' + c.id) : orderLink(c.id, c.number || c.id))); } },
+    { key: 'who', label: 'Kto', tip: 'Kto', sort: true, value: c => c.name || '',
+      cell: c => { const woj = WOJ_LABEL[c.woj] || c.woj || ''; return el('div', null, el('div', { class: 'cell-name' }, c.name || ''),
+        c.email ? el('div', { class: 'cell-sub' }, el('span', { class: 'ell', title: c.email }, c.email)) : null, woj ? el('div', { class: 'cell-sub' }, woj) : null); } },
+    { key: 'desc', label: 'Co się zmieniło', tip: 'Co się zmieniło', cell: c => c.desc },
+  ],
+  defaultSort: { key: 'at', dir: 'desc' }, sizes: [50, 200, 1000], defaultSize: 50,
+  local: { searchFields: () => [] },
+  load: () => ({ rows: chg.shown }),
+  empty: 'Zaznacz rodzaj zmian powyżej.',
+  // ramka tabeli z własnym przewijaniem (jak dotąd) — lista zmian nie wydłuża karty
+  afterRender: (lv, { table }) => { if (table && table.parentElement) table.parentElement.style.maxHeight = '420px'; },
+});
 
 export function initChanges() {
   chg.prevVisit = Number(store('otk-seen-ms')) || 0;
@@ -60,7 +84,7 @@ function renderChanges() {
   ranges.push(['7', '7 dni', 'Zmiany z ostatnich 7 dni'], ['30', '30 dni', 'Zmiany z ostatnich 30 dni']);
   if (!ranges.some(r => r[0] === chg.range)) chg.range = ranges[0][0];
   $('changesRange').replaceChildren(...ranges.map(([k, label, tip]) => el('button', { type: 'button', 'aria-pressed': String(chg.range === k), title: tip,
-    onclick: () => { chg.range = k; chg.all = false; renderChanges(); } }, label)));
+    onclick: () => { chg.range = k; renderChanges(); } }, label)));
 
   const since = rangeSince();
   const inRange = (chg.rows || []).filter(c => c.ms > since);
@@ -89,29 +113,9 @@ function renderChanges() {
     const chips = el('div', { class: 'presets' }, el('span', { class: 'small muted' }, 'Pokaż:'),
       CHG_GROUPS.map(([k, label, tip]) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(chg.show[k]), title: tip + ' — kliknij, aby ' + (chg.show[k] ? 'ukryć' : 'pokazać') + '. Liczba = ile takich zmian w wybranym okresie.',
         onclick: () => { chg.show[k] = !chg.show[k]; renderChanges(); } }, label + ' (' + g(k) + ')')));
-    const shown = inRange.filter(c => chg.show[(CHG_KINDS[c.type] || ['order'])[0]]);
-    const limit = chg.all ? shown.length : 50;
-    const body = el('tbody', null, shown.slice(0, limit).map(c => {
-      const k = CHG_KINDS[c.type] || ['order', c.type, 'order'];
-      const isClient = k[0] === 'client';
-      const ref = isClient
-        ? clientLink(c.id, 'klient ' + c.id)
-        : orderLink(c.id, c.number || c.id);
-      const woj = WOJ_LABEL[c.woj] || c.woj || '';
-      return el('tr', null,
-        el('td', { class: 'cell-sub nw' }, c.at),
-        // jedna otoczka na komórkę: na telefonie komórka jest siatką „etykieta – wartość” (kilka węzłów rozjeżdżało się po kolumnach)
-        el('td', null, el('div', null, el('span', { class: 'kind ' + k[2] }, k[1]), el('div', null, ref))),
-        el('td', null, el('div', null, el('div', { class: 'cell-name' }, c.name || ''),
-          c.email ? el('div', { class: 'cell-sub' }, el('span', { class: 'ell', title: c.email }, c.email)) : null,
-          woj ? el('div', { class: 'cell-sub' }, woj) : null)),
-        el('td', null, c.desc));
-    }));
-    if (!shown.length) body.append(el('tr', null, el('td', { colspan: 4, class: 'empty' }, 'Zaznacz rodzaj zmian powyżej.')));
-    if (shown.length > limit) body.append(el('tr', null, el('td', { colspan: 4 },
-      el('button', { type: 'button', class: 'link', onclick: () => { chg.all = true; renderChanges(); } }, 'Pokaż wszystkie (' + shown.length + ')'))));
-    kids.push(el('div', { class: 'row' }, chips), el('div', { class: 'table-wrap', style: 'max-height:420px' },
-      asCards(el('table', null, el('thead', null, el('tr', null, [['Czas', 'Kiedy zmianę wykryła synchronizacja ze sklepem'], ['Zmiana', 'Rodzaj zmiany: zakup licencji, notatka klienta, zamówienie'], ['Kto', 'Kto'], ['Co się zmieniło', 'Co się zmieniło']].map(([h, t]) => el('th', null, el('span', { class: t !== h ? 'tip' : null, title: t }, h))))), body), ['Czas', 'Zmiana', 'Kto', 'Co się zmieniło'])));
+    chg.shown = inRange.filter(c => chg.show[(CHG_KINDS[c.type] || ['order'])[0]]);
+    kids.push(el('div', { class: 'row' }, chips), chgList.node);
+    chgList.mount();
   }
   if (chg.range !== 'refresh' && state.lastSync && state.lastSync.lastRunMs) {
     kids.push(el('p', { class: 'muted small', style: 'margin-top:8px' }, 'Ostatnie pobranie ze sklepu: ' + fmtMs(state.lastSync.lastRunMs) +

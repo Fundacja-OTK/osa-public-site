@@ -1,10 +1,10 @@
 // Widok „Ceneo”: produkty widoczne w sklepie — które trafiają do plików dla porównywarek cen (pole „Eksportuj do porównywarek cen”)
 // i którym brakuje danych potrzebnych Ceneo. Dane z kopii w D1 (ceneo:overview, bez zapytań do Selly).
 // Zmiana flagi dla zaznaczonych produktów: ta sama masowa zmiana danych co w „Masowa zmiana danych” (bulk:* — podgląd, potwierdzenie, audyt, cofanie).
-import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=ecf6eeb6';
-import { listView } from '../core/listView.js?v=ecf6eeb6';
-import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
-import { api } from '../core/client.js?v=ecf6eeb6';
+import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { confirmDialog } from '../core/confirm.js?v=52f6e084';
+import { api } from '../core/client.js?v=52f6e084';
 
 const CAP = 200;   // produktów na jedno wywołanie z tego widoku (większe zmiany: Masowa zmiana danych)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -43,17 +43,18 @@ async function setExport(rows, on, l) {
 const lv = listView({
   id: 'cn', route: '/ceneo', title: 'Ceneo — produkty w feedzie', noun: ['produkt', 'produkty', 'produktów'], loadingText: 'Wczytuję produkty…',
   columns: [
-    { key: 'name', label: 'Produkt', tip: 'Nazwa produktu (tylko produkty widoczne w sklepie)', cell: r => el('a', { href: '#/produkty/' + r.id, class: 'cell-name' }, r.name || '(bez nazwy)') },
-    { key: 'code', label: 'Kod', tip: 'Kod producenta', cell: r => r.code || '—' },
-    { key: 'ean', label: 'EAN', tip: 'Kod EAN — Ceneo łączy oferty po EAN, bez niego produkt trudniej dopasować', cell: r => r.ean || '—' },
-    { key: 'price', label: 'Cena', num: true, tip: 'Cena brutto w sklepie (zł)', cell: r => money(r.price) },
-    { key: 'feed', label: 'Feed Ceneo', tip: 'Czy produkt ma włączone „Eksportuj do porównywarek cen” (trafia do plików dla Ceneo i innych porównywarek)', cell: r => (r.feed ? 'tak' : 'nie') },
-    { key: 'problems', label: 'Braki', tip: 'Czego brakuje produktowi do dobrego wpisu w Ceneo (EAN, cena, zdjęcie, producent, kategoria)', cell: r => (r.problems.length ? el('span', { class: 'bm-warn' }, r.problems.join(', ')) : '—') },
+    { key: 'name', sort: true, label: 'Produkt', tip: 'Nazwa produktu (tylko produkty widoczne w sklepie)', cell: r => el('a', { href: '#/produkty/' + r.id, class: 'cell-name' }, r.name || '(bez nazwy)') },
+    { key: 'code', sort: true, label: 'Kod', tip: 'Kod producenta', cell: r => r.code || '—' },
+    { key: 'ean', sort: true, label: 'EAN', tip: 'Kod EAN — Ceneo łączy oferty po EAN, bez niego produkt trudniej dopasować', cell: r => r.ean || '—' },
+    { key: 'price', sort: true, label: 'Cena', num: true, tip: 'Cena brutto w sklepie (zł)', cell: r => money(r.price) },
+    { key: 'feed', sort: true, firstDir: 'desc', label: 'Feed Ceneo', tip: 'Czy produkt ma włączone „Eksportuj do porównywarek cen” (trafia do plików dla Ceneo i innych porównywarek)', cell: r => (r.feed ? 'tak' : 'nie') },
+    { key: 'problems', sort: true, firstDir: 'desc', label: 'Braki', tip: 'Czego brakuje produktowi do dobrego wpisu w Ceneo (EAN, cena, zdjęcie, producent, kategoria). Sortowanie: wg liczby braków, produkty bez braków na końcu', cell: r => (r.problems.length ? el('span', { class: 'bm-warn' }, r.problems.join(', ')) : '—') },
   ],
+  defaultSort: { key: 'name', dir: 'asc' },
   search: { placeholder: 'Szukaj: nazwa, kod lub EAN', label: 'Szukaj', tip: 'Szuka w nazwie, kodzie producenta i EAN' },
   filters: [{ key: 'view', label: 'Pokaż', tip: 'Wszystkie widoczne produkty albo wybrana grupa', options: VIEWS, all: 'wszystkie widoczne' }],
   load: async st => {
-    const r = await api('ceneo:overview', { view: st.filters.view || 'all', q: st.q || '', page: st.page });
+    const r = await api('ceneo:overview', { view: st.filters.view || 'all', q: st.q || '', page: st.page, sort: st.sort, dir: st.dir });
     paintTiles(r.counts);
     return { rows: r.rows, total: r.total, pageSize: r.pageSize };
   },

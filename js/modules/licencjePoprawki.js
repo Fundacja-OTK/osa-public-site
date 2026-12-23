@@ -1,8 +1,32 @@
 // Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
 // poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=ecf6eeb6';
-import { api } from '../core/client.js?v=ecf6eeb6';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, asCards, foldDesc } from './licencjeWspolne.js?v=ecf6eeb6';
+import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=52f6e084';
+import { api } from '../core/client.js?v=52f6e084';
+import { listView } from '../core/listView.js?v=52f6e084';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=52f6e084';
+
+/**
+ * Tabela grupy „Dane do poprawienia” na wspólnej liście osadzonej (core/listView.js, `embedded`): kilka list na jednej trasie, stan
+ * (sortowanie, strona) w pamięci — przeżywa przerysowanie karty po zmianie filtrów grupy. Filtry grupy (chipy) zostają nad listą.
+ * Wiersze podaje grupa przy każdym rysowaniu (`rows[key]`); strony po AN_LIMIT (50), puste wartości przy sortowaniu na końcu.
+ */
+const groupRows = {};
+const groupLists = {};
+function groupList(key, o) {
+  if (!groupLists[key]) {
+    groupLists[key] = listView({ embedded: true, search: false, fresh: false, more: false, resize: false, noun: o.noun,
+      defaultSort: { key: 'd', dir: 'desc' }, sizes: [AN_LIMIT, 200, 1000], defaultSize: AN_LIMIT,
+      local: { searchFields: () => [] }, load: () => ({ rows: groupRows[key] || [] }), ...o });
+  }
+  return groupLists[key];
+}
+/** Lista grupy z bieżącymi wierszami: ten sam węzeł listy przy każdym przerysowaniu (zachowuje sortowanie i stronę). */
+function groupTable(key, rows, o) {
+  groupRows[key] = rows;
+  const lv = groupList(key, o);
+  lv.mount();
+  return lv.node;
+}
 
 /**
  * „Licencje bez danych” — grupa w „Dane do poprawienia w Selly”: zamówienia licencji (liczone statusy), którym komentarze ani adres
@@ -27,7 +51,6 @@ function ndMatch(x, f = ndF) {
   return true;
 }
 const ndFilterItems = items => (ndActive() ? items.filter(it => ndMatch(it.nd)) : items);
-const noDataSort = { key: 'd', dir: -1 };
 const ND_KIND = [['', 'Wszystkie', 'Braki i nieczytelne pola razem'],
   ['miss', 'Braki', 'Tylko braki — pola nie ma ani w komentarzu do licencji, ani w adresie zamówienia'],
   ['bad', 'Nieczytelne', 'Tylko nieczytelne — komentarz zawiera pole, ale nie da się go pewnie odczytać (nie zgadujemy)']];
@@ -73,40 +96,20 @@ function noDataFilters(all, years, shown, onChange) {
       ndActive() ? el('button', { type: 'button', class: 'ghost small', id: 'ndClear', title: 'Pokaż całą grupę — zdejmij rok, „czego brak” i rodzaj',
         onclick: () => apply({ y: '', miss: [], kind: '' }, 'y:') }, 'Wyczyść filtry') : null));
 }
-function noDataTable(all, full, onShowAll, onChange) {
+function noDataTable(all, onChange) {
   const years = [...new Set(all.map(it => String(it.nd.y || '')).filter(Boolean))].sort().reverse();
   if (ndF.y && !years.includes(ndF.y)) ndF.y = '';
   const list = ndFilterItems(all).map(it => it.nd);
-  const lim = full ? list.length : Math.min(list.length, AN_LIMIT);
   const bar = noDataFilters(all, years, list.length, onChange);
-  const COLS = [
-    ['n', 'Zamówienie', 'Numer zamówienia z licencją — link otwiera je w panelu Selly'],
-    ['d', 'Data', 'Data zamówienia', -1],
-    ['y', 'Licencja', 'Rok licencji kupionej w zamówieniu', -1],
-    ['miss', 'Do poprawienia', 'Czego brakuje (komentarz zamówienia ani adres nie podają) albo które pole komentarza jest nieczytelne — nie zgadujemy'],
-  ];
-  const table = el('table', { class: 'nodata-table' });
-  const draw = () => {
-    const { key, dir } = noDataSort;
-    const val = x => key === 'miss' ? missText(x) : key === 'y' ? Number(x.y) || 0 : String(x[key] || '');
-    const rows = list.slice().sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0)).slice(0, lim);
-    table.replaceChildren(
-      el('thead', null, el('tr', null, COLS.map(([k, label, tip, firstDir]) => {
-        const on = key === k;
-        return el('th', { 'aria-sort': on ? (dir > 0 ? 'ascending' : 'descending') : 'none' },
-          el('button', { type: 'button', class: 'tip', title: tip + '\n\n' + (on ? 'Kliknij, aby odwrócić kolejność' : 'Kliknij, aby posortować'),
-            onclick: () => { noDataSort.dir = on ? -dir : firstDir || 1; noDataSort.key = k; draw(); } }, label + (on ? (dir > 0 ? ' ↑' : ' ↓') : '')));
-      }))),
-      el('tbody', null, rows.map(x => el('tr', null,
-        el('td', null, orderLink(x.id, x.n || x.id)),
-        el('td', { class: 'nw' }, x.d || ''),
-        el('td', null, String(x.y || '')),
-        el('td', null, missText(x))))));
-    asCards(table, COLS.map(c => c[1]));
-  };
-  draw();
-  return el('div', null, bar, list.length ? el('div', { class: 'table-wrap' }, table) : el('p', { class: 'muted' }, 'Żadna licencja nie spełnia filtrów.'),
-    list.length > lim ? el('div', { style: 'padding-top:12px' }, el('button', { type: 'button', class: 'link', onclick: onShowAll }, 'Pokaż wszystkie (' + list.length + ')')) : null);
+  return el('div', null, bar, groupTable('nodata', list, {
+    id: 'ndl', tableClass: 'nodata-table lic-cards', noun: ['licencja', 'licencje', 'licencji'], rowId: x => x.id + ':' + x.y,
+    empty: 'Żadna licencja nie spełnia filtrów.',
+    columns: [
+      { key: 'n', label: 'Zamówienie', tip: 'Numer zamówienia z licencją — link otwiera je w panelu Selly', sort: true, value: x => String(x.n || x.id || ''), cell: x => orderLink(x.id, x.n || x.id) },
+      { key: 'd', label: 'Data', tip: 'Data zamówienia', sort: true, firstDir: 'desc', cls: 'nw', value: x => x.d || '', cell: x => x.d || '' },
+      { key: 'y', label: 'Licencja', tip: 'Rok licencji kupionej w zamówieniu', sort: true, firstDir: 'desc', value: x => Number(x.y) || '', cell: x => String(x.y || '') },
+      { key: 'miss', label: 'Do poprawienia', tip: 'Czego brakuje (komentarz zamówienia ani adres nie podają) albo które pole komentarza jest nieczytelne — nie zgadujemy', sort: true, value: missText, cell: missText },
+    ] }));
 }
 
 // ─── „Dane do poprawienia”: poziom cen klientów z licencją (L1) i korony / śpiewniki / zlokalizowane bez licencji (L2) ───
@@ -162,29 +165,6 @@ function fxBar(groups, shown, all, active, clear, countId) {
         el('b', null, String(shown)), ' z ' + all + ' ' + plural(all, 'klienta', 'klientów', 'klientów')),
       active ? el('button', { type: 'button', class: 'ghost small', id: countId + 'Clear', title: 'Pokaż całą grupę — zdejmij filtry', onclick: clear }, 'Wyczyść filtry') : null));
 }
-/** Tabela grupy z sortowaniem nagłówkiem (klik — sortuj, ponowny — odwróć; puste na końcu); cols: [klucz, etykieta, tooltip, pierwszy kierunek, wartość]. */
-function fxTable(cls, list, cols, sortSt, rowOf, lim) {
-  const table = el('table', { class: 'fix-table ' + cls });
-  const draw = () => {
-    const { key, dir } = sortSt, val = (cols.find(c => c[0] === key) || cols[0])[4];
-    const rows = list.slice().sort((a, b) => {
-      const va = val(a), vb = val(b);
-      if (va === '' || vb === '') return va === vb ? 0 : va === '' ? 1 : -1;
-      return va < vb ? -dir : va > vb ? dir : 0;
-    }).slice(0, lim);
-    table.replaceChildren(
-      el('thead', null, el('tr', null, cols.map(([k, label, tip, firstDir]) => {
-        const on = key === k;
-        return el('th', { 'aria-sort': on ? (dir > 0 ? 'ascending' : 'descending') : 'none' },
-          el('button', { type: 'button', class: 'tip', title: tip + '\n\n' + (on ? 'Kliknij, aby odwrócić kolejność' : 'Kliknij, aby posortować'),
-            onclick: () => { sortSt.dir = on ? -dir : firstDir || 1; sortSt.key = k; draw(); } }, label + (on ? (dir > 0 ? ' ↑' : ' ↓') : '')));
-      }))),
-      el('tbody', null, rows.map(rowOf)));
-    asCards(table, cols.map(c => c[1]));
-  };
-  draw();
-  return table;
-}
 const fxClient = x => (x.c
   ? el('a', { href: panelClientUrl(x.c), class: 'fx-client', title: 'Otwórz kartę klienta w panelu OSA' }, x.name || 'klient ' + x.c)
   : el('span', { title: 'Zakup bez konta klienta w sklepie (gość) — nie ma karty klienta ani poziomu cen' }, x.name || 'gość', el('span', { class: 'muted small' }, ' (bez konta)')));
@@ -194,13 +174,12 @@ const fxWoj = x => (x.woj ? el('span', null, WOJ_LABEL[x.woj] || x.woj,
 const fxOrders = os => el('span', null, os.map((o, i) => [i ? ', ' : null, orderLink(o.id, o.n || o.id)]));
 const fxName = x => norm(x.name || '');
 const fxWojName = x => WOJ_LABEL[x.woj] || x.woj || '';
-const lvSort = { key: 'd', dir: -1 }, nlSort = { key: 'd', dir: -1 };
-const showMore = (list, lim, onShowAll) => (list.length > lim ? el('div', { style: 'padding-top:12px' },
-  el('button', { type: 'button', class: 'link', onclick: onShowAll }, 'Pokaż wszystkich (' + list.length + ')')) : null);
+const fxRowId = x => String(x.c || 'g') + ':' + ((x.orders[0] || {}).id || x.name || '');
+const KL = ['klient', 'klienci', 'klientów'];
 const fxFocus = (gid, id) => { const b = document.querySelector('#' + gid + ' [data-fx="' + id + '"]'); if (b) b.focus({ preventScroll: true }); };
 
-function lvlTable(all, full, onShowAll, rerender) {
-  const rows = all.map(it => it.fx), list = rows.filter(x => lvMatch(x)), lim = full ? list.length : Math.min(list.length, AN_LIMIT);
+function lvlTable(all, rerender) {
+  const rows = all.map(it => it.fx), list = rows.filter(x => lvMatch(x));
   const apply = (over, id) => { Object.assign(lvF, over); ssSet(LV_KEY, lvF); rerender(); fxFocus('an-lvl', id); };
   const LV_OPTS = [['', 'Wszyscy', 'Wszyscy klienci, którzy kupili licencję'], ['0', 'Detaliczny', 'Klienci z detalicznym poziomem cen — zwykle do zmiany na rabatowy'],
     ['1', 'Rabatowy 1', 'Poziom cen: rabaty — poziom 1'], ['2', 'Rabatowy 2', 'Poziom cen: rabaty — poziom 2'], ['3', 'Rabatowy 3', 'Poziom cen: rabaty — poziom 3'],
@@ -209,23 +188,22 @@ function lvlTable(all, full, onShowAll, rerender) {
     LV_OPTS.map(([v, label, tip]) => fxOpt('lv:' + v, label, String(lvF.lv) === v, tip, rows.filter(x => lvMatch(x, { lv: v })).length, id => apply({ lv: v }, id))));
   const bar = fxBar([['Poziom cen', 'Aktualny poziom cen klienta w Selly (karta klienta → „Poziom cen”). Domyślnie pokazujemy detaliczny — klienci z licencją zwykle powinni mieć poziom rabatowy.', opts]],
     list.length, rows.length, lvF.lv !== '', () => apply({ lv: '' }, 'lv:'), 'lvCount');
-  const COLS = [
-    ['name', 'Klient', 'Klient, który kupił licencję — link otwiera jego kartę w panelu OSA (tam zmienisz poziom cen)', 1, fxName],
-    ['woj', 'Województwo', 'Z notatki orszaku klienta, a bez niej z kodu pocztowego zamówienia (znacznik „adres”)', 1, fxWojName],
-    ['lv', 'Poziom cen', 'Aktualny poziom cen klienta w Selly: detaliczny albo rabatowy 1 / 2 / 3', 1, x => (x.lv === null || x.lv === undefined ? '' : x.lv)],
-    ['orders', 'Zamówienia licencji', 'Zamówienia z licencją na ten rok (liczone statusy, bez „złożone, potwierdzone przez klienta”) — link otwiera zamówienie w panelu OSA', -1, x => x.orders.length],
-    ['d', 'Data', 'Data najnowszego zamówienia licencji', -1, x => x.d || ''],
-  ];
   const lvCell = x => (x.lv === 0 ? el('span', { class: 'tag bad', style: 'margin-left:0', title: 'Detaliczny poziom cen — klient z licencją zwykle powinien mieć poziom rabatowy' }, 'detaliczny')
     : x.lv === null || x.lv === undefined ? el('span', { class: 'muted', title: 'Zakup bez konta klienta — nie ma poziomu cen' }, 'bez konta')
       : el('span', { title: 'Rabaty — poziom ' + x.lv + (x.disc ? '; indywidualny rabat ' + x.disc + '%' : '') }, lvText(x.lv)));
-  const table = fxTable('fix-lvl', list, COLS, lvSort, x => el('tr', { class: x.lv === 0 ? 'fx-hl' : null },
-    el('td', null, fxClient(x)), el('td', null, fxWoj(x)), el('td', null, lvCell(x)), el('td', null, fxOrders(x.orders)), el('td', { class: 'nw' }, x.d || '')), lim);
-  return el('div', null, bar, list.length ? el('div', { class: 'table-wrap' }, table) : el('p', { class: 'muted' }, 'Żaden klient nie spełnia filtrów.'), showMore(list, lim, onShowAll));
+  return el('div', null, bar, groupTable('lvl', list, {
+    id: 'fxl', tableClass: 'fix-table fix-lvl lic-cards', noun: KL, rowId: fxRowId, rowClass: x => (x.lv === 0 ? 'fx-hl' : ''), empty: 'Żaden klient nie spełnia filtrów.',
+    columns: [
+      { key: 'name', label: 'Klient', tip: 'Klient, który kupił licencję — link otwiera jego kartę w panelu OSA (tam zmienisz poziom cen)', sort: true, value: fxName, cell: fxClient },
+      { key: 'woj', label: 'Województwo', tip: 'Z notatki orszaku klienta, a bez niej z kodu pocztowego zamówienia (znacznik „adres”)', sort: true, value: fxWojName, cell: fxWoj },
+      { key: 'lv', label: 'Poziom cen', tip: 'Aktualny poziom cen klienta w Selly: detaliczny albo rabatowy 1 / 2 / 3', sort: true, firstDir: 'asc', value: x => (x.lv === null || x.lv === undefined ? '' : x.lv), cell: lvCell },
+      { key: 'orders', label: 'Zamówienia licencji', tip: 'Zamówienia z licencją na ten rok (liczone statusy, bez „złożone, potwierdzone przez klienta”) — link otwiera zamówienie w panelu OSA', sort: true, firstDir: 'desc', value: x => x.orders.length, cell: x => fxOrders(x.orders) },
+      { key: 'd', label: 'Data', tip: 'Data najnowszego zamówienia licencji', sort: true, firstDir: 'desc', cls: 'nw', value: x => x.d || '', cell: x => x.d || '' },
+    ] }));
 }
 
-function nolicTable(all, full, onShowAll, rerender) {
-  const rows = all.map(it => it.fx), list = rows.filter(x => nlMatch(x)), lim = full ? list.length : Math.min(list.length, AN_LIMIT);
+function nolicTable(all, rerender) {
+  const rows = all.map(it => it.fx), list = rows.filter(x => nlMatch(x));
   const apply = (over, id) => { Object.assign(nlF, over); ssSet(NL_KEY, nlF); rerender(); fxFocus('an-nolic', id); };
   const count = over => rows.filter(x => nlMatch(x, { ...nlF, ...over })).length;
   const kinds = ['k', 's', 'l', 'o'].filter(k => rows.some(x => x.kinds.includes(k)));
@@ -240,20 +218,19 @@ function nolicTable(all, full, onShowAll, rerender) {
   const bar = fxBar([['Co kupił', 'Rodzaj kupionych produktów. Kilka zaznaczonych = klienci, którzy kupili którykolwiek z nich.', kindOpts],
     ['Licencja', 'Czy klient ma zamówienie licencji, które nie jest jeszcze kupione (status „złożone, potwierdzone przez klienta”)', plSeg]],
   list.length, rows.length, !!(nlF.k.length || nlF.pl), () => apply({ k: [], pl: '' }, 'pl:'), 'nlCount');
-  const COLS = [
-    ['name', 'Klient', 'Kupujący — link otwiera kartę klienta w panelu OSA; „bez konta” = zakup jako gość', 1, fxName],
-    ['woj', 'Województwo', 'Z notatki orszaku klienta, a bez niej z kodu pocztowego zamówienia (znacznik „adres”)', 1, fxWojName],
-    ['prods', 'Kupione produkty', 'Korony, śpiewniki i produkty zlokalizowane kupione w tym sezonie (łączna liczba sztuk z zamówień)', 1, x => norm((x.prods[0] || {}).name || '')],
-    ['orders', 'Zamówienia', 'Zamówienia z tymi produktami (liczone statusy, bieżący sezon) — link otwiera zamówienie w panelu OSA', -1, x => x.orders.length],
-    ['d', 'Data', 'Data najnowszego z tych zamówień', -1, x => x.d || ''],
-  ];
   const prodCell = x => el('div', { class: 'stack' }, x.prods.slice(0, 6).map(p => el('span', { title: KIND_TIP[p.k] }, p.name + (p.q ? ' ×' + p.q : ''))),
     x.prods.length > 6 ? el('span', { class: 'muted small', title: x.prods.slice(6).map(p => p.name).join(', ') }, '+ ' + (x.prods.length - 6) + ' więcej') : null);
-  const table = fxTable('fix-nolic', list, COLS, nlSort, x => el('tr', null,
-    el('td', null, fxClient(x), x.placed ? el('div', { class: 'cell-sub' },
-      el('span', { class: 'tag', title: 'Zamówienie licencji tylko w statusie „złożone, potwierdzone przez klienta” — jeszcze nie kupione' }, 'licencja złożona'), ' ', fxOrders(x.placed)) : null),
-    el('td', null, fxWoj(x)), el('td', null, prodCell(x)), el('td', null, fxOrders(x.orders)), el('td', { class: 'nw' }, x.d || '')), lim);
-  return el('div', null, bar, list.length ? el('div', { class: 'table-wrap' }, table) : el('p', { class: 'muted' }, 'Żaden klient nie spełnia filtrów.'), showMore(list, lim, onShowAll));
+  return el('div', null, bar, groupTable('nolic', list, {
+    id: 'fxn', tableClass: 'fix-table fix-nolic lic-cards', noun: KL, rowId: fxRowId, empty: 'Żaden klient nie spełnia filtrów.',
+    columns: [
+      { key: 'name', label: 'Klient', tip: 'Kupujący — link otwiera kartę klienta w panelu OSA; „bez konta” = zakup jako gość', sort: true, value: fxName,
+        cell: x => el('div', null, fxClient(x), x.placed ? el('div', { class: 'cell-sub' },
+          el('span', { class: 'tag', title: 'Zamówienie licencji tylko w statusie „złożone, potwierdzone przez klienta” — jeszcze nie kupione' }, 'licencja złożona'), ' ', fxOrders(x.placed)) : null) },
+      { key: 'woj', label: 'Województwo', tip: 'Z notatki orszaku klienta, a bez niej z kodu pocztowego zamówienia (znacznik „adres”)', sort: true, value: fxWojName, cell: fxWoj },
+      { key: 'prods', label: 'Kupione produkty', tip: 'Korony, śpiewniki i produkty zlokalizowane kupione w tym sezonie (łączna liczba sztuk z zamówień)', sort: true, value: x => norm((x.prods[0] || {}).name || ''), cell: prodCell },
+      { key: 'orders', label: 'Zamówienia', tip: 'Zamówienia z tymi produktami (liczone statusy, bieżący sezon) — link otwiera zamówienie w panelu OSA', sort: true, firstDir: 'desc', value: x => x.orders.length, cell: x => fxOrders(x.orders) },
+      { key: 'd', label: 'Data', tip: 'Data najnowszego z tych zamówień', sort: true, firstDir: 'desc', cls: 'nw', value: x => x.d || '', cell: x => x.d || '' },
+    ] }));
 }
 const FX_TABLES = { lvl: lvlTable, nolic: nolicTable };
 // ─── Do sprawdzenia: anomalie w danych ─────────────────────────────────────
@@ -421,8 +398,8 @@ export function renderAnomalies(Y) {
         el('div', { class: 'toolbar', style: 'margin-top:0;justify-content:flex-end' },
           downloadMenuButton('anDl-' + g.key, () => anomaliesTable(A, [g.key === 'nodata' ? { ...g, items: ndFilterItems(g.items) } : { ...g, items: fxItems(g, g.items) }]), 'anToast', false,
             { label: 'Pobierz tę grupę', cls: 'secondary small', title: 'Pobierz tylko „' + g.title + '” (' + g.items.length + ') jako plik' })),
-        g.key === 'nodata' ? noDataTable(g.items, full, () => { an.full.add(g.key); an.open.add(g.key); hooks.renderOrszaki(); }, () => { an.open.add(g.key); hooks.renderOrszaki(); })
-          : FX_TABLES[g.key] ? FX_TABLES[g.key](g.items, full, () => { an.full.add(g.key); an.open.add(g.key); hooks.renderOrszaki(); }, () => { an.open.add(g.key); hooks.renderOrszaki(); })
+        g.key === 'nodata' ? noDataTable(g.items, () => { an.open.add(g.key); hooks.renderOrszaki(); })
+          : FX_TABLES[g.key] ? FX_TABLES[g.key](g.items, () => { an.open.add(g.key); hooks.renderOrszaki(); })
             : shown.map(anomalyItem),
         g.key !== 'nodata' && !FX_TABLES[g.key] && g.items.length > shown.length ? el('div', { style: 'padding-top:12px' },
           el('button', { type: 'button', class: 'link', onclick: () => { an.full.add(g.key); an.open.add(g.key); hooks.renderOrszaki(); } },

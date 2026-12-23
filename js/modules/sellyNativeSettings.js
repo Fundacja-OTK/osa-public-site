@@ -2,12 +2,12 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=ecf6eeb6';
-import { confirmDialog } from '../core/confirm.js?v=ecf6eeb6';
-import { sellyCall, isRawName, prettyName } from './sellyNative.js?v=ecf6eeb6';
-import { ctx } from '../core/client.js?v=ecf6eeb6';
-import { sellyUrl } from './_placeholder.js?v=ecf6eeb6';
-import { invalidate } from '../core/cache.js?v=ecf6eeb6';
+import { el, loadingBox } from '../core/ui.js?v=52f6e084';
+import { confirmDialog } from '../core/confirm.js?v=52f6e084';
+import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle } from './sellyNative.js?v=52f6e084';
+import { ctx } from '../core/client.js?v=52f6e084';
+import { sellyUrl } from './_placeholder.js?v=52f6e084';
+import { invalidate } from '../core/cache.js?v=52f6e084';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),
@@ -27,12 +27,12 @@ export function createSettings(cfg) {
   const RO_TIP = 'Tego ekranu nie zmieniasz z panelu OSA — ' + (cfg.roReason || 'Selly nie udostępnia tu bezpiecznego zapisu albo nie został on jeszcze sprawdzony na prawdziwym Selly') + '. Kliknij, aby otworzyć go w Selly (nowa karta) i tam wprowadzić zmiany.';
   // h2 jest ukryty (tytuł strony pokazuje nagłówek panelu) — plakietka „tylko podgląd” stoi w linii opisu, pierwsza
   const toolbar = (sub, extra, canSave) => el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, cfg.title),
-    sub || canSave === false ? el('div', { class: 'sub' }, canSave === false ? el('a', { class: 'nat-ro', id: 'cfgRo', href: sellyUrl('', '?a=' + cfg.a), target: '_blank', rel: 'noopener', title: RO_TIP }, 'tylko podgląd — zmiany w Selly ↗') : null, sub || null) : null),
+    sub || canSave === false ? el('div', { class: 'sub' }, canSave === false ? el('span', { class: 'nat-ro tip', id: 'cfgRo', tabindex: '0', title: RO_TIP.replace(/ Kliknij.*$/, ' Zmiany wprowadzisz w Selly: przycisk „Zmień w Selly ↗”.') }, 'tylko podgląd') : null, sub || null) : null),
     el('div', { class: 'pt-actions' }, extra, (cfg.links || []).filter(l => /^#\/[\w/-]+$/.test(l.href)).map(l => el('a', { href: l.href, class: 'btn-secondary', title: l.tip || null }, l.label)), sellyLink(canSave === false ? 'Zmień w Selly ↗' : 'Otwórz w Selly ↗',
       canSave === false ? 'Tego ekranu nie zmieniasz z panelu OSA — otwiera go w panelu Selly, w nowej karcie' : null)));
 
   function errorBox(r) {
-    const title = r.code === 'login' ? 'Selly nie otworzyło tego ekranu' : r.code === 'forbidden' ? 'Brak dostępu' : 'Nie udało się pobrać danych z Selly';
+    const title = nativeErrTitle(r.code);
     return el('div', { class: 'card nat-err', id: 'cfgErr', role: 'alert' }, el('p', null, el('strong', null, title)), el('p', { class: 'muted' }, r.error || 'Nieznany błąd'),
       el('div', { class: 'nat-actions' }, sellyLink('Otwórz w Selly ↗'), el('button', { type: 'button', class: 'secondary', onclick: load, title: 'Pobiera dane z Selly ponownie' }, '↻ Odśwież')));
   }
@@ -51,7 +51,7 @@ export function createSettings(cfg) {
   }
 
   /** Podpis ustawienia: z Selly, a gdy Selly podało tylko nazwę pola („position_auctions”) — w czytelnej postaci. */
-  const labelOf = f => (isRawName(f.label, f.name) ? prettyName(f.name) : f.label);
+  const labelOf = f => (isRawName(f.label, f.name) ? prettyName(f.name) : tidyLabel(f.label));
   const shownValue = f => f.type === 'secret' ? f.value
     : f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value)
     : f.type === 'checkbox' ? (f.value ? 'włączone' : 'wyłączone') : f.value;
