@@ -1,23 +1,23 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=5199cdb5';
-import { freshStamp } from '../core/liveRefresh.js?v=5199cdb5';
-import { showWhenDirty } from '../core/dirty.js?v=5199cdb5';
-import { listView } from '../core/listView.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { go, setLeaveGuard } from '../core/router.js?v=5199cdb5';
-import { noteVisit } from '../core/recents.js?v=5199cdb5';
-import { listHashOf, backLabel } from '../core/recents.js?v=5199cdb5';
-import { registerListKeys } from '../core/listKeys.js?v=5199cdb5';
-import { clientForm } from './klienciForm.js?v=5199cdb5';
-import { mountBlockToggle } from './klienciBlokada.js?v=5199cdb5';
-import { askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=5199cdb5';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=5199cdb5';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=5199cdb5';
-import { renderImport } from './klienciImport.js?v=5199cdb5';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=5199cdb5';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=d8a6d16a';
+import { freshStamp } from '../core/liveRefresh.js?v=d8a6d16a';
+import { showWhenDirty } from '../core/dirty.js?v=d8a6d16a';
+import { listView } from '../core/listView.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { go, addLeaveGuard } from '../core/router.js?v=d8a6d16a';
+import { noteVisit } from '../core/recents.js?v=d8a6d16a';
+import { listHashOf, backLabel } from '../core/recents.js?v=d8a6d16a';
+import { registerListKeys } from '../core/listKeys.js?v=d8a6d16a';
+import { clientForm } from './klienciForm.js?v=d8a6d16a';
+import { mountBlockToggle } from './klienciBlokada.js?v=d8a6d16a';
+import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=d8a6d16a';
+import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=d8a6d16a';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=d8a6d16a';
+import { renderImport } from './klienciImport.js?v=d8a6d16a';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=d8a6d16a';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -345,30 +345,33 @@ async function renderDetail(id) {
   const noteHost = el('div', { id: 'cliNoteBox' });
   const showNote = () => noteHost.replaceChildren(
     c.notes ? el('p', { class: 'cli-note-text', id: 'cliNoteText' }, c.notes) : el('p', { class: 'muted', id: 'cliNoteText' }, 'Brak notatki.'),
-    el('button', { type: 'button', class: 'secondary', write: 'klienci', id: 'cliNoteEdit', title: 'Edytuj notatkę klienta (zapisze się w Selly)', onclick: editNote }, 'Edytuj notatkę'),
+    el('button', { type: 'button', class: 'secondary', write: 'klienci', id: 'cliNoteEdit', title: 'Edytuj notatkę klienta (zapisze się w Selly)', onclick: () => editNote() }, 'Edytuj notatkę'),
     c.notes && ctx.boot && ctx.boot.isAdmin ? [' ', el('button', { type: 'button', class: 'danger', id: 'cliNoteDel', title: 'Usuwa treść notatki klienta w Selly (tylko administrator panelu; nie da się cofnąć)', onclick: deleteNote }, 'Usuń notatkę')] : null);
   async function deleteNote() {
     if (!await askConfirm('Usunąć notatkę tego klienta w Selly? Treści nie da się przywrócić z panelu.', { title: 'Usunąć notatkę?', confirmLabel: 'Usuń', danger: true })) return;
-    try { await api('clients:noteDelete', { id, confirm: true }); flash('', 'Notatka usunięta w Selly'); renderDetail(id); }
+    try { await api('clients:noteDelete', { id, confirm: true }); S.note = null; flash('', 'Notatka usunięta w Selly'); renderDetail(id); }
     catch (e) { flash('', e.message || 'Nie udało się usunąć notatki'); }
   }
-  function editNote() {
+  function editNote(draft) {
     const ta = el('textarea', { id: 'cliNoteInput', rows: '5', maxlength: '5000', 'aria-label': 'Notatka klienta' });
-    ta.value = c.notes || '';
+    ta.value = draft ? draft.text : c.notes || '';
+    const moved = draft && normNote(draft.base) !== normNote(c.notes);   // ktoś zmienił notatkę, zanim zapisaliśmy swoją
     const msg = el('div', { role: 'status' });
     const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliNoteSave', title: 'Zapisuje notatkę w Selly', onclick: async () => {
       save.disabled = true;
-      try { await api('clients:update', { id, notes: ta.value }); flash('', 'Notatka zapisana w Selly'); renderDetail(id); }
+      try { await api('clients:update', { id, notes: ta.value }); S.note = null; flash('', 'Notatka zapisana w Selly'); renderDetail(id); }
       catch (e) { save.disabled = false; msg.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się zapisać: ' + (e.message || 'błąd'))); }
     } }, 'Zapisz');
     // „Zapisz” tylko przy rzeczywistej zmianie treści (CRLF = LF, spacje na brzegach bez znaczenia); „Anuluj” zawsze
-    const sync = () => showWhenDirty(save, normNote(ta.value) !== normNote(c.notes), ta);
+    const sync = () => { const d = normNote(ta.value) !== normNote(c.notes); S.note = d ? { id, text: ta.value, base: c.notes || '' } : null; showWhenDirty(save, d, ta); };
     ta.addEventListener('input', sync);
-    noteHost.replaceChildren(ta, msg, el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'cliNoteCancel', onclick: showNote }, 'Anuluj'), save));
+    noteHost.replaceChildren(ta, msg, el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'cliNoteCancel', onclick: () => { S.note = null; showNote(); } }, 'Anuluj'), save));
+    if (moved) msg.replaceChildren(el('div', { class: 'notice warn', id: 'cliNoteMoved' }, 'Notatka zmieniła się w międzyczasie. Teraz: „' + (c.notes || '(pusta)') + '”. Zapis zastąpi ją Twoją wersją — dopisz, czego brakuje.'));
     sync();
-    ta.focus();
+    if (!draft) ta.focus();
   }
   showNote();
+  if (S.note && S.note.id === id) editNote(S.note);
 
   // Zamówienia: najnowsze pierwsze; na telefonie wiersz = karta i najpierw 5, reszta po „Pokaż wszystkie”
   const orders = r.orders || [];
@@ -466,7 +469,9 @@ async function fillOsa(host, id, my) {
 
 // ─── Formularz: dodawanie i edycja ──────────────────────────────────────────
 
-function dropGuard() { if (S.guard) { setLeaveGuard(null); S.guard = false; } }
+function dropGuard() { S.leave = null; }
+// S.leave(hash): formularz klienta; S.note: { id, text, base } — notatka w trakcie edycji (przetrwa odświeżenie karty, np. po zmianie grupy albo blokady)
+addLeaveGuard(h => (S.leave && S.leave(h)) || (S.note ? 'Masz niezapisaną notatkę klienta. Opuścić bez zapisywania?' : null));
 
 async function renderForm(id) {
   const my = ++S.routeSeq, box = S.detailBox, creating = !id;
@@ -519,8 +524,7 @@ async function renderForm(id) {
   const syncBar = () => showWhenDirty(bar, creating || form.dirty() || !!msg.firstChild, backLink);
   form.node.addEventListener('input', syncBar); form.node.addEventListener('change', syncBar);
   new MutationObserver(syncBar).observe(msg, { childList: true });
-  setLeaveGuard(h => (form.dirty() && !/^#\/klienci\/(nowy|\d+\/edytuj)/.test(h) ? 'Masz niezapisane zmiany klienta. Opuścić stronę bez zapisywania?' : null));
-  S.guard = true;
+  S.leave = h => (form.dirty() && !/^#\/klienci\/(nowy|\d+\/edytuj)/.test(h) ? 'Masz niezapisane zmiany klienta. Opuścić stronę bez zapisywania?' : null);
   // Telefon: formularz jako pełnoekranowy arkusz (.cli-form w klienci.css) z przyklejonym nagłówkiem i paskiem zapisu
   box.replaceChildren(el('div', { class: 'cli-form', id: 'cliForm' },
     el('div', { class: 'card cli-form-head' },
@@ -547,7 +551,7 @@ function mountRoute() {
   S.root.classList.toggle('cli-split', S.split);
   S.lv.node.hidden = !!route.id && !S.split; S.detailBox.hidden = !route.id;
   if (S.split || wasSplit) S.lv.render();
-  dropGuard();
+  dropGuard(); S.note = null;
   if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash }); return; }
   if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; renderSubPerms(S.detailBox, { back: S.listHash }); return; }
   if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; renderReadView(S.detailBox, { back: S.listHash, id: route.id }); return; }
@@ -576,5 +580,5 @@ export default {
     S.route = { id: (params && params.parts && params.parts[0]) || '', sub: (params && params.parts && params.parts[1]) || '', query: params && params.query };
     mountRoute();
   },
-  unmount() { if (S.lv) S.lv.stop(); S.routeSeq++; dropGuard(); },
+  unmount() { if (S.lv) S.lv.stop(); S.routeSeq++; dropGuard(); S.note = null; },
 };

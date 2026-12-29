@@ -1,14 +1,15 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=5199cdb5';
-import { askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { listView } from '../core/listView.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=5199cdb5';
-import { go, setLeaveGuard } from '../core/router.js?v=5199cdb5';
-import { RESOURCES } from '../core/resources.js?v=5199cdb5';
-import { registerListKeys } from '../core/listKeys.js?v=5199cdb5';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=5199cdb5';
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=d8a6d16a';
+import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { listView } from '../core/listView.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=d8a6d16a';
+import { go, addLeaveGuard } from '../core/router.js?v=d8a6d16a';
+import { guardForm } from '../core/dirty.js?v=d8a6d16a';
+import { RESOURCES } from '../core/resources.js?v=d8a6d16a';
+import { registerListKeys } from '../core/listKeys.js?v=d8a6d16a';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=d8a6d16a';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -157,6 +158,7 @@ export function createResource(id) {
 
   // ─── Karta / formularz ─────────────────────────────────────────────────────
   function setDirty(v) { S.dirty = v; }
+  addLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany. Wyjść bez zapisywania?' : null));   // formularz karty; wiersze wartości pilnuje guardForm (itemsCard)
 
   function fieldControl(f, value, ctl) {
     // zwraca { node, get() } — get() daje wartość „surową” (string / 0|1) do porównania z oryginałem
@@ -212,7 +214,8 @@ export function createResource(id) {
     return out;
   }
 
-  function buildForm(box, item, meta) {
+  /** typed: Map klucz pola → { value, was } — wpisane i niezapisane sprzed odświeżenia karty; wracają na formularz jako niezapisane zmiany. */
+  function buildForm(box, item, meta, typed = new Map()) {
     const create = item == null;
     const fields = allFields(def);
     const ctls = new Map(), orig = new Map();
@@ -228,16 +231,21 @@ export function createResource(id) {
       save.disabled = !(def.canEdit && (create ? true : any));
       save.title = save.disabled && !create ? 'Brak zmian do zapisania' : (create ? 'Dodaje rekord w Selly' : 'Zapisuje zmiany w Selly');
     };
+    /** Wpisane i niezapisane pola formularza (do przeniesienia przy odświeżeniu karty). */
+    S.formTyped = () => new Map(fields.filter(f => ctls.has(f.key) && !f.readOnly && f.type !== 'rows' && f.type !== 'image' && String(ctls.get(f.key).get()) !== String(ctls.get(f.key).norm(orig.get(f.key))))
+      .map(f => [f.key, { value: ctls.get(f.key).get(), was: orig.get(f.key) }]));
     const ctl = { changed: markDirty, refreshed: markDirty, itemId: create ? null : item[def.idField] };
     const pid = def.parent && !create ? parentOf(item) : null;
     const editable = create ? def.canCreate : (def.canEdit && (!def.parent || !!pid));
 
+    const moved = [];   // pola wpisane przez użytkownika, które w międzyczasie zmieniły się też w Selly
     const secs = def.sections.map(s => {
       const grid = el('div', { class: 'zs-grid' });
       for (const f0 of s.fields) {
         const f = editable ? f0 : { ...f0, readOnly: true };
         const raw = create ? (f.type === 'bool' && (f.key === 'display' || f.key === 'visible') ? 1 : (f.key === 'parent_id' && S.newParent ? S.newParent : null)) : item[f.key];
-        const c = fieldControl(f, raw, ctl);
+        const t = f.readOnly ? null : typed.get(f.key), c = fieldControl(f, t ? t.value : raw, ctl);
+        if (t && String(c.norm(raw)) !== String(c.norm(t.was))) moved.push('„' + f.label + '”');
         ctls.set(f.key, c); orig.set(f.key, raw);
         if (f.readOnly && f.type !== 'rows' && f.type !== 'bool' && f.type !== 'image') {
           const ro = c.node.tagName === 'SELECT' ? c.node : c.node;
@@ -252,6 +260,7 @@ export function createResource(id) {
       return el('div', { class: 'card zs-sec', 'data-sec': s.title }, el('div', { class: 'card-head' }, el('h2', null, s.title)), grid);
     });
     markDirty();
+    if (moved.length) msg.replaceChildren(el('div', { class: 'notice warn', role: 'alert', id: 'zsMoved' }, 'W Selly zmieniły się w międzyczasie: ' + moved.join(', ') + '. W formularzu została Twoja wartość — sprawdź ją przed zapisem.'));
 
     save.addEventListener('click', async () => {
       msg.replaceChildren();
@@ -280,7 +289,7 @@ export function createResource(id) {
         invalidate(cacheKey('res:options', { res: id }));
         flash('', create ? 'Dodano w Selly: ' + def.one : 'Zapisano w Selly');
         if (create) go(r.id ? '/' + id + '/' + encodeURIComponent(r.id) : '/' + id);
-        else renderCard(String(item[def.idField]));
+        else renderCard(String(item[def.idField]), null, { form: new Map(), rows: rowsTyped() });
       } catch (e) {
         save.disabled = false;
         msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się zapisać: ' + ((e && e.message) || 'błąd')));
@@ -310,11 +319,17 @@ export function createResource(id) {
   function itemsCard(gid, items, meta) {
     const cfg = def.items;
     const host = el('div', { class: 'card zs-sec', id: 'zsItems' });
-    const draw = rows => {
+    let ctl = [];   // wiersze na ekranie: { key, nm, pos, nm0, pos0 } — zapis jednego nie kasuje wpisanych w pozostałych
+    const typed = skip => new Map(ctl.filter(x => x.key !== skip && (x.nm.value !== x.nm0 || x.pos.value !== x.pos0)).map(x => [x.key, x]));
+    guardForm(host, () => typed().size > 0);
+    const draw = (rows, keep = new Map()) => {
+      ctl = [];
       const tbody = el('tbody');
       const mkRow = (r) => {
         const nm = el('input', { type: 'text', value: r ? r.name || '' : '', 'aria-label': 'Nazwa wartości', title: 'Nazwa wartości (np. „XL”, „czerwony”)' });
         const pos = el('input', { type: 'number', value: r && r.position != null ? String(r.position) : '', 'aria-label': 'Kolejność', title: 'Pozycja wartości — mniejsza liczba = wyżej', class: 'zs-pos' });
+        const key = r ? String(r[cfg.idField]) : 'new', was = keep.get(key);
+        ctl.push({ key, nm, pos, nm0: nm.value, pos0: pos.value });
         const rm = el('span', { class: 'zs-item-msg muted', role: 'status' });
         const btn = el('button', { type: 'button', class: 'secondary', write: id, title: r ? 'Zapisuje zmiany tej wartości w Selly' : 'Dodaje wartość do grupy w Selly' }, r ? 'Zapisz' : 'Dodaj');
         btn.addEventListener('click', async () => {
@@ -322,24 +337,42 @@ export function createResource(id) {
           const fields = { name: nm.value.trim() };
           if (pos.value !== '') fields.position = Number(pos.value);
           btn.disabled = true;
-          try { await api('res:itemSave', { res: id, id: gid, itemId: r ? r[cfg.idField] : undefined, fields }); flash('', r ? 'Zapisano wartość' : 'Dodano wartość'); reloadItems(); }
+          try { await api('res:itemSave', { res: id, id: gid, itemId: r ? r[cfg.idField] : undefined, fields }); flash('', r ? 'Zapisano wartość' : 'Dodano wartość'); reloadItems(key); }
           catch (e) { btn.disabled = false; rm.textContent = 'Błąd: ' + ((e && e.message) || ''); }
         });
         const del = r && meta && meta.canDelete ? el('button', { type: 'button', class: 'secondary danger', write: id, title: 'Usuwa wartość z grupy w Selly — tego nie da się cofnąć',
           onclick: async () => {
             if (!await askConfirm('Usunąć wartość „' + (r.name || r[cfg.idField]) + '” z Selly? Tego nie można cofnąć.', { title: 'Usunąć wartość?', confirmLabel: 'Usuń', danger: true })) return;
-            try { await api('res:itemDelete', { res: id, id: gid, itemId: r[cfg.idField] }); flash('', 'Usunięto wartość'); reloadItems(); }
+            try { await api('res:itemDelete', { res: id, id: gid, itemId: r[cfg.idField] }); flash('', 'Usunięto wartość'); reloadItems(key); }
             catch (e) { rm.textContent = 'Błąd: ' + ((e && e.message) || ''); }
           } }, 'Usuń') : null;
-        return el('tr', { 'data-item': r ? String(r[cfg.idField]) : 'new' }, el('td', null, nm), el('td', { class: 'n' }, pos), el('td', { class: 'nw' }, btn, ' ', del, ' ', rm));
+        if (was) {   // wpisane przed odświeżeniem listy; pola, których użytkownik nie ruszał, biorą nową wartość z Selly
+          const moved = [was.nm.value !== was.nm0 && was.nm0 !== nm.value ? 'nazwa: „' + nm.value + '”' : '', was.pos.value !== was.pos0 && was.pos0 !== pos.value ? 'kolejność: ' + (pos.value || '(brak)') : ''].filter(Boolean);
+          if (was.nm.value !== was.nm0) nm.value = was.nm.value;
+          if (was.pos.value !== was.pos0) pos.value = was.pos.value;
+          if (moved.length) rm.textContent = 'W Selly zmieniono w międzyczasie — ' + moved.join(', ') + '.';
+        }
+        return el('tr', { 'data-item': key }, el('td', null, nm), el('td', { class: 'n' }, pos), el('td', { class: 'nw' }, btn, ' ', del, ' ', rm));
       };
       for (const r of rows) tbody.append(mkRow(r));
       tbody.append(mkRow(null));
       host.replaceChildren(el('div', { class: 'card-head' }, el('h2', null, cfg.title + ' (' + rows.length + ')'), el('div', { class: 'sub' }, 'Wartości, z których klient wybiera wariant lub opcję produktu. Zmiany zapisują się od razu w Selly (każdy wiersz osobno).')),
         el('div', { class: 'table-wrap' }, el('table', { id: 'zsItemsTable' }, el('thead', null, el('tr', null, cfg.columns.map(c => el('th', { class: c.num ? 'n' : null }, el('span', { title: c.tip }, c.label))), el('th', null, el('span', { title: 'Zapisz, dodaj albo usuń wartość' }, 'Akcje')))), tbody)));
     };
-    const reloadItems = async () => {
-      try { const r = await api('res:get', { res: id, id: gid }); draw(r.items || []); } catch (e) { host.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się odświeżyć wartości: ' + ((e && e.message) || ''))); }
+    /** Po zapisie / usunięciu wiersza `done`: lista od nowa z Selly, wpisane w innych wierszach zostaje. */
+    const reloadItems = async done => {
+      try {
+        const r = await api('res:get', { res: id, id: gid }), rows = r.items || [], keep = typed(done);
+        draw(rows, keep);
+        const gone = [...keep].filter(([k]) => k !== 'new' && !rows.some(x => String(x[cfg.idField]) === k)).map(([, x]) => '„' + x.nm.value + '”');
+        if (gone.length) host.append(el('div', { class: 'notice warn', role: 'alert' }, 'Tych wartości nie ma już w Selly, więc wpisane zmiany przepadły: ' + gone.join(', ')));
+      } catch (e) {
+        // wiersze zostają na ekranie (z wpisanymi wartościami); zapisany wiersz przestaje być „zmianą”, a pusty wiersz dodawania się czyści
+        for (const x of ctl) if (x.key === done) { if (done === 'new') x.nm.value = x.pos.value = ''; x.nm0 = x.nm.value; x.pos0 = x.pos.value; }
+        for (const b of host.querySelectorAll('tr[data-item="' + CSS.escape(done) + '"] button')) b.disabled = false;
+        const old = host.querySelector('.zs-items-err'); if (old) old.remove();
+        host.append(el('div', { class: 'notice error zs-items-err', role: 'alert' }, 'Zapisano, ale nie udało się odświeżyć listy wartości: ' + ((e && e.message) || '')));
+      }
     };
     draw(items);
     return host;
@@ -379,17 +412,34 @@ export function createResource(id) {
       const b = ev.currentTarget;   // przed await — po nim zdarzenie nie ma już currentTarget
       if (a.confirm && !await askConfirm(a.confirm)) return;
       b.disabled = true;
-      try { await api('res:save', { res: id, id: item[def.idField], fields: a.fields }); flash('', 'Zapisano w Selly'); renderCard(String(item[def.idField])); }
+      try { await api('res:save', { res: id, id: item[def.idField], fields: a.fields }); flash('', 'Zapisano w Selly');
+        renderCard(String(item[def.idField]), null, keepNow(Object.keys(a.fields))); }
       catch (e) { b.disabled = false; msg.textContent = 'Błąd: ' + ((e && e.message) || ''); }
     } }, a.label)), msg);
   }
 
-  async function renderCard(itemId, query) {
+  // ─── Wpisane i niezapisane na karcie (formularz, wiersze wartości / składników) — zapis jednej części odświeża kartę, reszta zostaje ───
+  /** Zmienione kontrolki wierszy w #zsItems: [{ row, i, value }] (i = numer kontrolki w wierszu). */
+  function rowsTyped(host = S.cardBox && S.cardBox.querySelector('#zsItems')) {
+    return !host ? [] : [...host.querySelectorAll('tr[data-item]')].flatMap(tr => [...tr.querySelectorAll('input')].map((c, i) => ({ row: tr.dataset.item, i, value: c.type === 'checkbox' ? c.checked : c.value, was: c.type === 'checkbox' ? c.defaultChecked : c.defaultValue })))
+      .filter(x => x.value !== x.was);
+  }
+  function putRows(host, rows) {
+    for (const x of rows) {
+      const tr = [...host.querySelectorAll('tr[data-item]')].find(t => t.dataset.item === x.row), c = tr && tr.querySelectorAll('input')[x.i];
+      if (c) { if (c.type === 'checkbox') c.checked = x.value; else c.value = x.value; }
+    }
+  }
+  const keepNow = (without = []) => { const form = S.formTyped ? S.formTyped() : new Map(); for (const k of without) form.delete(k); return { form, rows: rowsTyped() }; };
+
+  /** keep: { form, rows } — co z wpisanych wartości zostaje po odświeżeniu; przy nieudanym odczycie karta zostaje bez zmian. */
+  async function renderCard(itemId, query, keep) {
+    if (keep && !keep.form.size && !keep.rows.length) keep = null;
     S.newParent = itemId === 'nowy' && query && /^\d{1,12}$/.test(query.get('parent') || '') ? query.get('parent') : null;
     const my = ++S.seq, box = S.cardBox;
-    setLeaveGuard(null); setDirty(false);
+    if (!keep) { setDirty(false); S.formTyped = null; }
     const create = itemId === 'nowy';
-    box.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram z Selly…')));
+    if (!keep) box.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram z Selly…')));
     let item = null, meta = { canDelete: false }, items = null;
     if (!create) {
       if (def.noGet) {
@@ -399,6 +449,7 @@ export function createResource(id) {
         try { const r = await api('res:get', { res: id, id: itemId }); item = r.item; meta = r; items = r.items; S.cardData = r; }
         catch (e) {
           if (my !== S.seq) return;
+          if (keep) { flash('', 'Zapisano, ale karta nie odświeżyła się: ' + ((e && e.message) || 'błąd') + '. Wpisane wartości zostały.'); return; }
           box.replaceChildren(failBox(e, () => renderCard(itemId), 'rekordu'), el('p', null, el('a', { href: listHref(), class: 'btn-link' }, '← Wróć do listy')));
           return;
         }
@@ -416,12 +467,14 @@ export function createResource(id) {
         create && def.createNote ? el('div', { class: 'sub muted zs-note', id: 'zsCreateNote' }, def.createNote) : null,
         def.readOnlyNote && (!def.canEdit || def.parent) ? el('div', { class: 'sub muted zs-note' }, def.readOnlyNote) : null,
         !create ? usageBox(meta, item) : null, !create ? cardLinks(item) : null, !create ? panelLinks(item) : null, !create ? quickActions(item) : null),
-      buildForm(box, create ? null : item, meta));
-    if (def.items && !create) box.append(def.setCard ? setComponentsCard(itemId, S.cardData || { items: items || [], item }, () => renderCard(itemId)) : itemsCard(itemId, items || [], meta));
+      buildForm(box, create ? null : item, meta, keep ? keep.form : undefined));
+    if (def.items && !create) box.append(def.setCard ? setComponentsCard(itemId, S.cardData || { items: items || [], item }, () => renderCard(itemId, null, keepNow())) : itemsCard(itemId, items || [], meta));
+    const rowsBox = box.querySelector('#zsItems');
+    if (rowsBox && keep) putRows(rowsBox, keep.rows);
+    if (rowsBox && def.setCard) guardForm(rowsBox, () => rowsTyped(rowsBox).length > 0);
     if (def.logo && !create) box.append(logoCard(id, itemId, item.image_url, def.canEdit));
     if (def.margins && !create) box.append(marginsCard(id, itemId, def.canEdit));
     if (id === 'kategorie' && !create) box.append(el('div', { class: 'zs-links' }, el('a', { href: '#/kategorie-ust?kid=' + encodeURIComponent(itemId), id: 'zsCatExtra', class: 'btn-secondary', title: 'Promowani producenci, tagi i cechy produktów tej kategorii' }, 'Producenci, tagi i cechy kategorii')));
-    setLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany. Wyjść bez zapisywania?' : null));
   }
 
   // ─── Trasa ─────────────────────────────────────────────────────────────────
@@ -436,11 +489,11 @@ export function createResource(id) {
       const part = (params && params.parts && params.parts[0]) || '';
       S.listBox.hidden = !!part; S.cardBox.hidden = !part;
       if (part) { renderCard(part, params && params.query); return; }
-      setLeaveGuard(null); setDirty(false);
+      setDirty(false);
       if (!S.lv) buildList();
       registerListKeys({ screen: 'zasob', table: 'zsTable', search: 'zsSearch', filters: 'zsFiltersBtn', back: 'zsBack', select: true, extra: [{ keys: ['n'], label: 'N', desc: 'Dodaj nowy rekord', id: 'zsAdd' }] });
       S.lv.mount(params && params.query);
     },
-    unmount() { S.seq++; if (S.lv) S.lv.stop(); setLeaveGuard(null); setDirty(false); },
+    unmount() { S.seq++; if (S.lv) S.lv.stop(); setDirty(false); },
   };
 }

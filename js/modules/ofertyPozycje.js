@@ -1,10 +1,11 @@
 // Karta oferty — „Dodaj pozycję” (Worker offers:itemAdd, modules/learnedAdds.js): produkt z wyszukiwarki panelu → podgląd (serwer szuka go wyszukiwarką karty
 // oferty w Selly i znajduje przycisk dodania TEGO produktu) → potwierdzenie → zapis z opId. Funkcję „uczy” pierwszy podgląd administratora panelu; do tego czasu
 // i po zmianie w Selly serwer odmawia z wyjaśnieniem (wtedy: Selly ↗). Klient nie dostaje e-maila. Treść z Selly i od użytkownika wyłącznie przez el().
-import { el, flash } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { productPicker } from './zamowieniaKartaPozycje.js?v=5199cdb5';
+import { el, flash } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { dryRunWithButton } from './przyciskSelly.js?v=d8a6d16a';
+import { productPicker } from './zamowieniaKartaPozycje.js?v=d8a6d16a';
 
 const str = v => (v == null ? '' : String(v));
 const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
@@ -28,8 +29,9 @@ export function offerAddBox({ id, admin, reload }) {
     btn.disabled = true;
     try {
       let pre;
-      try { pre = await api('offers:itemAdd', { ...params, dryRun: true, ...(relearn && relearn.querySelector('input').checked ? { relearn: true } : {}) }); }
+      try { pre = await dryRunWithButton('offers:itemAdd', { ...params, ...(relearn && relearn.querySelector('input').checked ? { relearn: true } : {}) }); }
       catch (e) { msg.textContent = ((e && e.message) || 'Odrzucone.') + ' Pozycję możesz dodać w Selly (przycisk „↗ Selly” u góry).'; return; }
+      if (!pre) { msg.textContent = 'Nic nie wysłano — przycisk Selly nie został zatwierdzony.'; return; }
       if (!pre.qtyField && q !== '1') { msg.textContent = 'Selly dodaje ten produkt bez pola ilości — ustaw ilość 1, a po dodaniu zmień ją w pozycjach oferty.'; qty.focus(); return; }
       const opId = newOpId();
       let out = null;

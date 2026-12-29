@@ -2,13 +2,14 @@
 // Trasa #/dostawa/<id>; wejście z listy „Formy dostawy” (zasob.js → listView) i karty formy dostawy. Edycja: nazwa, aktywność, sposób liczenia,
 // progi kosztów (w tym darmowa dostawa = koszt 0), limity wagi / wartości, płatności z dopłatą, kraje. Zapis: tylko zmienione pola → podgląd (dryRun)
 // z różnicą → okno potwierdzenia (koszty = okno „niebezpieczne”) → zapis → ponowny odczyt. Usuwanie: tylko administrator (native:delete) z wpisaniem numeru.
-import { el, loadingBox } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { ctx } from '../core/client.js?v=5199cdb5';
-import { addLeaveGuard } from '../core/router.js?v=5199cdb5';
-import { invalidate } from '../core/cache.js?v=5199cdb5';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=5199cdb5';
-import { sellyUrl } from './_placeholder.js?v=5199cdb5';
+import { el, loadingBox } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { ctx } from '../core/client.js?v=d8a6d16a';
+import { addLeaveGuard } from '../core/router.js?v=d8a6d16a';
+import { invalidate } from '../core/cache.js?v=d8a6d16a';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=d8a6d16a';
+import { sellyUrl } from './_placeholder.js?v=d8a6d16a';
+import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote } from './sellyNative.js?v=d8a6d16a';
 
 const SCREEN = 'dostawa';
 const LABELS = { delivery: 'Nazwa w sklepie', paramters_active: 'Aktywna w sklepie', cost_by: 'Koszt liczony według', min_weight: 'Waga minimalna (kg)', max_weight: 'Waga maksymalna (kg)',
@@ -58,7 +59,8 @@ export const dostawa = (() => {
     paint(id, r.data, message);
   }
 
-  function paint(id, d, message) {
+  /** keep: wartości wpisane wcześniej przez użytkownika (konflikt, niepotwierdzony zapis) — wracają na formularz jako niezapisane zmiany. */
+  function paint(id, d, message, keep) {
     const by = Object.fromEntries(d.fields.map(f => [f.name, f]));
     const can = !!d.canSave;
     const orig = {};
@@ -112,7 +114,7 @@ export const dostawa = (() => {
     };
     dirty = () => Object.keys(collect()).length > 0;
     const tip0 = 'Najpierw zmień któreś z ustawień — przed zapisem pokażemy dokładnie, co się zmieni';
-    const save = el('button', { type: 'button', class: 'primary', id: 'dlvSave', disabled: true, title: tip0, onclick: () => confirmSave(id, collect(), orig, by) }, 'Zapisz w Selly…');
+    const save = el('button', { type: 'button', class: 'primary', id: 'dlvSave', disabled: true, title: tip0, onclick: () => confirmSave(id, collect(), orig, by, collect) }, 'Zapisz w Selly…');
     const sync = () => { const n = Object.keys(collect()).length; save.disabled = !n; save.title = n ? 'Pokaże podsumowanie zmian (' + n + ') do potwierdzenia, potem zapisze w Selly' : tip0; };
     const del = ctx.boot && ctx.boot.isAdmin && can ? el('button', { type: 'button', class: 'secondary danger', id: 'dlvDelete', title: 'Usuwa formę dostawy z Selly (tylko administrator, po wpisaniu numeru)', onclick: () => confirmDelete(id) }, 'Usuń') : null;
 
@@ -131,6 +133,11 @@ export const dostawa = (() => {
         ctr.length ? sec('Kraje dostawy (' + ctrOn + ' z ' + ctr.length + ')', 'Do jakich krajów można zamówić tę formę dostawy', ctrBox, false, 'dlvSecCtr') : null),
       el('p', { class: 'muted' }, 'Opis, logo, punkty odbioru i sklepy zmienisz w Selly („Otwórz w Selly ↗”) — panel odsyła je bez zmian.'),
       can ? el('div', { class: 'nat-actions cfg-actions' }, save, del ? [' ', del] : null) : null);
+    if (keep) {
+      const lost = putValues(root.querySelector('#dlvForm'), keep);
+      sync();
+      if (message) message.append(lostNote(lost, keep, n => labelOf(n, by)));
+    }
   }
 
   const labelOf = (n, by) => {
@@ -144,11 +151,16 @@ export const dostawa = (() => {
     return n;
   };
 
-  async function confirmSave(id, changes, orig, by) {
+  const note = (cls, ...kids) => el('div', { class: 'card ' + cls, id: 'dlvMsg', role: cls === 'nat-err' ? 'alert' : 'status' }, ...kids);
+  async function confirmSave(id, changes, orig, by, collect) {
+    const read = () => sellyCall({ op: 'read', screen: SCREEN, view: 'record', id }), label = f => labelOf(f.name, by);
+    const conflict = () => { const my = seq; return showConflict({ p: 'dlv', msg: note, show: showMsg, orig, changes, mine: collect, labelOf: label, fields: d => d.fields, read, alive: () => !!root && my === seq,
+      reload: async () => { if (await askConfirm('Wczytać aktualne dane z Selly? Twoje niezapisane zmiany znikną.', { title: 'Porzucić zmiany?', confirmLabel: 'Porzuć zmiany' })) { dirty = null; load(id); } },
+      paint: (d, m, keep) => paint(id, d, m, keep) }); };
     const expect = Object.fromEntries(Object.keys(changes).map(k => [k, orig[k]]));
     const pre = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect, dryRun: true });
-    if (!root) return;
-    if (!pre.ok) { showMsg(el('div', { class: 'card nat-err', id: 'dlvMsg' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
+    if (!root || curId !== id) return;
+    if (!pre.ok) { if (pre.code === 'conflict') await conflict(); else showMsg(note('nat-err', pre.error || 'Nie udało się przygotować zapisu')); return; }
     if (!pre.data.diff.length) { showMsg(el('div', { class: 'card', id: 'dlvMsg' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane (forma dostawy ID ' + id + '):'),
       el('table', { id: 'dlvDiff' }, el('thead', null, el('tr', null, el('th', null, 'Ustawienie'), el('th', null, 'Było'), el('th', null, 'Będzie'))),
@@ -161,10 +173,19 @@ export const dostawa = (() => {
         const r = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect });
         close();
         if (!root) return;
-        if (!r.ok) { showMsg(el('div', { class: 'card nat-err', id: 'dlvMsg' }, (r.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + (r.error || 'błąd'))); return; }
-        dirty = null;
+        if (!r.ok) { if (r.code === 'conflict') await conflict(); else showMsg(note('nat-err', 'Zapis nie powiódł się: ' + (r.error || 'błąd') + unsureNote(r))); return; }
         invalidate('res:'); invalidate('orders:meta');
-        const v = r.data.verified;
+        const v = r.data.verified, bad = v ? [] : r.data.mismatches || [];
+        if (bad.length) {   // Selly nie potwierdziło części pól: wpisane wartości zostają w formularzu
+          const my = ++seq, r2 = await read();
+          if (!root || my !== seq) return;
+          const m = note('nat-err', el('p', null, 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + bad.map(n => labelOf(n, by)).join(', ') + '). Twoje wartości zostały w formularzu — sprawdź je w Selly.'));
+          if (!r2.ok || !r2.data.canSave) { showMsg(m); return; }
+          const keep = Object.fromEntries(Object.entries(collect()).filter(([n]) => bad.includes(n))), rows = sellyDrift(orig, r2.data.fields.filter(f => bad.includes(f.name)), keep);
+          if (rows.length) m.append(driftTable(rows, label));
+          paint(id, r2.data, m, keep); return;
+        }
+        dirty = null;
         load(id, el('div', { class: 'card ' + (v ? 'nat-ok' : 'nat-err'), id: 'dlvMsg' }, v ? 'Zapisano w Selly i sprawdzono: wartości zgadzają się.'
           : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + (r.data.mismatches || []).map(n => labelOf(n, by)).join(', ') + '). Sprawdź w Selly.'));
       } });

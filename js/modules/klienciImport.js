@@ -2,14 +2,14 @@
 // z ręczną poprawką; układ zapamiętany w tej przeglądarce — same nazwy kolumn) → sprawdzenie BEZ ZAPISU (błędne dane, duplikaty w pliku
 // i w sklepie — clients:emailsExist, odczyt kopii panelu) → dodawanie po jednym kliencie z przerwami (clients:create z opId), z postępem,
 // wynikiem dla każdego wiersza, ponowieniem nieudanych i raportem błędów do pobrania.
-import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=5199cdb5';
-import { askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { setLeaveGuard } from '../core/router.js?v=5199cdb5';
-import { maskCell } from './wplatyCsv.js?v=5199cdb5';
+import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=d8a6d16a';
+import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { addLeaveGuard } from '../core/router.js?v=d8a6d16a';
+import { maskCell } from './wplatyCsv.js?v=d8a6d16a';
 import { FIELDS, MAX_BYTES, MAX_ROWS, IMPORT_GAP_MS, STATUS_TEXT, parseClientsFile, autoMapping, missingRequired, buildRecords, classify, summary,
-  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=5199cdb5';
-import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=5199cdb5';
+  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=d8a6d16a';
+import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=d8a6d16a';
 
 const MAP_KEY = 'osa-cli-imp-map';   // { podpis nagłówków → mapowanie } — bez danych z wierszy
 const TONE = { new: 'acc', invalid: 'bad', exists: 'warn', dupFile: 'warn', done: 'ok', failed: 'bad', running: 'info' };
@@ -179,10 +179,10 @@ async function confirmRun(list) {
   run(list);
 }
 
+addLeaveGuard(() => (S.running ? 'Trwa import klientów. Opuszczenie strony przerwie go (dodani klienci zostaną w Selly). Opuścić?' : null));
 async function run(list) {
   if (S.running) return;
   S.running = true; S.stop = false;
-  setLeaveGuard(() => (S.running ? 'Trwa import klientów. Opuszczenie strony przerwie go (dodani klienci zostaną w Selly). Opuścić?' : null));
   paintCheck();
   const bar = el('progress', { max: String(list.length), value: '0', id: 'impProgress', 'aria-label': 'Postęp importu' });
   const label = el('div', { class: 'muted small', role: 'status', id: 'impStatus' }, 'Dodaję: 0 z ' + list.length);
@@ -199,7 +199,7 @@ async function run(list) {
       const tr = row(r); if (tr) tr.children[3].replaceChildren(statusPill(STATUS_TEXT[r.status], TONE[r.status]));
       bar.value = ++n; label.textContent = 'Dodaję: ' + n + ' z ' + list.length;
     } });
-  S.running = false; setLeaveGuard(null);
+  S.running = false;
   if (!S.alive()) return;
   const s = summary(S.records);
   const note = res.paused ? el('p', { class: 'notice warn', id: 'impPaused' }, 'Wstrzymano po kilku błędach z rzędu (np. limit zapytań Selly, wylogowanie albo awaria). Sprawdź powody w tabeli i kliknij „Dodaj pozostałych”.')

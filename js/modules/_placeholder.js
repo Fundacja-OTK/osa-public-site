@@ -1,7 +1,7 @@
 // Moduł-zaślepka dla pozycji menu bez ekranu OSA: „w planie” (Selly ma API) albo „tylko w Selly”.
 // Zawsze zwykły link „Otwórz w panelu Selly” (nowa karta) — panel działa bez rozszerzenia; dawne osadzanie Selly w ramce
 // (rozszerzenie OSA, docs/selly-embed.md) nie jest już częścią panelu.
-import { el } from '../core/ui.js?v=5199cdb5';
+import { el } from '../core/ui.js?v=d8a6d16a';
 
 export const SELLY_ADMIN = 'https://takimarket.pl/adm/';
 
@@ -33,4 +33,14 @@ export function createPlaceholder(def) {
     },
     unmount() { box = null; },
   };
+}
+
+// Numer produktu w adresie ekranu Selly — tak samo jak silnik natywny (shared/native/asortyment.js): formularz produktu `produkt=` (z `id=` Selly wraca
+// do listy); zakładki z `idAlso` — `id=` i `produkt=` naraz (parametr niepotwierdzony, docs/verification.md). Reszta tras: `id=`.
+const BOTH = new Set(['produkty.produktOpcje', 'produkty.produktWymiary', 'produkty.produktZdarzenia', 'produkty.produktTagi', 'produkty.produktWarianty', 'menadzer.produktPliki']);
+
+/** Część adresu z numerem (zaczyna się od „&”). */
+export function sellyIdQuery(route, id) {
+  const v = encodeURIComponent(id);
+  return route === 'produkty.zmienProdukt' ? '&produkt=' + v : '&id=' + v + (BOTH.has(route) ? '&produkt=' + v : '');
 }

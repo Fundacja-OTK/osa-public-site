@@ -6,6 +6,8 @@
  * Zasada: punkt odniesienia = wartość odczytana z kontrolki tuż po jej zbudowaniu, porównanie znormalizowane wg rodzaju pola.
  */
 
+import { addLeaveGuard } from './router.js?v=d8a6d16a';
+
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true' || v === 'on';
 const isEmpty = v => v == null || (typeof v === 'string' && v.trim() === '');
 
@@ -82,4 +84,20 @@ export function showWhenDirty(node, cond, focusBack) {
   if (!show && !node.hidden && node.contains(document.activeElement)) { if (focusBack && focusBack.focus) focusBack.focus(); else document.activeElement.blur(); }
   node.hidden = !show;
   node.setAttribute('data-dirty', show ? '1' : '0');
+}
+
+const held = new Map();   // formularze osadzone: element → isDirty()
+/** Czy formularz osadzony w `box` (domyślnie: na ekranie) ma niezapisane zmiany. Ukryta zakładka karty się liczy, ukryty ekran — nie. */
+export function formsDirty(box) {
+  for (const h of held.keys()) if (!h.isConnected) held.delete(h);
+  const off = h => { for (let n = h.closest('[hidden]'); n; n = n.parentElement && n.parentElement.closest('[hidden]')) if (n.getAttribute('role') !== 'tabpanel') return true; return false; };
+  return [...held].some(([h, dirty]) => (box ? box.contains(h) : !off(h)) && dirty());
+}
+/** Strażnik wyjścia dla formularza osadzonego: dopóki `host` jest na ekranie i isDirty() — wyjście i zamknięcie karty przeglądarki pytają. */
+export function guardForm(host, isDirty) {
+  if (!guardForm.on) {
+    guardForm.on = true;
+    addLeaveGuard(() => (formsDirty() ? 'Masz niezapisane zmiany w formularzu. Opuścić bez zapisywania?' : null));
+  }
+  held.set(host, isDirty);
 }

@@ -1,9 +1,10 @@
 // Karta zamówienia → „Utwórz zwrot…” (Worker returns:create, modules/learnedAdds.js): serwer otwiera formularz NOWEGO zwrotu przyciskiem „Utwórz zwrot” z karty
 // zamówienia w Selly (trasa „uczona” podglądem administratora panelu), pokazuje go tutaj (pozycje, kwota, status, uwagi) → potwierdzenie → zapis z opId.
 // E-mail, etykieta i formularz zwrotu do klienta NIE są wysyłane. Gdy panel nie umie (jeszcze) — komunikat z linkiem do Selly. Treść wyłącznie przez el().
-import { el, flash } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
+import { el, flash } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { dryRunWithButton } from './przyciskSelly.js?v=d8a6d16a';
 
 const str = v => (v == null ? '' : String(v));
 const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
@@ -13,12 +14,13 @@ export async function openReturnCreate(C) {
   const params = { screen: 'zwroty-obsluga', orderId: String(C.id) };
   const selly = /^https:\/\//.test(str(C.sellyUrl)) ? el('a', { href: C.sellyUrl, target: '_blank', rel: 'noopener', class: 'btn-secondary', id: 'ordRetSelly', title: 'Otwiera to zamówienie w Selly (nowa karta) — tam „Utwórz zwrot”' }, 'Utwórz zwrot w Selly ↗') : null;
   let pre;
-  try { pre = await api('returns:create', { ...params, dryRun: true }); }
+  try { pre = await dryRunWithButton('returns:create', params); }
   catch (e) {
     await confirmDialog({ id: 'ordRetInfo', title: 'Zwrot — zrób to w Selly', confirmLabel: 'Zamknij', cancelLabel: 'Anuluj',
       body: el('div', null, el('p', { id: 'ordRetWhy' }, (e && e.message) || 'Panel nie może teraz utworzyć zwrotu.'), selly ? el('p', null, selly) : null) });
     return null;
   }
+  if (!pre) return null;   // administrator nie zatwierdził przycisku Selly — nic nie wysłano
   const status = pre.status ? el('select', { id: 'ordRetStatus', 'aria-label': 'Status zwrotu', title: 'Status nowego zwrotu (lista z Selly). Status z szablonem listu może w Selly powiadomić klienta.' },
     pre.status.options.map(o => el('option', { value: o.value, selected: o.value === pre.status.value ? true : null }, o.text))) : null;
   const kwota = el('input', { type: 'text', id: 'ordRetKwota', value: str(pre.kwota), size: 10, inputmode: 'decimal', 'aria-label': 'Kwota zwrotu', title: 'Ile oddajemy klientowi (np. 129.99) — podpowiedź z Selly' });

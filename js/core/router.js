@@ -88,6 +88,8 @@ function createRouter() {
 
   // Strażnik wyjścia (np. niezapisane zmiany w karcie): zwraca komunikat → potwierdzenie; „Anuluj” przywraca poprzedni adres.
   // Dodatkowe strażniki (kilka modułów naraz, np. karta produktu obok karty zamówienia): każdy zwraca komunikat albo null.
+  // Zamknięcie albo odświeżenie karty przeglądarki pyta o to samo co przejście do innego ekranu ('' = dowolny inny adres).
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', ev => { if (guardMessage('')) { ev.preventDefault(); ev.returnValue = ''; } });
   function guardMessage(hash) {
     for (const g of [leaveGuard, ...extraGuards]) { const m = g && g(hash); if (m) return m; }
     return null;
@@ -139,7 +141,7 @@ function createRouter() {
     const seq = ++resolveSeq;
     if (lastHash !== null && location.hash !== lastHash) {
       const msg = guardMessage(location.hash);
-      if (msg && !await (await import('./confirm.js?v=5199cdb5')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' })) { if (seq === resolveSeq) history.replaceState(null, '', lastHash); return; }
+      if (msg && !await (await import('./confirm.js?v=d8a6d16a')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' })) { if (seq === resolveSeq) history.replaceState(null, '', lastHash); return; }
     }
     const prevHash = lastHash, fromApp = appNav;
     appNav = false;
@@ -193,7 +195,7 @@ function createRouter() {
 
   return {
     register, getModule, prefetch, listModules, go, startRouter,
-    setLeaveGuard: fn => { leaveGuard = fn; },
+    setLeaveGuard: fn => { leaveGuard = fn; },   // tylko dla otwartej karty ze starszą wersją modułów (wspólny stan __osaRouter); nowe moduły go nie mają — jeden kasował strażnika drugiego
     addLeaveGuard: fn => { extraGuards.push(fn); },
     leaveMessage: () => guardMessage(location.hash),
   };
@@ -223,7 +225,6 @@ export const prefetch = id => R.prefetch(id);
 export const listModules = () => R.listModules();
 /** Przejście do trasy: go('/magazyny/stany'). Ta sama trasa nie wywoła zdarzenia — wołamy ręcznie. */
 export const go = (path, opts) => R.go(path, opts);
-export const setLeaveGuard = fn => R.setLeaveGuard(fn);
 export const addLeaveGuard = fn => R.addLeaveGuard(fn);
 /** Komunikat strażnika dla bieżącego adresu (np. niezapisane zmiany) albo null — dla odświeżenia strony poza routerem. */
 export const leaveMessage = () => R.leaveMessage();

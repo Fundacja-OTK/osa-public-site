@@ -1,11 +1,12 @@
 // Przesyłki — przewoźnicy bez API (Furgonetka, Poczta Polska, Rohlig Suus): „Utwórz przesyłkę” / „Prześlij do bufora” formularzem panelu Selly
 // (jak przycisk w Selly) i — dla administratora — sprawdzenie budowy tego formularza (shipping:inspect*). Treść z Selly przez el() / textContent.
-import { el, cnt, loadingBox, sellyLink } from '../core/ui.js?v=5199cdb5';
-import { askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=5199cdb5';
-import { S, KIND, courierName, manKinds, shipReady, shipTwo, screenOf, sellyScreenUrl, numOf, noteMade } from './przesylkiStan.js?v=5199cdb5';
-import { resultView } from './przesylkiWynik.js?v=5199cdb5';
+import { el, cnt, loadingBox, sellyLink } from '../core/ui.js?v=d8a6d16a';
+import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=d8a6d16a';
+import { S, KIND, courierName, manKinds, shipReady, shipTwo, screenOf, sellyScreenUrl, numOf, noteMade } from './przesylkiStan.js?v=d8a6d16a';
+import { resultView } from './przesylkiWynik.js?v=d8a6d16a';
+import { gateBox } from './przesylkiKontrola.js?v=d8a6d16a';
 
 /** Selly: „Brak danych konfiguracyjnych dla <X>” = sposób dostawy tego zamówienia nie ma konfiguracji <X> w Selly (to nie błąd panelu). */
 export function noConfigHint(attempts) {
@@ -40,8 +41,18 @@ export function startManual(given, kind) {
   const sellyBtn = r => (screenOf(key) ? sellyLink('Zrób to w Selly ↗', sellyScreenUrl(key, r), 'Otwiera ekran przesyłek ' + name + ' w Selly wyszukany po numerze zamówienia') : null);
   const costText = costTextOf(kind, name);
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
-  if (kind === 'create' && shipTwo(key)) { if (rows.length === 1) twoStep(rows[0]); else twoMany(); }   // Furgonetka: wycena i wybór oferty — pojedynczo
-  else if (given && rows.length === 1 && kind === 'create') single(rows[0]); else confirmMany();   // z wiersza: formularz; z paska: potwierdzenie i po kolei
+  if (kind === 'create' && shipTwo(key)) { if (rows.length === 1) guard(rows[0], twoStep); else twoMany(); }   // Furgonetka: wycena i wybór oferty — pojedynczo
+  else if (given && rows.length === 1 && kind === 'create') guard(rows[0], single); else confirmMany();   // z wiersza: formularz; z paska: potwierdzenie i po kolei
+
+  /** Jedno zamówienie, które nie powinno dostać przesyłki (nieopłacone, już wysłane…): najpierw powód i świadoma zgoda, potem formularz. */
+  function guard(r, go) {
+    const next = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipGateNext', onclick: () => { if (gate.rows().length) go(r); } }, 'Dalej');
+    const sync = () => { next.disabled = !gate.rows().length; if (!next.classList.contains('write-locked')) next.title = next.disabled ? 'Najpierw zaznacz, że chcesz utworzyć przesyłkę mimo to' : 'Otwiera formularz przesyłki — jeszcze nic nie kosztuje'; };
+    const gate = gateBox([r], sync, true);
+    if (gate.rows().length) { go(r); return; }
+    sync();
+    box.replaceChildren(el('h3', null, K.one + ' — ' + name + ', zamówienie ' + numOf(r.id)), gate.node, el('div', { class: 'ord-actions' }, cancelBtn(), next));
+  }
 
   async function single(r) {
     box.replaceChildren(el('h3', null, K.one + ' — ' + name + ', zamówienie ' + numOf(r.id)), loadingBox('Pobieram formularz przesyłki z Selly…'));
@@ -97,14 +108,24 @@ export function startManual(given, kind) {
   }
 
   function confirmMany() {
-    box.replaceChildren(
-      el('h3', null, (kind === 'create' ? 'Utworzyć przesyłki ' + name + ' dla ' : 'Przesłać do bufora ' + name + ' ') + cnt(rows.length, 'zamówienia', 'zamówień', 'zamówień') + '?'),
-      el('p', { class: 'small' }, 'Zamówienia: ' + rows.slice(0, 12).map(r => r.number || r.id).join(', ') + (rows.length > 12 ? ' …' : '')),
+    // anulowane, nieopłacone, już wysłane i z ⚠ są pomijane — liczby i powody w oknie
+    const gate = gateBox(rows, () => paint(), !!given && rows.length === 1);
+    const title = el('h3', { id: 'shipDlgTitle' }), who = el('p', { class: 'small' });
+    const go = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipManConfirm', onclick: () => { const ids = gate.rows().map(r => String(r.id)); if (ids.length) run(ids, {}); } });
+    function paint() {
+      const list = gate.rows(), n = list.length;
+      title.textContent = n ? (kind === 'create' ? 'Utworzyć przesyłki ' + name + ' dla ' : 'Przesłać do bufora ' + name + ' ') + cnt(n, 'zamówienia', 'zamówień', 'zamówień') + '?' : 'Nie ma zamówień do nadania';
+      who.textContent = n ? 'Zamówienia: ' + list.slice(0, 12).map(r => r.number || r.id).join(', ') + (n > 12 ? ' …' : '') : '';
+      go.textContent = K.many + ' (' + n + ')' + (kind === 'create' ? ' — płatne' : '');
+      go.disabled = !n; if (!go.classList.contains('write-locked')) go.title = n ? costText : 'Wszystkie wybrane zamówienia są pominięte — powody powyżej';
+    }
+    paint();
+    box.replaceChildren(title, gate.node || '', who,
       el('p', { class: 'muted small' }, kind === 'create' ? 'Parametry paczki dla każdego zamówienia — tak, jak wypełni je Selly (ustawienia integracji przewoźnika). Aby zmienić wagę, wymiary czy usługę, użyj „Utwórz przesyłkę” w wierszu.'
         : 'Każde zamówienie przekażemy osobno, tak jak zaznaczenie go na ekranie przewoźnika w Selly i „Prześlij do bufora”.'),
       el('div', { class: 'notice warn', role: 'status', id: 'shipManCost' }, costText + ' Zamówienia idą po kolei; zobaczysz wynik dla każdego.'),
       el('div', { class: 'ord-actions' },
-        el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipManConfirm', title: costText, onclick: () => run(rows.map(r => String(r.id)), {}) }, K.many + ' (' + rows.length + ')' + (kind === 'create' ? ' — płatne' : '')),
+        go,
         cancelBtn()));
   }
 
@@ -118,7 +139,7 @@ export function startManual(given, kind) {
       try {
         const x = await api('shipping:manualCreate', { carrier: key, kind, orderId: id, values: p.values || {}, expect: p.expect });
         if (x && x.ok && x.data && x.data.created) { done.push({ id, tracking: x.data.tracking || '' }); S.sel.delete(id); }
-        else failed.push({ id, error: (x && x.error) || ((x && x.data && x.data.notices) || []).filter(n => n.kind === 'error').map(n => n.text).join(' ') || 'Selly nie potwierdziło utworzenia — sprawdź w Selly' });
+        else failed.push({ id, code: (x && x.code) || '', error: (x && x.error) || ((x && x.data && x.data.notices) || []).filter(n => n.kind === 'error').map(n => n.text).join(' ') || 'Selly nie potwierdziło utworzenia — sprawdź w Selly' });
       } catch (e) { failed.push({ id, error: e.message || 'błąd połączenia — sprawdź w Selly, czy przesyłka nie powstała' }); }
       bar.value = i + 1; label.textContent = K.doing + ' ' + (i + 1) + ' z ' + ids.length;
     }

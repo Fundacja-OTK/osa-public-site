@@ -1,10 +1,10 @@
 // Dane GPSR (bezpieczeństwo produktu): lista / dodawanie / edycja wpisów (natywny ekran `gpsr`) oraz sekcja w karcie produktu
 // (osadzony ekran `produkt-gpsr`: przypisanie wpisu producenta i podmiotu odpowiedzialnego + opis). Sesja Selly zalogowanego użytkownika.
 // Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja. Usuwanie wpisów i import CSV zostają w Selly.
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { createNative, sellyCall } from './sellyNative.js?v=5199cdb5';
-import { showWhenDirty } from '../core/dirty.js?v=5199cdb5';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=d8a6d16a';
+import { showWhenDirty, guardForm } from '../core/dirty.js?v=d8a6d16a';
 
 export const GPSR_TIP = 'GPSR to unijne rozporządzenie o bezpieczeństwie produktów: każdy produkt w sklepie musi mieć dane producenta oraz podmiotu odpowiedzialnego w UE (nazwa, adres, e-mail, telefon).';
 
@@ -24,9 +24,10 @@ const FIELDS = [['producent_odpowiedzialny', 'Producent', 'Firma, która wyprodu
   ['podmiot_odpowiedzialny', 'Podmiot odpowiedzialny w UE', 'Firma w UE odpowiedzialna za bezpieczeństwo produktu (często ten sam co producent)']];
 
 /** Sekcja zakładki „GPSR” w karcie produktu. host: element do wypełnienia. */
-export async function mountProductGpsr(host, id) {
-  host.replaceChildren(loadingBox('Wczytuję dane GPSR z Selly…'));
+export async function mountProductGpsr(host, id, again) {   // again: niezapisane wartości po konflikcie (restoreForm)
+  if (!again) host.replaceChildren(loadingBox('Wczytuję dane GPSR z Selly…'));
   const r = await sellyCall({ op: 'read', screen: 'produkt-gpsr', view: 'record', id });
+  if (again && !(r && r.ok && r.data && r.data.canSave)) { flash('', 'Formularz zostaje bez zmian: ' + ((r && r.error) || 'nie udało się pobrać aktualnych danych z Selly') + ' — spróbuj zapisać ponownie za chwilę'); return; }
   const fields = r && r.ok && r.data ? r.data.fields || [] : [];
   const by = n => fields.find(f => f.name === n);
   if (!r || !r.ok || !by('producent_odpowiedzialny') || !by('podmiot_odpowiedzialny')) {
@@ -51,11 +52,13 @@ export async function mountProductGpsr(host, id) {
   }
   const labelOf = n => (FIELDS.find(x => x[0] === n) || [n, n === 'description' ? 'Dodatkowy opis' : n])[1];
   const textOf = (n, v) => { const c = ctl.get(n); const o = c && c.tagName === 'SELECT' ? [...c.options].find(x => x.value === v) : null; return o ? o.textContent : v; };
+  const conflict = mine => mountProductGpsr(host, id, { mine, seen: { ...orig }, text: AGAIN_CONFLICT });
   const save = async () => {
     const changes = {}, expect = {};
     for (const [n, c] of ctl) if (c.value !== orig[n]) { changes[n] = c.value; expect[n] = orig[n]; }
     if (!Object.keys(changes).length) { flash('', 'Bez zmian — nic do zapisania'); return; }
     const pre = await sellyCall({ op: 'save', screen: 'produkt-gpsr', id, changes, expect, dryRun: true });
+    if (pre && pre.code === 'conflict') { conflict(changes); return; }
     if (!pre || !pre.ok) { flash('', (pre && pre.error) || 'Nie udało się przygotować zapisu'); return; }
     if (!pre.data.diff.length) { flash('', 'Bez zmian — wartości są już takie w Selly'); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
@@ -64,13 +67,15 @@ export async function mountProductGpsr(host, id) {
     confirmDialog({ id: 'gpsrConfirm', title: 'Zapisać dane GPSR produktu?', body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
       const w = await sellyCall({ op: 'save', screen: 'produkt-gpsr', id, changes, expect });
       close();
-      if (!w || !w.ok) { flash('', (w && w.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + ((w && w.error) || 'błąd')); return; }
+      if (!w || !w.ok) { if (w && w.code === 'conflict') conflict(changes); else flash('', 'Zapis nie powiódł się: ' + ((w && w.error) || 'błąd') + unsureNote(w)); return; }
       flash('', w.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło pól — sprawdź w Selly');
-      mountProductGpsr(host, id);
+      const bad = w.data.verified ? [] : w.data.mismatches || [];
+      mountProductGpsr(host, id, bad.length ? { mine: Object.fromEntries(Object.entries(changes).filter(([n]) => bad.includes(n))), seen: { ...orig }, text: AGAIN_UNSURE } : undefined);
     } });
   };
   const saveBtn = can ? el('button', { type: 'button', class: 'primary', id: 'gpsrSave', write: 'produkty', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, 'Zapisz GPSR') : null;
-  const upd = () => showWhenDirty(saveBtn, [...ctl].some(([n, c]) => c.value !== orig[n]));   // zapis widoczny dopiero przy rzeczywistej zmianie
+  const isDirty = () => can && [...ctl].some(([n, c]) => c.value !== orig[n]);
+  const upd = () => showWhenDirty(saveBtn, isDirty());   // zapis widoczny dopiero przy rzeczywistej zmianie
   host.oninput = upd; host.onchange = upd; upd();
   host.replaceChildren(
     el('p', { class: 'muted small tip', title: GPSR_TIP }, 'Dane producenta i podmiotu odpowiedzialnego (GPSR) tego produktu — wybierz z listy wpisów.'),
@@ -79,4 +84,6 @@ export async function mountProductGpsr(host, id) {
       saveBtn,
       el('a', { href: '#/gpsr', class: 'btn-secondary', id: 'gpsrList', title: 'Lista wpisów GPSR: dodawanie i edycja producentów oraz podmiotów odpowiedzialnych' }, 'Wpisy GPSR (lista)')),
     can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
+  guardForm(host, isDirty);
+  if (again) { const m = restoreForm(again, fields, ctl, f => labelOf(f.name)); upd(); host.prepend(m); m.focus(); }
 }

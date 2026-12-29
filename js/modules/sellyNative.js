@@ -3,20 +3,20 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // i potwierdzenie (docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite } from '../core/ui.js?v=5199cdb5';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=5199cdb5';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { freshStamp } from '../core/liveRefresh.js?v=5199cdb5';
-import { sellyUrl } from './_placeholder.js?v=5199cdb5';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=5199cdb5';
-import { addLeaveGuard } from '../core/router.js?v=5199cdb5';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=5199cdb5';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=5199cdb5';
+import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite } from '../core/ui.js?v=d8a6d16a';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=d8a6d16a';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { freshStamp } from '../core/liveRefresh.js?v=d8a6d16a';
+import { sellyUrl } from './_placeholder.js?v=d8a6d16a';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=d8a6d16a';
+import { addLeaveGuard } from '../core/router.js?v=d8a6d16a';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=d8a6d16a';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=d8a6d16a';
 
 /** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
 /** Tytuł komunikatu błędu ekranu natywnego wg klasy odmowy (Worker modules/auth.js nativeCall; silnik 03-parse.js page()); inaczej `fallback`. */
-const ERR_TITLES = { login: 'Selly poprosiło o logowanie', denied: 'Brak uprawnień w Selly', redirect: 'Selly otworzyło inny ekran', layout: 'Selly chwilowo niedostępne', budget: 'Limit zapytań do Selly', uncertain: 'Nie wiadomo, czy Selly zapisało', forbidden: 'Brak dostępu' };
+const ERR_TITLES = { login: 'Sesja Selly wygasła', denied: 'Brak uprawnień w Selly', redirect: 'Selly otworzyło inny ekran', layout: 'Selly chwilowo nie odpowiada poprawnie', budget: 'Limit zapytań do Selly', uncertain: 'Nie wiadomo, czy Selly zapisało', network: 'Brak połączenia z Selly', forbidden: 'Brak dostępu' };
 export const nativeErrTitle = (code, fallback = 'Nie udało się pobrać danych z Selly') => Object.prototype.hasOwnProperty.call(ERR_TITLES, code) ? ERR_TITLES[code] : fallback;
 export function sellyCall(req) {
   return api('native:' + req.op, req).catch(e => ({ ok: false, code: e.code === 403 ? 'forbidden' : e.code === 501 ? 'unavailable' : 'backend', error: e.code === 501
@@ -107,6 +107,77 @@ export function dropActCol(head, rows, i) {
     return !!r.id && !c.links && t.split(/[\s|,/·]+/).every(w => ACT_WORD.test(w));
   });
 }
+// ─── Formularz a zmiany w Selly (wspólne: karty natywne i strony ustawień): wpisane wartości nigdy nie znikają przez błąd zapisu ani konflikt ───
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/** Pola edytowalne, które mają teraz w Selly inną wartość niż przy otwarciu formularza (orig): [{ f, was, now, mine }]; mine = wartość użytkownika albo null (pola nie zmieniał). */
+export function sellyDrift(orig, fields, mine) {
+  return fields.filter(f => f.editable && has(orig, f.name) && nl(f.value) !== nl(orig[f.name])).map(f => ({ f, was: orig[f.name], now: f.value, mine: has(mine, f.name) ? mine[f.name] : null }));
+}
+/** Czy Selly ma już wszystkie te wartości (np. poprzedni zapis dotarł, a odpowiedź nie). */
+export const sellyHasAll = (fields, vals) => Object.keys(vals).length > 0 && Object.keys(vals).every(n => fields.some(f => f.name === n && nl(f.value) === nl(vals[n])));
+export const HAS_ALL = 'Selly ma już wszystkie Twoje wartości — nie trzeba zapisywać ponownie.';
+/** Tabela „co zmieniło się w Selly”: przy otwarciu → teraz w Selly, obok wartość użytkownika. */
+export function driftTable(rows, labelOf) {
+  const text = (f, v) => { const t = f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === v) || {}).text || v) : f.type === 'checkbox' ? (v ? 'włączone' : 'wyłączone') : String(v == null ? '' : v);
+    return !t ? '—' : t.length > 160 ? t.slice(0, 160) + '… (' + t.length.toLocaleString('pl-PL') + ' znaków)' : t; };
+  const heads = [['Pole', 'Pole formularza zmienione w Selly'], ['Przy otwarciu', 'Wartość, którą widać było po otwarciu formularza'], ['Teraz w Selly', 'Wartość zapisana w Selly w tej chwili'], ['Twoja wartość', 'To, co masz wpisane w formularzu']];
+  return el('div', { class: 'table-wrap' }, el('table', { class: 'lv-table lv-cards nat-drift' }, el('thead', null, el('tr', null, heads.map(([h, t]) => el('th', { title: t }, h)))),
+    el('tbody', null, rows.map(r => el('tr', { 'data-drift': r.f.name }, el('td', null, labelOf(r.f)), el('td', { 'data-label': 'Przy otwarciu', class: 'nat-before' }, text(r.f, r.was)), el('td', { 'data-label': 'Teraz w Selly' }, el('strong', null, text(r.f, r.now))),
+      el('td', { 'data-label': 'Twoja wartość' }, r.mine == null ? 'bez Twojej zmiany' : text(r.f, r.mine)))))));
+}
+/** Wstawia wartości użytkownika do świeżo zbudowanego formularza (i rozwija sekcje, w których są) → nazwy pól, których nie dało się odtworzyć (np. opcja zniknęła z listy). */
+export function putValues(box, vals) {   // box: element z polami [data-field] albo mapa nazwa → kontrolka
+  const lost = [], byMap = box instanceof Map, all = byMap ? [] : [...box.querySelectorAll('[data-field]')];
+  for (const [n, v] of Object.entries(vals)) {
+    const same = byMap ? [box.get(n)] : all.filter(i => i.dataset.field === n), i = same[0] && same[0].type === 'radio' ? same.find(x => x.value === v) : same[0];
+    if (!i) { lost.push(n); continue; }
+    if (i.type === 'radio') i.checked = true;
+    else if (i.type === 'checkbox') i.checked = v !== '';
+    else { const was = i.value; i.value = v; if (nl(i.value) !== nl(v)) { i.value = was; lost.push(n); continue; } }
+    for (let d = i.closest('details'); d && (byMap || box.contains(d)); d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  return lost;
+}
+/** „Nie udało się przenieść: …” — z wartością, żeby można ją było przepisać. */
+export const lostNote = (lost, vals, labelOf) => (lost.length ? el('p', { class: 'nat-lost' }, el('strong', null, 'Nie udało się przenieść: '), lost.map(n => labelOf(n) + ' („' + String(vals[n]).slice(0, 200) + '”)').join(', ') + ' — Selly nie ma już takiego pola albo takiej opcji.') : null);
+/**
+ * Konflikt na ekranie z własnym komunikatem: nic nie zapisano, formularz zostaje; panel czyta dane jeszcze raz i pokazuje, co zmieniło się w Selly.
+ * Nadpisanie dopiero po decyzji („Zostaw moje zmiany”) i nowym podglądzie „było → będzie”.
+ * o: { p: przedrostek id, msg(cls, ...treść) → węzeł komunikatu, show(węzeł), read() → odpowiedź odczytu, fields(data) → pola, alive() → czy ekran jest ten sam,
+ *      orig, changes (nieudany zapis), mine() → zmiany w formularzu, labelOf(f), reload() (porzuca zmiany — po pytaniu), paint(data, komunikat, keep) }
+ */
+export async function showConflict(o) {
+  const slot = el('div', { id: o.p + 'Drift' }, el('p', { class: 'muted' }, 'Sprawdzam, co zmieniło się w Selly…'));
+  const keepBtn = el('button', { type: 'button', class: 'secondary', id: o.p + 'Keep', hidden: true, title: 'Wczytuje aktualne dane z Selly i zostawia w formularzu tylko Twoje zmiany. Nic nie zapisuje — przed zapisem znowu zobaczysz „było → będzie”' }, 'Zostaw moje zmiany');
+  o.show(o.msg('nat-err', el('p', null, el('strong', null, 'Nic nie zapisano: te dane zmieniły się w Selly po otwarciu formularza.'), ' Twoje zmiany są nadal w formularzu.'), slot,
+    el('div', { class: 'nat-actions' }, keepBtn, el('button', { type: 'button', class: 'secondary', id: o.p + 'Reload', title: 'Pobiera dane z Selly od nowa (niezapisane zmiany znikną)', onclick: o.reload }, 'Pobierz aktualną wersję'))));
+  const r = await o.read();
+  if (!o.alive() || !slot.isConnected) return;
+  if (!r.ok) { slot.replaceChildren(el('p', { class: 'muted' }, 'Nie udało się sprawdzić, co się zmieniło: ' + (r.error || 'błąd') + '. Spróbuj zapisać ponownie za chwilę.')); return; }
+  const now = o.fields(r.data);
+  if (sellyHasAll(now, { ...o.changes, ...o.mine() })) { o.paint(r.data, o.msg('nat-ok', HAS_ALL)); return; }
+  const rows = sellyDrift(o.orig, now, o.mine());
+  slot.replaceChildren(rows.length ? driftTable(rows, o.labelOf) : el('p', { class: 'muted' }, 'W polach tego formularza nie widać już różnic.'),
+    r.data.canSave ? '' : el('p', { class: 'muted' }, 'Formularz w Selly wygląda teraz inaczej niż oczekiwano — skopiuj swoje zmiany i wprowadź je w Selly.'));
+  keepBtn.hidden = !r.data.canSave;
+  keepBtn.onclick = () => o.paint(r.data, o.msg('', el('p', null, 'Wczytano aktualne dane z Selly, Twoje zmiany zostały. Sprawdź je i zapisz.')), o.mine());
+}
+/**
+ * Formularz osadzony w innym ekranie (zakładka karty produktu, sekcja kategorii): po konflikcie albo niepotwierdzonym zapisie wczytuje się od nowa
+ * z wpisanymi wartościami. again: { mine: wartości użytkownika, seen: wartości, które widział, text: co się stało } → komunikat nad formularzem.
+ */
+export function restoreForm(again, fields, ctl, labelOf) {
+  if (again.text === AGAIN_CONFLICT && sellyHasAll(fields, again.mine)) return el('div', { class: 'notice nat-again', role: 'status', tabindex: '-1' }, HAS_ALL);   // poprzedni zapis dotarł, tylko odpowiedź nie
+  const rows = sellyDrift(again.seen, fields, again.mine), lost = putValues(ctl, again.mine);
+  return el('div', { class: 'notice warn nat-again', role: 'alert', tabindex: '-1' }, el('p', null, again.text), rows.length ? driftTable(rows, labelOf) : null, lostNote(lost, again.mine, n => labelOf(fields.find(f => f.name === n) || { name: n })));
+}
+export const AGAIN_CONFLICT = 'Nic nie zapisano: te dane zmieniły się w Selly po otwarciu formularza. Pokazujemy aktualne, a Twoje zmiany zostały — porównaj i zapisz ponownie.';
+export const AGAIN_UNSURE = 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól. Niepotwierdzone wartości zostały w formularzu — sprawdź je w Selly.';
+
+/** Dopisek do błędu wysyłki, po której nie wiadomo, czy Selly zdążyło zapisać (zerwane połączenie, brak odpowiedzi serwera). */
+export const unsureNote = r => (r && ['network', 'backend', 'http'].includes(r.code) ? ' Nie wiadomo, czy zmiana dotarła do Selly — zanim ponowisz, sprawdź to w Selly.' : '');
+
 const numeric = vals => vals.length > 0 && vals.every(v => v === '' || /^-?[\d\s.,]+(\s?(zł|PLN|szt\.?))?$/.test(v));
 const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0;
 
@@ -122,13 +193,15 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0
  *  bulk: { tip?, title?, done?(n) } (kolumna „Zaznacz” + przycisk działania zbiorczego w pasku: podgląd zaznaczonych → potwierdzenie → native:bulk; ekran z `bulk`;
  *        nazwa, ostrzeżenie, limit i „tylko administrator” przychodzą z serwera w data.bulk), links:
  *  remove: { title?, tip?, body?(id) } (przycisk „Usuń” na karcie — tylko administrator; serwer: native:delete, ekran z `del`), links: [{ href:"#/…", label, tip }] (powiązane widoki panelu w pasku — linki drugorzędne),
- *  contentTitle (nagłówek edytora treści HTML — pola `content` z odpowiedzi serwera; edytor: tresciEdytor.js) }
+ *  contentTitle (nagłówek edytora treści HTML — pola `content` z odpowiedzi serwera; edytor: tresciEdytor.js),
+ *  baseQuery: { parametr: wartość } (stały kontekst listy, np. numer klienta — dołączany do każdego odczytu i linku Selly, niewidoczny w filtrach) }
  */
 export function createNative(cfg) {
-  let root = null, seq = 0, dirty = null;   // dirty() → czy karta z edytorem treści ma niezapisane zmiany (strażnik wyjścia)
+  let root = null, seq = 0, dirty = null, mine = () => ({}), lastMsg = null;   // dirty() → czy formularz karty ma niezapisane zmiany (strażnik wyjścia); mine() → zmienione pola { nazwa: wartość }
   const gate = nativeWriteGate(cfg.screen);   // prawo zmian, którego wymaga serwer (writePerm / adminWrite); null = decyduje Selly
   const S = { q: {}, page: 1, sort: null, dir: 'asc', data: null, rec: null, sel: new Map() };   // sel: zaznaczone wiersze działania zbiorczego (bulkRef → strona Selly)
-  const sellyList = () => sellyUrl('', '?a=' + cfg.a);
+  const BQ = cfg.baseQuery && typeof cfg.baseQuery === 'object' ? cfg.baseQuery : {};
+  const sellyList = () => sellyUrl('', '?a=' + cfg.a + Object.entries(BQ).map(([k, v]) => '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v)).join(''));
   const sellyRecord = id => sellyUrl('', '?a=' + cfg.recordRoute + (id == null ? '' : '&' + (cfg.idParam || 'id') + '=' + encodeURIComponent(id)));
   const lab = f => (cfg.labels && cfg.labels[f.name]) || (cfg.labelOf && cfg.labelOf(f)) || (isRawName(f.label, f.name) ? prettyName(f.name) : tidyLabel(f.label));
   const ftip = f => (cfg.fieldTips && cfg.fieldTips[f.name]) || lab(f);
@@ -141,7 +214,7 @@ export function createNative(cfg) {
   const mayLeave = async () => !isDirty() || await askConfirm(LEAVE, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' });
   const backToList = async () => { if (await mayLeave()) { dirty = null; showList(); } };
   /** Komunikat nad kartą bez przerysowania formularza (wpisana treść zostaje w edytorze). */
-  const showMsg = node => { if (!root) return; const old = root.querySelector('#natMsg'); if (old) old.remove(); const t = root.querySelector('.page-toolbar'); if (t) t.after(node); else root.prepend(node);  focusMsg(); };
+  const showMsg = node => { if (!root) return; const old = root.querySelector('#natMsg'); if (old) old.remove(); if (lastMsg) lastMsg.remove(); lastMsg = node; const t = root.querySelector('.page-toolbar'); if (t) t.after(node); else root.prepend(node);  focusMsg(); };
 
   // „↻ Odśwież · dane sprzed …” — jeden znacznik na ekran (dane pobrane z Selly na żywo, nie z kopii panelu)
   const fresh = freshStamp({ id: 'nat', source: 'Selly', onRefresh: () => showList(),
@@ -183,7 +256,7 @@ export function createNative(cfg) {
     const my = ++seq; dirty = null;
     S.page = 1; S.sel = new Map();
     root.replaceChildren(toolbar('Dane na żywo z Selly — z Twoimi uprawnieniami w Selly'), loadingBox('Pobieram listę z Selly…'));
-    const r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'list', query: { ...S.q } });
+    const r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'list', query: { ...S.q, ...BQ } });
     if (my !== seq || !root) return;
     if (!r.ok) { root.replaceChildren(toolbar(''), errorBox(r, showList)); return; }
     S.data = r.data; S.at = Date.now(); paintList();
@@ -192,7 +265,7 @@ export function createNative(cfg) {
   async function more(btn) {
     const my = seq, next = S.page + 1;
     btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Wczytuję…';
-    const r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'list', query: { ...S.q, p: String(next) } });
+    const r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'list', query: { ...S.q, ...BQ, p: String(next) } });
     if (my !== seq || !root) return;
     if (!r.ok) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Wczytaj kolejne z Selly'; showMsg(note('nat-err', 'Nie udało się wczytać kolejnej strony z Selly: ' + (r.error || 'błąd') + ' — spróbuj ponownie.')); return; }
     const key = x => x.id ? 'i' + x.id : 'c' + JSON.stringify(x.cells.map(c => c.text));
@@ -329,8 +402,9 @@ export function createNative(cfg) {
     root.replaceChildren(toolbar(''), loadingBox('Pobieram kartę z Selly…'));
     const r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'record', id });
     if (my !== seq || !root) return;
-    if (!r.ok) { root.replaceChildren(toolbar(''), el('button', { type: 'button', class: 'secondary', onclick: showList }, '← Wróć do listy'), errorBox(r, () => showRecord(id))); return; }
+    if (!r.ok) { root.replaceChildren(toolbar(''), el('button', { type: 'button', class: 'secondary', onclick: showList }, '← Wróć do listy'), errorBox(r, () => showRecord(id))); return true; }
     S.rec = r.data; paintRecord(id);
+    return true;   // ekran jest nadal ten sam — można pokazać komunikat wyniku
   }
   async function showCreate() {
     const my = ++seq; dirty = null;
@@ -410,7 +484,8 @@ export function createNative(cfg) {
       id == null ? null : el('p', { class: 'muted' }, el('a', { href: sellyRecord(id), target: '_blank', rel: 'noopener', class: 'btn-secondary', title: 'Treść HTML zmienisz w Selly' }, 'Edytuj w Selly ↗')));
   }
 
-  function paintRecord(id, message) {
+  /** keep: wartości wpisane wcześniej przez użytkownika (po odświeżeniu z Selly) — wracają na formularz jako niezapisane zmiany. */
+  function paintRecord(id, message, keep) {
     const isNew = id == null, orig = Object.fromEntries(S.rec.fields.map(f => [f.name, f.value]));
     const pre0 = isNew ? S.prefill : null; S.prefill = null;   // kopia: pola z wartościami skopiowanej pozycji (orig = pusty formularz)
     const d = pre0 ? { ...S.rec, fields: S.rec.fields.map(f => Object.prototype.hasOwnProperty.call(pre0, f.name) ? { ...f, value: pre0[f.name] } : f) } : S.rec;
@@ -435,7 +510,8 @@ export function createNative(cfg) {
       const ch = {};
       for (const i of root.querySelectorAll('#natEdit [data-field]')) {
         const n = i.dataset.field, v = i.type === 'checkbox' ? (i.checked ? i.dataset.on : '') : i.value;
-        if (cNames.includes(n) ? nl(v) !== nl(orig[n]) : v !== orig[n]) ch[n] = v;
+        if (!isNew && base && ctlVal(i) === base.get(i)) continue;   // nietknięte pole nigdy nie jest „zmianą” (przeglądarka normalizuje np. końce linii i listy bez pasującej opcji)
+        if (nl(v) !== nl(orig[n])) ch[n] = v;
       }
       return ch;
     };
@@ -460,8 +536,10 @@ export function createNative(cfg) {
       undo.hidden = !t;
       chg.textContent = t ? 'Zmieniono: ' + t + ' ' + (t === 1 ? 'pole' : t < 5 ? 'pola' : 'pól') : pre0 && n ? 'Skopiowane wartości — sprawdź i dodaj' : '';
     };
-    dirty = cEdit.length ? () => !!root && !!root.querySelector('#natEdit') && Object.keys(collect()).length > 0 : null;
-    save.addEventListener('click', () => isNew ? confirmCreate(collect()) : confirmSave(id, collect(), orig));
+    dirty = () => touched().length > 0 || ((!!pre0 || cEdit.length > 0) && Object.keys(collect()).length > 0);
+    mine = collect;
+    let busy = false;   // podgląd w drodze — drugi klik nie otwiera drugiego okna
+    save.addEventListener('click', async () => { if (busy) return; busy = true; try { await (isNew ? confirmCreate(collect()) : confirmSave(id, collect(), orig)); } finally { busy = false; } });
     // pole: etykieta połączona z kontrolką (label for); przełącznik — cały wiersz klikalny (cel dotyku 44 px na telefonie)
     const fieldEl = f => {
       const tip = cfg.fieldTips && cfg.fieldTips[f.name], req = isNew && (d.required || []).includes(f.name);
@@ -491,7 +569,7 @@ export function createNative(cfg) {
       toolbar(isNew ? ((cfg.create && cfg.create.title) || 'Nowa pozycja') : cfg.recordTitle(id), null, null, !isNew && cfg.recordRoute ? sellyRecord(id) : null),
       message || null,
       el('div', { class: 'nat-recbar' }, el('button', { type: 'button', class: 'secondary', id: 'natBack', onclick: backToList, title: 'Wraca do listy' }, '← Wróć do listy'),
-        isNew || !cfg.copy || !d.canCreate ? null : el('button', { type: 'button', class: 'secondary', id: 'natCopy', write: gate, title: cfg.copy.tip, onclick: () => showCopy(d) }, cfg.copy.label),
+        isNew || !cfg.copy || !d.canCreate ? null : el('button', { type: 'button', class: 'secondary', id: 'natCopy', write: gate, title: cfg.copy.tip, onclick: async () => { if (await mayLeave()) showCopy(d); } }, cfg.copy.label),
         !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: d.paused ? true : null, title: safeModeTip(d.paused, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         null),
       safeBanner(safeModeState(d), !isNew && cfg.recordRoute ? sellyRecord(id) : sellyList()),
@@ -509,14 +587,39 @@ export function createNative(cfg) {
         bar) : null,
       ...contentRO,
       !isNew && cfg.send && d.canSave ? sendBlock(id) : null,
-      !isNew && cfg.recordExtra && d.canSave ? cfg.recordExtra({ id, d, admin: !!(ctx.boot && ctx.boot.isAdmin), reload: () => showRecord(id) }) : null,   // blok modułu (np. oferty: dodaj pozycję)
+      !isNew && cfg.recordExtra && d.canSave ? cfg.recordExtra({ id, d, admin: !!(ctx.boot && ctx.boot.isAdmin), reload: () => reloadKeep(id, orig) }) : null,   // blok modułu (np. oferty: dodaj pozycję)
       ...(d.tables || []).map((t, i) => { const hs = t.headers.map(cleanHead); return t.rows.length ? el('div', { class: 'card', 'data-rectable': String(i) }, el('h3', null, (i === 0 && d.tables.length > 1) || !HIST_HEAD.test(hs.join(' ')) ? 'Pozycje' : 'Historia zdarzeń'),
         el('div', { class: 'table-wrap' }, el('table', { class: 'lv-table lv-cards' }, el('thead', null, el('tr', null, hs.map(h => el('th', { title: h }, h)))),
           el('tbody', null, t.rows.map(r => el('tr', null, r.map((c, k) => el('td', { 'data-label': k ? hs[k] || null : null }, c)))))))) : null; }));
     base = new Map([...root.querySelectorAll('#natEdit [data-field]')].map(i => [i, ctlVal(i)]));
-    if (message) focusMsg();
+    if (keep) {
+      const lost = putValues(root.querySelector('#natEdit') || root, keep);
+      sync();
+      if (message) message.append(lostNote(lost, keep, n => lab(byName(n))));
+    }
+    if (message) { lastMsg = message; focusMsg(); }
     if (pre0) { sync(); if (!message) root.querySelector('.page-toolbar').after(el('div', { class: 'card', id: 'natCopyNote' }, cfg.copy ? cfg.copy.note : 'Skopiowano wartości — sprawdź je i zapisz.')); }
   }
+
+  const byName = n => (S.rec && S.rec.fields.find(f => f.name === n)) || { name: n };
+  const names = list => list.map(n => lab(byName(n))).join(', ');
+  /**
+   * Karta od nowa z Selly bez utraty wpisanych wartości (po zapisie części pól, dodaniu pozycji, wysyłce). Najpierw odczyt, potem przerysowanie —
+   * gdy odczyt się nie uda, formularz zostaje. seen = wartości, które użytkownik już widział; left() = co zostaje niezapisane; msg = komunikat wyniku.
+   */
+  async function reloadKeep(id, seen, msg, left = mine) {
+    if (!Object.keys(left()).length) { dirty = null; const shown = await showRecord(id); if (shown && msg) showMsg(msg); return; }
+    const my = ++seq, r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'record', id });
+    if (my !== seq || !root) return;
+    const box = msg || note('', el('p', null, 'Karta odświeżona z Selly — Twoje niezapisane zmiany zostały w formularzu.'));
+    if (!r.ok || !r.data.canSave) { box.append(el('p', { class: 'muted' }, 'Nie udało się odświeżyć karty z Selly' + (r.ok ? '' : ': ' + (r.error || 'błąd')) + '. Twoje niezapisane zmiany są nadal w formularzu.')); showMsg(box); return; }
+    const keep = left(), rows = sellyDrift(seen, r.data.fields, keep).filter(x => x.mine != null);
+    if (rows.length) box.append(el('p', null, 'Uwaga: te pola mają w Selly inną wartość niż wpisana przez Ciebie. Zanim zapiszesz, porównaj:'), driftTable(rows, lab));
+    S.rec = r.data; paintRecord(id, box, keep);
+  }
+  const conflict = (id, orig, changes) => { const my = seq; return showConflict({ p: 'nat', msg: note, show: showMsg, orig, changes, mine: () => mine(), labelOf: lab, fields: d => d.fields,
+    read: () => sellyCall({ op: 'read', screen: cfg.screen, view: 'record', id }), alive: () => !!root && my === seq, reload: async () => { if (await mayLeave()) { dirty = null; showRecord(id); } },
+    paint: (d, m, keep) => { S.rec = d; paintRecord(id, m, keep); } }); };
 
   function modal(title, body, okLabel, onOk) {
     return confirmDialog({ id: 'natConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', onConfirm: ({ close }) => onOk(close) }).close;
@@ -568,13 +671,13 @@ export function createNative(cfg) {
   const delNoneNote = d => !!(d && d.del && d.del.available === false);
   async function confirmDelete(id, fromList) {
     const pre = await sellyCall({ op: 'delete', screen: cfg.screen, id, dryRun: true });
-    if (!pre || !pre.ok) { const eb = note('nat-err', el('p', null, (pre && pre.error) || 'Nie udało się przygotować usunięcia')); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); focusMsg(); } else paintRecord(id, eb); return; }
+    if (!pre || !pre.ok) { const eb = note('nat-err', el('p', null, (pre && pre.error) || 'Nie udało się przygotować usunięcia')); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); focusMsg(); } else showMsg(eb); return; }
     confirmDialog({ id: 'natDelConfirm', title: cfg.remove.title || 'Usunąć wpis?', danger: true, confirmLabel: 'Usuń', focus: 'cancel',
       body: el('div', null, el('p', null, cfg.remove.body ? cfg.remove.body(id) : 'Usunąć ' + (cfg.recordTitle ? cfg.recordTitle(id) : 'wpis nr ' + id) + ' z Selly?'), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
       onConfirm: async ({ close }) => {
         const r = await sellyCall({ op: 'delete', screen: cfg.screen, id });
         close();
-        if (!r || !r.ok) { const eb = note('nat-err', el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd'))); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); focusMsg(); } else paintRecord(id, eb); return; }
+        if (!r || !r.ok) { const eb = note('nat-err', el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd'))); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); focusMsg(); } else showMsg(eb); return; }
         dirty = null; await showList();
         const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(note('nat-ok', 'Usunięto w Selly.')); focusMsg();
       } });
@@ -629,8 +732,7 @@ export function createNative(cfg) {
         if (!root) return;
         if (!r.ok || r.data.failed) { const m = r.ok ? ((r.data.notices.find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło wysyłkę') : r.error; box(note('nat-err', 'Wysyłka nie powiodła się: ' + (m || 'błąd'))); return; }
         const notes = (r.data.notices || []).map(n => n.text).join(' ');
-        await showRecord(id);
-        if (root) root.querySelector('.page-toolbar').after(note('nat-ok', 'Wysłano w Selly.' + (notes ? ' Selly: ' + notes + '.' : '') + ' Sprawdź historię zdarzeń na karcie.')); focusMsg();
+        await reloadKeep(id, Object.fromEntries(S.rec.fields.map(f => [f.name, f.value])), note('nat-ok', 'Wysłano w Selly.' + (notes ? ' Selly: ' + notes + '.' : '') + ' Sprawdź historię zdarzeń na karcie.'));
       } });
   }
   async function confirmSave(id, changes, orig) {
@@ -638,35 +740,34 @@ export function createNative(cfg) {
     // ekran z treścią: oczekiwany stan WSZYSTKICH edytowalnych pól z chwili otwarcia — zmiana czegokolwiek w Selly od tamtej pory = odmowa (konflikt)
     const keys = hasContent ? S.rec.fields.filter(f => f.editable).map(f => f.name) : Object.keys(changes);
     const expect = Object.fromEntries(keys.map(k => [k, orig[k]]));
-    const fail = (node) => hasContent ? showMsg(node) : paintRecord(id, node);
-    const conflictBox = msg => note('nat-err', el('p', null, msg),
-      el('p', { class: 'muted' }, 'Twoje zmiany są nadal w formularzu — skopiuj treść, jeśli chcesz ją zachować, a potem pobierz aktualną wersję z Selly.'),
-      el('div', { class: 'nat-actions' }, el('button', { type: 'button', class: 'secondary', id: 'natReload', title: 'Pobiera kartę z Selly od nowa (niezapisane zmiany znikną)', onclick: async () => { if (await mayLeave()) { dirty = null; showRecord(id); } } }, 'Pobierz aktualną wersję')));
-    const errBox = (r, pre) => safeModeState(r) ? safeBanner(safeModeState(r), id != null ? sellyRecord(id) : sellyList()) : r.code === 'conflict' && hasContent ? conflictBox(r.error) : note('nat-err', (r.code === 'conflict' || pre ? '' : 'Zapis nie powiódł się: ') + (r.error || (pre ? 'Nie udało się przygotować zapisu' : 'błąd')));
+    const failed = (r, pre) => { if (r.code === 'conflict') return conflict(id, orig, changes);
+      showMsg(safeModeState(r) ? safeBanner(safeModeState(r), sellyRecord(id)) : note('nat-err', (pre ? '' : 'Zapis nie powiódł się: ') + (r.error || (pre ? 'Nie udało się przygotować zapisu' : 'błąd')) + (pre ? '' : unsureNote(r)))); };
+    const my = seq;
     const pre = await sellyCall({ op: 'save', screen: cfg.screen, id, changes, expect, dryRun: true });
-    if (!root) return;
-    if (!pre.ok) { fail(errBox(pre, true)); return; }
-    if (!pre.data.diff.length) { fail(note('', 'Bez zmian — wartości są już takie w Selly.')); return; }
+    if (!root || my !== seq) return;   // w międzyczasie otwarto coś innego
+    if (!pre.ok) { failed(pre, true); return; }
+    if (!pre.data.diff.length) { showMsg(note('', 'Bez zmian — wartości są już takie w Selly.')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'), diffTable(pre.data.diff, ['Było', 'Będzie']), contentDiffs(changes, orig), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
     modal('Zapisać zmiany w Selly?', body, 'Zapisz w Selly', async close => {
       const r = await sellyCall({ op: 'save', screen: cfg.screen, id, changes, expect });
       close();
       if (!root) return;
-      if (!r.ok) { fail(errBox(r, false)); return; }
-      const v = r.data.verified;
-      dirty = null;
-      await showRecord(id);
-      const m = note(v ? 'nat-ok' : 'nat-err', v ? 'Zapisano w Selly i sprawdzono: wartości zgadzają się.' : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + r.data.mismatches.join(', ') + '). Sprawdź kartę w Selly.');
-      if (root) root.querySelector('.page-toolbar').after(m); focusMsg();
+      if (!r.ok) { failed(r, false); return; }
+      const v = r.data.verified, bad = v ? [] : r.data.mismatches || [];
+      const refused = v ? '' : (r.data.notices || []).filter(n => n.kind === 'error').map(n => n.text).join(' ');
+      const m = note(v ? 'nat-ok' : 'nat-err', el('p', null, v ? 'Zapisano w Selly i sprawdzono: wartości zgadzają się.'
+        : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + names(bad) + ').' + (refused ? ' Selly: ' + refused : '') + ' Sprawdź kartę w Selly.'));
+      // zostaje w formularzu: to, czego Selly nie potwierdziło, i zmiany spoza tego zapisu (np. przy szybkiej zmianie)
+      const left = () => Object.fromEntries(Object.entries(mine()).filter(([n, x]) => bad.includes(n) || x !== changes[n]));
+      await reloadKeep(id, { ...orig, ...Object.fromEntries(Object.entries(changes).filter(([n]) => !bad.includes(n))) }, m, left);
     });
   }
 
   async function confirmCreate(values) {
-    const hasContent = !!(S.rec.content && S.rec.content.length);
-    const fail = node => hasContent ? showMsg(node) : paintRecord(null, node);
+    const my = seq;
     const pre = await sellyCall({ op: 'create', screen: cfg.screen, values, dryRun: true });
-    if (!root) return;
-    if (!pre.ok) { fail(note('nat-err', pre.error || 'Nie udało się przygotować dodawania')); return; }
+    if (!root || my !== seq) return;
+    if (!pre.ok) { showMsg(note('nat-err', pre.error || 'Nie udało się przygotować dodawania')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie wysłane:'), diffTable(pre.data.diff, ['Wartość']), contentDiffs(values, null), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
     modal('Dodać w Selly?', body, 'Dodaj w Selly', async close => {
       const r = await sellyCall({ op: 'create', screen: cfg.screen, values });
@@ -674,7 +775,7 @@ export function createNative(cfg) {
       if (!root) return;
       if (!r.ok || r.data.failed) {
         const m = r.ok ? ((r.data.notices.find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło dane') : r.error;
-        fail(note('nat-err', 'Dodawanie nie powiodło się: ' + (m || 'błąd'))); return;
+        showMsg(note('nat-err', 'Dodawanie nie powiodło się: ' + (m || 'błąd') + (r.ok ? '' : unsureNote(r)))); return;
       }
       const notes = (r.data.notices || []).map(n => n.text).join(' ');
       dirty = null;

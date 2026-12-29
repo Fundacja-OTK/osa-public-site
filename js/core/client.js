@@ -1,10 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=5199cdb5';
-import { freshToken } from './auth.js?v=5199cdb5';
-import { reportApiFailure } from './errorHook.js?v=5199cdb5';
-import { perf } from './sellyExits.js?v=5199cdb5';
-import { bindWriteState, flash } from './ui.js?v=5199cdb5';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=5199cdb5';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=d8a6d16a';
+import { freshToken } from './auth.js?v=d8a6d16a';
+import { reportApiFailure } from './errorHook.js?v=d8a6d16a';
+import { perf } from './sellyExits.js?v=d8a6d16a';
+import { bindWriteState, flash } from './ui.js?v=d8a6d16a';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=d8a6d16a';
 // odczyt = także każda akcja z jawnej listy odczytów serwera (bez opId, bez blokady „zapis w toku”) — nowe odczyty nie wymagają dopisywania wzorca w api.js
 // wyjątek: shipping:label (GET etykiety z tokenem zapisu) — celowo bez powtórki na zapasowym serwerze, jak dotąd
 setReadList(a => a !== 'shipping:label' && !isWriteAction(a));
@@ -33,6 +33,8 @@ export function api(action, params, retried) {
   if (perfEnd) p.then(perfEnd, perfEnd);
   if (write) {
     busyWhile(p);
+    // Niepewny wynik: pełny komunikat „mogło się zapisać — sprawdź” także tam, gdzie moduł pokazuje tylko „Nie udało się…”
+    p.catch(e => { if (e && e.uncertain && !(params && params.dryRun)) flash('', String(e.message || '').slice(0, 300), 'error'); });
     // warn: Selly przyjęło zapis, ale kopia panelu / audyt nie zostały zaktualizowane (awaria bazy po zapisie) — widoczny komunikat dla każdego modułu
     p = p.then(d => { if (d && typeof d.warn === 'string' && d.warn) flash('', d.warn.slice(0, 200), 'error'); return d; });
   }
@@ -52,7 +54,7 @@ function resumeAfterOffline(e, action, again) {
   const net = !!e && (e.code == null || e.code === 'timeout');
   if (!net || typeof navigator === 'undefined' || navigator.onLine !== false || typeof window === 'undefined') return Promise.reject(e);
   // Powtórka tylko tam, gdzie każdy backend zna opId (WRITE_RETRY_SAFE); inaczej zapasowy Apps Script mógłby wykonać zapis drugi raz
-  if (!WRITE_RETRY_SAFE.test(action)) return Promise.reject(Object.assign(new Error('Brak sieci w trakcie zapisu — sprawdź wynik (odśwież widok) przed ponowieniem.'), { code: e.code }));
+  if (!WRITE_RETRY_SAFE.test(action)) return Promise.reject(Object.assign(new Error('Brak sieci w trakcie zapisu — sprawdź wynik (odśwież widok) przed ponowieniem.'), { code: e.code, uncertain: true }));
   flash('', 'Brak sieci — zapis wstrzymany, ruszy dalej po powrocie połączenia.', 'error');
   return new Promise((resolve, reject) => {
     const go = () => { window.removeEventListener('online', go); again().then(resolve, reject); };
@@ -81,6 +83,8 @@ function busyWhile(p) {
 /** Czy w sekcji wolno zmieniać (administrator albo zgoda administratora; natywne ekrany i sekcje tylko do odczytu — zawsze). */
 export const canWriteSection = id => { const b = ctx.boot; return !b || !Array.isArray(b.write) || !GRANTABLE.includes(id) || !!b.isAdmin || b.write.includes(id); };   // bez listy (stary backend) — decyduje serwer
 export const READONLY_TIP = 'Zmiany w tej sekcji wymagają zgody administratora panelu. Podgląd masz z uprawnień w Selly; zgodę nadaje administrator w Konto → Kto się logował.';
+/** Po niepewnym zapisie, gdy moduł pokazał świeże dane: pozwala wysłać taki sam zapis jeszcze raz (core/api.js NO_REPEAT). */
+export const allowRepeat = action => { if (client.allowRepeat) client.allowRepeat(action); };
 export const apiInfo = client.apiInfo;
 export const onApiInfo = client.onInfo;
 

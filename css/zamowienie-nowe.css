@@ -23,6 +23,22 @@
 .on-confirm p { margin: 0 0 var(--s2); }
 .on-bad { border-color: var(--no) !important; box-shadow: 0 0 0 2px var(--no-soft); }
 #onErrors ul { margin: var(--s1) 0 0; padding-left: var(--s5); }
+/* Wybór wariantu i źródło ceny (wyborProduktu.js) — wspólne z „Dodaj produkt” na karcie zamówienia */
+.wp { display: grid; gap: var(--s1); min-width: 0; max-width: 560px; }
+.wp-var { width: 100%; min-width: 0; }
+.wp-sel { width: 100%; min-width: 0; max-width: 100%; min-height: var(--ctl-h); text-overflow: ellipsis; }
+.wp-src { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
+.wp-src .small-btn { margin-top: 0; white-space: normal; }
+.wp-hint, .wp-choice { display: inline-flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
+.on-applyall { margin-top: var(--s2); }
+.wp-src .on-tag { white-space: normal; }
+.wp-stock { color: var(--warn); }
+.wp-err { color: var(--no); }
+.wp-det > summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.wp-why { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s3); margin: var(--s1) 0 0; }
+.wp-why dt { color: var(--muted); }
+.wp-why dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .wp-det > summary { padding: 12px 0; } }
 @media (max-width: 520px) {
   .on-item { align-items: stretch; }
   .on-item-f { width: 100%; }

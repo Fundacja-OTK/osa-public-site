@@ -1,18 +1,19 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { go } from '../core/router.js?v=5199cdb5';
-import { createNative, sellyCall } from './sellyNative.js?v=5199cdb5';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { go } from '../core/router.js?v=d8a6d16a';
+import { guardForm } from '../core/dirty.js?v=d8a6d16a';
+import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=d8a6d16a';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
 
 export const screens = {
   'grupy-cech': createNative({
-    id: 'grupy-cech', title: 'Grupy cech', screen: 'grupy-cech', a: 'grupyCech', recordRoute: 'grupyCech.edit', noun: 'grupy',
+    id: 'grupy-cech', title: 'Grupy cech', screen: 'grupy-cech', a: 'grupyCech', recordRoute: 'grupyCech.edit', idParam: 'grupaCech', noun: 'grupy',
     recordTitle: id => 'Grupa cech nr ' + id,
     create: { title: 'Nowa grupa cech', label: 'Dodaj grupę cech', tip: 'Dodaje grupę, w której układasz wzorce cech produktów (przed wysłaniem pokażemy podsumowanie)' },
     labels: { nazwa: 'Nazwa grupy', opis: 'Opis' }, fieldTips: { nazwa: 'Nazwa pokazywana przy wzorcach cech tej grupy', opis: 'Opis wewnętrzny (opcjonalny)' },
@@ -27,7 +28,7 @@ export const screens = {
     links: [{ href: '#/atrybuty-nazwy', label: 'Nazwy atrybutów', tip: 'Zmiana nazw atrybutów (z podglądem zmian)' }],
   }),
   slowniki: createNative({
-    id: 'slowniki', title: 'Słowniki cech', screen: 'slowniki', a: 'slowniki', recordRoute: 'slowniki.edit', noun: 'słownika',
+    id: 'slowniki', title: 'Słowniki cech', screen: 'slowniki', a: 'slowniki', recordRoute: 'slowniki.edit', idParam: 'slownik', noun: 'słownika',
     recordTitle: id => 'Słownik nr ' + id,
     create: { title: 'Nowy słownik', label: 'Dodaj słownik', tip: 'Dodaje słownik wartości cech (np. Materiał, Kolor) — przed wysłaniem pokażemy podsumowanie' },
     labels: { nazwa: 'Nazwa słownika', opis: 'Opis', filtr_pozycja: 'Pozycja w filtrze', filtr_karta: 'Linkowanie na kartach produktów', is_range_filter: 'Filtr typu zakres', czy_wyszukiwarka_produktow: 'Używaj w wyszukiwarce produktów' },
@@ -83,9 +84,10 @@ const PARTS = [
 const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', null, el('span', { title: h }, h))))),
   el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
 
-async function mountPart(host, kid, P) {
-  host.replaceChildren(loadingBox('Wczytuję z Selly…'));
+async function mountPart(host, kid, P, again) {   // again: niezapisane zaznaczenia po konflikcie (restoreForm)
+  if (!again) host.replaceChildren(loadingBox('Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: P.screen, view: 'record', id: kid });
+  if (again && !(r && r.ok && r.data && r.data.canSave)) { flash('', 'Formularz zostaje bez zmian: ' + ((r && r.error) || 'nie udało się pobrać aktualnych danych z Selly') + ' — spróbuj ponownie za chwilę'); return; }
   const d = r && r.ok && r.data;
   const open = sellyLink('Otwórz w Selly ↗', sUrl(P.route, kid), 'Pełny ekran w Selly, w nowej karcie');
   if (!d) { host.replaceChildren(el('p', { class: 'muted' }, (r && r.error) || 'Nie udało się wczytać (brak uprawnień lub Selly nie odpowiada).'), open); return; }
@@ -109,6 +111,7 @@ async function mountPart(host, kid, P) {
     for (const [n, c] of ctl) if (val(c) !== orig[n]) { changes[n] = val(c); expect[n] = orig[n]; }
     if (!Object.keys(changes).length) { flash('', 'Bez zmian — nic do zapisania'); return; }
     const pre = await sellyCall({ op: 'save', screen: P.screen, id: kid, changes, expect, dryRun: true });
+    if (pre && pre.code === 'conflict') { mountPart(host, kid, P, { mine: changes, seen: { ...orig }, text: AGAIN_CONFLICT }); return; }
     if (!pre || !pre.ok) { flash('', (pre && pre.error) || 'Nie udało się przygotować zapisu'); return; }
     if (!pre.data.diff.length) { flash('', 'Bez zmian — wartości są już takie w Selly'); return; }
     const lbl = n => { const f = fields.find(x => x.name === n); return f ? P.label(f) : n; };
@@ -119,12 +122,13 @@ async function mountPart(host, kid, P) {
       const w = await sellyCall({ op: 'save', screen: P.screen, id: kid, changes, expect });
       close();
       if (!w || !w.ok) {
-        flash('', (w && w.code === 'conflict' ? 'Dane w Selly zmieniły się w międzyczasie — wczytano je ponownie. ' : 'Zapis nie powiódł się: ') + ((w && w.error) || 'błąd'));
-        if (w && w.code === 'conflict') mountPart(host, kid, P);
+        if (w && w.code === 'conflict') mountPart(host, kid, P, { mine: changes, seen: { ...orig }, text: AGAIN_CONFLICT });
+        else flash('', 'Zapis nie powiódł się: ' + ((w && w.error) || 'błąd') + unsureNote(w));
         return;
       }
       flash('', w.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło pól — sprawdź w Selly');
-      mountPart(host, kid, P);
+      const bad = w.data.verified ? [] : w.data.mismatches || [];
+      mountPart(host, kid, P, bad.length ? { mine: Object.fromEntries(Object.entries(changes).filter(([n]) => bad.includes(n))), seen: { ...orig }, text: AGAIN_UNSURE } : undefined);
     } });
   };
   host.replaceChildren(el('p', { class: 'muted small tip', title: P.tip }, P.tip + '.'),
@@ -132,6 +136,8 @@ async function mountPart(host, kid, P) {
     el('div', { class: 'ord-actions' },
       can && rows.length ? el('button', { type: 'button', class: 'primary', id: 'kuSave_' + P.screen, write: 'kategorie', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, P.save) : null, open),
     can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
+  guardForm(host, () => can && [...ctl].some(([n, c]) => val(c) !== orig[n]));
+  if (again) { const m = restoreForm(again, fields, ctl, f => P.label(f)); host.prepend(m); m.focus(); }
 }
 
 let seq = 0;
@@ -149,7 +155,8 @@ async function mountCat(host, params) {
     if (my !== seq) return;
     for (const x of (o.options || [])) sel.append(el('option', { value: str(x.value), selected: str(x.value) === kid ? true : null }, '  '.repeat(Math.min(+x.depth || 0, 6)) + str(x.label)));
   } catch (e) { host.append(el('p', { class: 'muted' }, 'Nie udało się pobrać listy kategorii — podaj numer w adresie (?kid=…).')); }
-  sel.addEventListener('change', () => go('/kategorie-ust' + (sel.value ? '?kid=' + encodeURIComponent(sel.value) : '')));
+  // lista wraca od razu do bieżącej kategorii: gdy użytkownik zrezygnuje z wyjścia (niezapisane zmiany), pokazuje tę, której formularz jest na ekranie
+  sel.addEventListener('change', () => { const want = sel.value; sel.value = kid; go('/kategorie-ust' + (want ? '?kid=' + encodeURIComponent(want) : '')); });
   if (!/^\d{1,12}$/.test(kid)) { host.append(el('p', { class: 'muted' }, 'Wybierz kategorię, aby zobaczyć jej producentów, tagi i cechy.')); return; }
   host.append(...PARTS.map(P => {
     const body = el('div', { class: 'pz-body' });

@@ -3,11 +3,11 @@
 // w Selly na sesji zalogowanego użytkownika (Worker: orders:cardForm / orders:cardSave / orders:itemDelete; ekran `zamowienie-karta`).
 // Przebieg: dane z Selly dopiero po rozwinięciu sekcji (jedna strona Selly) → zmiany → podgląd z serwera (dryRun, nic nie wysyła) → potwierdzenie
 // → zapis z kluczem opId (powtórka po zerwanym połączeniu nie wysyła drugi raz) → weryfikacja. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { dateInput } from '../core/datepicker.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { newOpId } from '../core/api.js?v=5199cdb5';
+import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { dateInput } from '../core/datepicker.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { newOpId } from '../core/api.js?v=d8a6d16a';
 
 const gw = e => gateWrite(e, 'zamowienia');
 const GROUP = /^notatki_grupy\[\d+\]$/;
@@ -116,7 +116,7 @@ export function mountSellyFields(C, body) {
     confirmDialog({ id: 'ordSFConfirm', title: 'Zapisać zmiany w Selly?', body: (pre.data && pre.data.warn) || '', items, confirmLabel: 'Zapisz w Selly', write: 'zamowienia',
       onConfirm: async ({ fail }) => {
         const r = await api('orders:cardSave', { orderId: C.id, changes, expect, confirm: true, opId });
-        if (!r || r.ok === false) { fail('Zapis nie powiódł się: ' + errText(r)); return; }
+        if (!r || r.ok === false) { fail((r && r.uncertain ? '' : 'Zapis nie powiódł się: ') + errText(r)); return; }
         flash('', r.data && r.data.verified === false ? 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól — sprawdź w Selly' : 'Zapisano w Selly');
         load();
       } });
@@ -140,7 +140,7 @@ export async function deleteItem(C, p, money, btn) {
     items: [el('span', null, el('strong', null, p.name || ('Pozycja ' + itemId))), 'Ilość: ' + String(p.quantity == null ? '—' : p.quantity) + ', wartość: ' + money(p.price_total) + ' zł'],
     onConfirm: async ({ fail }) => {
       const r = await api('orders:itemDelete', { orderId: C.id, itemId, confirm: true, opId });
-      if (!r || r.ok === false) { fail('Nie usunięto: ' + errText(r)); return; }
+      if (!r || r.ok === false) { fail((r && r.uncertain ? '' : 'Nie usunięto: ') + errText(r)); return; }
       flash('', 'Usunięto pozycję z zamówienia w Selly');
       try { await C.refresh(); } catch (e) { /* karta odświeży się przy ponownym otwarciu */ }
     } });

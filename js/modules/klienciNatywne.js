@@ -3,11 +3,12 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { sellyCall, createNative } from './sellyNative.js?v=5199cdb5';
-import { ctx } from '../core/client.js?v=5199cdb5';
-import { lazyFold } from './klienciExtra.js?v=5199cdb5';
+import { el, flash, sellyLink } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=d8a6d16a';
+import { guardForm } from '../core/dirty.js?v=d8a6d16a';
+import { ctx, api } from '../core/client.js?v=d8a6d16a';
+import { lazyFold } from './klienciExtra.js?v=d8a6d16a';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -16,7 +17,7 @@ function control(f, prefix, label, tip) {
   if (f.type === 'checkbox') return el('input', { ...common, type: 'checkbox', 'data-on': f.onValue || '1', checked: f.value !== '' || null });
   if (f.type === 'select' || f.type === 'radio') return el('select', common, [f.value === '' ? el('option', { value: '' }, '— nie ustawiono —') : null,
     (f.options || []).map(o => el('option', { value: o.value, selected: o.value === f.value || null }, o.text || o.value))]);
-  return el('input', { ...common, type: f.type === 'date' ? 'date' : 'text', value: f.value, maxlength: '200', inputmode: /procent|rabat/.test(f.name) ? 'decimal' : null });
+  return el('input', { ...common, type: f.type === 'date' ? 'date' : 'text', value: f.value, maxlength: '200', inputmode: /procent|rabat|wartosc|dni/.test(f.name) ? 'decimal' : null });
 }
 
 /** Zmienione pola formularza (tylko różne od stanu z Selly). */
@@ -29,21 +30,35 @@ function collect(form, orig) {
 /**
  * Edycja kilku pól karty natywnej: { screen, id, prefix, labels, tips, title (okna potwierdzenia), onDone } → węzeł formularza.
  * fields = pola edytowalne z odczytu (view:'record'); zapis tylko zmienionych, `expect` = stan z chwili odczytu (konflikt, gdy ktoś zmienił w Selly).
+ * Konflikt / niepotwierdzony zapis: formularz wczytuje aktualne wartości, a wpisane zostają (again → restoreForm). fieldPrefix: przedrostek id pól (domyślnie prefix).
  */
-export function nativeEditor(fields, { screen, id, prefix, labels = {}, tips = {}, title, onDone, warn }) {
+export function nativeEditor(fields, opts, again) {
+  const { screen, id, prefix, fieldPrefix = prefix, labels = {}, tips = {}, title, onDone, warn } = opts;
   const orig = Object.fromEntries(fields.map(f => [f.name, f.value]));
   const lab = f => labels[f.name] || f.label || f.name;
   const form = el('div', { class: 'kf-grid', id: prefix + 'Form' }, fields.map(f => el('label', { class: 'nat-field' },
-    el('span', { class: 'nat-lbl tip', title: tips[f.name] || lab(f) }, lab(f)), control(f, prefix, lab(f), tips[f.name]))));
+    el('span', { class: 'nat-lbl tip', title: tips[f.name] || lab(f) }, lab(f)), control(f, fieldPrefix, lab(f), tips[f.name]))));
+  const wrap = el('div');
   const msg = el('div', { role: 'status', id: prefix + 'Msg' });
   const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: prefix + 'Save', disabled: true, title: 'Najpierw zmień któreś pole — przed zapisem pokażemy dokładnie, co trafi do Selly' }, 'Zapisz w Selly…');
-  const sync = () => { save.disabled = !Object.keys(collect(form, orig)).length; };
+  const isDirty = () => Object.keys(collect(form, orig)).length > 0;
+  const sync = () => { save.disabled = !isDirty(); };
+  const redo = async (mine, text) => {
+    const r = await sellyCall({ op: 'read', screen, view: 'record', id });
+    if (!wrap.isConnected) return;
+    const fresh = r.ok && r.data.canSave ? (r.data.fields || []).filter(f => f.editable) : [];
+    if (!fresh.length) { msg.replaceChildren(el('div', { class: 'notice error' }, (text === AGAIN_CONFLICT ? 'Nic nie zapisano: dane zmieniły się w Selly' : text) + ' Nie udało się pobrać aktualnych' + (r.ok ? '' : ': ' + (r.error || 'błąd')) + '. Wpisane wartości zostały — spróbuj ponownie za chwilę.')); return; }
+    const next = nativeEditor(fresh, opts, { mine, seen: orig, text });
+    wrap.replaceWith(next);
+    const n = next.querySelector('.nat-again'); if (n) n.focus();
+  };
   form.addEventListener('input', sync); form.addEventListener('change', sync);
   save.addEventListener('click', async () => {
     const changes = collect(form, orig), expect = Object.fromEntries(Object.keys(changes).map(k => [k, orig[k]]));
     save.disabled = true;
     const pre = await sellyCall({ op: 'save', screen, id, changes, expect, dryRun: true });
     save.disabled = false;
+    if (!pre.ok && pre.code === 'conflict') { await redo(collect(form, orig), AGAIN_CONFLICT); return; }
     if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
     if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
     const table = el('table', { id: prefix + 'Diff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
@@ -52,13 +67,19 @@ export function nativeEditor(fields, { screen, id, prefix, labels = {}, tips = {
       confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
         const res = await sellyCall({ op: 'save', screen, id, changes, expect });
         close();
-        if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, (res.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + (res.error || 'błąd'))); return; }
+        if (!res.ok && res.code === 'conflict') { await redo(collect(form, orig), AGAIN_CONFLICT); return; }
+        if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Zapis nie powiódł się: ' + (res.error || 'błąd') + unsureNote(res))); return; }
         flash('', res.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól — sprawdź w Selly');
+        const bad = res.data.verified ? [] : res.data.mismatches || [];
+        if (bad.length) { await redo(Object.fromEntries(Object.entries(changes).filter(([n]) => bad.includes(n))), AGAIN_UNSURE); return; }
         if (onDone) onDone();
       } });
     return dlg;
   });
-  return el('div', null, form, msg, el('div', { class: 'ord-actions' }, save));
+  wrap.append(form, msg, el('div', { class: 'ord-actions' }, save));
+  guardForm(wrap, isDirty);
+  if (again) { wrap.prepend(restoreForm(again, fields, form, lab)); sync(); }
+  return wrap;
 }
 
 // ─── Status i data notatki ──────────────────────────────────────────────────
@@ -165,7 +186,9 @@ export function producerDiscountsFold(id, sellyUrl) {
 export function blockedProducersFold(id, sellyUrl) {
   return lazyFold('cliProdBlkFold', 'Producenci zablokowani', 'Producenci, których produktów klient nie widzi w sklepie — z Selly', async (body, reload) => {
     const link = sellyLink('Producenci w Selly ↗', sellyUrl + '?a=klienci.producenci&id=' + encodeURIComponent(id), 'Ten sam ekran w panelu Selly');
-    const r = await sellyCall({ op: 'read', screen: 'klient-producenci', view: 'record', id });
+    const read = () => sellyCall({ op: 'read', screen: 'klient-producenci', view: 'record', id });
+    /** again: { was, picked } — konflikt: zaznaczenia zmienione przez użytkownika nakładamy na aktualną listę z Selly. */
+    const draw = (r, again) => {
     if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliProdBlkErr' }, r.error || 'Nie udało się odczytać producentów z Selly'), link); return; }
     const pick = r.data.pick;
     if (!r.data.canSave || !pick) {   // układ formularza inny niż oczekiwany: tylko podgląd tekstowy + link
@@ -177,8 +200,15 @@ export function blockedProducersFold(id, sellyUrl) {
     }
     const field = pick.field, cur = pick.blocked.map(o => o.value);
     const all = pick.blocked.concat(pick.available).sort((x, y) => x.text.localeCompare(y.text, 'pl'));
+    const on = v => (again && again.was.includes(v) !== again.picked.includes(v) ? again.picked.includes(v) : cur.includes(v));
+    const redo = async () => {
+      const mine = picked(), r2 = await read();
+      if (!list.isConnected) return;
+      if (!r2.ok || !r2.data.canSave || !r2.data.pick) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Nic nie zapisano: lista zmieniła się w Selly, a aktualnej nie udało się pobrać' + (r2.ok ? '' : ': ' + (r2.error || 'błąd')) + '. Zaznaczenia zostały — spróbuj ponownie za chwilę.')); return; }
+      draw(r2, { was: cur, picked: mine });
+    };
     const boxes = all.map(o => el('label', { class: 'nat-check', title: 'Zaznaczony = klient nie widzi produktów tego producenta' },
-      el('input', { type: 'checkbox', value: o.value, 'data-pid': o.value, checked: cur.includes(o.value) || null }), ' ' + o.text));
+      el('input', { type: 'checkbox', value: o.value, 'data-pid': o.value, checked: on(o.value) || null }), ' ' + o.text));
     const picked = () => boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value);
     const same = () => picked().sort((x, y) => x - y).join(',') === cur.slice().sort((x, y) => x - y).join(',');
     const msg = el('div', { role: 'status', id: 'cliProdBlkMsg' });
@@ -190,6 +220,7 @@ export function blockedProducersFold(id, sellyUrl) {
       save.disabled = true;
       const pre = await sellyCall({ op: 'save', screen: 'klient-producenci', id, changes, expect, dryRun: true });
       save.disabled = false;
+      if (!pre.ok && pre.code === 'conflict') { await redo(); return; }
       if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
       if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — lista jest już taka w Selly.')); return; }
       const d = pre.data.diff[0];
@@ -199,7 +230,8 @@ export function blockedProducersFold(id, sellyUrl) {
         onConfirm: async ({ close }) => {
           const res = await sellyCall({ op: 'save', screen: 'klient-producenci', id, changes, expect });
           close();
-          if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, (res.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + (res.error || 'błąd'))); return; }
+          if (!res.ok && res.code === 'conflict') { await redo(); return; }
+          if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Zapis nie powiódł się: ' + (res.error || 'błąd') + unsureNote(res))); return; }
           flash('', res.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale lista wygląda inaczej — sprawdź w Selly');
           reload();
         } });
@@ -207,6 +239,15 @@ export function blockedProducersFold(id, sellyUrl) {
     body.replaceChildren(
       el('p', { class: 'muted small', id: 'cliProdBlkNow' }, pick.blocked.length ? 'Teraz zablokowani: ' + pick.blocked.map(o => o.text).join(', ') : 'Brak zablokowanych producentów — klient widzi produkty wszystkich producentów.'),
       all.length ? list : el('p', { class: 'muted' }, 'Selly nie podało listy producentów.'), msg, el('div', { class: 'ord-actions' }, save, link));
+    save.disabled = same();
+    guardForm(list, () => !same());
+    if (again) {
+      const nm = v => (all.find(o => o.value === v) || { text: 'producent nr ' + v }).text, add = cur.filter(v => !again.was.includes(v)).map(nm), del = again.was.filter(v => !cur.includes(v)).map(nm);
+      const n = el('div', { class: 'notice warn nat-again', role: 'alert', tabindex: '-1' }, el('p', null, AGAIN_CONFLICT), add.length || del.length ? el('p', null, el('strong', null, 'W Selly w międzyczasie — '), [add.length ? 'zablokowano: ' + add.join(', ') : '', del.length ? 'odblokowano: ' + del.join(', ') : ''].filter(Boolean).join('; ') + '.') : null);
+      body.prepend(n); n.focus();
+    }
+    };
+    draw(await read());
   });
 }
 
@@ -263,8 +304,15 @@ export const READ_VIEW_IDS = Object.keys(READ_VIEWS);
 export function renderReadView(box, { back, id }) {
   const v = READ_VIEWS[id];
   if (!v) return null;
-  return subView(box, back, v.title, v.sub,
-    createNative({ id: v.screen, title: v.title, screen: v.screen, a: v.a, recordRoute: null, noun: v.noun, cellLink: clientLink,
+  // Ceny produktów: Selly pokazuje je tylko dla jednego klienta (klienci.produktyCeny?id=<klient>) — najpierw wybór klienta (numer w adresie widoku: ?klient=)
+  let base = null;
+  if (id === 'ceny-produktow') {
+    const kl = new URLSearchParams(String(location.hash || '').split('?')[1] || '').get('klient') || '';
+    if (!/^\d{1,12}$/.test(kl)) return clientChooser(box, back, v);
+    base = { id: kl };
+  }
+  return subView(box, back, v.title + (base ? ' — klient nr ' + base.id : ''), v.sub,
+    createNative({ id: v.screen, title: v.title, screen: v.screen, a: v.a, recordRoute: null, noun: v.noun, cellLink: clientLink, ...(base ? { baseQuery: base } : {}),
       labels: { inv_num: 'Numer faktury', date_from: 'Od daty', date_to: 'Do daty', pay_status: 'Płatność', order_id: 'Zamówienie', s: 'Sortuj według', o: 'Kolejność', kid: 'Kategoria', ptid: 'Producent' } }));
 }
 
@@ -274,4 +322,31 @@ export function renderSubPerms(box, { back }) {
     createNative({ id: 'subkonta-uprawnienia', title: 'Uprawnienia subkont', screen: 'subkonta-uprawnienia', a: 'subClientPermissions', recordRoute: 'subClientPermissions.edit', noun: 'poziomu uprawnień',
       recordTitle: () => 'Poziom uprawnień subkont', headerTips: { 'Poziom uprawnień': 'Poziom przypisywany subkontu na karcie klienta', Akcje: 'Działania' },
       labelOf: f => { const m = /^rules\[([^\]]+)\]\[(allowed|scope)\]$/.exec(f.name); return m ? m[1] + ' — ' + PERM_PART[m[2]] : ''; } }));
+}
+
+/** Wybór klienta przed listą cen (Selly nie ma widoku cen wszystkich klientów): wyszukiwanie w kopii panelu (clients:list) → link z ?klient=<numer>. */
+function clientChooser(box, back, v) {
+  const out = el('div', { id: 'cliCenyPick', class: 'stack' });
+  const inp = el('input', { type: 'search', id: 'cliCenyQ', placeholder: 'Nazwisko, firma, e-mail albo numer klienta', 'aria-label': 'Szukaj klienta', autocomplete: 'off' });
+  const go = num => { location.hash = '#/klienci/ceny-produktow?klient=' + encodeURIComponent(num); };
+  let seq = 0, timer = null;
+  const search = async () => {
+    const q = inp.value.trim(), my = ++seq;
+    if (/^\d{1,12}$/.test(q)) out.replaceChildren(el('a', { href: '#/klienci/ceny-produktow?klient=' + q, class: 'btn-secondary', id: 'cliCenyNum', title: 'Pokaż ceny klienta o tym numerze' }, 'Klient nr ' + q + ' →'));
+    if (q.length < 2) { if (!/^\d/.test(q)) out.replaceChildren(); return; }
+    let r; try { r = await api('clients:list', { q, pageSize: 10 }); } catch (e) { if (my === seq) out.replaceChildren(el('div', { class: 'notice warn' }, 'Nie udało się wyszukać klientów: ' + (e.message || 'błąd'))); return; }
+    if (my !== seq) return;
+    const rows = (r && r.rows) || [];
+    const links = rows.map(c => el('a', { href: '#/klienci/ceny-produktow?klient=' + encodeURIComponent(c.id), class: 'btn-quiet', title: 'Ceny indywidualne tego klienta (z Selly)' },
+      (c.name || c.company || ('Klient ' + c.id)) + (c.city ? ' · ' + c.city : '') + ' (nr ' + c.id + ')'));
+    out.replaceChildren(...(/^\d{1,12}$/.test(q) ? [el('a', { href: '#/klienci/ceny-produktow?klient=' + q, class: 'btn-secondary', id: 'cliCenyNum' }, 'Klient nr ' + q + ' →')] : []),
+      ...(links.length ? links : [el('p', { class: 'muted small' }, 'Brak klientów pasujących do „' + q + '”.')]));
+  };
+  inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && /^\d{1,12}$/.test(inp.value.trim())) go(inp.value.trim()); });
+  box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'ord-detail-top' }, el('a', { href: back, class: 'btn-secondary', id: 'cliNatBack' }, '← Wróć do listy klientów')),
+    el('div', { class: 'card-head' }, el('h2', null, v.title), el('div', { class: 'sub' }, 'Selly pokazuje ceny indywidualne dla jednego klienta naraz — wybierz klienta.')),
+    el('label', { for: 'cliCenyQ', class: 'muted small' }, 'Klient'), inp, out));
+  setTimeout(() => inp.focus(), 0);
+  return null;
 }

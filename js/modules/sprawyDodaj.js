@@ -1,10 +1,11 @@
 // Karta zwrotu / reklamacji — dodawanie pozycji zwrotu i załącznika (Worker: modules/returnsCards.js; plik przechodzi przez wspólną walidację lib/imageUpload.js).
 // Zawsze: podgląd (dryRun — serwer sprawdza kartę w Selly i plik, nic nie wysyła) → okno potwierdzenia → zapis z opId. E-mail do klienta z panelu nie wychodzi.
 // Treść z Selly i od użytkownika wyłącznie przez el() / textContent.
-import { el, flash, money } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { fileToBase64 } from './produktKartaPliki.js?v=5199cdb5';
+import { el, flash, money } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { fileToBase64 } from './produktKartaPliki.js?v=d8a6d16a';
+import { dryRunWithButton } from './przyciskSelly.js?v=d8a6d16a';
 
 export const ATTACH_MAX_MB = 6;
 const ACCEPT = '.pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/zip,image/jpeg,image/png,image/webp,image/gif';
@@ -15,8 +16,9 @@ const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUI
 /** Podgląd → potwierdzenie → zapis. Zwraca wynik serwera albo null (anulowano / błąd — komunikat w msg). */
 async function flow(action, params, msg, o) {
   let pre;
-  try { pre = await api(action, { ...params, dryRun: true }); }
+  try { pre = await dryRunWithButton(action, params); }
   catch (e) { msg.textContent = (e && e.message) || 'Odrzucone.'; return null; }
+  if (!pre) { msg.textContent = 'Nic nie wysłano — przycisk Selly nie został zatwierdzony.'; return null; }
   const opId = newOpId();
   let out = null;
   const ok = await confirmDialog({ id: o.dialogId, title: o.title, confirmLabel: 'Zapisz w Selly', focus: 'ok', write: o.write || null,
@@ -51,8 +53,11 @@ export function itemAddBox({ P, screen, id, positions, write, done }) {
     el('div', { class: 'pk-upload' }, name, qty, btn), msg);
 }
 
-/** „Dodaj załącznik”: plik z dysku (PDF, ZIP, Word, Excel, PowerPoint, obrazek). Gdy Selly nie ma pola załączników na karcie, serwer odmawia już na podglądzie. */
-export function fileAddBox({ P, screen, id, write, done }) {
+/**
+ * „Dodaj załącznik”: plik z dysku (PDF, ZIP, Word, Excel, PowerPoint, obrazek). Gdy Selly nie ma pola załączników na karcie, serwer odmawia już na podglądzie.
+ * Domyślnie zwrot / reklamacja (returns:fileAdd { screen, id }).
+ */
+export function fileAddBox({ P, screen, id, write, done, action = 'returns:fileAdd', params = null }) {
   const fileIn = el('input', { type: 'file', id: P + 'AttFile', accept: ACCEPT, 'aria-label': 'Wybierz plik załącznika', write: write || null });
   const msg = el('div', { class: 'muted small', role: 'status', id: P + 'AttMsg' });
   const btn = el('button', { type: 'button', class: 'secondary', id: P + 'AttBtn', write: write || null, title: 'Sprawdzi plik i kartę w Selly, pokaże nazwę, pod jaką trafi do Selly, i po potwierdzeniu go wyśle', onclick: async () => {
@@ -63,7 +68,7 @@ export function fileAddBox({ P, screen, id, write, done }) {
     btn.disabled = true;
     try {
       const base64 = await fileToBase64(f);
-      const out = await flow('returns:fileAdd', { screen, id, name: f.name, base64 }, msg, { dialogId: P + 'AttConfirm', title: 'Wysłać załącznik do Selly?', write,
+      const out = await flow(action, { ...(params || { screen, id }), name: f.name, base64 }, msg, { dialogId: P + 'AttConfirm', title: 'Wysłać załącznik do Selly?', write,
         what: 'Plik trafi do załączników tej karty w Selly:',
         items: pre => el('ul', null, el('li', null, 'Nazwa w Selly: ', el('strong', null, str(pre.name))), el('li', null, 'Rodzaj: ' + str(pre.label || pre.type) + ' · ' + sizeText(Number(pre.size) || 0))),
         note: 'Selly zapisuje przy tym cały formularz karty — panel odsyła pozostałe dane bez zmian. E-mail do klienta nie jest wysyłany.' });

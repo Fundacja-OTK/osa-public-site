@@ -1,9 +1,9 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { sellyExitsCard } from './sellyExitsCard.js?v=5199cdb5';
-import { intHealthCard } from './intHealthCard.js?v=5199cdb5';
+import { el, flash, loadingBox, isUnavailable, dateStr, field } from '../core/ui.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { sellyExitsCard } from './sellyExitsCard.js?v=d8a6d16a';
+import { intHealthCard } from './intHealthCard.js?v=d8a6d16a';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
@@ -122,13 +122,18 @@ export function renderJobs(j) {
 // Kalendarz wygasania (expiry:get / expiry:set, Worker lib/expiry.js): administrator wpisuje daty ważności; Worker ostrzega mailem (30 i 7 dni przed).
 function expiryCard() {
   const box = el('div', { id: 'expiryList' }, loadingBox('Pobieram kalendarz…'));
-  const draw = d => box.replaceChildren(...(d.items || []).map(it => {
-    const inp = el('input', { type: 'date', value: it.date || '', 'aria-label': 'Data ważności: ' + it.title, title: 'Dzień, w którym ta pozycja przestaje być ważna (puste = nie pilnuj)' });
+  const draw = (d, typed = {}) => box.replaceChildren(...(d.items || []).map(it => {
+    const inp = el('input', { type: 'date', value: typed[it.id] != null ? typed[it.id] : it.date || '', 'data-was': it.date || '', 'aria-label': 'Data ważności: ' + it.title, title: 'Dzień, w którym ta pozycja przestaje być ważna (puste = nie pilnuj)' });
     const state = it.days == null ? el('span', { class: 'small muted' }, 'brak daty') : el('span', { class: 'small tip ' + (it.days <= 7 ? 'error' : it.days <= 30 ? 'warn' : 'muted'), title: 'Dni do terminu; ostrzeżenie mailem przy 30 i 7 dniach' }, it.days < 0 ? 'po terminie (' + (-it.days) + ' dni)' : 'za ' + it.days + ' dni');
     return el('div', { class: 'fbk-job', 'data-expiry': it.id },
       el('span', { class: 'fbk-job-name tip', title: it.tip }, it.title), inp, state,
       el('button', { type: 'button', class: 'secondary', title: 'Zapisz datę ważności tej pozycji', onclick: async () => {
-        try { draw(await api('expiry:set', { id: it.id, date: inp.value || '' })); flash('', 'Zapisano termin.'); }
+        try {
+          const r = await api('expiry:set', { id: it.id, date: inp.value || '' });
+          // daty wpisane w innych wierszach i jeszcze niezapisane zostają na ekranie
+          const typed = Object.fromEntries([...box.querySelectorAll('[data-expiry]')].map(x => [x.dataset.expiry, x.querySelector('input')]).filter(([id, i]) => id !== it.id && i.value !== i.dataset.was).map(([id, i]) => [id, i.value]));
+          draw(r, typed); flash('', 'Zapisano termin.');
+        }
         catch (e) { flash('', 'Nie udało się zapisać: ' + (e.message || 'błąd')); }
       } }, 'Zapisz'));
   }));

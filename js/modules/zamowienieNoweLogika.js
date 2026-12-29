@@ -17,7 +17,7 @@ export function totals(items, { delivery = 0, payment = 0, discount = 0 } = {}) 
 
 /**
  * Walidacja formularza przed wysłaniem: lista błędów [{ key, msg }] (key = id pola do podświetlenia).
- * f — pola formularza (teksty), items — pozycje [{ id, name, qty, price, disc }].
+ * f — pola formularza (teksty), items — pozycje [{ id, name, qty, price, disc, block? }] (block — powód blokady z wyboru wariantu, wyborProduktu.js).
  */
 export function validate(f, items) {
   const e = [];
@@ -37,6 +37,7 @@ export function validate(f, items) {
   }
   if (!items.length) e.push({ key: 'onSearch', msg: 'Dodaj co najmniej jeden produkt.' });
   items.forEach((it, i) => {
+    if (it.block) e.push({ key: 'onVariant' + i, msg: 'Pozycja ' + (i + 1) + ' (' + it.name + '): ' + it.block });
     const q = String(it.qty).trim(), p = num(it.price), d = num(it.disc);
     if (!/^\d+$/.test(q) || !(Number(q) > 0)) e.push({ key: 'onQty' + i, msg: 'Pozycja ' + (i + 1) + ' (' + it.name + '): ilość musi być liczbą całkowitą większą od 0.' });
     if (!(p >= 0)) e.push({ key: 'onPrice' + i, msg: 'Pozycja ' + (i + 1) + ' (' + it.name + '): podaj cenę (liczba nieujemna, np. 12,50).' });
@@ -71,6 +72,7 @@ export function payload(f, items) {
   const products = items.map(it => {
     const base = r2(num(it.price)), d = num(it.disc) || 0;
     const b = { product_id: Number(it.id), quantity: parseInt(it.qty, 10), price_with_tax: discounted(base, d) };
+    if (Number(it.variantId) > 0) b.variant_id = Number(it.variantId);
     if (d > 0) b.pricetax_without_discount = base;
     if (it.vat) b.vat_rate_id = Number(it.vat);
     if (String(it.cmt || '').trim()) b.personel_comment = String(it.cmt).trim();

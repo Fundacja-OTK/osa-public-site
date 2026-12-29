@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=5199cdb5';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=5199cdb5';
-import { SM } from '../lib/speedmailLogic.js?v=5199cdb5';
+import { $, el, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=d8a6d16a';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=d8a6d16a';
+import { SM } from '../lib/speedmailLogic.js?v=d8a6d16a';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -214,7 +214,7 @@ export async function runStatus(job) {
 export function jobCard() {
   const j = S.job;
   if (!j) return null;
-  const tn = statusName(j.target);
+  const tn = statusName(j.target), again = (j.failed || []).filter(f => !f.uncertain);   // „mogło się zmienić” — najpierw sprawdzenie, nie ponowienie
   const body = j.running
     ? [el('progress', { id: 'smJobBar', max: String(j.ids.length), value: String(j.n || 0), 'aria-label': 'Postęp zmiany statusu' }), el('div', { class: 'muted small', id: 'smJobTxt', role: 'status' }, 'Zapisuję: ' + (j.n || 0) + ' z ' + j.ids.length)]
     : [el('p', { id: 'smJobSum' }, 'Zmieniono: ', el('strong', null, String(j.done.length)), ' · nieudane: ', el('strong', null, String(j.failed.length))),
@@ -222,8 +222,8 @@ export function jobCard() {
         j.failed.length > 30 ? el('li', { class: 'muted' }, '… i ' + (j.failed.length - 30) + ' więcej') : null) : null,
       el('div', { class: 'ord-actions' },
         el('button', { type: 'button', class: 'secondary', id: 'smJobClose', onclick: () => { S.job = null; S.rerender(); } }, 'Zamknij'),
-        j.failed.length ? el('button', { type: 'button', class: 'primary', id: 'smJobRetry', write: STATUS_WRITE, title: 'Spróbuj ponownie tylko dla zamówień, którym nie udało się zmienić statusu',
-          onclick: () => runStatus({ ids: j.failed.map(f => f.id), target: j.target, title: j.title, numOf: j.numOf, then: j.then, done: j.done }) }, 'Ponów nieudane (' + j.failed.length + ')') : null)];
+        again.length ? el('button', { type: 'button', class: 'primary', id: 'smJobRetry', write: STATUS_WRITE, title: 'Spróbuj ponownie tylko dla zamówień, którym nie udało się zmienić statusu',
+          onclick: () => runStatus({ ids: again.map(f => f.id), target: j.target, title: j.title, numOf: j.numOf, then: j.then, done: j.done }) }, 'Ponów nieudane (' + again.length + ')') : null)];
   return el('div', { class: 'card ord-dialog', id: 'smJob', role: 'region', 'aria-label': 'Zmiana statusu w Selly' },
     el('h3', null, j.running ? 'Zmieniam status na „' + tn + '”…' : j.failed.length ? 'Zmiana statusu na „' + tn + '” — część się nie udała' : 'Status zmieniony na „' + tn + '”'),
     j.title ? el('div', { class: 'muted small' }, j.title) : null, body);

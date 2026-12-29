@@ -1,10 +1,11 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=5199cdb5';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=5199cdb5';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=5199cdb5';
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=d8a6d16a';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=d8a6d16a';
+import { gateBox } from './przesylkiKontrola.js?v=d8a6d16a';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=d8a6d16a';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
@@ -24,6 +25,7 @@ function statusSelect(id, label, tip) {
 export function resultView(box, o) {
   // „niepewne”: list utworzony bez numeru / etykiety w odczycie zwrotnym albo błąd po wysłaniu żądania — nie ponawiamy tworzenia, tylko „Sprawdź ponownie” (GET)
   const allFailed = o.failed, uncFail = allFailed.filter(f => f.uncertain), failed = allFailed.filter(f => !f.uncertain);
+  const again = failed.filter(f => f.code !== 'cancelled');   // anulowanemu serwer odmówi zawsze — ponawianie nic nie da
   const uncDone = o.done.filter(d => d.state === 'uncertain'), done = o.done;
   const unc = [...uncFail.map(f => ({ id: f.id, why: f.error })), ...uncDone.map(d => ({ id: d.id, why: d.tracking ? 'jest numer przesyłki, ale Selly nie zwraca etykiety' : 'brak numeru przesyłki w zamówieniu' }))];
   const stSel = statusSelect('shipNewStatus', 'Nowy status', 'Status, który ustawimy zamówieniom z udaną akcją (podpowiadamy „Nadane”)');
@@ -50,14 +52,14 @@ export function resultView(box, o) {
         done.length > 50 ? el('li', { class: 'muted' }, '… i ' + (done.length - 50) + ' więcej') : null)) : null,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: o.close }, 'Zamknij'),
-      o.labels && done.length ? el('button', { type: 'button', class: failed.length ? 'secondary' : 'primary', id: 'shipLabels',
+      o.labels && done.length ? el('button', { type: 'button', class: again.length ? 'secondary' : 'primary', id: 'shipLabels',
         title: 'Pobierz etykiety wszystkich utworzonych — ' + (labelFmt() === 'zip' ? 'archiwum ZIP z osobnymi plikami PDF (Twój wybór; „jeden PDF” po pobraniu)' : 'jeden plik PDF, wszystkie etykiety po kolei (jeden wydruk)'),
         onclick: ev => downloadLabels(done, ev.target) }, 'Pobierz etykiety (' + done.length + ')') : null,
       o.labels && done.length > 1 && labelFmt() !== 'zip' ? el('button', { type: 'button', class: 'ghost', id: 'shipLabelsZip', title: 'Pobierz etykiety jako archiwum ZIP z osobnymi plikami PDF (zapamiętamy ten wybór)',
         onclick: ev => downloadLabels(done, ev.target, 'zip') }, 'jako ZIP') : null,
       unc.length && o.recheck ? el('button', { type: 'button', class: 'secondary', write: 'przesylki', id: 'shipRecheck', title: 'Tylko odczyt z Selly: czy zamówienie ma numer przesyłki i etykietę. Nie tworzy drugiego listu.',
         onclick: () => o.recheck(unc.map(u => String(u.id))) }, 'Sprawdź ponownie (' + unc.length + ')') : null,
-      failed.length ? el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipRetry', title: o.retryTip, onclick: () => o.retry(failed.map(f => f.id)) }, 'Ponów nieudane (' + failed.length + ')') : null),
+      again.length ? el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipRetry', title: o.retryTip, onclick: () => o.retry(again.map(f => f.id)) }, 'Ponów nieudane (' + again.length + ')') : null),
     done.length && statuses().length ? el('div', { class: 'ship-status-row' },
       el('label', { class: 'field-inline', title: 'Ustaw wybrany status dla zamówień, którym akcja się udała (podpowiadamy status z „Nadane” w nazwie)' }, 'Status udanych', stSel),
       el('button', { type: 'button', class: 'secondary', write: ['przesylki', 'zamowienia'], id: 'shipSetStatus', title: 'Zmienia status w Selly (może uruchomić powiadomienia dla klientów, jeśli tak skonfigurowano status)',
@@ -72,26 +74,39 @@ export function resultView(box, o) {
 export function startCreate(given) {
   const host = S.ui.dlg, key = S.view, rows = (given || [...S.sel.values()]).filter(r => !r.tracking), name = courierName(key);
   if (manualOf(key) || !rows.length) return;
-  const changed = key === 'inpost' ? rows.filter(r => lockerChange(r)) : [];
-  const badLocker = key === 'inpost' ? rows.filter(r => { const v = lockerOf(r); return v && !LOCKER_RE.test(v); }) : [];
-  const noLocker = key === 'inpost' && !isCourierService(key) ? rows.filter(r => !lockerOf(r)) : [];
   const box = el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Tworzenie listów przewozowych' });
   host.replaceChildren(box);
   const doneAll = new Map();   // id → { tracking, state }
   const failedAll = new Map(); // id → { id, error, uncertain }
   const close = () => host.replaceChildren();
 
-  box.replaceChildren(
-    el('h3', null, 'Utworzyć listy przewozowe dla ' + cnt(rows.length, 'zamówienia', 'zamówień', 'zamówień') + '?'),
+  // Zamówienia, które nie powinny dostać płatnego listu (anulowane, nieopłacone, już wysłane, ⚠), są pomijane; liczby i powody widać tutaj
+  const gate = gateBox(rows, () => paint(), !!given && rows.length === 1);
+  const title = el('h3', { id: 'shipDlgTitle' }), notes = el('div');
+  const go = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipConfirm', onclick: () => { const ids = gate.rows().map(r => String(r.id)); if (ids.length) run(ids); } });
+  function paint() {
+    const list = gate.rows(), n = list.length;
+    const changed = key === 'inpost' ? list.filter(r => lockerChange(r)) : [];
+    const badLocker = key === 'inpost' ? list.filter(r => { const v = lockerOf(r); return v && !LOCKER_RE.test(v); }) : [];
+    const noLocker = key === 'inpost' && !isCourierService(key) ? list.filter(r => !lockerOf(r)) : [];
+    title.textContent = n ? 'Utworzyć listy przewozowe dla ' + cnt(n, 'zamówienia', 'zamówień', 'zamówień') + '?' : 'Nie ma zamówień do utworzenia listów';
+    go.textContent = 'Utwórz listy przewozowe (' + n + ')'; go.disabled = !n;
+    if (!go.classList.contains('write-locked')) go.title = n ? 'Tworzy płatne listy u przewoźnika — tylko dla tylu zamówień, ile pokazuje liczba' : 'Wszystkie wybrane zamówienia są pominięte — powody powyżej';
+    notes.replaceChildren(...[
+      changed.length ? el('p', { class: 'small', id: 'shipLockerNote' }, 'Poprawione paczkomaty (' + changed.length + ') zapiszemy w zamówieniach: ' + changed.slice(0, 5).map(r => (r.number || r.id) + ' → ' + lockerChange(r)).join(', ') + (changed.length > 5 ? ' …' : '')) : null,
+      badLocker.length ? el('div', { class: 'notice warn', role: 'status', id: 'shipBadLocker' }, 'Nieprawidłowy kod paczkomatu: ' + badLocker.map(r => r.number || r.id).join(', ') + ' — te listy się nie utworzą, popraw kod w tabeli.') : null,
+      noLocker.length ? el('div', { class: 'notice warn', role: 'status', id: 'shipNoLocker' }, 'Bez paczkomatu: ' + noLocker.map(r => r.number || r.id).slice(0, 10).join(', ') + (noLocker.length > 10 ? ' …' : '') + '. Dla usługi paczkomatowej list może się nie utworzyć — wpisz paczkomat w tabeli albo wybierz usługę kurierską.') : null,
+    ].filter(Boolean));
+  }
+  paint();
+  box.replaceChildren(title, gate.node || '',
     el('p', null, 'Przewoźnik: ', el('strong', null, name)),
     el('p', { class: 'muted small', id: 'shipParamsText' }, 'Parametry: ' + paramsText(key)),
-    changed.length ? el('p', { class: 'small', id: 'shipLockerNote' }, 'Poprawione paczkomaty (' + changed.length + ') zapiszemy w zamówieniach: ' + changed.slice(0, 5).map(r => (r.number || r.id) + ' → ' + lockerChange(r)).join(', ') + (changed.length > 5 ? ' …' : '')) : null,
-    badLocker.length ? el('div', { class: 'notice warn', role: 'status', id: 'shipBadLocker' }, 'Nieprawidłowy kod paczkomatu: ' + badLocker.map(r => r.number || r.id).join(', ') + ' — te listy się nie utworzą, popraw kod w tabeli.') : null,
-    noLocker.length ? el('div', { class: 'notice warn', role: 'status', id: 'shipNoLocker' }, 'Bez paczkomatu: ' + noLocker.map(r => r.number || r.id).slice(0, 10).join(', ') + (noLocker.length > 10 ? ' …' : '') + '. Dla usługi paczkomatowej list może się nie utworzyć — wpisz paczkomat w tabeli albo wybierz usługę kurierską.') : null,
+    notes,
     el('p', { class: 'muted small' }, 'Listy zostaną utworzone w Selly u przewoźnika (może to naliczyć opłaty). Porcje po ' + maxBatch() + ' zamówień.'),
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'shipCancel', onclick: close }, 'Anuluj'),
-      el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipConfirm', onclick: () => run(rows.map(r => String(r.id))) }, 'Utwórz listy przewozowe (' + rows.length + ')')));
+      go));
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
 
   async function run(ids) {
@@ -116,10 +131,14 @@ export function startCreate(given) {
         const seen = new Set(), ok = [];
         existing += (r.done || []).filter(d => d && d.existing).length;
         for (const d of r.done || []) { doneAll.set(String(d.id), { tracking: d.tracking || '', state: d.state }); seen.add(String(d.id)); ok.push(String(d.id)); S.sel.delete(String(d.id)); S.lockers.delete(String(d.id)); }
-        for (const f of r.failed || []) { failed.push({ id: String(f.id), error: String(f.error || 'błąd'), uncertain: !!f.uncertain }); seen.add(String(f.id)); }
+        for (const f of r.failed || []) { failed.push({ id: String(f.id), error: String(f.error || 'błąd'), uncertain: !!f.uncertain, code: f.code || '' }); seen.add(String(f.id)); }
         for (const id of chunk) if (!seen.has(id)) failed.push({ id, error: 'brak potwierdzenia z serwera — sprawdź w Selly, czy list nie powstał', uncertain: true });
         noteMade(key, ok);
-      } catch (e) { for (const id of chunk) failed.push({ id, error: (e.message || 'błąd połączenia') + ' — sprawdź w Selly, czy list nie powstał', uncertain: true }); }
+      } catch (e) {
+        // 400 = serwer odrzucił żądanie przed wysłaniem do Selly (np. za długie pole): list na pewno nie powstał
+        const refused = e.code === 400;
+        for (const id of chunk) failed.push({ id, error: (e.message || 'błąd połączenia') + (refused ? '' : ' — sprawdź w Selly, czy list nie powstał'), uncertain: !refused });
+      }
       handled += chunk.length;
       bar.value = handled; label.textContent = 'Tworzę: ' + handled + ' z ' + ids.length;
     }

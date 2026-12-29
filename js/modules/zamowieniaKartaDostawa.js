@@ -1,11 +1,11 @@
 // Karta zamówienia — wspólne pola formularza i podgląd zmian, sekcje kontaktu, adresów, dostawy i płatności, faktury, przesyłka (część zamowieniaKarta.js).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=5199cdb5';
-import { sameValue } from '../core/dirty.js?v=5199cdb5';
-import { askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { api, ctx } from '../core/client.js?v=5199cdb5';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=5199cdb5';
-import { loadSplit } from './zamowieniaKarta.js?v=5199cdb5';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=5199cdb5';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=d8a6d16a';
+import { sameValue } from '../core/dirty.js?v=d8a6d16a';
+import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { api, ctx } from '../core/client.js?v=d8a6d16a';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=d8a6d16a';
+import { loadSplit } from './zamowieniaKarta.js?v=d8a6d16a';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=d8a6d16a';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
@@ -40,6 +40,15 @@ const CHECKS = {
   postcode: v => (v && !/^\d{2}-\d{3}$/.test(v) ? { err: false, msg: 'Kod pocztowy zwykle ma format 00-000 (możesz zapisać mimo to).' } : null),
   nip: v => { const d = String(v || '').replace(/^PL/i, '').replace(/\D/g, ''); return v && d.length !== 10 ? { err: false, msg: 'NIP zwykle ma 10 cyfr (możesz zapisać mimo to).' } : null; },
 };
+
+// Limity tekstu jak na serwerze (shared/failover.js TEXT_MAX / TEXT_MAX_LONG; zgodności pilnuje test). Bez maxlength: przeglądarka po cichu obcięłaby wklejony tekst.
+export const TEXT_MAX = 1000, TEXT_MAX_LONG = 5000;
+const LONG_TEXT = new Set(['order_attention', 'client_comment']);
+export function lengthCheck(key, v) {
+  const max = LONG_TEXT.has(key) ? TEXT_MAX_LONG : TEXT_MAX, n = String(v || '').length;
+  if (n > max) return { err: true, msg: 'Tekst jest za długi: ' + n + ' z ' + max + ' znaków. Skróć go o ' + (n - max) + ', aby zapisać.' };
+  return n > max * 0.8 ? { err: false, msg: 'Znaków: ' + n + ' z ' + max + '.' } : null;
+}
 
 function buildControl(C, f, o) {
   const raw = f.get ? f.get(o) : o[f.k];
@@ -86,8 +95,9 @@ function showVal(c, v) {
 /**
  * Podgląd zmian: lista „co: było → będzie” + „Zatwierdź i zapisz w Selly” / „Wróć do edycji”.
  * rows: [[etykieta, było, będzie]]; onConfirm() — błąd (wyjątek) zostaje w podglądzie, można ponowić albo wrócić.
+ * Błąd uncertain (mogło się zapisać): „Zatwierdź” zostaje wyłączone, a „Sprawdź w Selly” woła onCheck() → true = zmiana jest w Selly (widok zamyka się sam), false = nie ma, można zapisać ponownie.
  */
-export function previewBox(key, rows, { onConfirm, onBack, note }) {
+export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
   const err = el('div', { class: 'notice error', role: 'alert', hidden: true });
   const back = el('button', { type: 'button', class: 'secondary', id: 'ordBackEdit-' + key, title: 'Wraca do formularza — nic nie zostało zapisane', 'data-kbd': 'Esc', onclick: () => onBack() }, 'Wróć do edycji');
   const ok = gw(el('button', { type: 'button', class: 'primary', id: 'ordConfirm-' + key, title: 'Zapisuje w Selly dokładnie zmiany z listy powyżej', 'data-kbd': 'Ctrl S' }, 'Zatwierdź i zapisz w Selly'));
@@ -95,6 +105,16 @@ export function previewBox(key, rows, { onConfirm, onBack, note }) {
     const label = ok.textContent;
     ok.disabled = back.disabled = true; ok.textContent = 'Zapisuję…'; err.hidden = true;
     try { await onConfirm(); } catch (e) {
+      if (e && e.uncertain) {
+        back.disabled = false; ok.textContent = label;
+        const check = onCheck ? el('button', { type: 'button', class: 'secondary', id: 'ordCheck-' + key, title: 'Wczytuje zamówienie z Selly i porównuje je ze zmianami z listy powyżej', onclick: async () => {
+          check.disabled = true;
+          try { if (await onCheck()) return; } catch (x) { check.disabled = false; flash('', 'Nie udało się sprawdzić: ' + (x.message || 'błąd'), 'error'); return; }
+          err.textContent = 'Sprawdzono: w Selly nie ma jeszcze tych zmian. Możesz zapisać ponownie.'; ok.disabled = false;
+        } }, 'Sprawdź w Selly') : null;
+        err.replaceChildren(el('p', null, e.message || 'Zmiana mogła się zapisać.'), check || ''); err.hidden = false;
+        return;
+      }
       err.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + '. Nic nie zostało utracone — spróbuj ponownie albo wróć do edycji.';
       err.hidden = false; ok.disabled = back.disabled = false; ok.textContent = label;
     }
@@ -119,7 +139,8 @@ export function section(C, cfg) {
   const sec = { host, dirty: () => editing && ctls.some(c => c.changed()), render, setEditing };
 
   const checkOne = c => {
-    const chk = c.f.check ? CHECKS[c.f.check](c.val()) : null;
+    const text = !c.f.type || c.f.type === 'text' || c.f.type === 'textarea';
+    const chk = (c.f.check ? CHECKS[c.f.check](c.val()) : null) || (text ? lengthCheck(c.f.k, c.val()) : null);
     if (c.warn) { c.warn.textContent = chk ? chk.msg : ''; c.warn.className = 'ord-warn' + (chk && chk.err ? ' err' : ''); c.warn.hidden = !chk; }
     return chk;
   };
@@ -148,6 +169,16 @@ export function section(C, cfg) {
     sec.render(); focusAfter();
   }
 
+  // Po zapisie bez potwierdzenia: świeże zamówienie z Selly porównane z wysłanymi wartościami (wpisany tekst zostaje w formularzu, gdy zmiany nie ma)
+  async function checkSaved(changed) {
+    await C.refresh();
+    const same = c => { const now = buildControl(C, c.f, C.o); return typeof c.send() === 'string' ? sameValue('text', now.val(), c.val()) : now.send() === c.send(); };
+    if (!changed.every(same)) return false;
+    flash('', 'Zmiana jest zapisana w Selly: ' + cfg.title.toLowerCase());
+    editing = C.editDefault; sec.render(); focusAfter();
+    return true;
+  }
+
   function render() {
     const o = C.o;
     const head = (actions) => el('div', { class: 'card-head ord-sec-head' }, el('div', null, el('h2', null, cfg.title), cfg.sub ? el('div', { class: 'sub' }, cfg.sub) : null), actions);
@@ -173,7 +204,7 @@ export function section(C, cfg) {
       if (!changed.length || ctls.some(c => { const k = checkOne(c); return k && k.err; })) { refreshState(); return; }
       errBox.hidden = true; form.hidden = actions.hidden = true; pv.hidden = false;
       pv.replaceChildren(previewBox(cfg.id, changed.map(c => [c.f.label, showVal(c, c.orig), showVal(c, c.val())]), {
-        onConfirm: () => save(changed),
+        onConfirm: () => save(changed), onCheck: () => checkSaved(changed),
         onBack: () => { pv.hidden = true; pv.replaceChildren(); form.hidden = actions.hidden = false; refreshState(); if (!saveBtn.disabled) saveBtn.focus({ preventScroll: true }); },
       }));
     }
@@ -219,7 +250,7 @@ export function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=5199cdb5');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=d8a6d16a');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -379,7 +410,7 @@ export async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=5199cdb5'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=d8a6d16a'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });
@@ -452,7 +483,7 @@ function deadlineNode(c, o) {
   if (!k || clean(o.tracking_code) || ![10, 11, 0].includes(new Date().getMonth())) return '';   // poza listopad–styczeń: bez wiersza i bez ładowania
   const span = el('span', { class: 'ship-dl tip', id: 'ordDeadline' });
   const hide = () => { const dd = span.parentElement; if (dd) { dd.hidden = true; if (dd.previousElementSibling) dd.previousElementSibling.hidden = true; } };
-  import('./przesylkiZegar.js?v=5199cdb5').then(async z => {
+  import('./przesylkiZegar.js?v=d8a6d16a').then(async z => {
     const now = Date.now();
     const m = await api('shipping:meta'), d = m.deadline || {}, cc = (d.carriers && d.carriers[k]) || {};
     const r = z.deadlineMark(now, (m.pickup || {})[k], { target: d.target, min: cc.min, max: cc.max }, c.exact.carrier.name);

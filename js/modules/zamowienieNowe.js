@@ -2,11 +2,13 @@
 // klient (wyszukaj istniejącego albo wpisz dane) → produkty (wyszukiwarka, ilość, cena z katalogu, rabat %) → dostawa i płatność → podsumowanie → zapis.
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=5199cdb5';
-import { askConfirm } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { go, addLeaveGuard } from '../core/router.js?v=5199cdb5';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=5199cdb5';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=d8a6d16a';
+import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
+import { allowRepeat, api } from '../core/client.js?v=d8a6d16a';
+import { go, addLeaveGuard } from '../core/router.js?v=d8a6d16a';
+import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=d8a6d16a';
+import { priceLevelName } from '../lib/orderCells.js?v=d8a6d16a';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=d8a6d16a';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 
@@ -47,9 +49,10 @@ function reset() { V.root = null; V.dirty = false; if (V.visible) start(); }
 
 function buildForm(meta) {
   const statuses = (meta.statuses || []).slice().sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0));
-  const S = { items: [], client: null, opId: newOpId(), busy: false, confirm: false, clientDiscount: 0 };
+  const S = { items: [], client: null, opId: newOpId(), busy: false, confirm: false, terms: null };
   const inputs = {};
-  const touch = () => { V.dirty = true; S.confirm = false; renderSummary(); };
+  const alive = () => V.root === root;   // „Wyczyść” w trakcie wczytywania: spóźniona odpowiedź nie rusza nowego formularza
+  const touch = () => { if (!alive()) return; V.dirty = true; S.confirm = false; renderSummary(); };
 
   // pole tekstowe z etykietą i podpowiedzią
   function fld(k, label, { tip, req, type = 'text', inputmode, cls, placeholder, autocomplete } = {}) {
@@ -84,25 +87,41 @@ function buildForm(meta) {
     } catch (e) { if (my === cliSeq) cliList.replaceChildren(el('div', { class: 'notice error ord-pick-msg' }, 'Nie udało się wyszukać klientów: ' + (e.message || 'błąd'))); }
   }
   const cliChosen = el('div', { class: 'on-chosen', id: 'onCliChosen', hidden: true });
+  let pickSeq = 0;
   async function pickClient(row) {
+    const my = ++pickSeq;
     cliList.hidden = true; cliSearch.value = '';
     cliChosen.hidden = false; cliChosen.replaceChildren(el('span', { class: 'muted' }, 'Wczytuję dane klienta…'));
     try {
       const r = await api('clients:get', { id: row.id });
-      const c = r.client || {};
+      const c = r.client || {}, terms = await loadClientTerms(row.id, c);
+      if (my !== pickSeq || !alive()) return;
       const f = clientToForm(c, c.user_id != null ? c.user_id : r.userId);
       for (const k of Object.keys(f)) setVal(k, f[k]);
       S.client = { id: String(row.id), name: row.name || c.email || '' };
-      S.clientDiscount = Number(c.discount) > 0 && Number(c.discount) <= 100 ? Number(c.discount) : 0;
+      S.terms = terms;
       newAccount.checked = false; newAccountRow.hidden = true;
       cliChosen.replaceChildren(el('span', null, 'Klient: ', el('strong', null, S.client.name), S.client.name && c.email && S.client.name !== c.email ? ' (' + c.email + ')' : ''),
-        S.clientDiscount ? el('span', { class: 'on-tag tip', title: 'Rabat procentowy z karty klienta w Selly — wpisuje się przy produktach dodawanych od teraz (możesz go zmienić przy pozycji)' }, 'rabat klienta ' + S.clientDiscount + '%') : null,
+        terms.discount ? el('span', { class: 'on-tag tip', title: 'Rabat procentowy z karty klienta w Selly — wpisuje się przy produktach dodawanych od teraz, a przy wcześniejszych panel pokazuje podpowiedź' }, 'rabat klienta ' + String(terms.discount).replace('.', ',') + '%')
+          : terms.level == null ? el('span', { class: 'on-tag warn tip', title: 'Karta klienta nie podaje poziomu cen. Sprawdź, czy ceny pozycji są właściwe.' }, 'nieznany poziom cen')
+            : terms.level > 0 ? el('span', { class: 'on-tag tip', id: 'onCliLevel', title: 'Poziom cen z karty klienta w Selly — przy pozycjach zobaczysz cenę tego poziomu z przyciskiem „Zastosuj”' }, priceLevelName(terms.level, (meta.prefs || {}).levels, (meta.prefs || {}).sellyLevels)) : null,
         el('a', { href: '#/klienci/' + encodeURIComponent(S.client.id), class: 'btn-secondary small-btn', target: '_blank', rel: 'noopener', title: 'Otwiera kartę klienta w nowej karcie' }, 'Karta klienta ↗'),
         el('button', { type: 'button', class: 'secondary small-btn', id: 'onCliClear', title: 'Odłącz klienta — dane w formularzu zostają, zamówienie nie będzie przypisane do konta', onclick: clearClient }, 'Odłącz'));
-      syncInvoice(); touch();
-    } catch (e) { cliChosen.replaceChildren(el('span', { class: 'notice error' }, 'Nie udało się wczytać klienta: ' + (e.message || 'błąd'))); }
+      syncInvoice(); rehint(); touch();
+    } catch (e) {
+      if (my !== pickSeq || !alive()) return;
+      // poprzedni klient też nie zostaje: formularz nie może przypisać zamówienia do konta, którego nie pokazuje
+      S.client = null; S.terms = null; setVal('user_id', ''); newAccountRow.hidden = false; rehint(); touch();
+      cliChosen.replaceChildren(el('span', { class: 'notice error' }, 'Nie udało się wczytać klienta: ' + (e.message || 'błąd'))); }
   }
-  function clearClient() { S.client = null; S.clientDiscount = 0; setVal('user_id', ''); cliChosen.hidden = true; cliChosen.replaceChildren(); newAccountRow.hidden = false; touch(); }
+  function clearClient() { pickSeq++; S.client = null; S.terms = null; setVal('user_id', ''); cliChosen.hidden = true; cliChosen.replaceChildren(); newAccountRow.hidden = false; rehint(); touch(); }
+  /** Zmiana klienta: tylko podpowiedzi przy pozycjach — cen nie zmieniamy bez kliknięcia „Zastosuj”. */
+  function rehint() { for (const it of S.items) it.pick.refresh(); }
+  function renderApplyAll() {
+    const n = S.items.filter(it => it.pick.pending()).length;
+    applyAll.hidden = n < 2;
+    applyAll.textContent = 'Zastosuj podpowiedziane ceny przy wszystkich (' + n + ')';
+  }
   inputs.user_id = el('input', { type: 'hidden', id: 'on-user_id' });
 
   const invType = el('div', { class: 'seg on-seg', role: 'group', 'aria-label': 'Dokument sprzedaży' });
@@ -158,13 +177,27 @@ function buildForm(meta) {
   }
   function addItem(p) {
     prodList.hidden = true; prodSearch.value = '';
-    const same = S.items.find(it => it.id === String(p.id));
-    if (same) { same.qty = String((parseInt(same.qty, 10) || 0) + 1); flash('', 'Zwiększono ilość: ' + same.name); }
-    else S.items.push({ id: String(p.id), name: p.name || ('Produkt ' + p.id), code: p.code || '', qty: '1', price: fmtIn(p.price), catalog: p.price, disc: S.clientDiscount ? String(S.clientDiscount) : '', vat: '', cmt: '', variants: !!Number(p.hasVariants), stock: p.qty });
+    const twins = S.items.filter(it => it.id === String(p.id)), open = twins.find(it => it.pick.check() === 'choose'), same = twins.find(it => !it.pick.hasVariants());
+    if (open) { flash('', 'Najpierw wybierz wariant w dodanej już pozycji: ' + open.name); open.pick.focus(); return; }
+    if (same) { same.qty = String((parseInt(same.qty, 10) || 0) + 1); same.pick.refresh(); flash('', 'Zwiększono ilość: ' + same.name); }
+    else {
+      const it = { id: String(p.id), name: p.name || ('Produkt ' + p.id), code: p.code || '', qty: '1', price: fmtIn(p.price), disc: S.terms && S.terms.discount ? String(S.terms.discount) : '', vat: '', cmt: '', stock: Number(p.hasVariants) ? null : p.qty };
+      let vid = '';
+      it.pick = itemPick({ product: p, prefs: meta.prefs, client: () => S.terms, qty: () => parseInt(it.qty, 10) || 0, read: () => it,
+        write: v => { Object.assign(it, v); if (it.show) it.show(); },
+        onChange: () => {
+          if (!alive() || !S.items.includes(it)) return;
+          const v = it.pick.variantId();
+          if (v && v !== vid) { const n = S.items.findIndex(x => x !== it && x.id === it.id && x.pick.variantId() === v); if (n >= 0) flash('', 'Ten wariant jest już w pozycji ' + (n + 1) + ' — możesz tam zwiększyć ilość'); }
+          vid = v; touch();
+        } });
+      S.items.push(it);
+    }
     renderItems(); touch();
     const last = itemsBox.querySelector('.on-item:last-child .qty'); if (last && !same) last.focus();
   }
   const itemsBox = el('div', { class: 'on-items', id: 'onItems' });
+  const applyAll = el('button', { type: 'button', class: 'secondary small-btn on-applyall', id: 'onApplyAll', hidden: true, title: 'Wpisuje podpowiedzianą cenę we wszystkich pozycjach, w których jest inna — także tam, gdzie cenę zmieniono ręcznie', onclick: () => { for (const it of S.items) if (it.pick.pending()) it.pick.apply(); touch(); } });
   function renderItems() {
     if (!S.items.length) { itemsBox.replaceChildren(el('p', { class: 'muted', id: 'onNoItems' }, 'Nie dodano jeszcze produktów — użyj wyszukiwarki powyżej.')); renderSummary(); return; }
     const more = showMore.checked;
@@ -172,25 +205,27 @@ function buildForm(meta) {
       const value = el('span', { class: 'on-val', title: 'Wartość pozycji: cena po rabacie × ilość' });
       const upd = () => { const v = discounted(num(it.price) || 0, num(it.disc) || 0) * (parseInt(it.qty, 10) || 0); value.textContent = money(r2(v)) + ' zł'; };
       const inp = (k, cls, label, tip, attrs = {}) => el('label', { class: 'ord-f' }, el('span', { class: 'ord-f-l' + (tip ? ' tip' : ''), title: tip || null }, label),
-        el('input', Object.assign({ type: 'text', class: 'ord-in ' + cls, id: 'on' + k[0].toUpperCase() + k.slice(1) + i, value: it[k], autocomplete: 'off', oninput: ev => { it[k] = ev.target.value; upd(); touch(); } }, attrs)));
-      upd();
-      return el('div', { class: 'on-item', 'data-pid': it.id },
-        el('div', { class: 'on-item-name' }, el('strong', null, it.name), el('span', { class: 'muted small' }, [it.code, it.catalog != null && it.catalog !== '' ? 'cena katalogowa ' + money(it.catalog) + ' zł' : '', it.stock != null ? 'stan: ' + it.stock : ''].filter(Boolean).join(' · ')),
-          it.variants ? el('span', { class: 'on-tag warn tip', title: 'Panel dodaje produkt bez wyboru wariantu. Jeśli wariant jest potrzebny, uzupełnij go w panelu Selly po utworzeniu zamówienia.' }, 'ma warianty') : null),
+        el('input', Object.assign({ type: 'text', class: 'ord-in ' + cls, id: 'on' + k[0].toUpperCase() + k.slice(1) + i, value: it[k], autocomplete: 'off', oninput: ev => { it[k] = ev.target.value; upd(); if (k === 'price') it.pick.typed(); else if (k !== 'cmt') it.pick.refresh(); touch(); } }, attrs)));
+      upd(); it.pick.setId('onVariant' + i);
+      const row = el('div', { class: 'on-item', 'data-pid': it.id },
+        el('div', { class: 'on-item-name' }, el('strong', null, it.name), el('span', { class: 'muted small' }, [it.code, it.stock != null ? 'stan: ' + it.stock : ''].filter(Boolean).join(' · ')),
+          it.pick.node),
         el('div', { class: 'on-item-f' },
           inp('qty', 'qty', 'Ilość', null, { inputmode: 'numeric' }),
-          inp('price', 'price', 'Cena brutto (zł)', 'Cena brutto za sztukę przed rabatem — domyślnie cena z katalogu produktów', { inputmode: 'decimal' }),
+          inp('price', 'price', 'Cena brutto (zł)', 'Cena brutto za sztukę przed rabatem — domyślnie cena z katalogu; cenę dla klienta wpiszesz przyciskiem „Zastosuj”', { inputmode: 'decimal' }),
           inp('disc', 'disc', 'Rabat %', 'Rabat procentowy na tę pozycję: cena w zamówieniu = cena × (100 − rabat) / 100', { inputmode: 'decimal', placeholder: '0' }),
           more ? el('label', { class: 'ord-f' }, el('span', { class: 'ord-f-l tip', title: 'Stawka VAT pozycji; „domyślna” = stawka produktu w Selly' }, 'VAT'),
             el('select', { class: 'ord-in vat', id: 'onVat' + i, onchange: ev => { it.vat = ev.target.value; touch(); } }, el('option', { value: '' }, 'domyślna'), vatOpts.map(v => el('option', { value: String(v.id), selected: String(v.id) === it.vat }, v.name)))) : null,
           more ? inp('cmt', 'cmt', 'Komentarz', 'Komentarz do pozycji (widoczny dla obsługi w Selly)') : null,
           el('div', { class: 'on-item-end' }, value, el('button', { type: 'button', class: 'secondary small-btn', title: 'Usuń pozycję ' + it.name, 'aria-label': 'Usuń ' + it.name, onclick: () => { S.items.splice(i, 1); renderItems(); touch(); } }, '✕'))));
+      it.show = () => { for (const k of ['price', 'disc']) { const x = row.querySelector('.ord-in.' + k); if (x && x.value !== it[k]) x.value = it[k]; } upd(); };
+      return row;
     }));
     renderSummary();
   }
   const secItems = el('section', { class: 'card on-sec', id: 'onSecItems' },
     el('h3', null, el('span', { class: 'on-step' }, '2'), 'Produkty'),
-    el('div', { class: 'ord-pick' }, prodSearch, prodList), itemsBox,
+    el('div', { class: 'ord-pick' }, prodSearch, prodList), itemsBox, applyAll,
     el('label', { class: 'ord-f flag on-flag muted small', title: 'Pokazuje przy każdej pozycji stawkę VAT i komentarz' }, showMore, 'Pokaż VAT i komentarz przy pozycjach'));
 
   // ── 3. Dostawa i płatność ──
@@ -231,6 +266,7 @@ function buildForm(meta) {
     return f;
   };
   function renderSummary() {
+    renderApplyAll();
     const f = collect(), t = totals(S.items, { delivery: f.delivery_price, payment: f.payment_price, discount: f.discount_price });
     const row = (label, v, tip, cls) => el('div', { class: 'on-sum-row' + (cls ? ' ' + cls : '') }, el('span', { class: tip ? 'tip' : null, title: tip || null }, label), el('strong', null, v));
     const nm = id => { const all = [...(meta.deliveries || []), ...(meta.payments || []), ...statuses]; const x = all.find(y => String(y.id) === String(id)); return x ? x.name : ''; };
@@ -247,7 +283,7 @@ function buildForm(meta) {
     if (S.busy) return;
     if (!S.confirm) {
       actBox.replaceChildren(el('a', { href: '#/zamowienia', class: 'btn-secondary', id: 'onCancel' }, 'Anuluj'),
-        gateWrite(el('button', { type: 'button', class: 'primary', id: 'onSubmit', title: 'Sprawdza formularz i prosi o potwierdzenie przed utworzeniem zamówienia w Selly', onclick: askConfirm }, 'Utwórz zamówienie'), W));
+        gateWrite(el('button', { type: 'button', class: 'primary', id: 'onSubmit', title: 'Sprawdza formularz i prosi o potwierdzenie przed utworzeniem zamówienia w Selly', onclick: confirmStep }, 'Utwórz zamówienie'), W));
       return;
     }
     const f = collect();
@@ -267,8 +303,13 @@ function buildForm(meta) {
     if (list.some(x => ['status_id', 'date', 'required_completion_date', 'payment_price', 'discount_price', 'paid_price'].includes(x.key))) adv.open = true;
     errBox.scrollIntoView({ block: 'nearest' });
   }
-  function askConfirm() {
-    const list = validate(collect(), S.items);
+  /** Pozycje z wybranym wariantem i ewentualnym powodem blokady (brak wariantu, warianty jeszcze się wczytują). */
+  function checkedItems() {
+    for (const it of S.items) { it.variantId = it.pick.variantId(); it.block = PICK_MSG[it.pick.check()] || ''; }
+    return S.items;
+  }
+  function confirmStep() {   // nie „askConfirm”: ta nazwa przesłaniała okno potwierdzenia z core/confirm.js i „Wyczyść” nie działało
+    const list = validate(collect(), checkedItems());
     showErrors(list);
     if (list.length) return;
     S.confirm = true; renderSummary();
@@ -276,7 +317,7 @@ function buildForm(meta) {
   }
   async function submit() {
     const f = collect();
-    const list = validate(f, S.items);
+    const list = validate(f, checkedItems());
     showErrors(list);
     if (list.length) { S.confirm = false; renderSummary(); return; }
     S.busy = true;
@@ -287,7 +328,9 @@ function buildForm(meta) {
         if (f.invoice_type === 'faktura' && f.invoice_nip) cf.invoice_nip = f.invoice_nip;
         for (const k of Object.keys(cf)) if (!String(cf[k] || '').trim()) delete cf[k];
         try { await api('clients:create', { fields: cf }); S.accountDone = true; }
-        catch (e) { if (e.code !== 409 && !/już istnieje/i.test(e.message || '')) throw Object.assign(new Error('Nie udało się założyć konta klienta (zamówienie NIE zostało utworzone): ' + (e.message || 'błąd')), { keep: true }); S.accountDone = true; }
+        catch (e) {
+          if (e && e.uncertain) { S.accountDone = true; throw Object.assign(new Error('Konto klienta mogło powstać (brak potwierdzenia z Selly), a zamówienie NIE zostało utworzone. Kliknij „Utwórz zamówienie” jeszcze raz — konto nie będzie zakładane ponownie.'), { keep: true }); }
+          if (e.code !== 409 && !/już istnieje/i.test(e.message || '')) throw Object.assign(new Error('Nie udało się założyć konta klienta (zamówienie NIE zostało utworzone): ' + (e.message || 'błąd')), { keep: true }); S.accountDone = true; }
       }
       const date = String(f.date || '').trim();
       const body = payload(f, S.items);
@@ -300,8 +343,12 @@ function buildForm(meta) {
     } catch (e) {
       S.busy = false; S.confirm = false;
       errBox.hidden = false;
-      errBox.replaceChildren(el('strong', null, e.keep ? e.message : 'Nie utworzono zamówienia: ' + (e.message || 'błąd')),
-        e.code === 409 || e.code === 'timeout' ? el('p', { class: 'small' }, 'Zanim spróbujesz ponownie, sprawdź na ', el('a', { href: '#/zamowienia', target: '_blank', rel: 'noopener' }, 'liście zamówień ↗'), ', czy zamówienie nie powstało.') : null);
+      // Niepewny wynik: ten sam klucz operacji przy kolejnym kliknięciu (serwer odda utworzone zamówienie albo odmówi); nowy dopiero po sprawdzeniu listy
+      const again = e.uncertain ? el('button', { type: 'button', class: 'secondary', id: 'onCheckedRetry', title: 'Użyj dopiero po sprawdzeniu listy zamówień — inaczej może powstać drugie zamówienie', onclick: () => {
+        allowRepeat('orders:create'); S.opId = newOpId(); S.confirm = true; errBox.hidden = true; renderSummary();
+      } }, 'Sprawdziłem — zamówienia nie ma, utwórz ponownie') : null;
+      errBox.replaceChildren(el('strong', null, e.keep || e.uncertain ? e.message : 'Nie utworzono zamówienia: ' + (e.message || 'błąd')),
+        e.code === 409 || e.code === 'timeout' ? el('p', { class: 'small' }, 'Zanim spróbujesz ponownie, sprawdź na ', el('a', { href: '#/zamowienia', target: '_blank', rel: 'noopener' }, 'liście zamówień ↗'), ', czy zamówienie nie powstało.') : null, again || '');
       renderSummary();
       errBox.scrollIntoView({ block: 'nearest' });
     }
@@ -309,7 +356,7 @@ function buildForm(meta) {
 
   const root = el('div', { class: 'on-wrap' },
     el('div', { class: 'card' }, pageToolbar({ title: 'Nowe zamówienie', sub: 'Dodaj zamówienie ręcznie: klient, produkty, dostawa i płatność. Pola z * są wymagane.',
-      actions: [el('button', { type: 'button', class: 'secondary', id: 'onReset', title: 'Wyczyść formularz i zacznij od nowa', onclick: async () => { if (!V.dirty || await askConfirm('Wyczyścić formularz?')) reset(); } }, 'Wyczyść')] })),
+      actions: [el('button', { type: 'button', class: 'secondary', id: 'onReset', title: 'Wyczyść formularz i zacznij od nowa', onclick: async () => { if (!V.dirty || await askConfirm('Wpisane dane i dodane produkty zostaną usunięte z formularza. W Selly nic się nie zmieni.', { id: 'onResetAsk', title: 'Wyczyścić formularz?', confirmLabel: 'Wyczyść' })) reset(); } }, 'Wyczyść')] })),
     secClient, secItems, secShip, adv,
     el('section', { class: 'card on-sec', id: 'onSecSum' }, el('h3', null, el('span', { class: 'on-step' }, '4'), 'Podsumowanie'), sumBox, errBox, actBox));
   syncInvoice(); renderItems();

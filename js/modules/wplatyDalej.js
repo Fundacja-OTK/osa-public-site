@@ -1,10 +1,10 @@
 // „Co dalej” po imporcie wpłat: dla właśnie opłaconych zamówień — skróty do faktur i kolejki „Do nadania” oraz PROPOZYCJA zmiany statusu
 // (np. „Opłacone”). Panel niczego nie zmienia sam: status zmienia dopiero kliknięcie + podgląd + potwierdzenie (istniejące orders:setStatus
 // przez lib/statusBatch.js; bez nowej akcji serwera). Wybór statusu do zaproponowania jest zapamiętany; domyślnie status o nazwie „Opłacone”.
-import { el, plural, store, flash, gateWrite } from '../core/ui.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=5199cdb5';
+import { el, plural, store, flash, gateWrite } from '../core/ui.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=d8a6d16a';
 
 const KEY = 'osa-wplaty-nextstatus';   // '' = nie proponuj; brak wpisu = status „Opłacone”, jeśli istnieje
 const PREVIEW = 8;
@@ -28,7 +28,7 @@ export function dalejPanel(orders, { onStatus } = {}) {
   const box = el('section', { class: 'card bm-card wp-next', id: 'wpNext' }, el('h2', null, 'Co dalej?'),
     el('p', { class: 'muted wp-hint' }, 'Dla ' + n + ' ' + plural(n, 'zamówienia', 'zamówień', 'zamówień') + ' opłaconych w tym imporcie. Panel niczego nie zmienia sam.'));
   const invoice = el('a', { class: 'btn-secondary', id: 'wpNextInv', href: '#/zamowienia/faktury?todo=1', title: 'Otwiera listę „Zamówienia bez faktury” — znajdź na niej zamówienia z tego importu i wystaw faktury.' }, 'Wystaw faktury');
-  const ship = el('a', { class: 'btn-secondary', id: 'wpNextShip', href: '#/przesylki', title: 'Kolejka „Do nadania” u wszystkich przewoźników. Pokazuje też zamówienia spoza tego importu.' }, 'Do nadania (' + n + ')');
+  const ship = el('a', { class: 'btn-secondary', id: 'wpNextShip', href: '#/przesylki', title: 'Kolejka „Do nadania”: zamówienia w statusach gotowych do wysyłki, także spoza tego importu. Zamówienie w statusie „nieopłacone” lub „oczekuje na płatność” trafi do niej dopiero po zmianie statusu (poniżej).' }, 'Do nadania');
   const statusRow = el('div', { class: 'bm-row wp-next-st', id: 'wpNextSt' });
   box.append(el('div', { class: 'bm-row' }, invoice, ship), statusRow);
 

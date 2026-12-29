@@ -3,13 +3,14 @@
 // limit zamówień klienta (natywny ekran `klient-limit`: formularz klienta w Selly, tylko 4 pola limitu).
 // Przypisanie: Selly REST API (PUT /api/clients/{id}, pole group_id) przez clients:save. Tworzenie / nazwy / limity grup: API ich nie ma —
 // natywny ekran na sesji Selly użytkownika; edycja istniejącej grupy (nazwa, limit) — karta z linku wiersza listy Selly (parametr numeru niesprawdzony, docs/verification.md); usuwanie grupy → „↗ Selly”.
-import { el, flash, sellyLink, cnt } from '../core/ui.js?v=5199cdb5';
-import { listView } from '../core/listView.js?v=5199cdb5';
-import { confirmDialog } from '../core/confirm.js?v=5199cdb5';
-import { api } from '../core/client.js?v=5199cdb5';
-import { sellyCall, createNative } from './sellyNative.js?v=5199cdb5';
-import { lazyFold } from './klienciExtra.js?v=5199cdb5';
-import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=5199cdb5';
+import { el, flash, sellyLink, cnt } from '../core/ui.js?v=d8a6d16a';
+import { listView } from '../core/listView.js?v=d8a6d16a';
+import { confirmDialog } from '../core/confirm.js?v=d8a6d16a';
+import { api } from '../core/client.js?v=d8a6d16a';
+import { sellyCall, createNative } from './sellyNative.js?v=d8a6d16a';
+import { lazyFold } from './klienciExtra.js?v=d8a6d16a';
+import { nativeEditor } from './klienciNatywne.js?v=d8a6d16a';
+import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=d8a6d16a';
 
 const SCREEN = 'klienci-grupy';
 let sellyCache = null;   // { ms, groups } — nazwy grup z Selly (5 min), wspólne dla listy, karty i importu
@@ -165,14 +166,6 @@ const LIMIT_TIPS = {
 };
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
-function control(f, prefix) {
-  const common = { 'data-field': f.name, id: prefix + f.name, title: LIMIT_TIPS[f.name] || f.label || f.name, 'aria-label': LIMIT_LABELS[f.name] || f.label || f.name };
-  if (f.type === 'checkbox') return el('input', { ...common, type: 'checkbox', 'data-on': f.onValue || '1', checked: f.value !== '' || null });
-  if (f.type === 'select' || f.type === 'radio') return el('select', common, [f.value === '' ? el('option', { value: '' }, '— nie ustawiono —') : null,
-    (f.options || []).map(o => el('option', { value: o.value, selected: o.value === f.value || null }, o.text || o.value))]);
-  return el('input', { ...common, type: f.type === 'date' ? 'date' : 'text', value: f.value, inputmode: /wartosc|dni/.test(f.name) ? 'decimal' : null });
-}
-
 export function limitFold(id, sellyUrl) {
   return lazyFold('cliLimitFold', 'Limit zamówień', 'Limit wartości zamówień klienta (z ostatnich dni albo do daty) — z Selly', async (body, reload) => {
     const r = await sellyCall({ op: 'read', screen: 'klient-limit', view: 'record', id });
@@ -182,38 +175,10 @@ export function limitFold(id, sellyUrl) {
     if (!r.data.canSave || !fields.length) {
       body.replaceChildren(el('p', { class: 'muted', id: 'cliLimitNone' }, 'Formularz klienta w Selly nie ma pól limitu w oczekiwanym układzie — ustaw limit w Selly. '), link); return;
     }
-    const orig = Object.fromEntries(fields.map(f => [f.name, f.value]));
-    const form = el('div', { class: 'kf-grid', id: 'cliLimitForm' }, fields.map(f => el('label', { class: 'nat-field' },
-      el('span', { class: 'nat-lbl tip', title: LIMIT_TIPS[f.name] || f.label }, LIMIT_LABELS[f.name] || f.label || f.name), control(f, 'cliLim_'))));
-    const msg = el('div', { role: 'status', id: 'cliLimitMsg' });
-    const collect = () => {
-      const ch = {};
-      for (const i of form.querySelectorAll('[data-field]')) { const v = i.type === 'checkbox' ? (i.checked ? i.dataset.on : '') : i.value; if (v !== orig[i.dataset.field]) ch[i.dataset.field] = v; }
-      return ch;
-    };
-    const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliLimitSave', disabled: true, title: 'Najpierw zmień któreś pole — przed zapisem pokażemy dokładnie, co trafi do Selly' }, 'Zapisz w Selly…');
-    form.addEventListener('input', () => { save.disabled = !Object.keys(collect()).length; });
-    form.addEventListener('change', () => { save.disabled = !Object.keys(collect()).length; });
-    save.addEventListener('click', async () => {
-      const changes = collect(), expect = Object.fromEntries(Object.keys(changes).map(k => [k, orig[k]]));
-      save.disabled = true;
-      const pre = await sellyCall({ op: 'save', screen: 'klient-limit', id, changes, expect, dryRun: true });
-      save.disabled = false;
-      if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
-      if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
-      const table = el('table', { id: 'cliLimitDiff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
-        el('tbody', null, pre.data.diff.map(d => el('tr', null, el('td', null, LIMIT_LABELS[d.name] || d.label), el('td', { class: 'nat-before' }, d.beforeText || '—'), el('td', null, el('strong', null, d.afterText || '—'))))));
-      confirmModal('cliLimitConfirm', 'Zapisać limit zamówień w Selly?', el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), 'Zapisz w Selly', async close => {
-        const res = await sellyCall({ op: 'save', screen: 'klient-limit', id, changes, expect });
-        close();
-        if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, (res.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + (res.error || 'błąd'))); return; }
-        flash('', res.data.verified ? 'Limit zapisany w Selly i sprawdzony' : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól — sprawdź w Selly');
-        reload();
-      });
-    });
     const now = fields.map(f => (LIMIT_LABELS[f.name] || f.label) + ': ' + (shown(f) || '—')).join(' · ');
-    body.replaceChildren(el('p', { class: 'muted small', id: 'cliLimitNow' }, 'Teraz w Selly: ' + now), form, msg,
-      el('div', { class: 'ord-actions' }, save, link), r.data.warn ? el('p', { class: 'muted small' }, r.data.warn) : null);
+    body.replaceChildren(el('p', { class: 'muted small', id: 'cliLimitNow' }, 'Teraz w Selly: ' + now),
+      nativeEditor(fields, { screen: 'klient-limit', id, prefix: 'cliLimit', fieldPrefix: 'cliLim_', labels: LIMIT_LABELS, tips: LIMIT_TIPS, title: 'Zapisać limit zamówień w Selly?', onDone: reload }),
+      el('div', { class: 'ord-actions' }, link), r.data.warn ? el('p', { class: 'muted small' }, r.data.warn) : null);
   });
 }
 

@@ -3,6 +3,8 @@
 //   wstępnych CORS, więc dostaje krótkotrwały token zapasowy w treści ({ gasToken }). Token wydaje getToken(force, kind).
 // Lista backendów z zapasowym: akcja idzie do pierwszego zdrowego; błąd sieci, HTTP 5xx albo odpowiedź,
 // której nie da się sparsować, przełącza na następny (a niedziałający jest pomijany przez 5 min).
+// ZAPIS po takim błędzie mógł się już wykonać: na drugi serwer idą wtedy tylko zapisy z WRITE_RETRY_SAFE, reszta kończy się błędem
+// uncertain („mogła się zapisać — sprawdź”), a identyczna powtórka akcji z NO_REPEAT idzie z poprzednim opId na ten sam serwer (docs/failover.md).
 // Błędy aplikacyjne (ok:false z kodem, np. 401/403) NIE przełączają backendu.
 // Bez zależności od przeglądarki — fetch, storage i zegar można wstrzyknąć (testy w node).
 
@@ -19,6 +21,9 @@ export function requestFor(b, token, action, params, signal) {
 }
 export const MSG_NETWORK = 'Brak połączenia z serwerem raportu. Sprawdź internet i odśwież stronę.';
 export const MSG_TIMEOUT_WRITE = 'Serwer nie odpowiedział na czas. Zmiana mogła się zapisać — odśwież widok i sprawdź, zanim spróbujesz ponownie.';
+export const MSG_UNSURE_WRITE = 'Serwer nie potwierdził zapisu. Zmiana mogła się zapisać — odśwież widok i sprawdź, zanim spróbujesz ponownie.';
+export const MSG_AFTER_CHECK = ' Jeśli zmiany na pewno nie ma, odśwież stronę (F5) i zapisz jeszcze raz.';
+export const MSG_MAIN_ONLY = 'Serwer główny panelu jest chwilowo niedostępny, a ruchy magazynowe zapisują się tylko na nim. Nic nie zapisano — spróbuj za kilka minut.';
 // Limit czasu jednej próby (ms): zawieszony backend nie blokuje strony — odczyty przechodzą na zapasowy
 export const TIMEOUT_MS = { cloudflare: 20000, gas: 60000 };
 // Odczyty (bezpieczne do powtórzenia na innym backendzie po przekroczeniu czasu); reszta to zapisy — bez powtórzenia.
@@ -38,6 +43,13 @@ export const READ_ACTION = { test: a => READ_RE.test(a) || (!!readList && !!read
 // orszak: karta orszaka liczona tylko w Workerze (Apps Script jej nie ma — w trybie zapasowym karta pokazuje, że jest niedostępna)
 export const WORKER_ONLY = /^(accounts:|orszak$)/;
 export const WRITE_RETRY_SAFE = /^(orders:(setStatus|update|updateItem)|products:(update|setStock)|clients:update)$/;
+// Dodania: identyczna powtórka tworzy drugi obiekt (druga pozycja, drugi klient, drugie przyjęcie towaru). Ta sama lista co NO_REPEAT w shared/failover.js (test panelApi).
+export const NO_REPEAT = ['orders:create', 'orders:addItem', 'clients:create', 'clients:affiliateAdd', 'clients:addressSave', 'products:create', 'products:duplicate', 'products:variantAdd', 'products:stockAdd',
+  'products:photoAdd', 'products:fileAdd', 'shipping:create', 'res:save', 'res:itemSave', 'dropshipping:save', 'dropshipping:productsAdd', 'returns:create', 'returns:itemAdd', 'returns:fileAdd', 'offers:itemAdd', 'mag:moves', 'products:warehouseSave'];
+export const REPEAT_MS = 9 * 60 * 1000;   // krócej niż pamięć opId na serwerze (OP_TTL_S = 10 min): później serwer już nie wie, co się stało
+// Rejestr magazynowy żyje w bazie serwera głównego (MAG_D1): zapis zrobiony tylko w Apps Script nie wróciłby do niej. Zapasowy dostaje te akcje wyłącznie,
+// gdy serwer główny sam odpowie 501 (rejestr przełączony na arkusz) — nie wtedy, gdy milczy albo jest oznaczony jako niedziałający.
+export const MAIN_FIRST = /^mag:(moves|packs|confirm)$/;
 // Wyłącznik obwodu: BREAKER_FAILS błędów w BREAKER_WINDOW_MS otwiera obwód backendu na BREAKER_OPEN_MS (potem próba „half-open”)
 export const BREAKER_FAILS = 3, BREAKER_WINDOW_MS = 60 * 1000, BREAKER_OPEN_MS = 2 * 60 * 1000;
 export const MSG_BAD_REPLY = 'Serwer raportu zwrócił nieoczekiwaną odpowiedź. Administrator: sprawdź wdrożenie backendu („Wykonuj jako: Ja”, „Kto ma dostęp: Każdy”).';
@@ -109,6 +121,32 @@ export function createApi(o) {
     return up.concat(down, open);
   };
 
+  // Zapisy bez pewnego wyniku: odcisk (akcja + parametry bez opId) → { opId, url serwera, until }. Kolejne kliknięcie tego samego idzie z TYM SAMYM opId na TEN SAM serwer,
+  // bo tylko on wie, co się stało: wykonane → oddaje zapamiętany wynik, niepewne → odmowa z prośbą o sprawdzenie, nigdy nie dotarło → wykonuje raz.
+  // Po REPEAT_MS serwer mógł zapomnieć — wtedy nic nie wysyłamy, tylko prosimy o sprawdzenie.
+  // Tylko w pamięci karty: odświeżenie strony (świeże dane) albo allowRepeat (moduł pokazał świeże dane) pozwala wysłać zapis jako nowy.
+  const unsure = new Map();
+  const printOf = (action, params) => {
+    const s = action + JSON.stringify(params, (k, v) => (k === 'opId' ? undefined : v));
+    let a = 5381, b = 52711;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; }
+    return action + '|' + s.length + '|' + (a >>> 0).toString(36) + (b >>> 0).toString(36);   // skrót: w pamięci nie zostają pola klienta ani pliki
+  };
+  const isDry = params => !!params && (params.dryRun === true || params.dry === true);
+  /** Błąd zapisu bez pewnego wyniku. code 'timeout' — dotychczasowy znak „nie wiadomo” dla modułów i kolejki zapisu. */
+  const unsureError = msg => Object.assign(new Error(msg || MSG_UNSURE_WRITE), { code: 'timeout', uncertain: true });
+  function noteUnsure(action, params, b) {
+    if (!NO_REPEAT.includes(action) || isDry(params)) return;
+    const k = printOf(action, params), old = unsure.get(k);
+    unsure.set(k, { opId: params.opId, url: b.url, until: old && old.opId === params.opId ? old.until : now() + REPEAT_MS });   // termin liczony od pierwszej próby
+  }
+  const unsureBefore = (action, params) => {
+    if (!unsure.size || !NO_REPEAT.includes(action) || isDry(params)) return null;
+    return unsure.get(printOf(action, params)) || [...unsure.values()].find(v => v.opId === params.opId) || null;
+  };
+  /** Moduł pokazał świeże dane i użytkownik chce zapisać jeszcze raz: następny idzie jako nowy (własny opId). */
+  const allowRepeat = action => { for (const k of [...unsure.keys()]) if (k.startsWith(action + '|')) unsure.delete(k); };
+
   const failed = (b, action, message, code) => { try { if (o.onFailure) o.onFailure({ action, backend: backendLabel(b), message, code }); } catch (e) { /* raport nie psuje zapytania */ } };
 
   /** retried: rodzaj backendu, który odrzucił token (401) — tylko jego token jest wymieniany (true = wszystkie). */
@@ -116,8 +154,17 @@ export function createApi(o) {
     if (!backends.length) throw new Error(MSG_NOT_CONFIGURED);
     const isWrite = !READ_ACTION.test(action);
     if (isWrite && !(params && params.opId)) params = Object.assign({}, params, { opId: newOpId() });
-    let lastErr = new Error(MSG_NETWORK), d1Down = false, declined = null;
-    for (const b of candidates()) {
+    let lastErr = new Error(MSG_NETWORK), d1Down = false, declined = null, maybe = false;
+    let list = candidates();
+    const before = isWrite ? unsureBefore(action, params) : null;
+    if (before && before.until <= now()) throw unsureError(MSG_UNSURE_WRITE + MSG_AFTER_CHECK);
+    if (before) { params = Object.assign({}, params, { opId: before.opId }); list = list.filter(b => b.url === before.url); }
+    const mainFirst = MAIN_FIRST.test(action) && backends.some(b => b.kind === 'cloudflare');
+    if (mainFirst) list = list.filter(b => b.kind === 'cloudflare').concat(list.filter(b => b.kind !== 'cloudflare'));
+    /** Zapis wysłany do b, wynik nieznany → wyjątek (nie idziemy dalej); zapis powtarzalny → można próbować następnego serwera. */
+    const unsureAt = b => { if (!isWrite) return; if (!WRITE_RETRY_SAFE.test(action)) { noteUnsure(action, params, b); throw unsureError(); } maybe = true; };
+    for (const b of list) {
+      if (mainFirst && b.kind !== 'cloudflare' && lastErr.code !== 501) { lastErr = new Error(MSG_MAIN_ONLY); break; }
       if (WORKER_ONLY.test(action) && b.kind !== 'cloudflare') continue;
       if (unsupported.has(b.url + '|' + action)) { lastErr = Object.assign(new Error('Akcja niedostępna na żadnym backendzie: ' + action), { code: 501 }); continue; }
       const token = await o.getToken(retried === true || retried === b.kind, b.kind);
@@ -135,20 +182,24 @@ export function createApi(o) {
         markDown(b.url);
         if (timedOut) {
           failed(b, action, 'przekroczony czas (' + Math.round(limit / 1000) + ' s)');
-          if (!READ_ACTION.test(action)) throw Object.assign(new Error(MSG_TIMEOUT_WRITE), { code: 'timeout' });
+          if (isWrite) { noteUnsure(action, params, b); throw unsureError(MSG_TIMEOUT_WRITE); }
           lastErr = new Error(MSG_NETWORK); continue;
         }
         failed(b, action, 'brak połączenia'); lastErr = new Error(MSG_NETWORK);
-        if (isWrite && !WRITE_RETRY_SAFE.test(action)) throw declined || lastErr;   // zapis bez gwarancji powtarzalności: nie próbujemy drugiego backendu
+        // zapasowy odmówił (503 „tylko przez Cloudflare”), a główny nie odpowiada: zostaje czytelny powód, ale połączenie mogło się zerwać już po wysłaniu
+        if (isWrite && declined) { noteUnsure(action, params, b); throw Object.assign(new Error(declined.message + '. Najpierw sprawdź, czy zmiana się nie zapisała.'), { code: declined.code, uncertain: true }); }
+        unsureAt(b);
         continue;
       }
-      if (res.status >= 500) { clearTimeout(timer); markDown(b.url); failed(b, action, 'HTTP ' + res.status, res.status); lastErr = new Error(MSG_BAD_REPLY); continue; }
+      if (res.status >= 500) { clearTimeout(timer); markDown(b.url); failed(b, action, 'HTTP ' + res.status, res.status); lastErr = new Error(MSG_BAD_REPLY); unsureAt(b); continue; }
       try { body = await within(res.json()); } catch (e) {
         clearTimeout(timer);
-        if (timedOut) { markDown(b.url); failed(b, action, 'przekroczony czas (' + Math.round(limit / 1000) + ' s)'); if (!READ_ACTION.test(action)) throw Object.assign(new Error(MSG_TIMEOUT_WRITE), { code: 'timeout' }); lastErr = new Error(MSG_NETWORK); continue; }
-        markDown(b.url); failed(b, action, 'odpowiedź nie jest JSON-em'); lastErr = new Error(MSG_BAD_REPLY); continue; }
+        if (timedOut) { markDown(b.url); failed(b, action, 'przekroczony czas (' + Math.round(limit / 1000) + ' s)'); if (isWrite) { noteUnsure(action, params, b); throw unsureError(MSG_TIMEOUT_WRITE); } lastErr = new Error(MSG_NETWORK); continue; }
+        markDown(b.url); failed(b, action, 'odpowiedź nie jest JSON-em'); lastErr = new Error(MSG_BAD_REPLY);
+        if (!(res.status >= 400)) unsureAt(b);   // 4xx bez JSON-u = strona odmowy (np. brak dostępu Google, blokada Cloudflare) — program serwera w ogóle nie ruszył
+        continue; }
       clearTimeout(timer);
-      if (!body || typeof body !== 'object') { markDown(b.url); failed(b, action, 'nieoczekiwana odpowiedź'); lastErr = new Error(MSG_BAD_REPLY); continue; }
+      if (!body || typeof body !== 'object') { markDown(b.url); failed(b, action, 'nieoczekiwana odpowiedź'); lastErr = new Error(MSG_BAD_REPLY); unsureAt(b); continue; }
       markUp(b.url);
       info = { url: b.url, kind: b.kind, label: backendLabel(b), fallback: b.url !== backends[0].url, at: now(),
         // baza panelu (D1) niedostępna: inny backend odpowiada za główny albo odpowiedź idzie z Selly na żywo / z kopii
@@ -162,8 +213,9 @@ export function createApi(o) {
         // d1_unavailable = baza panelu chwilowo niedostępna (np. dzienny limit Cloudflare D1) — jak 501: próbujemy zapasowego backendu
         if (body.code === D1_UNAVAILABLE) { d1Down = true; info.degraded = true; listeners.forEach(f => { try { f(info); } catch (e) { /* ok */ } }); lastErr = Object.assign(new Error(body.error), { code: D1_UNAVAILABLE }); continue; }
         if (body.code >= 500 && body.code !== 503) failed(b, action, String(body.error || 'błąd serwera').slice(0, 150), body.code);
-        const err = new Error(body.error);
+        const err = new Error(body.error + (before && body.uncertain ? MSG_AFTER_CHECK : ''));
         err.code = body.code;
+        if (body.uncertain && isWrite) { err.uncertain = true; noteUnsure(action, params, b); }
         // 503 z Apps Script = „ta funkcja działa tylko przez Cloudflare” (Fallback.gs: akcja odrzucona przed wykonaniem). Trafiamy tu, gdy
         // serwer główny jest chwilowo oznaczony jako niedziałający (np. po jednym przekroczonym czasie innego zapytania — znacznik trzyma
         // 5 min, także po odświeżeniu karty) — próbujemy dalej, łącznie z „niedziałającym” serwerem głównym jako ostatnią deską ratunku.
@@ -171,12 +223,14 @@ export function createApi(o) {
         if (body.code === 503 && b.kind === 'gas') { declined = err; continue; }   // gdy dalej też się nie uda — ten komunikat (czytelniejszy niż „brak połączenia”)
         throw err;
       }
+      if (before) allowRepeat(action);
       return body.data;
     }
+    if (maybe) throw unsureError();   // któryś serwer dostał zapis i nie potwierdził — „nie udało się” byłoby nieprawdą
     throw declined || lastErr;
   }
 
-  return { api, apiInfo: () => info, onInfo: cb => { listeners.push(cb); },
+  return { api, allowRepeat, apiInfo: () => info, onInfo: cb => { listeners.push(cb); },
     /** Stan wyłącznika obwodu i zapamiętane braki akcji (diagnostyka, testy). */
     state: () => ({ open: backends.filter(b => (breaker.get(b.url) || {}).openUntil > now()).map(b => b.url), unsupported: [...unsupported] }) };
 }

@@ -4,7 +4,7 @@
 // Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
 // (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Kategorie i tagi bloga: dodawanie, edycja (karta = formularz Selly z numerem wpisu), usuwanie — administrator. Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
 // Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
-import { createNative } from './sellyNative.js?v=5199cdb5';
+import { createNative } from './sellyNative.js?v=d8a6d16a';
 
 export const screens = {
   cms: createNative({
@@ -131,7 +131,7 @@ export const screens = {
     headerTips: { 'Id': 'Numer gwarancji', 'Typ': 'Rodzaj gwarancji', 'Okres gwarancji': 'Na jak długo jest gwarancja', 'Wartości produktu': 'Przedział wartości produktu, którego dotyczy', 'Cena gwarancji': 'Ile kosztuje gwarancja', 'Działanie': 'Dostępne czynności w Selly' },
   }),
   opisy: createNative({
-    id: 'opisy', title: 'Opisy zaawansowane', screen: 'opisy', a: 'wzorceCech', recordRoute: 'wzorceCech.edit', noun: 'wzorca',
+    id: 'opisy', title: 'Opisy zaawansowane', screen: 'opisy', a: 'wzorceCech', recordRoute: 'wzorceCech.edit', idParam: 'wzorzecCechy', noun: 'wzorca',
     recordTitle: id => 'Wzorzec cechy nr ' + id,
     labels: { nazwa: 'Nazwa', opis: 'Opis', jednostka: 'Jednostka', grupa_cech_id: 'Grupa cech' },
     fieldTips: { jednostka: 'Jednostka podawana przy wartości cechy (np. cm, kg)', grupa_cech_id: 'W której grupie cech wzorzec jest pokazywany' },

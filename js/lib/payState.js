@@ -44,6 +44,26 @@ export function payMatches(keys, paid, total) {
     || (ks.has('partial') && p > 0 && p < t - 1) || (ks.has('over') && p > t + 1);
 }
 
+/** Płatność za pobraniem — po nazwie, jak filtr „przy odbiorze” listy zamówień (COD_SQL w worker/modules/orders.js). */
+export const isCod = payment => /pobran|przy odbiorze/i.test(String(payment || ''));
+/**
+ * Stan płatności do pokazania i eksportu: payState + forma. Pobranie z brakującą kwotą to nie dług („cod”), a zamówienie za 0 zł nie ma czego opłacać („none”).
+ * due = kwota do zapłaty (orderDue). → jak payState, state: 'paid'|'over'|'partial'|'unpaid'|'cod'|'none'.
+ */
+export function payInfo(paid, due, payment) {
+  const ps = payState(paid, due);
+  if (ps.state === 'unpaid' && gr(due) <= 0) return { state: 'none', label: 'Bez kwoty', cls: 'info', tip: 'Kwota do zapłaty to 0 zł — nie ma czego opłacać' };
+  if ((ps.state === 'unpaid' || ps.state === 'partial') && isCod(payment)) {
+    return { state: 'cod', label: 'Pobranie', cls: 'info', tip: 'Pobranie (' + payment + '): klient zapłaci przy odbiorze — zapłacono ' + f2(Number(paid) || 0) + ' z ' + f2(Number(due) || 0) + ' zł' };
+  }
+  return ps;
+}
+/** Kolumny płatności w eksporcie zamówień: [stan, zapłacono (zł), kwota do zapłaty (zł)]. */
+export function payExport(r) {
+  const due = r.due != null ? r.due : r.total;
+  return [due == null ? '' : payInfo(r.paid, due, r.payment).label, gr(r.paid) / 100, due == null ? '' : gr(due) / 100];
+}
+
 // ─── Etapy obsługi zamówienia i „następny krok” (nagłówek karty zamówienia) ───
 const COD_RE = /pobran|przy odbiorze|got[oó]wk/i;
 const SELF_RE = /odbi[oó]r osobist|osobisty/i;

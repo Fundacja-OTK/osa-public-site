@@ -1,10 +1,11 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=5199cdb5';
-import { ctx, api } from '../core/client.js?v=5199cdb5';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=5199cdb5';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=5199cdb5';
-import { startManual, startInspect } from './przesylkiReczne.js?v=5199cdb5';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=d8a6d16a';
+import { ctx, api } from '../core/client.js?v=d8a6d16a';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=d8a6d16a';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=d8a6d16a';
+import { startManual, startInspect } from './przesylkiReczne.js?v=d8a6d16a';
+import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=d8a6d16a';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -13,7 +14,7 @@ export const SIZES = [10, 25, 50, 100], DEF_SIZE = 25;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const numStr = s => (s !== '' && Number.isFinite(Number(s)) ? s : '');
 const csvIds = s => String(s || '').split(',').map(x => x.trim()).filter(x => /^\d{1,12}$/.test(x)).slice(0, 50).join(',');
-export const activeFilters = Q => ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'dl'].filter(k => Q[k]).length + (Q.label !== 'none' ? 1 : 0);
+export const activeFilters = Q => ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'dl', 'all'].filter(k => Q[k]).length + (Q.label !== 'none' ? 1 : 0);
 
 /** Filtry kolejki poza wyszukiwarką, sortowaniem i stronami (wspólny listView: `extra`) — walidacja wartości z adresu. */
 export const EXTRA = {
@@ -24,27 +25,30 @@ export const EXTRA = {
       vmin: numStr(g('vmin')), vmax: numStr(g('vmax')), deliv: csvIds(g('deliv')),
       label: ['with', 'all'].includes(g('label')) ? g('label') : 'none', locker: ['bad', 'missing'].includes(g('locker')) ? g('locker') : '',
       dl: g('dl') === 'risk' ? 'risk' : '',   // „Zagrożone terminem” (ryzyko / nie zdąży przed 6 I)
+      // „Wszystkie statusy” (także anulowane, nieopłacone, zrealizowane); link do jednego zamówienia (karta → utwórz / sprawdź budowę) też nie zawęża
+      all: g('all') === '1' || /^\d{1,12}$/.test(g('create')) || /^\d{1,12}$/.test(g('inspect')) ? '1' : '',
       warn: g('warn') === 'only' ? 'only' : '',   // „Z ostrzeżeniami” (Sprawdź przed nadaniem)
       scope: ['all', 'mapped'].includes(g('scope')) ? g('scope') : '',   // '' = domyślnie (serwer: „wszystkie”, gdy nic nie przypisano)
       inspect: /^\d{1,12}$/.test(g('inspect')) ? g('inspect') : '',     // jednorazowo: „Sprawdź budowę formularza” z karty zamówienia
     };
   },
-  write: (Q, p) => { for (const k of ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'dl', 'scope']) if (Q[k]) p.set(k, Q[k]); if (Q.label && Q.label !== 'none') p.set('label', Q.label); },
-  clear: { status: '', from: '', to: '', vmin: '', vmax: '', deliv: '', locker: '', warn: '', dl: '', label: 'none' },
+  write: (Q, p) => { for (const k of ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'dl', 'all', 'scope']) if (Q[k]) p.set(k, Q[k]); if (Q.label && Q.label !== 'none') p.set('label', Q.label); },
+  clear: { status: '', from: '', to: '', vmin: '', vmax: '', deliv: '', locker: '', warn: '', dl: '', all: '', label: 'none' },
   active: activeFilters,
 };
-/** Gotowe widoki kolejki („Widoki ▾”): [nazwa, parametry adresu, opis]. Kolejka domyślnie = zamówienia bez etykiety, najstarsze pierwsze. */
+/** Gotowe widoki kolejki („Widoki ▾”): [nazwa, parametry adresu, opis]. Kolejka domyślnie = zakres kafla „Do nadania” na Pulpicie, najstarsze pierwsze. */
 export const SHIP_VIEWS = [
-  ['Do wysyłki dziś', '', 'Zamówienia bez etykiety, od najstarszego — to, co trzeba nadać (widok domyślny, bez filtrów)'],
+  ['Do wysyłki dziś', '', 'Zamówienia bez etykiety w statusach gotowych do nadania, od najstarszego — jak kafel „Do nadania” na Pulpicie (widok domyślny)'],
   ['Najnowsze najpierw', 'sort=date&dir=desc', 'Zamówienia do nadania od najnowszego'],
+  ['Bez etykiety — wszystkie statusy', 'all=1', 'Każde zamówienie bez numeru przesyłki, także anulowane, nieopłacone i zrealizowane'],
   ['Nadane (z etykietą)', 'label=with', 'Zamówienia, dla których etykieta już jest wygenerowana'],
   ['Wszystkie (z etykietą i bez)', 'label=all', 'Cała kolejka, niezależnie od tego, czy etykieta już jest'],
 ];
-/** Zakładki przewoźników niosą filtry wspólne (status, daty, etykieta, rozmiar strony) — reszta dotyczy jednego przewoźnika. */
+/** Zakładki przewoźników niosą filtry wspólne (status, daty, etykieta, „wszystkie statusy”, rozmiar strony) — reszta dotyczy jednego przewoźnika. */
 export const tabQs = () => {
   const Q = S.Q, p = new URLSearchParams();
   if (!Q) return '';
-  for (const k of ['status', 'from', 'to']) if (Q[k]) p.set(k, Q[k]);
+  for (const k of ['status', 'from', 'to', 'all']) if (Q[k]) p.set(k, Q[k]);
   if (Q.label && Q.label !== 'none') p.set('label', Q.label);
   if (Q.size && Q.size !== DEF_SIZE) p.set('size', String(Q.size));
   const s = p.toString();
@@ -65,6 +69,7 @@ export const SHIP_SEARCH_IN = [
 const COUNT_CHECKED = new Set();
 export function queueParams(Q, key, searchIn) {
   const p = { courier: key, page: Q.page, pageSize: Q.size, sort: Q.sort, dir: Q.dir, label: Q.label };
+  if (!Q.all) p.ready = true;   // zakres kafla „Do nadania” (serwer: shipReadyScope); wybrany status / daty mają pierwszeństwo
   if (Q.scope) p.scope = Q.scope;
   if (Q.q) p.q = Q.q;
   if (Q.q && searchIn) p.searchIn = searchIn;
@@ -150,6 +155,12 @@ export function checksCard(rules, onSaved) {
     boxes.length ? el('div', { class: 'ord-actions' }, save, res) : null);
 }
 
+/** Stan płatności pod kwotą (ta sama definicja co lista Zamówień); kłopotliwy — wyróżniony. */
+function payNote(r) {
+  const p = rowPay(r), bad = p.state === 'unpaid' || p.state === 'partial';
+  return el('div', { class: 'cell-sub' }, el('span', { class: 'tip', 'data-pay': p.state, title: p.tip }, bad ? el('strong', null, p.label.toLowerCase()) : p.label.toLowerCase()));
+}
+
 /** Kolumny kolejki dla wspólnej listy (core/listView.js): komórki zwracają <td>, nagłówki mają tooltipy i sortowanie jak w adresie (`sort=`). */
 export function columns(key) {
   const manual = !!manualOf(key), isIn = key === 'inpost';
@@ -176,10 +187,10 @@ export function columns(key) {
       title: 'Paczkomat odbiorcy (np. WAW01M), wybrany przez klienta w zamówieniu. Jeśli go poprawisz, przy tworzeniu listu zapiszemy nowy kod w zamówieniu w Selly. Czerwona ramka = nieprawidłowy kod.',
       oninput: ev => { const v = ev.target.value.trim(); S.lockers.set(String(r.id), v); ev.target.classList.toggle('bad', !!v && !LOCKER_RE.test(v)); } })) });
   cols.push(
-    { key: 'total', label: 'Wartość', sort: true, num: true, tip: 'Wartość zamówienia z dostawą (zł) i informacja, czy jest opłacone', tipHeader: true,
-      cell: r => el('td', { class: 'n nw' }, r.total == null || r.total === '' ? null : money(r.total), el('div', { class: 'cell-sub' }, Number(r.paid) > 0 ? 'opłacone' : 'nieopłacone')) },
+    { key: 'total', label: 'Wartość', sort: true, num: true, tip: 'Wartość zamówienia z dostawą (zł) i stan płatności: opłacone, niedopłata, nieopłacone albo pobranie — jak na liście Zamówień', tipHeader: true,
+      cell: r => el('td', { class: 'n nw' }, r.total == null || r.total === '' ? null : money(r.total), payNote(r)) },
     { key: 'status', label: 'Status', sort: true, tip: 'Aktualny status zamówienia w Selly (kolor wg rodzaju statusu)', tipHeader: true,
-      cell: r => { const st = statusName(r.statusId); return el('td', null, statusPill(st, orderStatusTone(st), 'Status zamówienia: ' + st)); } },
+      cell: r => { const st = rowStatus(r); return el('td', null, statusPill(st, orderStatusTone(st), 'Status zamówienia: ' + st)); } },
     { key: 'tracking', label: 'Przesyłka', sort: true, tipHeader: true, tip: manual ? 'Numer przesyłki, jeśli została już utworzona w Selly. Puste = jeszcze nienadane.'
       : 'Stan listu przewozowego: brak, utworzony (numer przesyłki) albo etykieta już pobrana w tej przeglądarce', cell: r => el('td', null, shipState(key, r)) },
     { key: 'actions', label: 'Akcje', tipHeader: true, tip: manual ? 'Utworzenie przesyłki w panelu Selly i inne akcje dla zamówienia' : 'Utworzenie listu przewozowego, pobranie etykiety i inne akcje dla zamówienia',
@@ -214,21 +225,22 @@ function rowActions(key, r) {
     main = el('a', { class: 'btn-secondary small ship-selly', 'data-id': r.id, href: sellyScreenUrl(key, r) || orderSelly, target: '_blank', rel: 'noopener',
       title: 'Otwiera w nowej karcie ekran „Przesyłki ' + name + '” w panelu Selly wyszukany po numerze ' + (r.number || r.id) }, 'Zobacz w Selly ↗');
   } else if (m) {
-    const ready = shipReady(key, 'create');
-    main = el('button', { type: 'button', class: 'secondary small-btn ship-mk ship-man', write: 'przesylki', 'data-id': r.id, disabled: !ready,
-      title: ready ? KIND.create.tip : 'Utwórz przesyłkę: ' + MSG_UNVERIFIED, onclick: () => startManual([r], 'create') }, 'Utwórz przesyłkę');
+    const off = isCancelled(r), ready = shipReady(key, 'create');
+    main = el('button', { type: 'button', class: 'secondary small-btn ship-mk ship-man', write: 'przesylki', 'data-id': r.id, disabled: !ready || off,
+      title: off ? 'Zamówienie jest anulowane lub odrzucone — przesyłki nie tworzymy. Jeśli paczka ma jechać, najpierw zmień status.' : ready ? KIND.create.tip : 'Utwórz przesyłkę: ' + MSG_UNVERIFIED, onclick: () => startManual([r], 'create') }, 'Utwórz przesyłkę');
   } else if (r.tracking) {
     main = el('button', { type: 'button', class: 'secondary small-btn ship-lbl', 'data-id': r.id, title: 'Pobierz etykietę PDF tej przesyłki (nr ' + r.tracking + ')',
       onclick: ev => downloadLabels([{ id: r.id, tracking: r.tracking }], ev.target) }, 'Pobierz etykietę');
   } else {
-    main = el('button', { type: 'button', class: 'secondary small-btn ship-mk', write: 'przesylki', 'data-id': r.id,
-      title: 'Utworzy list przewozowy ' + name + ' dla tego zamówienia (najpierw pokażemy podsumowanie do potwierdzenia)', onclick: () => startCreate([r]) }, 'Utwórz przesyłkę');
+    const off = isCancelled(r);
+    main = el('button', { type: 'button', class: 'secondary small-btn ship-mk', write: 'przesylki', 'data-id': r.id, disabled: off,
+      title: off ? 'Zamówienie jest anulowane lub odrzucone — listu nie tworzymy. Jeśli paczka ma jechać, najpierw zmień status.' : 'Utworzy list przewozowy ' + name + ' dla tego zamówienia (najpierw pokażemy podsumowanie do potwierdzenia)', onclick: () => startCreate([r]) }, 'Utwórz przesyłkę');
   }
   const track = r.tracking && TRACK_URL[key] ? TRACK_URL[key] + encodeURIComponent(r.tracking) : '';
   return el('div', { class: 'ship-acts' }, main, rowMenu(r, [
     { label: 'Otwórz zamówienie', href: '#/zamowienia/' + encodeURIComponent(r.id), tip: 'Szczegóły zamówienia w panelu (Ctrl+klik — nowa karta)' },
     { label: 'Zamówienie w Selly ↗', href: orderSelly, ext: true, tip: 'Otwiera to zamówienie w panelu administracyjnym Selly w nowej karcie' },
-    m && !r.tracking && manKinds(key).includes('buffer') ? { label: 'Prześlij do bufora', write: 'przesylki', disabled: !shipReady(key, 'buffer'),
+    m && !r.tracking && manKinds(key).includes('buffer') ? { label: 'Prześlij do bufora', write: 'przesylki', disabled: !shipReady(key, 'buffer') || isCancelled(r),
       tip: shipReady(key, 'buffer') ? KIND.buffer.tip : 'Prześlij do bufora: ' + MSG_UNVERIFIED, run: () => startManual([r], 'buffer') } : null,
     m && m.inspect && ctx.boot && ctx.boot.isAdmin ? { label: 'Sprawdź budowę formularza (Selly)', tip: 'Tylko administrator: otwiera formularz „Utwórz przesyłkę” ' + name + ' z Selly na Twojej sesji (jak przycisk w Selly, nic nie zapisuje w Selly) i pokazuje samą budowę — pola, przyciski, zapis — bez danych zamówienia. Potem można ją zapisać i zatwierdzić dla panelu.',
       run: () => startInspect(r) } : null,
@@ -295,8 +307,11 @@ export function buildFilters(key, set) {
     onchange: ev => set({ warn: ev.target.value }) }, el('option', { value: '' }, 'wszystkie'), el('option', { value: 'only' }, 'z ostrzeżeniami ⚠'));
   f.dl = el('select', { id: 'shipDlF', 'aria-label': 'Termin', title: '„Zagrożone terminem” — tylko gdy dla tego przewoźnika wychodzi „ryzyko” lub „nie zdąży” (orientacyjnie, wg godzin odbioru i czasu doręczenia z ustawień). Poza okresem listopad–6 stycznia filtr nic nie znajdzie.',
     onchange: ev => set({ dl: ev.target.value }) }, el('option', { value: '' }, 'wszystkie'), el('option', { value: 'risk' }, 'zagrożone terminem ⚠'));
+  f.all = toggleSwitch({ id: 'shipAllSt', label: 'Wszystkie statusy', onChange: on => set({ all: on ? '1' : '' }),
+    tip: 'Wyłączone: tylko zamówienia gotowe do nadania — jak kafel „Do nadania” na Pulpicie. Włączone: także anulowane, nieopłacone, zrealizowane i przekazane do SpeedMail oraz starsze niż 60 dni. Status wybrany niżej ma pierwszeństwo.' });
   const nodes = [
     filterSection('Etykieta', f.label, { tip: 'Czy zamówienie ma już list przewozowy (numer przesyłki)' }),
+    filterSection('Zakres', f.all, { tip: 'Które statusy trafiają do kolejki, gdy nie wybierzesz konkretnego statusu' }),
     filterSection('Status zamówienia', f.status.node),
     filterSection('Data zamówienia', f.range.node),
     filterSection('Wartość zamówienia', el('div', { class: 'ship-vrange' }, f.vmin, el('span', { class: 'muted' }, '–'), f.vmax), { tip: 'Zakres wartości zamówienia z dostawą, w złotych' }),
@@ -316,6 +331,7 @@ export function syncControls(f, Q, key) {
   f.vmin.value = Q.vmin; f.vmax.value = Q.vmax;
   f.deliv.set(((S.meta && S.meta.deliveries) || []).filter(d => d.courier === key).map(d => ({ key: String(d.id), label: d.name })), Q.deliv);
   if (f.locker) f.locker.value = Q.locker;
+  f.all.input.checked = !!Q.all;
   f.warn.value = Q.warn || '';
   if (f.dl) f.dl.value = Q.dl || '';
 }
@@ -325,6 +341,6 @@ export function emptyInfo(key) {
   const name = courierName(key), mapped = ((S.meta && S.meta.deliveries) || []).some(d => d.courier === key);
   if (!mapped) return { text: 'Żaden sposób dostawy nie jest przypisany do ' + name + ', więc kolejka jest pusta.', hint: 'Przypisz sposoby dostawy ze sklepu do przewoźnika — zamówienia z nimi trafią tutaj.',
     action: { href: '#/przesylki/ustawienia', id: 'shipNoMap', label: 'Ustawienia przewoźników', tip: 'Przypisz sposoby dostawy do przewoźników' } };
-  return { text: 'Brak zamówień do nadania — wszystkie mają już list przewozowy.', hint: 'Nowe zamówienia z dostawą przypisaną do ' + name + ' pojawią się tu same.',
+  return { text: 'Brak zamówień do nadania — żadne gotowe zamówienie nie czeka na list przewozowy.', hint: 'Nowe zamówienia z dostawą przypisaną do ' + name + ' pojawią się tu same. Zamówienia w innych statusach (np. nieopłacone) pokaże „Wszystkie statusy” w Filtrach.',
     action: { href: '#/przesylki/' + key + '?label=with', id: 'shipShowSent', label: 'Pokaż nadane', tip: 'Zamówienia z listem przewozowym — np. aby pobrać etykietę jeszcze raz' } };
 }
