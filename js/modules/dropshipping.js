@@ -1,16 +1,16 @@
 // Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
 // Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
 // zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=d8a6d16a';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=d8a6d16a';
-import { listView } from '../core/listView.js?v=d8a6d16a';
-import { sortRows } from '../core/listLogic.js?v=d8a6d16a';
-import { api } from '../core/client.js?v=d8a6d16a';
-import { go } from '../core/router.js?v=d8a6d16a';
-import { guardForm } from '../core/dirty.js?v=d8a6d16a';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=d8a6d16a';
-import { registerListKeys } from '../core/listKeys.js?v=d8a6d16a';
-import { uncertainWrite, statusNeedsConfirm, allPackages } from './dropshippingLogic.js?v=d8a6d16a';
+import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=3d33f7ae';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=3d33f7ae';
+import { listView } from '../core/listView.js?v=3d33f7ae';
+import { sortRows } from '../core/listLogic.js?v=3d33f7ae';
+import { api } from '../core/client.js?v=3d33f7ae';
+import { go } from '../core/router.js?v=3d33f7ae';
+import { guardForm } from '../core/dirty.js?v=3d33f7ae';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=3d33f7ae';
+import { registerListKeys } from '../core/listKeys.js?v=3d33f7ae';
+import { uncertainWrite, statusNeedsConfirm, allPackages } from './dropshippingLogic.js?v=3d33f7ae';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },

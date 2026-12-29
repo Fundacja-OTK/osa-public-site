@@ -2,13 +2,13 @@
 // klient (wyszukaj istniejącego albo wpisz dane) → produkty (wyszukiwarka, ilość, cena z katalogu, rabat %) → dostawa i płatność → podsumowanie → zapis.
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=d8a6d16a';
-import { askConfirm } from '../core/confirm.js?v=d8a6d16a';
-import { allowRepeat, api } from '../core/client.js?v=d8a6d16a';
-import { go, addLeaveGuard } from '../core/router.js?v=d8a6d16a';
-import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=d8a6d16a';
-import { priceLevelName } from '../lib/orderCells.js?v=d8a6d16a';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=d8a6d16a';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=3d33f7ae';
+import { askConfirm } from '../core/confirm.js?v=3d33f7ae';
+import { allowRepeat, api } from '../core/client.js?v=3d33f7ae';
+import { go, addLeaveGuard } from '../core/router.js?v=3d33f7ae';
+import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=3d33f7ae';
+import { priceLevelName } from '../lib/orderCells.js?v=3d33f7ae';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=3d33f7ae';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 

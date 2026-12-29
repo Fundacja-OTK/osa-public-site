@@ -1,10 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=d8a6d16a';
-import { freshToken } from './auth.js?v=d8a6d16a';
-import { reportApiFailure } from './errorHook.js?v=d8a6d16a';
-import { perf } from './sellyExits.js?v=d8a6d16a';
-import { bindWriteState, flash } from './ui.js?v=d8a6d16a';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=d8a6d16a';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=3d33f7ae';
+import { freshToken } from './auth.js?v=3d33f7ae';
+import { reportApiFailure } from './errorHook.js?v=3d33f7ae';
+import { perf } from './sellyExits.js?v=3d33f7ae';
+import { bindWriteState, flash } from './ui.js?v=3d33f7ae';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=3d33f7ae';
 // odczyt = także każda akcja z jawnej listy odczytów serwera (bez opId, bez blokady „zapis w toku”) — nowe odczyty nie wymagają dopisywania wzorca w api.js
 // wyjątek: shipping:label (GET etykiety z tokenem zapisu) — celowo bez powtórki na zapasowym serwerze, jak dotąd
 setReadList(a => a !== 'shipping:label' && !isWriteAction(a));

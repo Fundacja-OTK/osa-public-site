@@ -4,21 +4,21 @@
 // Rodzaj raportu wybiera się zakładkami (linki) nad paskiem; panel „Ustawienia” pyta o okres i porównanie, a resztę chowa w „Więcej opcji” (docs/ui-system.md → „Wzorzec ustawień raportu”).
 // Na górze pasek „co oglądasz”: jedno krótkie zdanie (okres · porównanie · statusy) + „Szczegóły ▾” z pełnymi elementami; każdy fragment otwiera swoje ustawienie.
 // Zmiana ustawienia nie czyści ekranu: stare wyniki zostają przyciemnione do nadejścia nowych, a wykres „Okresu” jest aktualizowany w tym samym elemencie.
-import { freshStamp } from '../core/liveRefresh.js?v=d8a6d16a';
-import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=d8a6d16a';
-import { api, ctx } from '../core/client.js?v=d8a6d16a';
-import { go } from '../core/router.js?v=d8a6d16a';
-import { wojLabel } from '../core/osa.js?v=d8a6d16a';
-import { shortcuts } from '../core/shortcuts.js?v=d8a6d16a';
-import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=d8a6d16a';
-import { validMd, daysInMonth, windowOf, windowText } from './raportyDaty.js?v=d8a6d16a';
-import { variantsBox } from './raportyWarianty.js?v=d8a6d16a';
-import { seasonStartOf } from './raportyWariantyLogika.js?v=d8a6d16a';
-import { zyskRender } from './raportyZysk.js?v=d8a6d16a';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=d8a6d16a';
-import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=d8a6d16a';
-import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=d8a6d16a';
-import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=d8a6d16a';
+import { freshStamp } from '../core/liveRefresh.js?v=3d33f7ae';
+import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=3d33f7ae';
+import { api, ctx } from '../core/client.js?v=3d33f7ae';
+import { go } from '../core/router.js?v=3d33f7ae';
+import { wojLabel } from '../core/osa.js?v=3d33f7ae';
+import { shortcuts } from '../core/shortcuts.js?v=3d33f7ae';
+import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=3d33f7ae';
+import { validMd, daysInMonth, windowOf, windowText } from './raportyDaty.js?v=3d33f7ae';
+import { variantsBox } from './raportyWarianty.js?v=3d33f7ae';
+import { seasonStartOf } from './raportyWariantyLogika.js?v=3d33f7ae';
+import { zyskRender } from './raportyZysk.js?v=3d33f7ae';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=3d33f7ae';
+import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=3d33f7ae';
+import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=3d33f7ae';
+import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=3d33f7ae';
 
 /** Domyślne wartości ustawień — w adresie zapisujemy tylko to, co się od nich różni. */
 const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '', wf: '', wt: '', szt: '', zp: '' };
@@ -696,7 +696,7 @@ function mountBoard(el0, params) {
   if (B.view) { B.view.update(o); return undefined; }
   const my = ++B.seq;
   el0.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję raport dla zarządu…')));
-  return import('./raportyZarzad.js?v=d8a6d16a').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
+  return import('./raportyZarzad.js?v=3d33f7ae').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
 }
 
 export default {
