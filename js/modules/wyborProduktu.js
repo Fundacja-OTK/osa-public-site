@@ -3,11 +3,11 @@
 // Zasady ceny: wyborProduktuLogika.js. Pola ceny i rabatu należą do formularza — tu tylko podpowiedź: cena zmienia się WYŁĄCZNIE po „Zastosuj”
 // (także po wyborze wariantu i po zmianie klienta). Bez kliknięcia zapisuje się cena z katalogu;
 // wyjątek: wariant z inną ceną niż produkt wymaga wyboru jednej z nich (albo wpisania własnej).
-import { el, money } from '../core/ui.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
-import { priceLevelName } from '../lib/orderCells.js?v=3d33f7ae';
-import { fmtIn, num } from './zamowienieNoweLogika.js?v=3d33f7ae';
-import { clientTerms, productTerms, variantList, suggest, priceState, ownPrice } from './wyborProduktuLogika.js?v=3d33f7ae';
+import { el, money } from '../core/ui.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
+import { priceLevelName } from '../lib/orderCells.js?v=121f734f';
+import { fmtIn, num } from './zamowienieNoweLogika.js?v=121f734f';
+import { clientTerms, productTerms, variantList, suggest, priceState, ownPrice } from './wyborProduktuLogika.js?v=121f734f';
 
 const zl = v => money(v) + ' zł';
 

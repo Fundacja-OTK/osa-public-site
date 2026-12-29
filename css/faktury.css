@@ -16,6 +16,14 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-acts-in .small-btn { margin-top: 0; }
 .inv-acts .menu-item[id^="invDel-"] { color: var(--no); }
 @media (min-width: 901px) { #invTable th, #invTable td { padding-left: 8px; padding-right: 8px; } #invTable th:first-child, #invTable td:first-child { padding-left: var(--s3); } } /* 9 kolumn mieści się bez przewijania w bok przy 1366 px */
+/* laptop: zapas na szerszą czcionkę (Linux, DejaVu Sans ok. 15% szersza niż Segoe UI) — 9 kolumn i akcje nadal w jednym wierszu, bez przewijania w bok */
+@media (min-width: 901px) and (max-width: 1500px) {
+  #invTable th, #invTable td { padding-left: 5px; padding-right: 5px; }
+  #invTable th:first-child, #invTable td:first-child { padding-left: var(--s2); }
+  #invTable th { letter-spacing: 0; }
+  #invTable .inv-acts-in { gap: 3px; }
+  #invTable .inv-acts-in .small-btn { padding-left: 7px; padding-right: 7px; }
+}
 @media (max-width: 900px) { .inv-acts-in { flex-wrap: wrap; } } /* tablet: akcje mogą się złamać — tabela bez przewijania w bok */
 @media (max-width: 640px) {
   .inv-acts-in { display: flex; flex-wrap: wrap; gap: var(--s2); width: 100%; }

@@ -707,6 +707,29 @@
     return { sm, acc, otk, open };
   }
 
+  // ─── Status w Selly a zlecenie ─────────────────────────────────────────────────────────────────────────
+  // Zlecenie zatrzymane (nie trafia do pliku dla SpeedMail, dopóki ktoś świadomie nie wybierze inaczej):
+  const STOP = {
+    anulowane: { label: 'anulowane w Selly', tip: 'Zamówienie anulowano w Selly po zapisaniu paczki — anuluj zlecenie, żeby towar wrócił na stan' },
+    otk: { label: 'pakujemy sami', tip: 'Zamówienie ma w Selly status pakowania u nas — anuluj zlecenie albo popraw status, żeby nie poszły dwie paczki' },
+    inny: { label: 'zmieniony status', tip: 'Zamówienie ma już w Selly inny status niż przed wysyłką (np. spakowane, wysłane, zwrócone) — sprawdź, czy nie wyszło inną drogą' },
+    brak: { label: 'nie ma w Selly', tip: 'Zamówienia nie ma już w kopii Selly (usunięte?) — sprawdź je i anuluj zlecenie' },
+  };
+  const CANCELLED_NAME = /anulow|rezygn|odrzuc|usuniet/;
+  /**
+   * Powód zatrzymania zlecenia wg statusu zamówienia: '' (idzie do pliku) | klucz STOP. status = { id, name } (brak = zamówienia nie ma). use = effectiveStatuses.
+   * sent = paczkę już przesłano do SpeedMail: tam „Wysłane” / „Zrealizowane” są prawidłowe, więc inny status nie zatrzymuje.
+   */
+  function stopOf(status, use, sent) {
+    const id = status ? String(status.id || '') : '';
+    if (!id) return 'brak';
+    if (use.otk && id === use.otk) return 'otk';
+    if (id === use.sm || id === use.acc || use.open.includes(id)) return '';
+    return CANCELLED_NAME.test(plain(status.name)) ? 'anulowane' : sent ? '' : 'inny';
+  }
+  /** Czy zamówienie w tym statusie wolno przekazać do SpeedMail: statusy „do wyboru” z ustawień i status „Złożone SpeedMail”. */
+  const canHandOver = (statusId, use) => { const id = String(statusId || ''); return !!id && (id === use.sm || use.open.includes(id)); };
+
   /** Lista id zamówień z panelu: teksty ≤ 32 znaki, bez powtórzeń, 1–max. */
   function orderIds(v, max) {
     if (!Array.isArray(v) || !v.length) throw fail(400, 'Nie wybrano zamówień.');
@@ -770,7 +793,7 @@
   const api = { MOVE_KINDS, ORDERED, LIMITS, REASONS, LEVELS, plain, isDay, dayNum, addDays, r3, nf, ddmm,
     defaultConfig, checkConfig, index, explode, ZL, zlState, batchState, sameNeed, isCourier, stockOf, plan, selectionUse, stockRows, buildable, batchRef, tableProducts, smTable, curveAt, pace,
     HIST, shiftYear, seasons, seasonDays, historyAgg, histCurve, peaks, peakPoints,
-    defaultStatuses, effectiveStatuses, orderIds, checkMoves, parseRef, shipInput };
+    defaultStatuses, effectiveStatuses, STOP, stopOf, canHandOver, orderIds, checkMoves, parseRef, shipInput };
   globalThis.OSA_SPEEDMAIL = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

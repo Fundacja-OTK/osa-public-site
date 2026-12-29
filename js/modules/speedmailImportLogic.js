@@ -5,8 +5,8 @@
 // przypisać ręcznie — przypisanie zapamiętujemy po „podpisie” nagłówków (headerSignature). Plik czytamy WYŁĄCZNIE w przeglądarce:
 // raport wysyłek może zawierać dane odbiorców — na serwer idą tylko numery zamówień / paczek, a potem (po potwierdzeniu) numery przesyłek.
 // Parser CSV, kodowanie, kwoty i maskowanie: wspólne z importem wpłat (wplatyCsv.js); .xlsx: lib/xlsxRead.js.
-import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature, parseAmount, maskCell } from './wplatyCsv.js?v=3d33f7ae';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=3d33f7ae';
+import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature, parseAmount, maskCell } from './wplatyCsv.js?v=121f734f';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=121f734f';
 
 export { headerSignature, maskCell };
 export const MAX_BYTES = 10 * 1024 * 1024;
@@ -54,10 +54,19 @@ export const SHIP_FIELDS = [
   { key: 'tracking', label: 'Nr przesyłki', tip: 'Numer listu przewozowego / śledzenia przesyłki (np. FedEx) — można go wpisać w zamówieniu w Selly', re: /list przewoz|przesylk|tracking|track|waybill|awb|nr listu|numer listu|parcel|nr kuriera/ },
   { key: 'ref', label: 'Paczka zleceń', tip: 'Numer paczki zleceń z pliku dla SpeedMail (np. SM-20261124-007) — gdy SpeedMail go odsyła', re: /paczk|batch|zlecen|referenc|^ref\b|nr ref/ },
   { key: 'number', label: 'Nr zamówienia', tip: 'Numer zamówienia z Selly (kolumna „Nr zamówienia” z pliku dla SpeedMail)', req: true, re: /zamowien|order|^nr$|^numer$|^zam\b/ },
-  { key: 'status', label: 'Status wysyłki', tip: 'Opcjonalnie: status z raportu SpeedMail. Wiersze ze statusem typu „brak towaru”, „anulowano”, „nie wysłano” liczą się jako NIEwysłane', re: /^status|^stan\b|wynik|zrealiz/ },
+  { key: 'status', label: 'Status wysyłki', tip: 'Opcjonalnie: status z raportu SpeedMail. Za wysłane uznajemy tylko wiersze, których status to mówi („wysłane”, „nadane”, „doręczone”). „Do wysłania”, „brak towaru”, „nie nadano” = niewysłane; wysyłka częściowa i status nieznany = „sprawdź”', re: /^status|^stan\b|wynik|zrealiz/ },
 ];
 const FIELDS = { delivery: DELIVERY_FIELDS, ship: SHIP_FIELDS };
-const fieldOf = (kind, header) => { const h = plain(header); return h ? FIELDS[kind].find(f => f.re.test(h)) || null : null; };
+// Raport wysyłek: „Status zamówienia / przesyłki / paczki” to status, a „Data zamówienia / nadania” to data — nie numer zamówienia ani przesyłki
+const STATUS_HEADER = /\bstatus|^stan\b/, DATE_HEADER = /\b(data|dzien|godzina|czas|termin|date|time)\b/;
+const fieldOf = (kind, header) => {
+  const h = plain(header);
+  if (kind === 'ship' && h) { if (STATUS_HEADER.test(h)) return SHIP_FIELDS.find(f => f.key === 'status'); if (DATE_HEADER.test(h)) return null; }
+  return fieldByName(kind, h);
+};
+/** Kolumny raportu, które wyglądają na status, a nie są tak przypisane — bez nich panel nie wie, czego SpeedMail nie wysłał. */
+export const statusIgnored = (tab, map) => tab.headers.filter((h, i) => STATUS_HEADER.test(plain(h)) && map[i] !== 'status');
+const fieldByName = (kind, h) => { return h ? FIELDS[kind].find(f => f.re.test(h)) || null : null; };
 
 /** Wiersz nagłówków: pierwszy z pierwszych 15, w którym ≥ 2 nazwy pasują do pól (albo ≥ 2 niepuste teksty bez liczb); −1 = brak nagłówka. */
 export function guessHeaderRow(rows, kind) {
@@ -244,8 +253,29 @@ export function moveChunks(rows, size = MOVE_CHUNK) {
   }
   return out;
 }
-/** Klucz idempotencji porcji: ten sam przebieg importu + ta sama porcja → ponowienie nie dopisuje drugi raz. */
-export const moveOpId = (runId, n) => 'sm-imp-' + runId + '-' + n;
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+/** Klucz idempotencji porcji: przebieg importu + wiersze pliku i treść porcji. Ta sama porcja → ponowienie nie dopisuje drugi raz; inna treść (np. po
+ *  przypisaniu produktu) → inny klucz, więc serwer nie odda wyniku poprzedniej porcji zamiast zapisu. */
+export const moveOpId = (runId, ch) => 'sm-imp-' + runId + '-' + ch.lines[0] + '-' + hash(JSON.stringify([ch.lines, ch.moves]));
+
+/**
+ * Przebieg zapisu jednego pliku: wiersz pliku zapisany raz zostaje zapisany mimo późniejszych zmian przypisań, jednostki albo opisu;
+ * porcja bez pewnego wyniku (`unsure`) jest ponawiana DOKŁADNIE w tej samej postaci (ten sam klucz) — dopiero potem nowe wiersze.
+ */
+export const newImport = run => ({ run, done: {}, unsure: [] });
+const heldLines = im => new Set(im.unsure.flatMap(ch => ch.lines));
+/** Wiersze „do dodania”, których jeszcze nie zapisano i które nie czekają na potwierdzenie. */
+export const importTodo = (rows, im) => { const held = heldLines(im); return rows.filter(r => r.status === 'ok' && !im.done[r.line] && !held.has(r.line)); };
+/** Porcje do wysłania: najpierw niepewne z poprzedniej próby, potem nowe wiersze. → [{ lines, moves, opId }] */
+export const importChunks = (rows, im) => im.unsure.concat(moveChunks(importTodo(rows, im)).map(ch => ({ lines: ch.lines, moves: ch.moves, opId: moveOpId(im.run, ch) })));
+/** Wynik porcji. err = null → zapisane; odmowa serwera (4xx, bez „nie wiadomo”) → wiersze wracają do poprawy; reszta → niepewne. */
+export function importResult(im, ch, err) {
+  im.unsure = im.unsure.filter(x => x.opId !== ch.opId);
+  if (!err) { ch.lines.forEach((l, i) => { im.done[l] = { key: ch.moves[i].key, qty: ch.moves[i].qty }; }); return 'done'; }
+  if (err.code >= 400 && err.code < 500 && !err.uncertain) return 'failed';
+  im.unsure.push(Object.assign(ch, { error: String(err.message || 'brak potwierdzenia z serwera').slice(0, 160) }));
+  return 'unsure';
+}
 
 /** Odcisk treści pliku (ostrzeżenie „ten plik już importowano”) — FNV-1a z rozpoznanych wierszy, nie z danych osobowych. */
 export function contentPrint(rows) {
@@ -263,14 +293,54 @@ export function rememberImport(st, print, rec) {
   return writeJson(st, DONE_KEY, o);
 }
 
+/**
+ * Pamięć „ten plik już importowano” wg stanu przebiegu: przed wysłaniem i po niepewnym wyniku z `unsure: true` (mogło się zapisać), po zapisie — liczba dosyłek,
+ * a gdy serwer na pewno odmówił wszystkiego — bez wpisu. Dzięki temu ostrzeżenie jest też po F5 / „Wyczyść” w trakcie niepewnego zapisu.
+ */
+export function noteImport(st, print, im, day, sending = 0) {
+  const n = Object.keys(im.done).length, wait = sending + im.unsure.reduce((a, ch) => a + ch.lines.length, 0);
+  if (n + wait) return rememberImport(st, print, { day, n: n + wait, ...(wait ? { unsure: true } : {}) });
+  const o = readJson(st, DONE_KEY); delete o[print];
+  return writeJson(st, DONE_KEY, o);
+}
+
 // ─── Raport wysyłek SpeedMail ───────────────────────────────────────────────
 
 const NOT_SHIPPED = /brak|nie ?wysl|niewysl|anul|wstrzym|zwrot|blad|odrzuc|oczekuj|nie ?zrealiz|cancel|fail|hold|missing|error/;
+const NOT_YET = /\b(nie ?|do |un|not )(wys[ly]|nadan|dorecz|dostarcz|zrealiz|odebr|spakow|wydan|shipped|sent|delivered)[a-z]*/g;
+const WAITING = /w realizacj|w trakcie|przygot|\bnow[aey]\b|w kolejce|do pakow|do spakow|rezygn/;
+const PARTLY = /czesciow|\bczesc\b|niekomplet|niepeln|partial/;
+// Tylko formy dokonane („wysłano”, „nadana”) i „w drodze” — nie „wysłać”, „nadanie”, „doręczenie”
+const SENT = /\b(wyslan|nadan|doreczon|dostarczon|odebran|zrealizowan|wydan)[aeoy]\b|\bw (drodze|transporcie|doreczeniu)\b|\bprzekazan[aeoy] (do )?(kurier|przewoz)|\b(shipped|sent|delivered|dispatched|in transit|ok|tak|yes)\b/;
+// Zaprzeczenie, przyszłość albo sama etykieta obok „wysłane” — człowiek musi sprawdzić
+const DOUBT = /\bnie\b|nieud|\bbed[az]|\bzostan|zlecon|etykiet|\b(numer|nr)\b.*\bnadan|nadan[a-z]* (numer|nr)\b|\b(to be|will|not|failed|label)\b|zwrot|zwroc|nieodebr/;
+const TO_COURIER = /\bwydan[aeoy] do doreczenia\b/g;
+export const SHIP_STATES = { yes: 'wysłane', no: 'niewysłane', part: 'częściowo', check: 'sprawdź' };
+/** „1 z 2”, „1/2 paczek”, „50%” → 'part'; „1/2” bez jednostki → 'check' (może być datą); „2 z 2”, „100%”, „23/12”, „5/12/2026” → ''. */
+function shipCount(raw) {
+  const t = String(raw).toLowerCase(), pct = /(\d+(?:[.,]\d+)?)\s*%/.exec(t);
+  if (pct) return parseFloat(pct[1].replace(',', '.')) < 100 ? 'part' : '';
+  const of = /(?:^|[^\d/.-])(\d{1,4})\s+(?:z|of)\s+(\d{1,4})(?!\d)/.exec(t);
+  if (of) return Number(of[1]) < Number(of[2]) ? 'part' : '';
+  const fr = /(?:^|[^\d/.-])(\d{1,4})\s*\/\s*(\d{1,4})(?![\d/])\s*(pacz|szt|poz|prod|kart|parc|item)?/.exec(t);
+  return fr && Number(fr[1]) < Number(fr[2]) ? (fr[3] ? 'part' : 'check') : '';
+}
+/**
+ * Status z raportu → 'yes' (wysłane — tylko gdy status mówi to wprost) | 'no' | 'part' (część zamówienia) | 'check' (nieznany albo sprzeczny: człowiek musi sprawdzić).
+ * Zwrot i „nieodebrane” = 'check': paczka wyszła, ale nie jest u klienta.
+ */
+export function shipState(text) {
+  const t = plain(text).replace(TO_COURIER, 'w doreczeniu'), rest = t.replace(NOT_YET, ' '), n = shipCount(text);
+  if (PARTLY.test(t) || n === 'part') return 'part';
+  if (n === 'check' || DOUBT.test(rest) || /\bnie ?odebr/.test(t)) return 'check';
+  const yes = SENT.test(rest), no = NOT_SHIPPED.test(t) || WAITING.test(t) || rest !== t;
+  return yes && no ? 'check' : yes ? 'yes' : no ? 'no' : 'check';
+}
 /** Numer zamówienia z komórki: bez spacji na brzegach, bez „#”/„nr” na początku. */
 export const cleanNumber = v => String(v == null ? '' : v).trim().replace(/^(#|nr\.?\s*|zam\.?\s*)/i, '').trim().slice(0, 40);
 
 /**
- * Raport → wiersze: { line, number, refNo, tracking, trackOk, shipped, statusText }. Zostają tylko przypisane kolumny — reszta pliku
+ * Raport → wiersze: { line, number, refNo, tracking, trackOk, state, shipped, statusText }. Raport bez kolumny statusu = lista wysłanych. Zostają tylko przypisane kolumny — reszta pliku
  * (np. imiona, adresy) nie jest nigdzie zapisywana ani wysyłana.
  */
 export function buildShipping(tab, map, parseRef) {
@@ -281,8 +351,9 @@ export function buildShipping(tab, map, parseRef) {
     const number = cleanNumber(g('number')), refNo = col('ref') >= 0 ? parseRef(g('ref')) : 0, tr = g('tracking').replace(/\s/g, '').toUpperCase();
     if (!number && !refNo) continue;
     if (SUMMARY.test(plain(number))) continue;
-    const st = g('status');
-    out.push({ line, number, refNo, tracking: tr, trackOk: !!tr && isTracking(tr), shipped: !st || !NOT_SHIPPED.test(plain(st)), statusText: st.slice(0, 40) });
+    const st = g('status'), trackOk = !!tr && isTracking(tr);
+    const state = col('status') < 0 ? 'yes' : st ? shipState(st) : trackOk ? 'yes' : 'check';   // pusta komórka statusu: wysłane tylko z numerem przesyłki
+    out.push({ line, number, refNo, tracking: tr, trackOk, state, shipped: state === 'yes', statusText: st.slice(0, 40) });
   }
   return out;
 }
@@ -317,10 +388,17 @@ export function analyseShipping(rows, match) {
   const rep = new Map();   // numer → { trackings: Set, shipped, statusText, line, refNo }
   for (const r of rows) {
     if (!r.number) continue;
-    const x = rep.get(r.number) || { trackings: [], shipped: false, notShipped: false, statusText: '', line: r.line, refNo: r.refNo };
+    const x = rep.get(r.number) || { trackings: [], states: new Set(), statusText: '', line: r.line, refNo: r.refNo };
     if (r.trackOk && !x.trackings.includes(r.tracking)) x.trackings.push(r.tracking);
-    if (r.shipped) x.shipped = true; else { x.notShipped = true; x.statusText = r.statusText; }
+    x.states.add(r.state || (r.shipped ? 'yes' : 'no'));
+    if (!r.shipped && !x.statusText.split(', ').includes(r.statusText)) x.statusText = (x.statusText ? x.statusText + ', ' : '') + r.statusText;
     rep.set(r.number, x);
+  }
+  // Kilka wierszy jednego zamówienia (produkty albo paczki): wysłane tylko, gdy wysłane są wszystkie; mieszane = częściowo
+  for (const x of rep.values()) {
+    const s = x.states;
+    x.state = s.size === 1 ? [...s][0] : s.has('yes') || s.has('part') ? 'part' : 'check';
+    x.shipped = x.state === 'yes';
   }
   const seen = new Set(), multi = [], refMismatch = [];
   const batches = match.batches.map(b => {
@@ -331,7 +409,7 @@ export function analyseShipping(rows, match) {
       const shipped = !!x && x.shipped && !o.cancelled;
       if (x && x.trackings.length > 1 && !multi.includes(key)) multi.push(key);
       if (x && x.refNo && x.refNo !== b.no && !o.cancelled && !refMismatch.includes(key)) refMismatch.push(key);
-      return { ...o, inReport: !!x, shipped, reportedNotShipped: !!x && !x.shipped, statusText: x ? x.statusText : '', newTracking: x && x.trackings[0] ? x.trackings[0] : '', line: x ? x.line : 0 };
+      return { ...o, inReport: !!x, shipped, reportedNotShipped: !!x && !x.shipped, state: x ? x.state : '', statusText: x ? x.statusText : '', newTracking: x && x.trackings[0] ? x.trackings[0] : '', line: x ? x.line : 0 };
     });
     const act = orders.filter(o => !o.cancelled);
     return { no: b.no, ref: b.ref, day: b.day, orders, total: act.length, shipped: act.filter(o => o.shipped).length, notShipped: act.filter(o => !o.shipped).length,
@@ -339,9 +417,11 @@ export function analyseShipping(rows, match) {
   });
   const outNums = new Set();
   for (const o of match.outside) { if (rep.has(o.orderNumber)) outNums.add(o.orderNumber); if (rep.has(o.orderId)) outNums.add(o.orderId); }
-  const outside = match.outside.map(o => { const x = rep.get(o.orderNumber) || rep.get(o.orderId); return { ...o, newTracking: x && x.trackings[0] ? x.trackings[0] : '', shipped: !!x && x.shipped }; });
+  const outside = match.outside.map(o => { const x = rep.get(o.orderNumber) || rep.get(o.orderId); return { ...o, newTracking: x && x.trackings[0] ? x.trackings[0] : '', shipped: !!x && x.shipped, state: x ? x.state : '' }; });
   const unknown = [...rep.keys()].filter(k => !seen.has(k) && !outNums.has(k));
   return { batches, outside, unknown, multi, refMismatch, missingRefs: match.missingRefs || [], truncated: !!match.truncated,
+    check: batches.flatMap(b => b.orders.filter(o => !o.cancelled && (o.state === 'part' || o.state === 'check')).map(o => ({ orderId: o.orderId, orderNumber: o.orderNumber, no: b.no, state: o.state, statusText: o.statusText }))),
+    cancelledSent: batches.flatMap(b => b.orders.filter(o => o.cancelled && (o.state === 'yes' || o.state === 'part') && !batches.some(z => z.orders.some(y => y.orderId === o.orderId && !y.cancelled))).map(o => ({ orderId: o.orderId, orderNumber: o.orderNumber, no: b.no }))),
     notShippedRows: rows.filter(r => !r.shipped).length, badTracking: rows.filter(r => r.tracking && !r.trackOk).length };
 }
 
@@ -361,7 +441,6 @@ export function trackingPlan(an, { overwrite = false, outside = false } = {}) {
   if (outside) for (const o of an.outside) if (o.shipped && !seen.has(o.orderId)) { seen.add(o.orderId); add(o, 0); }
   return list;
 }
-/** Zamówienia do zmiany statusu: wysłane wg raportu, z czynnym zleceniem, z innym statusem niż docelowy. */
 /**
  * Zmiana statusu po wpisaniu numerów (runBoth): tylko zamówienia z planu POTWIERDZONEGO przez użytkownika (confirmed), które według świeżego
  * planu (fresh; null = bez przeliczenia) nadal wymagają zmiany i nie zniknęły z Selly (goneIds). Nic spoza potwierdzonej listy.
@@ -371,10 +450,21 @@ export function statusLeft(confirmed, fresh, goneIds) {
   return (fresh || confirmed || []).filter(o => ok.has(String(o.orderId)) && !gone.has(String(o.orderId)));
 }
 
-export function statusPlan(an, target, { outside = false } = {}) {
-  const ids = new Map();
-  for (const b of an.batches) for (const o of b.orders) if (o.shipped && o.statusId !== String(target)) ids.set(o.orderId, o.orderNumber);
-  if (outside) for (const o of an.outside) if (o.shipped && o.statusId !== String(target)) ids.set(o.orderId, o.orderNumber);
-  return [...ids].map(([orderId, orderNumber]) => ({ orderId, orderNumber }));
+/**
+ * Zamówienia do zmiany statusu: wysłane wg raportu, z czynnym zleceniem, z innym statusem niż docelowy. from (id statusów „przed wysyłką”: do wyboru, Złożone / Przyjęte
+ * SpeedMail) — zamówienia w innym statusie (np. Anulowane, Zwrot, Zrealizowane) są pomijane: raport nie cofa nowszego statusu (lista: statusSkipped). Bez from = wszystkie.
+ */
+export function statusPlan(an, target, { outside = false, from = null } = {}) {
+  return statusSplit(an, target, outside, from).go;
+}
+export const statusSkipped = (an, target, { outside = false, from = null } = {}) => statusSplit(an, target, outside, from).skip;
+/** Statusy, z których raport może zmienić zamówienie na „wysłane” (use = SM.effectiveStatuses). null, gdy nieznane — wtedy bez ograniczenia. */
+export function shipFrom(use) { const l = use ? [...(use.open || []), use.sm, use.acc].filter(Boolean).map(String) : []; return l.length ? new Set(l) : null; }
+function statusSplit(an, target, outside, from) {
+  const ids = new Map(), skip = [];
+  const add = o => { if (from && !from.has(String(o.statusId))) skip.push({ orderId: o.orderId, orderNumber: o.orderNumber, statusId: o.statusId }); else ids.set(o.orderId, o.orderNumber); };
+  for (const b of an.batches) for (const o of b.orders) if (o.shipped && o.statusId !== String(target)) add(o);
+  if (outside) for (const o of an.outside) if (o.shipped && o.statusId !== String(target)) add(o);
+  return { go: [...ids].map(([orderId, orderNumber]) => ({ orderId, orderNumber })), skip };
 }
 export const trackOpId = (runId, orderId) => 'sm-trk-' + runId + '-' + orderId;

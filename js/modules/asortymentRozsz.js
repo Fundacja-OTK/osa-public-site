@@ -1,12 +1,12 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=3d33f7ae';
-import { confirmDialog } from '../core/confirm.js?v=3d33f7ae';
-import { api, ctx } from '../core/client.js?v=3d33f7ae';
-import { go } from '../core/router.js?v=3d33f7ae';
-import { guardForm } from '../core/dirty.js?v=3d33f7ae';
-import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=3d33f7ae';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=121f734f';
+import { confirmDialog } from '../core/confirm.js?v=121f734f';
+import { api, ctx } from '../core/client.js?v=121f734f';
+import { go } from '../core/router.js?v=121f734f';
+import { guardForm } from '../core/dirty.js?v=121f734f';
+import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=121f734f';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);

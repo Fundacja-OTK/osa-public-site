@@ -1,8 +1,9 @@
 // Raport licencji — karta „Dane ze sklepu”: aktualność danych, „Co się zmieniło” i „↻ Odśwież dane” (wspólna dla widoków raportu).
-import { $, el, plural, store } from '../core/ui.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
-import { listView } from '../core/listView.js?v=3d33f7ae';
-import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=3d33f7ae';
+import { $, el, plural, store } from '../core/ui.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
+import { listView } from '../core/listView.js?v=121f734f';
+import { sellyDownText, AUTO_RETRY_MS } from '../core/liveRefresh.js?v=121f734f';
+import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=121f734f';
 
 // ─── Dane i zmiany ─────────────────────────────────────────────────────────
 //
@@ -72,7 +73,7 @@ function renderDataMsg() {
   const kind = chg.msgKind || (chg.msgError ? 'error' : 'info');
   box.replaceChildren(el('div', { class: 'msg ' + kind },
     chg.busy ? el('span', { class: 'spinner', style: 'margin-top:4px' }) : el('span', { 'aria-hidden': 'true' }, kind === 'ok' ? '✓' : kind === 'error' ? '⚠' : 'ℹ'),
-    el('span', null, chg.msg)));
+    el('span', { class: chg.msgTip ? 'tip' : null, title: chg.msgTip || null }, chg.msg)));
 }
 
 function renderChanges() {
@@ -124,7 +125,29 @@ function renderChanges() {
   box.replaceChildren(...kids.filter(Boolean));
 }
 
-async function refreshData() {
+/** Pobranie danych teraz: Apps Script albo Worker; gdy Apps Script nie odpowiada — Worker pobiera sam (own). Pobieranie w tle: pytamy o stan co 3 s (do ok. 3 min). */
+async function pullNow() {
+  let r;
+  try { r = await api('refresh'); } catch (e) { if (e && e.code >= 400 && e.code < 500) throw e; r = await api('refresh', { own: 1 }); }
+  for (let i = 0; r.status === 'running' && i < 60; i++) {
+    await new Promise(res => setTimeout(res, 3000));
+    r = await api('refresh', { poll: 1 });
+  }
+  return r.status === 'running' ? { ...r, status: 'busy' } : r;
+}
+
+let againTimer = 0;
+/** Nieudane pobranie: prosty komunikat (powód w podpowiedzi) i jedna samoczynna druga próba. */
+function refreshFailed(reason, again) {
+  chg.msg = sellyDownText('Raport', state.lastSync && state.lastSync.lastRunMs, !again);
+  chg.msgTip = 'Powód: ' + reason;
+  chg.msgKind = 'warn';
+  if (!again) againTimer = setTimeout(() => { const b = $('refreshBtn'); if (b && !b.disabled) refreshData(true); }, AUTO_RETRY_MS);
+}
+
+async function refreshData(again) {
+  again = again === true;   // z przycisku przychodzi zdarzenie
+  clearTimeout(againTimer);
   const btn = $('refreshBtn');
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
@@ -132,22 +155,17 @@ async function refreshData() {
   chg.busy = true;
   chg.msg = 'Pobieram nowe dane ze sklepu — zwykle kilka sekund, z notatkami klientów do ok. 2 minut…';
   chg.msgKind = 'info';
+  chg.msgTip = '';
   renderDataMsg();
   try {
-    let r = await api('refresh');
-    // pobieranie w tle: pytamy o stan co 3 s (do ok. 3 min), żeby nie trzymać jednego żądania dłużej niż limit czasu
-    for (let i = 0; r.status === 'running' && i < 60; i++) {
-      await new Promise(res => setTimeout(res, 3000));
-      r = await api('refresh', { poll: 1 });
-    }
-    if (r.status === 'running') r = { ...r, status: 'busy' };
-    hooks.renderBanners(r.sync);
+    const r = await pullNow();
+    hooks.renderBanners(r.status === 'error' ? { ...r.sync, lastError: '' } : r.sync);   // o błędzie mówi komunikat obok przycisku — bez drugiego paska
     if (r.status === 'done' || r.status === 'error') {
       chg.refreshSince = r.startedMs - 1;
       chg.range = 'refresh';
       chg.touched = false;
-      chg.msg = r.status === 'error' ? 'Pobieranie nie powiodło się: ' + r.sync.lastError : 'Dane odświeżone (' + fmtMs(Date.now()) + ') — raport przelicza się z nowymi danymi.';
-      chg.msgKind = r.status === 'error' ? 'error' : 'ok';
+      if (r.status === 'error') refreshFailed(r.sync.lastError, again);
+      else { chg.msg = 'Dane odświeżone (' + fmtMs(Date.now()) + ') — raport przelicza się z nowymi danymi.'; chg.msgKind = 'ok'; }
       state.stale.list = state.stale.orszaki = true;
       hooks.run();
     } else if (r.status === 'recent') {
@@ -164,8 +182,8 @@ async function refreshData() {
     await loadChanges();
   } catch (err) {
     chg.busy = false;
-    chg.msg = 'Nie udało się odświeżyć danych: ' + err.message;
-    chg.msgKind = 'error';
+    if (err.code >= 400 && err.code < 500) { chg.msg = 'Nie udało się odświeżyć danych: ' + err.message; chg.msgKind = 'error'; }
+    else refreshFailed(err.message, again);
     renderChanges();
   } finally {
     chg.busy = false;

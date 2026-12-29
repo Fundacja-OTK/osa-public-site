@@ -5,12 +5,12 @@
 // (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
 // Faktura zbiorcza: przycisk pojawia się, gdy zaznaczone ≥ 2 zamówienia tego samego nabywcy (buyerKey z serwera) i Strażnik włączył formularz zbiorczy.
 // Usuwanie faktury: tylko administrator (wiersz → „Więcej ▾” → „Usuń fakturę…”; serwer: invoices:delete z numerem do potwierdzenia).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, menuButton, sellyLink, syncedLabel, flash, sortTh } from '../core/ui.js?v=3d33f7ae';
-import { listView } from '../core/listView.js?v=3d33f7ae';
-import { api, ctx } from '../core/client.js?v=3d33f7ae';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=3d33f7ae';
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, menuButton, sellyLink, syncedLabel, flash, sortTh } from '../core/ui.js?v=121f734f';
+import { listView } from '../core/listView.js?v=121f734f';
+import { api, ctx } from '../core/client.js?v=121f734f';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=121f734f';
 const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=3d33f7ae');
+const wystaw = () => import('./fakturaWystaw.js?v=121f734f');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
 const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)

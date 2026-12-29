@@ -3,18 +3,18 @@
 // paczki — przekazane paczki zleceń (plik .xlsx, statusy, anulowanie); tempo — sprzedaż wobec prognozy; ustawienia — lista produktów SM,
 // rozbicia, terminy, progi. Dane i zapisy: akcje sm:* (Worker + D1), zmiana statusu: orders:setStatus porcjami (lib/statusBatch.js).
 // Logika bez DOM: shared/speedmail.js → lib/speedmailLogic.js (ta sama na serwerze). Bez danych osobowych.
-import { $, el } from '../core/ui.js?v=3d33f7ae';
-import { go, addLeaveGuard } from '../core/router.js?v=3d33f7ae';
-import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=3d33f7ae';
-import { importRetry } from '../core/preload.js?v=3d33f7ae';
-import { viewOrders } from './speedmailZam.js?v=3d33f7ae';
+import { $, el } from '../core/ui.js?v=121f734f';
+import { go, addLeaveGuard } from '../core/router.js?v=121f734f';
+import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS } from './speedmailKit.js?v=121f734f';
+import { importRetry } from '../core/preload.js?v=121f734f';
+import { viewOrders } from './speedmailZam.js?v=121f734f';
 // Zakładki poza domyślną (Zamówienia) ładują się dopiero po otwarciu — mniej plików przy pierwszym wejściu.
 // [() => import('…') (dosłownie — scripts/bust-cache.js), moduł → widok]; nieudane pobranie: jedno ponowienie z ominięciem pamięci (importRetry).
 const LAZY = {
-  stan: [() => import('./speedmailStan.js?v=3d33f7ae'), m => m.viewStock],
-  paczki: [() => import('./speedmailPaczki.js?v=3d33f7ae'), m => m.viewBatches],
-  tempo: [() => import('./speedmailTempo.js?v=3d33f7ae'), m => m.viewPace],
-  ustawienia: [() => import('./speedmailUst.js?v=3d33f7ae'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
+  stan: [() => import('./speedmailStan.js?v=121f734f'), m => m.viewStock],
+  paczki: [() => import('./speedmailPaczki.js?v=121f734f'), m => m.viewBatches],
+  tempo: [() => import('./speedmailTempo.js?v=121f734f'), m => m.viewPace],
+  ustawienia: [() => import('./speedmailUst.js?v=121f734f'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
 };
 const tabLoading = {};
 const VIEWS = { zamowienia: viewOrders };
@@ -70,6 +70,9 @@ function draw(root) {
     }
     root.replaceChildren(...parts); return;
   }
+  // jedna zbiorcza informacja o pominiętych; w otwartej paczce ta sama jest nad listą zamówień
+  if (S.skipNote && !(S.view === 'paczki' && S.query.get('paczka') === String(S.skipNote.no))) parts.push(el('div', { id: 'smSkipNote' }, notice('info', S.skipNote.text, el('a', { href: '#/speedmail/paczki?paczka=' + S.skipNote.no, title: 'Otwórz paczkę — tam jednym przyciskiem anulujesz te zlecenia, żeby towar wrócił na stan' }, 'Otwórz paczkę'), ' ',
+    el('button', { type: 'button', class: 'link', onclick: () => { S.skipNote = null; render(); } }, 'Zamknij'))));
   if (S.err) parts.push(notice('error', S.err, ' ', el('button', { type: 'button', class: 'link', onclick: () => { S.err = ''; render(); } }, 'Zamknij')));
   // Postęp zmiany statusu: w Paczkach (anulowanie z poziomu listy przewiniętej w dół) — okno na środku ekranu, inaczej karta u góry
   if (S.job) parts.push(S.view === 'paczki' ? el('div', { class: 'sm-modal', id: 'smJobModal' }, jobCard()) : jobCard());

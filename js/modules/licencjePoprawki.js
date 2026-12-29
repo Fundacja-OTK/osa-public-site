@@ -1,9 +1,9 @@
 // Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
 // poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
-import { listView } from '../core/listView.js?v=3d33f7ae';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=3d33f7ae';
+import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
+import { listView } from '../core/listView.js?v=121f734f';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=121f734f';
 
 /**
  * Tabela grupy „Dane do poprawienia” na wspólnej liście osadzonej (core/listView.js, `embedded`): kilka list na jednej trasie, stan
@@ -244,7 +244,7 @@ const an = { open: new Set(), full: new Set(), excl: new Set(store('otk-an-excl'
 const EARLY_STATUS = /zlozon|nowe\b|nowy\b|oczekuj|niepotwierdz|w trakcie|przyjet/;
 const CANCEL_STATUS = /anul|odrzuc|zwrot|zwroc|usuni/;
 const VIA = { a: 'konto', e: 'e-mail', p: 'telefon', g: 'gość' };
-const clientIdOf = e => { const m = /^c(\d+)$/.exec(e.id || ''); return m ? m[1] : ''; };
+const clientIdOf = e => { const m = /^c(\d+)(?:\.\d+)?$/.exec(e.id || ''); return m ? m[1] : ''; };
 const uniqOrders = os => { const seen = new Set(); return os.filter(o => !seen.has(o.id) && seen.add(o.id)); };
 
 const gCount = g => (g.n !== undefined ? g.n : g.items.length);

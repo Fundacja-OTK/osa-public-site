@@ -2,12 +2,12 @@
 // lista orszaków (licencjeOrszakiLista.js) i „Dane do poprawienia w Selly” (licencjePoprawki.js).
 // Serwer zwraca fakty o każdym orszaku (lata licencji, sezony z zamówieniem, notatka, tagi); kryteria liczymy tutaj, więc przełączanie
 // opcji działa od razu. Każdy orszak liczy się w zestawieniu raz — także gdy spełnia kilka kryteriów naraz (nie sumujemy kryteriów).
-import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=3d33f7ae';
-import { hooks, state, seasonLabel, yearsLabel, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=3d33f7ae';
-import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=3d33f7ae';
-import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=3d33f7ae';
-import { cycleInfo, todayIso } from './licencjeWspolne.js?v=3d33f7ae';
-import { renderAnomalies } from './licencjePoprawki.js?v=3d33f7ae';
+import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=121f734f';
+import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=121f734f';
+import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=121f734f';
+import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=121f734f';
+import { cycleInfo, todayIso } from './licencjeWspolne.js?v=121f734f';
+import { renderAnomalies } from './licencjePoprawki.js?v=121f734f';
 
 /**
  * Warunki zestawienia = kolumny tabeli województw: każdy rok licencji z zakresu osobno, potem
@@ -189,7 +189,7 @@ export function renderOrszaki() {
   // replaceChildren zamienia null na tekst „null” — puste sekcje odfiltrowujemy
   const result = sectionCard(1, 'Orszaki ' + (what ? what + ' ' : '') + 'wg województw',
     'Każda kolumna liczona osobno. Kliknij wiersz, żeby w sekcji 2 zobaczyć listę orszaków z tego województwa.', '',
-    ...[summaryTiles(C), cycleTiles(C), missing, renderWojTable(C)].filter(Boolean));
+    ...[summaryTiles(C), sumNote(C), cycleTiles(C), missing, renderWojTable(C)].filter(Boolean));
   wrap.replaceChildren(result, renderDetail(C), renderAnomalies(Y));
   mountDetail();   // lista orszaków (core/listView.js): stan z adresu, wczytanie po wstawieniu karty
   afterRender();
@@ -215,6 +215,22 @@ function summaryTiles(C) {
   if (uShown(C)) tiles.push(tile(stats.u, U.length ? cap(countedName(C).yes) + ' (unikatowe)' : 'orszaki', uTitle(C)));
   if (ors.cols.known) tiles.push(tile(stats.known, 'w bazie (wszystkie znane)', KNOWN_TITLE));
   return el('div', { id: 'orsSummary' }, el('div', { class: 'tabs' }, tiles));
+}
+
+/** Pod kafelkami: orszaki z licencją roku i dopiski jak w „Przedłużeniach” (powtórne zamówienia, statusy nieliczone). */
+function sumNote(C) {
+  const { U, Y, stats } = C, j = U.findIndex(t => t.head === String(Y));
+  if (!ors.lic || j < 0) return null;
+  let repeats = 0;
+  const outside = {}, excl = new Set(ors.excl), stEx = new Set(ors.stEx);
+  for (const e of state.orszaki.orszaki) {
+    if ((e.tags || []).some(t => excl.has(t))) continue;
+    const now = (e.licOrders || []).filter(lo => lo.y === Y), ids = new Set(now.filter(lo => !lo.x && !stEx.has(String(lo.st))).map(lo => lo.id));
+    if (ids.size) repeats += ids.size - 1;
+    for (const id of new Set(now.filter(lo => lo.x).map(lo => lo.id))) { const st = String(now.find(lo => lo.id === id).st); outside[st] = (outside[st] || 0) + 1; }
+  }
+  const notes = countNotes(Y, repeats, outside);
+  return notes.length ? el('p', { class: 'muted small', id: 'orsSum' }, 'Z licencją ' + Y + ': ', el('b', null, orszakow(stats.tc[j])), notes) : null;
 }
 
 /**

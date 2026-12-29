@@ -1,9 +1,9 @@
 // Moduł „Magazyny” — porównanie, do rozliczenia i ruch ewidencji. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, store, norm, filterSection } from '../core/ui.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
-import { listView } from '../core/listView.js?v=3d33f7ae';
-import { go } from '../core/router.js?v=3d33f7ae';
-import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=3d33f7ae';
+import { $, el, store, norm, filterSection } from '../core/ui.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
+import { listView } from '../core/listView.js?v=121f734f';
+import { go } from '../core/router.js?v=121f734f';
+import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=121f734f';
 
 export function magPorownanie() {
   const d = mag.data, hasSs = !!(mag.ss && mag.ss.stock);

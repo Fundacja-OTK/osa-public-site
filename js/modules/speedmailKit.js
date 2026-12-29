@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=3d33f7ae';
-import { api, ctx } from '../core/client.js?v=3d33f7ae';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=3d33f7ae';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=3d33f7ae';
-import { SM } from '../lib/speedmailLogic.js?v=3d33f7ae';
+import { $, el, cnt, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=121f734f';
+import { api, ctx } from '../core/client.js?v=121f734f';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=121f734f';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=121f734f';
+import { SM } from '../lib/speedmailLogic.js?v=121f734f';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -17,7 +17,8 @@ export const S = {
   d: null, list: null, pace: null, hist: null,           // wpisy pamięci: { t, v }
   loading: { init: false, list: false, pace: false, hist: false }, errs: { init: '', list: '', pace: '', hist: '' },
   since: { init: 0, list: 0, pace: 0, hist: 0 }, retryAt: { init: 0, list: 0, pace: 0, hist: 0 }, mounted: false,   // początek pobierania; kiedy automatyczne ponowienie
-  sel: new Set(), dlg: null, job: null, busy: false, lastBatch: null, flashIds: null,
+  sel: new Set(), dlg: null, job: null, busy: false, withStopped: 0,   // withStopped: nr paczki, której plik ma zawierać także zlecenia zatrzymane (świadomy wybór)
+  lastBatch: null, skipNote: null, flashIds: null,   // skipNote: { no, text } — co pominięto w pobranym pliku
 };
 
 // ─── Pamięć podręczna (stale-while-revalidate) ──────────────────────────────
@@ -201,11 +202,12 @@ export function loadError(kind, what) {
 
 // ─── Zmiana statusu w Selly (porcje, postęp, nieudane + ponowienie) ─────────
 export async function runStatus(job) {
-  job.running = true; job.n = 0; job.done = job.done || []; job.failed = [];
+  job.running = true; job.n = 0; job.done = job.done || []; job.kept = job.kept || []; job.failed = [];
   S.job = job; S.rerender();
-  const r = await setStatusInChunks(api, job.ids, job.target, { onProgress: (n) => { job.n = n; const b = $('smJobBar'); if (b) b.value = n; const t = $('smJobTxt'); if (t) t.textContent = 'Zapisuję: ' + n + ' z ' + job.ids.length; } });
-  job.done.push(...r.done); job.failed = r.failed; job.running = false;
+  const r = await setStatusInChunks(api, job.ids, job.target, { from: job.from, onProgress: (n) => { job.n = n; const b = $('smJobBar'); if (b) b.value = n; const t = $('smJobTxt'); if (t) t.textContent = 'Zapisuję: ' + n + ' z ' + job.ids.length; } });
+  job.done.push(...r.done); job.kept.push(...r.kept); job.failed = r.failed; job.running = false;
   if (r.done.length) flash('', 'Zmieniono status na „' + statusName(job.target) + '”: ' + r.done.length);
+  if (r.kept.length) hooks.batchChanged();
   await reload('init');
   S.rerender();
   if (!r.failed.length && job.then) job.then();
@@ -218,12 +220,14 @@ export function jobCard() {
   const body = j.running
     ? [el('progress', { id: 'smJobBar', max: String(j.ids.length), value: String(j.n || 0), 'aria-label': 'Postęp zmiany statusu' }), el('div', { class: 'muted small', id: 'smJobTxt', role: 'status' }, 'Zapisuję: ' + (j.n || 0) + ' z ' + j.ids.length)]
     : [el('p', { id: 'smJobSum' }, 'Zmieniono: ', el('strong', null, String(j.done.length)), ' · nieudane: ', el('strong', null, String(j.failed.length))),
+      j.kept.length ? el('p', { class: 'notice info', id: 'smJobKept' }, 'Pominięto ' + cnt(j.kept.length, 'zamówienie', 'zamówienia', 'zamówień') + ' — w Selly mają już inny status, więc go nie zmieniono: ' +
+        j.kept.slice(0, 8).map(k => ((j.numOf && j.numOf.get(k.id)) || k.id) + ' („' + statusName(k.statusId) + '”)').join(', ') + (j.kept.length > 8 ? ' i ' + (j.kept.length - 8) + ' więcej' : '') + '.' + (j.target === S.d.v.use.sm ? ' Nie trafią do pliku dla SpeedMail.' : '')) : null,
       j.failed.length ? el('ul', { class: 'ord-fails' }, j.failed.slice(0, 30).map(f => el('li', null, el('strong', null, (j.numOf && j.numOf.get(f.id)) || f.id), ' — ' + f.error)),
         j.failed.length > 30 ? el('li', { class: 'muted' }, '… i ' + (j.failed.length - 30) + ' więcej') : null) : null,
       el('div', { class: 'ord-actions' },
         el('button', { type: 'button', class: 'secondary', id: 'smJobClose', onclick: () => { S.job = null; S.rerender(); } }, 'Zamknij'),
         again.length ? el('button', { type: 'button', class: 'primary', id: 'smJobRetry', write: STATUS_WRITE, title: 'Spróbuj ponownie tylko dla zamówień, którym nie udało się zmienić statusu',
-          onclick: () => runStatus({ ids: again.map(f => f.id), target: j.target, title: j.title, numOf: j.numOf, then: j.then, done: j.done }) }, 'Ponów nieudane (' + again.length + ')') : null)];
+          onclick: () => runStatus({ ids: again.map(f => f.id), target: j.target, title: j.title, numOf: j.numOf, then: j.then, done: j.done, from: j.from, kept: j.kept }) }, 'Ponów nieudane (' + again.length + ')') : null)];
   return el('div', { class: 'card ord-dialog', id: 'smJob', role: 'region', 'aria-label': 'Zmiana statusu w Selly' },
     el('h3', null, j.running ? 'Zmieniam status na „' + tn + '”…' : j.failed.length ? 'Zmiana statusu na „' + tn + '” — część się nie udała' : 'Status zmieniony na „' + tn + '”'),
     j.title ? el('div', { class: 'muted small' }, j.title) : null, body);
@@ -243,12 +247,34 @@ export async function save(action, params, okMsg) {
 
 // ─── Plik dla SpeedMail ─────────────────────────────────────────────────────
 /** Paczka z serwera → tabela zleceń w stałym układzie kolumn (bez anulowanych zamówień). */
+const denied = () => new Error('Plik tej paczki zawiera dane klientów do wysyłki (Ustawienia → Plik dla SpeedMail) — pobierze go tylko osoba z dostępem do Zamówień.');
 export async function batchTable(no) {
-  const r = await api('sm:get', { no, ship: true });   // ship: dane klienta do pliku (serwer zwraca je tylko na to żądanie)
-  if (r && r.shipDenied) throw new Error('Plik tej paczki zawiera dane klientów do wysyłki (Ustawienia → Plik dla SpeedMail) — pobierze go tylko osoba z dostępem do Zamówień.');
-  return { t: SM.smTable(S.d.v.cfg, r.orders.filter(o => !o.cancelled), r.batch), r };
+  const params = { no, ship: true, ...(S.withStopped === no ? { all: true } : {}) };
+  let r = await api('sm:get', params), marked = false;   // ship: dane klienta do pliku (serwer zwraca je tylko na to żądanie)
+  const empty = () => { if (r && r.stopped && r.stopped.length && !r.orders.some(o => !o.cancelled)) throw new Error('Nie ma czego wysłać: wszystkie zlecenia tej paczki są zatrzymane (' + stoppedText(r.stopped) + ').'); };
+  if (r && r.shipDenied) throw denied();
+  empty();
+  // Najpierw „pobrane” (od tej chwili nikt nie zmieni zleceń), potem dane do pliku jeszcze raz — plik i rejestr zawsze takie same. Nieudany zapis = brak pliku.
+  if (r && !r.batch.fileMs && !r.batch.sentMs && canWrite(WRITE)) {
+    await api('sm:state', { no, state: 'pobrane' });
+    marked = true; hooks.batchChanged(no);
+    r = await api('sm:get', params);
+    if (r && r.shipDenied) throw denied();
+  }
+  empty();
+  return { t: SM.smTable(S.d.v.cfg, r.orders.filter(o => !o.cancelled), r.batch), r, marked };
+}
+/** „T/1 (anulowane w Selly), T/2 (pakujemy sami)” — zlecenia zatrzymane przez status w Selly. */
+export const stoppedText = list => list.slice(0, 8).map(o => o.orderNumber + ' (' + (SM.STOP[o.stop] || { label: o.stop }).label + ')').join(', ') + (list.length > 8 ? ' i ' + (list.length - 8) + ' więcej' : '');
+/** Po pobraniu / skopiowaniu: które zlecenia pominięto w pliku (zostaje na ekranie, nie tylko w dymku). */
+function stoppedWarn(no, r) {
+  if (!r.stopped || !r.stopped.length || S.withStopped === no) { S.skipNote = null; return; }
+  hooks.batchChanged(no);   // otwarta paczka pokaże tę samą informację nad listą
+  S.skipNote = { no, text: 'Paczka nr ' + no + ': w pliku pominięto ' + r.stopped.length + ' — ' + stoppedText(r.stopped) + '. ' }; S.rerender();
 }
 const partialWarn = t => { if (t.partial.length) flash('', 'Uwaga: ' + t.partial.length + ' pozycji to niepełne opakowania — sprawdź przeliczniki w Ustawieniach'); };
+/** Statusy, z których wolno ustawić „Złożone SpeedMail” / „Przyjęte SpeedMail” / „Złożone OTK” (anulowanych i innych panel nie nadpisuje). */
+export const smFrom = () => { const u = S.d.v.use; return u.open.concat(u.sm ? [u.sm] : []); };
 /** Zakładka Paczki ustawia: co zrobić, gdy zmienił się status paczki (np. zapomnieć pobrane szczegóły). */
 export const hooks = { batchChanged: () => {} };
 /**
@@ -267,12 +293,12 @@ export async function batchState(no, state, quiet) {
 /** Pobranie pliku .xlsx paczki (nazwa: data + numer paczki). */
 export async function downloadBatch(no) {
   try {
-    const { t } = await batchTable(no);
+    const { t, r, marked } = await batchTable(no);
     saveBlob(buildXlsx({ sheetName: t.sheet, columns: t.columns, rows: t.rows }), t.file + '.xlsx', 'Pobrano plik dla SpeedMail: ' + t.file + '.xlsx');
-    partialWarn(t);
-    batchState(no, 'pobrane', true);
+    partialWarn(t); stoppedWarn(no, r);
+    if (marked) await reload('list', 'init');
   } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować pliku.'; S.rerender(); }
 }
 export async function copyBatch(no) {
-  try { const { t } = await batchTable(no); copyToClipboard(tableTsv(t), tableHtml(t), 'Skopiowano tabelę paczki nr ' + no); partialWarn(t); batchState(no, 'pobrane', true); } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować tabeli.'; S.rerender(); }
+  try { const { t, r, marked } = await batchTable(no); copyToClipboard(tableTsv(t), tableHtml(t), 'Skopiowano tabelę paczki nr ' + no); partialWarn(t); stoppedWarn(no, r); if (marked) await reload('list', 'init'); } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować tabeli.'; S.rerender(); }
 }

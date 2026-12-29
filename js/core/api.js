@@ -45,7 +45,7 @@ export const WORKER_ONLY = /^(accounts:|orszak$)/;
 export const WRITE_RETRY_SAFE = /^(orders:(setStatus|update|updateItem)|products:(update|setStock)|clients:update)$/;
 // Dodania: identyczna powtórka tworzy drugi obiekt (druga pozycja, drugi klient, drugie przyjęcie towaru). Ta sama lista co NO_REPEAT w shared/failover.js (test panelApi).
 export const NO_REPEAT = ['orders:create', 'orders:addItem', 'clients:create', 'clients:affiliateAdd', 'clients:addressSave', 'products:create', 'products:duplicate', 'products:variantAdd', 'products:stockAdd',
-  'products:photoAdd', 'products:fileAdd', 'shipping:create', 'res:save', 'res:itemSave', 'dropshipping:save', 'dropshipping:productsAdd', 'returns:create', 'returns:itemAdd', 'returns:fileAdd', 'offers:itemAdd', 'mag:moves', 'products:warehouseSave'];
+  'products:photoAdd', 'products:fileAdd', 'shipping:create', 'res:save', 'res:itemSave', 'dropshipping:save', 'dropshipping:productsAdd', 'returns:create', 'returns:itemAdd', 'returns:fileAdd', 'offers:itemAdd', 'mag:moves', 'sm:move', 'products:warehouseSave'];
 export const REPEAT_MS = 9 * 60 * 1000;   // krócej niż pamięć opId na serwerze (OP_TTL_S = 10 min): później serwer już nie wie, co się stało
 // Rejestr magazynowy żyje w bazie serwera głównego (MAG_D1): zapis zrobiony tylko w Apps Script nie wróciłby do niej. Zapasowy dostaje te akcje wyłącznie,
 // gdy serwer główny sam odpowie 501 (rejestr przełączony na arkusz) — nie wtedy, gdy milczy albo jest oznaczony jako niedziałający.
@@ -64,6 +64,9 @@ export function backendList(config) {
 export function backendLabel(b) {
   return b.kind === 'cloudflare' ? 'cloudflare' : 'apps script';
 }
+
+/** 501 zależne od chwili, a nie od wersji serwera („Odśwież dane” licencji: czy Apps Script teraz działa) — nie zapamiętujemy. */
+const VARYING_501 = /^refresh$/;
 
 /** Klucz idempotencji zapisu: ten sam przy ponowieniu na innym backendzie (backend zwraca zapamiętany wynik zamiast powtarzać zapis). */
 export function newOpId() {
@@ -209,7 +212,7 @@ export function createApi(o) {
         if (body.code === 401 && !retried) return api(action, params, b.kind);
         // 501 = ten backend nie zna (jeszcze) tej akcji — moduły przenoszone na Cloudflare pojedynczo;
         // próbujemy następnego backendu, bez oznaczania tego jako niezdrowy
-        if (body.code === 501) { unsupported.add(b.url + '|' + action); lastErr = Object.assign(new Error(body.error), { code: 501 }); continue; }
+        if (body.code === 501) { if (!VARYING_501.test(action)) unsupported.add(b.url + '|' + action); lastErr = Object.assign(new Error(body.error), { code: 501 }); continue; }
         // d1_unavailable = baza panelu chwilowo niedostępna (np. dzienny limit Cloudflare D1) — jak 501: próbujemy zapasowego backendu
         if (body.code === D1_UNAVAILABLE) { d1Down = true; info.degraded = true; listeners.forEach(f => { try { f(info); } catch (e) { /* ok */ } }); lastErr = Object.assign(new Error(body.error), { code: D1_UNAVAILABLE }); continue; }
         if (body.code >= 500 && body.code !== 503) failed(b, action, String(body.error || 'błąd serwera').slice(0, 150), body.code);

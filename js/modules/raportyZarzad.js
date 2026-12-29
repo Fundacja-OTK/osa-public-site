@@ -2,11 +2,11 @@
 // Wszystkie liczby liczy serwer (akcja reports:board, panel/worker/src/modules/reportsBoard.js) z kopii panelu i oddaje WYŁĄCZNIE agregaty:
 // sprzedaż brutto, zamówienia, średni koszyk rok do roku, licencje wg cyklu odnowienia, województwa (grupy < 5 klientów w „inne”), top 5 produktów.
 // Ładowany dopiero na tej trasie (modules/raporty.js → mountBoard). Umowa: mount(box, { query }) → { stop(), update(o) }.
-import { el, pageToolbar, loadingBox, isUnavailable, segmented } from '../core/ui.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
-import { go } from '../core/router.js?v=3d33f7ae';
-import { wojLabel } from '../core/osa.js?v=3d33f7ae';
-import { zl, int, qty, deltaEl, rangeText, MONTHS_LONG } from './raportyKit.js?v=3d33f7ae';
+import { el, pageToolbar, loadingBox, isUnavailable, segmented } from '../core/ui.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
+import { go } from '../core/router.js?v=121f734f';
+import { wojLabel } from '../core/osa.js?v=121f734f';
+import { zl, int, qty, deltaEl, rangeText, MONTHS_LONG } from './raportyKit.js?v=121f734f';
 
 const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };

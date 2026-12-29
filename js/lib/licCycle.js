@@ -77,7 +77,9 @@ export function licCycle(rows, Y, todayIso, lateDays) {
   const of = new Map(), counts = Object.fromEntries(CYCLE_KEYS.map(k => [k, 0]));
   let groups = 0;
   for (const g of [...byOk.values(), ...solo]) {
-    const st = cycleOf(firstDates(g), Y, todayIso, lateDays);
+    let st = cycleOf(firstDates(g), Y, todayIso, lateDays);
+    // przedłużył zamówieniem policzonym w innym orszaku (via z shared/licences.js) — nie jest „spóźniony” ani „nie ma go”, a licencja roku liczy się tam
+    if (st && !st.dY && ['czeka', 'zagrozony', 'utracony1', 'utracony2'].includes(st.key) && g.some(e => e.via && e.via[Y])) st = null;
     for (const e of g) of.set(e, st);
     if (!st) continue;
     counts[st.key]++;

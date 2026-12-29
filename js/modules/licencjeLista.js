@@ -2,15 +2,15 @@
 // kafelki (cztery listy), wyszukiwarka, filtr województwa, sortowanie nagłówkiem, strony, telefon: karty, duplikaty, kopiowanie i eksport.
 // Dane: jedna odpowiedź „report” (state.report) — szukanie, filtr, sortowanie i strony po stronie przeglądarki (`local`).
 // Stan w adresie: ?lista=kupili|nowi|wszyscy&woj=…&q=…&sort=…&dir=…&page=…&size=… (domyślne wartości pomijane).
-import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=3d33f7ae';
-import { listView } from '../core/listView.js?v=3d33f7ae';
-import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=3d33f7ae';
+import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=121f734f';
+import { listView } from '../core/listView.js?v=121f734f';
+import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, countNotes, orszakow, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=121f734f';
 
 // ─── Listy (kafelki) i ich nazwy w adresie ─────────────────────────────────
 const LISTS = { notBought: '', bought: 'kupili', first: 'nowi', all: 'wszyscy' };
 const listOf = v => Object.keys(LISTS).find(k => LISTS[k] === v) || 'notBought';
 const source = (r, list) => (list === 'first' ? (r.firstRows || []) : list === 'all' ? r.rows.concat(r.extraRows || []) : r.rows);
-const tabRows = (r, list) => source(r, list).filter(row => list === 'all' || list === 'first' || (list === 'bought') === row.licenses[2]);
+const tabRows = (r, list) => source(r, list).filter(row => list === 'all' || list === 'first' || (list === 'bought' ? row.licenses[2] : !row.licenses[2] && !row.via));
 // zbiór liczony raz dla raportu i listy (filtr pyta o niego przy każdym wierszu)
 let wojMemo = {};
 const wojPresent = (r, list) => (wojMemo.r === r && wojMemo.list === list ? wojMemo : (wojMemo = { r, list, set: new Set(source(r, list).map(row => row.woj || '')) })).set;
@@ -54,6 +54,9 @@ function matchTag(r) {
     (r.emails && r.emails.length > 1 ? '.\nE-maile tego orszaku (' + r.emails.length + '): ' + r.emails.join(', ') : '') + '.\nKontakt z najnowszego zamówienia.';
   return el('span', { class: 'tag tip', title: tip }, 'połączono');
 }
+/** Orszak z poprzednich lat, który przedłużył zamówieniem policzonym w innym orszaku (dwa dawne konta → jeden nowy zakup): tylko na liście „wszyscy”. */
+const viaTag = r => (r.via ? el('a', { class: 'tag tip', href: panelOrderUrl(r.via.id), title: 'Połączone z zamówieniem nr ' + r.via.number + ' (licencja ' + years()[2] + ', te same dane — np. podmiot i kod pocztowy). Zamówienie jest już policzone przy innym koncie, ' +
+  'dlatego tego orszaku nie ma ani w „przedłużyło”, ani w „nie przedłużyło”.' }, 'połączone z nr ' + r.via.number) : null);
 const years = () => (state.report ? state.report.years : [0, 0, 0]);
 const pk = () => { const [y2, y1, y] = years(); return packsActive([y2, y1, y]); };
 // Etykiety i podpowiedzi kolumn „Licencje” i „Zakup” zależą od roku i pakietów — funkcje (lista liczy je przy każdym rysowaniu)
@@ -61,7 +64,7 @@ const COLS = [
   { key: 'name', label: 'Osoba', tip: 'Osoba z najnowszego zamówienia orszaku. Zakupy z różnych lat to ten sam orszak, gdy zgadza się konto w sklepie, e-mail, dwie z trzech danych (e-mail, telefon, imię i nazwisko) z tym samym kodem pocztowym albo podmiot z kodem pocztowym — wtedy znacznik „połączono” (najedź).',
     sorts: [{ label: 'nazwisko', sort: 'name', value: SORT.name, tip: 'Sortuj wg nazwiska i imienia' }, { label: 'e-mail', sort: 'email', value: SORT.email, tip: 'Sortuj wg adresu e-mail' }],
     cell: r => el('div', null,
-      el('div', { class: 'cell-name' }, [r.lastName, r.firstName].filter(Boolean).join(' ') || el('span', { class: 'muted' }, '—'), ' ', matchTag(r)),
+      el('div', { class: 'cell-name' }, [r.lastName, r.firstName].filter(Boolean).join(' ') || el('span', { class: 'muted' }, '—'), ' ', matchTag(r), ' ', viaTag(r)),
       contactLines(r.email, r.phone)) },
   { key: 'woj', label: 'Województwo', sort: true, value: SORT.woj,
     tip: 'Województwo z komentarza zamówienia licencji (a bez niego — wg kodu pocztowego); pod spodem miejscowość, podmiot i rodzaj podmiotu. Znacznik „kom.” / „adres” — skąd dane (najedź).', cell: wojCell },
@@ -77,6 +80,7 @@ const COLS = [
 ];
 // ─── Kafelki, filtr województwa, licznik ───────────────────────────────────
 const tabsBox = el('div', { class: 'tabs lic-tabs', id: 'licTabs', role: 'group', 'aria-label': 'Która lista' });
+const sumBox = el('p', { class: 'muted small lic-sum', id: 'licSum' });
 const count = el('span', { class: 'muted count', id: 'count', role: 'status' });
 const wojSel = el('select', { 'aria-label': 'Województwo', id: 'licWoj', title: 'Pokaż tylko osoby z wybranego województwa (do wyboru są województwa obecne na bieżącej liście)',
   onchange: () => lv.set({ woj: wojSel.value }) });
@@ -91,10 +95,15 @@ function renderTabs(st) {
   const tab = (view, n, label, more, title) => el('a', { class: 'tab', href: hrefOfList(st, view), 'aria-current': st.lista === view ? 'true' : null, 'data-list': view, title },
     el('b', null, String(n)), el('span', null, label, more ? el('span', { class: 'tab-more' }, ' ' + more) : null));
   tabsBox.replaceChildren(
-    tab('notBought', c.notBought, 'nie przedłużyło jeszcze na ' + y, '(mieli ' + (pk ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (pk ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ', a licencji ' + y + ' jeszcze nie kupili — do przypomnienia'),
+    tab('notBought', c.notBought, 'nie przedłużyło jeszcze na ' + y, '(mieli ' + (pk ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (pk ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ', a licencji ' + y + ' jeszcze nie kupili — do przypomnienia' + (r.linked ? '. Bez ' + r.linked + ' ' + plural(r.linked, 'orszaku, który przedłużył', 'orszaków, które przedłużyły', 'orszaków, które przedłużyły') + ' z innego konta (na liście „wszyscy” ze znacznikiem „połączone z nr …”)' : '')),
     tab('bought', c.bought, 'przedłużyło na ' + y, '(mieli ' + (pk ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (pk ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ' i kupili już licencję ' + y + ' — bez nowych (ci są w kafelku „nowych w ' + y + '”)'),
     tab('first', c.newcomers, 'nowych w ' + y, '(bez licencji ' + y2 + ' i ' + y1 + ')', 'Kupili licencję ' + y + ', a nie mieli licencji' + (pk ? ' ani pakietu startowego ' : ' ') + y2 + ' ani ' + y1 + ' — nowi względem listy przedłużeń (wcześniejsze lata nie są sprawdzane). Orszaki (zakupy z różnych lat łączone po koncie, e-mailu, danych kontaktowych i kodzie pocztowym); wliczeni też w „wszyscy”.'),
     tab('all', c.everyone, 'wszyscy z licencją ' + (pk ? 'lub pakietem ' : '') + y2 + ', ' + y1 + ' lub ' + y, '', 'Wszyscy: orszaki z licencją' + (pk ? ' lub pakietem startowym ' : ' ') + y2 + ', ' + y1 + ' lub ' + y + ' — czyli lista przedłużeń (' + y2 + ' lub ' + y1 + ') oraz osoby z licencją tylko w ' + y + '. Liczby „nie kupiło” i „kupiło już” dotyczą tylko osób z ' + y2 + ' lub ' + y1 + '.'));
+}
+/** Suma pod kafelkami — ta sama liczba co kolumna roku w „Orszakach wg województw”. */
+function renderSum() {
+  const r = state.report, c = r.counts, y = r.years[2];
+  sumBox.replaceChildren('Z licencją ' + y + ': ' + c.bought + ' + ' + c.newcomers + ' = ', el('b', null, orszakow(c.bought + c.newcomers)), ...countNotes(y, r.repeats, r.outside));
 }
 function renderWoj(st) {
   const present = wojPresent(state.report, st.lista);
@@ -195,12 +204,12 @@ const lv = listView({
     write: (st, p) => { if (LISTS[st.lista]) p.set('lista', LISTS[st.lista]); if (st.woj) p.set('woj', st.woj); },
     clear: { woj: '' }, active: st => !!st.woj,
   },
-  intro: [tabsBox], actions: [wojSel, copyMenu, dlMenu], info: count,
+  intro: [tabsBox, sumBox], actions: [wojSel, copyMenu, dlMenu], info: count,
   fresh: false, more: false, loadingText: 'Przygotowuję raport…',
   load: st => ({ rows: tabRows(state.report, st.lista) }),
   onData: (d, st) => {
     const r = state.report, n = lv.total;
-    renderTabs(st); renderWoj(st); renderNotes();
+    renderTabs(st); renderSum(); renderWoj(st); renderNotes();
     count.textContent = st.q || wojSel.value ? 'Znaleziono: ' + n + ' z ' + totalOf(r, st.lista) : people(n);
     copyMenu.setDisabled(n === 0); dlMenu.setDisabled(n === 0);
     dupesHost.replaceChildren(...[st.lista === 'notBought' || st.lista === 'all' ? dupesBox(r) : null].filter(Boolean));

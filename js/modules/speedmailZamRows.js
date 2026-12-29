@@ -1,10 +1,10 @@
 // „Wysyłka SpeedMail” → Zamówienia: kolumny i komórki listy (core/listView.js), pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy.
-import { payState } from '../lib/payState.js?v=3d33f7ae';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=3d33f7ae';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=3d33f7ae';
-import { askConfirm } from '../core/confirm.js?v=3d33f7ae';
-import { go } from '../core/router.js?v=3d33f7ae';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill } from './speedmailKit.js?v=3d33f7ae';
+import { payState } from '../lib/payState.js?v=121f734f';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=121f734f';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=121f734f';
+import { askConfirm } from '../core/confirm.js?v=121f734f';
+import { go } from '../core/router.js?v=121f734f';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=121f734f';
 
 // stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
 let u = null;
@@ -209,7 +209,7 @@ export function colDefs(v) {
   return [
     { key: 'num', label: 'Zamówienie', sort: 'num', locked: true, tip: 'Numer zamówienia w Selly — klik otwiera kartę zamówienia',
       cell: x => el('td', { class: 'nw' }, el('a', { href: '#/zamowienia/' + encodeURIComponent(x.id), class: 'ord-no', title: 'Otwórz kartę zamówienia ' + x.num }, x.num),
-        x.prev ? el('span', { class: 'ord-st warn', title: 'To zamówienie było już w paczce nr ' + x.prev + ', a zlecenie anulowano (status zlecenia: anulowane). Ponowne przekazanie wymaga podania powodu.' }, 'było w paczce ' + x.prev) : null) },
+        x.prev ? el('span', { class: 'ord-st warn', title: 'To zamówienie było już w paczce nr ' + x.prev + ', a zlecenie anulowano (status zlecenia: anulowane). Możesz przekazać je ponownie.' }, 'było w paczce ' + x.prev) : null) },
     { key: 'date', label: 'Data', sort: 'date', tip: 'Data złożenia zamówienia (od niej zależy reguła terminów)', firstDir: 'asc', cell: x => el('td', { class: 'nw' }, dmy(x.day)) },
     { key: 'client', label: 'Klient', sort: 'client', def: true, unavailable: notesNa ? 'Dane klienta widzą osoby z dostępem do sekcji Zamówienia.' : '', tipHeader: true,
       tip: 'Imię i nazwisko z faktury (albo z wysyłki), firma i miejscowość wysyłki — jak w Zamówieniach. Ukryjesz kolumnę w „Kolumny ▾”.',
@@ -250,7 +250,7 @@ export function changeCell(x) {
 // ─── Okna potwierdzeń ───────────────────────────────────────────────────────
 export function dialog(v) {
   const d = S.dlg, close = () => { S.dlg = null; S.rerender(); };
-  const noteIn = (ph, req) => el('input', { type: 'text', id: 'smDlgNote', maxlength: '200', placeholder: ph, 'aria-label': ph, required: req || null, style: 'width:100%' });
+  const noteIn = (ph, req, val) => el('input', { type: 'text', id: 'smDlgNote', maxlength: '200', placeholder: ph, value: val || null, 'aria-label': ph, required: req || null, style: 'width:100%' });
   const val = () => { const n = document.getElementById('smDlgNote'); return n ? n.value.trim() : ''; };
   if (d.kind === 'mark') {
     const my = d.to === 'my';
@@ -274,8 +274,8 @@ export function dialog(v) {
     el('details', { class: 'fold' }, el('summary', null, el('span', null, 'Co zawiera paczka'), el('span', { class: 'sum' }, ' — ' + packs.length + ' produktów, w opakowaniach SpeedMail')), el('ul', { class: 'small', id: 'smDlgSum' }, packs.map(t => el('li', null, t)))),
     waits ? el('p', { class: 'muted small' }, cnt(waits, 'zamówienie', 'zamówienia', 'zamówień') + ' z przedsprzedażą — SpeedMail wyśle je od ' + dmy(v.cfg.dates.presaleStart) + '.') : null,
     short ? notice('warn', 'Uwaga: ' + cnt(short, 'zamówienie przekazujesz', 'zamówienia przekazujesz', 'zamówień przekazujesz') + ' mimo braku towaru w SpeedMail (ręczne oznaczenie) — stan zejdzie poniżej zera.') : null,
-    again.length ? el('div', null, notice('warn', cnt(again.length, 'zamówienie było', 'zamówienia były', 'zamówień było') + ' już w paczce zleceń (zlecenie anulowano). Żeby SpeedMail nie dostał tego samego zamówienia dwa razy przez pomyłkę, podaj powód ponownego przekazania.'),
-      noteIn('Powód ponownego przekazania', true)) : null,
+    again.length ? el('div', null, notice('warn', cnt(again.length, 'zamówienie było', 'zamówienia były', 'zamówień było') + ' już w paczce zleceń (zlecenie anulowano). Żeby SpeedMail nie dostał tego samego zamówienia dwa razy, sprawdź, czy nie realizuje wcześniejszego zlecenia. Powód możesz zmienić:'),
+      noteIn('Powód ponownego przekazania', true, 'wcześniejsze zlecenie anulowano')) : null,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'smDlgCancel', onclick: close }, 'Anuluj'),
       el('button', { type: 'button', class: 'primary', id: 'smDlgOk', disabled: jobBusy(), onclick: () => { if (again.length && !val()) { document.getElementById('smDlgNote').focus(); return; } send(d.ids, again, val()); } }, 'Przekaż i zapisz paczkę')));
@@ -286,6 +286,8 @@ export function batchDone() {
   return el('div', { class: 'card ord-dialog', id: 'smBatchDone', role: 'status' },
     el('h3', null, 'Paczka zleceń nr ' + b.no + ' zapisana (' + cnt(b.orders, 'zamówienie', 'zamówienia', 'zamówień') + ')'),
     el('p', { class: 'muted small' }, 'Pobierz plik i wyślij go do SpeedMail. Plik pobierzesz też później w zakładce „Paczki zleceń”.'),
+    b.left && b.left.length ? el('div', { id: 'smBatchLeft' }, notice('info', 'Pominięto ' + cnt(b.left.length, 'zamówienie', 'zamówienia', 'zamówień') + ' — w Selly zmieniły się w międzyczasie: ' +
+      b.left.slice(0, 8).map(o => o.orderNumber + (o.tracking ? ' (ma już numer przesyłki)' : ' („' + o.status + '”)')).join(', ') + (b.left.length > 8 ? ' i ' + (b.left.length - 8) + ' więcej' : '') + '. Nie musisz nic robić.')) : null,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'smBatchClose', onclick: () => { S.lastBatch = null; S.rerender(); } }, 'Zamknij'),
       el('a', { class: 'btn-secondary', href: '#/speedmail/paczki?paczka=' + b.no }, 'Otwórz paczkę →'),
@@ -304,22 +306,39 @@ async function send(ids, again, note) {
   const numOf = new Map(plan().rows.map(r => [String(r.o.orderId), r.o.orderNumber]));
   const p = { orderIds: ids };
   if (again.length) { p.resend = again; p.resendNote = note; }
+  if (S.d.v.batchOpts) p.skipStopped = true;   // anulowane przed chwilą nie blokują reszty: serwer pomija je sam i podaje w `left` (starszy serwer: jak dotąd odmowa)
   const r = await save('sm:batch', p);
   if (!r) { S.dlg = null; S.rerender(); return; }
   S.dlg = null; S.lastBatch = r;
   for (const id of ids) S.sel.delete(id);
   const st = S.d.v.use.sm;
   await reload('init', 'list');
-  if (st) runStatus({ ids, target: st, title: 'Paczka zleceń nr ' + r.no + ' — przekazanie do SpeedMail', numOf });
+  if (st) runStatus({ ids: r.ids || ids, target: st, from: smFrom(), title: 'Paczka zleceń nr ' + r.no + ' — przekazanie do SpeedMail', numOf });
+}
+
+/**
+ * Odpowiedź sm:keep → którym zamówieniom wolno zmienić status: bez przekazanych w międzyczasie przez kogoś innego do SpeedMail i bez takich, które mają już inny status.
+ * (Starszy serwer bez pola `ids`: jak dotąd wszystkie.) → { ids, note }
+ */
+export function keepResult(ids, r) {
+  if (!Array.isArray(r.ids)) return { ids, note: '' };
+  const ok = new Set(r.ids.map(String)), taken = r.taken || [], moved = r.moved || [], out = [];
+  const nums = list => list.slice(0, 8).map(o => o.orderNumber + (o.no ? ' (paczka nr ' + o.no + ')' : '')).join(', ') + (list.length > 8 ? '…' : '');
+  if (taken.length) out.push('Nie zmieniono: ' + nums(taken) + ' — ktoś przekazał już do SpeedMail. Żeby pakować u nas, najpierw anuluj zlecenie w „Paczki zleceń”.');
+  if (moved.length) out.push('Nie zmieniono: ' + nums(moved) + ' — w Selly mają już inny status.');
+  return { ids: ids.filter(id => ok.has(String(id))), note: out.join(' ') };
 }
 
 async function keep(rows, otk) {
-  const ids = rows.map(x => x.id);
+  const ids = rows.map(x => x.id), numOf = new Map(rows.map(x => [x.id, x.num]));
   if (!await askConfirm('Zmienić w Selly status ' + cnt(ids.length, 'zamówienia', 'zamówień', 'zamówień') + ' na „' + statusName(otk) + '”? Będą pakowane u nas i znikną z tej listy.')) return;
   const r = await save('sm:keep', { orderIds: ids });
   if (!r) return;
   for (const id of ids) S.sel.delete(id);
-  runStatus({ ids, target: otk, title: 'Pakujemy sami', numOf: new Map(rows.map(x => [x.id, x.num])) });
+  const k = keepResult(ids, r);
+  if (k.note) { S.err = k.note; S.rerender(); }
+  if (!k.ids.length) { await reload('init'); return; }
+  runStatus({ ids: k.ids, target: otk, from: smFrom(), title: 'Pakujemy sami', numOf });
 }
 
 /** „Szczegóły” braków: dla każdego zamówienia — których produktów brakuje, ile, ile SM ma i ile potrzeba. */

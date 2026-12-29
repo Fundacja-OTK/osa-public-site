@@ -2,14 +2,14 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), podgląd zmian (było → będzie) i potwierdzenie przed zapisem.
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=3d33f7ae';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=3d33f7ae';
-import { addLeaveGuard } from '../core/router.js?v=3d33f7ae';
-import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle, sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote } from './sellyNative.js?v=3d33f7ae';
-import { ctx } from '../core/client.js?v=3d33f7ae';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=3d33f7ae';
-import { sellyUrl } from './_placeholder.js?v=3d33f7ae';
-import { invalidate } from '../core/cache.js?v=3d33f7ae';
+import { el, loadingBox } from '../core/ui.js?v=121f734f';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=121f734f';
+import { addLeaveGuard } from '../core/router.js?v=121f734f';
+import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle, sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote } from './sellyNative.js?v=121f734f';
+import { ctx } from '../core/client.js?v=121f734f';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=121f734f';
+import { sellyUrl } from './_placeholder.js?v=121f734f';
+import { invalidate } from '../core/cache.js?v=121f734f';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),

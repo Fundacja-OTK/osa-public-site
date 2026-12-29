@@ -1403,7 +1403,7 @@ td :is(input[type=text], input[type=number], input[type=date], input[type=search
 .live-age { min-width: 9ch; }
 tr.live-chg > td { animation: live-chg 2.4s ease-out; }
 @keyframes live-chg { from { background-color: var(--accent-soft); } to { background-color: transparent; } }
-@media (max-width: 520px) { .live-ctl { white-space: normal; } }
+@media (max-width: 520px) { .live-ctl, .lv-toolbar > .live-ctl, .lv-toolbar > .fresh-ctl { white-space: normal; min-width: 0; } }   /* długi komunikat zawija się, nie rozpycha strony */
 /* Wspólny komponent listy (core/listView.js, docs/list-view.md): tabela, pole zaznaczenia, przyklejony pasek akcji dla zaznaczonych */
 .lv-table tr.pick { cursor: pointer; }
 .lv-table tr.pick:hover { background: var(--hover); }

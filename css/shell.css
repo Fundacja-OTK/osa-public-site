@@ -203,3 +203,17 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
 .help-page ol { padding-left: 22px; } .help-page li { margin: 6px 0; }
 .help-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #helpSearch { width: 100%; max-width: 420px; }
+
+/* Telefon: górny pasek zawsze w jednym wierszu (menu, znak, szukaj, skanuj, pomoc, zgłoś, konto; po 44 px, od 360 px szerokości) */
+@media (max-width: 640px) {
+  .topbar { gap: 2px; padding: 0 var(--s2); }
+  .topbar .tb-right { flex-wrap: nowrap; gap: 2px; min-width: 0; }
+  .topbar :is(.tb-btn, .brand) { flex: none; padding: 0; }
+  .topbar .brand { flex: 0 1 44px; justify-content: center; min-width: 30px; }
+  .topbar #userBtn .caret { display: none; }
+  /* pigułka sieci / kolejki zapisów jest ważniejsza niż znak i pomoc: gdy ją widać, one znikają */
+  .topbar:has(#tbNet:not([hidden])) :is(.brand, #tbHelp) { display: none; }
+  .topbar .tb-netbox { min-width: 0; }
+  .topbar .tb-net { padding: 0 var(--s2); max-width: 100%; }
+  .topbar #tbNetText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

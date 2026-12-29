@@ -1,10 +1,10 @@
 // Karta zamówienia → „Utwórz zwrot…” (Worker returns:create, modules/learnedAdds.js): serwer otwiera formularz NOWEGO zwrotu przyciskiem „Utwórz zwrot” z karty
 // zamówienia w Selly (trasa „uczona” podglądem administratora panelu), pokazuje go tutaj (pozycje, kwota, status, uwagi) → potwierdzenie → zapis z opId.
 // E-mail, etykieta i formularz zwrotu do klienta NIE są wysyłane. Gdy panel nie umie (jeszcze) — komunikat z linkiem do Selly. Treść wyłącznie przez el().
-import { el, flash } from '../core/ui.js?v=3d33f7ae';
-import { confirmDialog } from '../core/confirm.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
-import { dryRunWithButton } from './przyciskSelly.js?v=3d33f7ae';
+import { el, flash } from '../core/ui.js?v=121f734f';
+import { confirmDialog } from '../core/confirm.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
+import { dryRunWithButton } from './przyciskSelly.js?v=121f734f';
 
 const str = v => (v == null ? '' : String(v));
 const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));

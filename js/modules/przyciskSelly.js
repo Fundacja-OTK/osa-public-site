@@ -1,8 +1,8 @@
 // Podgląd zapisu formularzem Selly, gdy panel nie zna przycisku zapisu (Worker lib/opGuard.js → needButton): administrator widzi nazwy przycisków z Selly
 // i świadomie zatwierdza jeden; pozostali użytkownicy dostają odmowę z serwera. Zatwierdzenie niczego nie zapisuje w Selly — potem idzie zwykły podgląd i potwierdzenie.
-import { el } from '../core/ui.js?v=3d33f7ae';
-import { confirmDialog } from '../core/confirm.js?v=3d33f7ae';
-import { api } from '../core/client.js?v=3d33f7ae';
+import { el } from '../core/ui.js?v=121f734f';
+import { confirmDialog } from '../core/confirm.js?v=121f734f';
+import { api } from '../core/client.js?v=121f734f';
 
 /** Podgląd (dryRun) → wynik serwera albo null, gdy administrator nie zatwierdził przycisku. Błędy rzuca jak api(). */
 export async function dryRunWithButton(action, params) {

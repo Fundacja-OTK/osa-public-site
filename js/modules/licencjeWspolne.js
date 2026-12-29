@@ -1,7 +1,7 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=3d33f7ae';
+import { $, el, plural, store } from '../core/ui.js?v=121f734f';
 // = LATE_DAYS_DEFAULT z lib/licCycle.js (kopia, żeby lista licencji nie ładowała tego pliku przy otwarciu; zgodność pilnuje tests/unit/licCycle.test.js)
 const LATE_DAYS_DEFAULT = 14;
 
@@ -18,6 +18,19 @@ export const state = {
 };
 
 export const people = n => n + ' ' + plural(n, 'osoba', 'osoby', 'osób');
+/**
+ * Dopiski przy liczbie orszaków z licencją roku (oba ekrany): „+ 4 powtórne zamówienia” i „bez 1 zamówienia w statusie „Nieopłacone””.
+ * outside: { id statusu: liczba } — statusy nieliczone; anulowane tylko w podpowiedzi (nikt ich nie oczekuje w sumie).
+ */
+export function countNotes(y, repeats, outside) {
+  const out = [], st = Object.entries(outside || {}).map(([id, n]) => [statusName(id).trim(), n]);
+  if (repeats) out.push(' + ', el('span', { class: 'tip', title: 'Kolejne zamówienia licencji ' + y + ' tego samego orszaku — nie zwiększają liczby orszaków. Lista: „Orszaki wg województw” → „Dane do poprawienia w Selly”.' },
+    repeats + ' ' + plural(repeats, 'powtórne zamówienie', 'powtórne zamówienia', 'powtórnych zamówień')));
+  const open = st.filter(([name]) => !/anulowan/i.test(name));
+  if (open.length) out.push(repeats ? ', ' : ' ', el('span', { class: 'tip', title: 'Zamówienia z licencją ' + y + ' w statusach, których nie liczymy: ' + st.map(([name, n]) => name + ' — ' + n).join(', ') + '. Statusy zmienisz w „⚙ Ustawienia zaawansowane”.' },
+    'bez ' + open.map(([name, n]) => n + ' „' + name + '”').join(', ')));
+  return out;
+}
 export const orszakow = n => n + ' ' + plural(n, 'orszak', 'orszaki', 'orszaków');
 
 export const seasonLabel = y => (y - 1) + '/' + String(y).slice(2);
