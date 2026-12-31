@@ -2,14 +2,13 @@
 // z ręczną poprawką; układ zapamiętany w tej przeglądarce — same nazwy kolumn) → sprawdzenie BEZ ZAPISU (błędne dane, duplikaty w pliku
 // i w sklepie — clients:emailsExist, odczyt kopii panelu) → dodawanie po jednym kliencie z przerwami (clients:create z opId), z postępem,
 // wynikiem dla każdego wiersza, ponowieniem nieudanych i raportem błędów do pobrania.
-import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { addLeaveGuard } from '../core/router.js?v=121f734f';
-import { maskCell } from './wplatyCsv.js?v=121f734f';
+import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { maskCell } from './wplatyCsv.js?v=1a727c00';
 import { FIELDS, MAX_BYTES, MAX_ROWS, IMPORT_GAP_MS, STATUS_TEXT, parseClientsFile, autoMapping, missingRequired, buildRecords, classify, summary,
-  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=121f734f';
-import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=121f734f';
+  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=1a727c00';
+import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=1a727c00';
 
 const MAP_KEY = 'osa-cli-imp-map';   // { podpis nagłówków → mapowanie } — bez danych z wierszy
 const TONE = { new: 'acc', invalid: 'bad', exists: 'warn', dupFile: 'warn', done: 'ok', failed: 'bad', running: 'info' };
@@ -164,20 +163,16 @@ function paintCheck(note) {
     el('h2', null, el('span', { class: 'bm-num' }, '3'), done ? ' Wynik importu' : ' Podsumowanie (nic jeszcze nie zapisano)'),
     note || null, tiles,
     el('div', { class: 'ord-actions' },
-      toAdd.length ? el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'impRun', disabled: S.running || null,
-        title: 'Dodaje klientów do Selly po jednym, z przerwą (oszczędza limit zapytań sklepu). Możesz przerwać w każdej chwili.', onclick: () => confirmRun(toAdd) },
-      (done ? 'Dodaj pozostałych (' : 'Dodaj ') + cnt(toAdd.length, 'klienta', 'klientów', 'klientów') + (done ? ')' : ' do Selly')) : null,
       failed.length ? el('button', { type: 'button', class: 'secondary', write: 'klienci', id: 'impRetry', disabled: S.running || null, title: 'Spróbuj ponownie dodać tylko wiersze, które się nie udały', onclick: () => run(failed) }, 'Ponów nieudane (' + failed.length + ')') : null,
-      bad ? el('button', { type: 'button', class: 'secondary', id: 'impReport', title: 'Pobiera CSV z wierszami, których nie dodano: numer wiersza, status, powód i oryginalne kolumny pliku', onclick: () => downloadCsv(errorReport(S.parsed, S.records), 'klienci-import-bledy', '') }, 'Pobierz raport błędów (' + bad + ')') : null),
+      bad ? el('button', { type: 'button', class: 'secondary', id: 'impReport', title: 'Pobiera CSV z wierszami, których nie dodano: numer wiersza, status, powód i oryginalne kolumny pliku', onclick: () => downloadCsv(errorReport(S.parsed, S.records), 'klienci-import-bledy', '') }, 'Pobierz raport błędów (' + bad + ')') : null,
+      toAdd.length ? el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'impRun', disabled: S.running || null,
+        title: 'Dodaje klientów do Selly po jednym, z przerwą (oszczędza limit zapytań sklepu). Możesz przerwać w każdej chwili.', onclick: () => run(toAdd) },
+      (done ? 'Dodaj pozostałych (' : 'Dodaj ') + cnt(toAdd.length, 'klienta', 'klientów', 'klientów') + (done ? ')' : ' do Selly')) : null),
     toAdd.length && !done ? el('p', { class: 'muted small' }, 'Dodanie potrwa ok. ' + (secs < 90 ? secs + ' s' : Math.ceil(secs / 60) + ' min') + ' (po jednym kliencie, żeby nie przekroczyć limitu zapytań Selly). Hasła nadamy losowe — klienci ustawią własne przez „Zapomniałem hasła”.') : null,
     el('div', { id: 'impProgressHost' }), table));
 }
 
 // ─── Krok 4: zapis ──────────────────────────────────────────────────────────
-async function confirmRun(list) {
-  if (!await askConfirm('Dodać ' + cnt(list.length, 'klienta', 'klientów', 'klientów') + ' do Selly? Zapis zacznie się od razu; możesz go przerwać.', { title: 'Dodać klientów do Selly?', confirmLabel: 'Dodaj' })) return;
-  run(list);
-}
 
 addLeaveGuard(() => (S.running ? 'Trwa import klientów. Opuszczenie strony przerwie go (dodani klienci zostaną w Selly). Opuścić?' : null));
 async function run(list) {

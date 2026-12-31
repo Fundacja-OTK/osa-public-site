@@ -10,12 +10,12 @@
 //  • Stany: wczytywanie / błąd z ponowieniem / brak zestawów (podpowiedź, co zrobić) / limit 30. Telefon: linia filtrów przewija się w poziomie,
 //    wiersze zarządzania układają się w kolumnę, cele dotyku 44 px (css/zamowienie-nowe.css).
 //  • Zestawy są na koncie (D1, orders:presets) — te same na każdym urządzeniu; stare „widoki” z pamięci przeglądarki przenoszą się same.
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { productPicker } from './zamowieniaKarta.js?v=121f734f';
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { productPicker } from './zamowieniaKarta.js?v=1a727c00';
 import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=121f734f';
+  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=1a727c00';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -278,8 +278,8 @@ export function createFilterUi(h) {
   U.trkBox = el('div', { class: 'fx-row', id: 'ordFtrk', role: 'group', 'aria-label': 'Numer przesyłki' });
   U.formBox = el('div', { class: 'fx-row', id: 'ordFform', role: 'group', 'aria-label': 'Forma płatności' });
   U.cmtBox = el('div', { class: 'fx-row', id: 'ordFcmt', role: 'group', 'aria-label': 'Komentarze w zamówieniu' });
-  U.min = el('input', { type: 'number', id: 'ordMin', min: '0', step: '0.01', inputMode: 'decimal', 'aria-label': 'Wartość od (zł)', title: 'Wartość zamówienia z dostawą — od (zł, włącznie)', class: 'fx-num', onchange: () => h.setQ({ min: U.min.value.trim() }) });
-  U.max = el('input', { type: 'number', id: 'ordMax', min: '0', step: '0.01', inputMode: 'decimal', 'aria-label': 'Wartość do (zł)', title: 'Wartość zamówienia z dostawą — do (zł, włącznie)', class: 'fx-num', onchange: () => h.setQ({ max: U.max.value.trim() }) });
+  U.min = el('input', { type: 'number', id: 'ordMin', min: '0', step: '0.01', inputMode: 'decimal', 'aria-label': 'Wartość od (zł)', title: 'Wartość zamówienia po rabatach, z dostawą — od (zł, włącznie)', class: 'fx-num', onchange: () => h.setQ({ min: U.min.value.trim() }) });
+  U.max = el('input', { type: 'number', id: 'ordMax', min: '0', step: '0.01', inputMode: 'decimal', 'aria-label': 'Wartość do (zł)', title: 'Wartość zamówienia po rabatach, z dostawą — do (zł, włącznie)', class: 'fx-num', onchange: () => h.setQ({ max: U.max.value.trim() }) });
   U.older = el('select', { id: 'ordOlder', 'aria-label': 'Złożone co najmniej tyle dni temu', title: 'Tylko zamówienia złożone co najmniej tyle dni temu (liczone od dziś, więc widok „starsze niż 7 dni” zawsze jest aktualny)',
     onchange: () => h.setQ({ older: U.older.value }) }, el('option', { value: '' }, 'dowolnie dawno'), OLDER_OPTIONS.map(n => el('option', { value: String(n) }, n === 1 ? 'co najmniej 1 dzień temu' : 'co najmniej ' + n + ' dni temu')));
   U.olderNote = el('span', { class: 'muted small', id: 'ordOlderNote' });
@@ -318,7 +318,7 @@ export function createFilterUi(h) {
     sec('Komentarze', 'Czy w zamówieniu jest komentarz klienta, uwaga wewnętrzna albo notatka dla grup administratorów. Szukanie po treści komentarzy — w polu wyszukiwania (Szukaj w ▾ → komentarze).',
       { key: 'cmt', active: () => !!Q().cmt }, U.cmtBox),
     sec('Dostawa i przesyłka', 'Sposób dostawy oraz to, czy zamówienie ma już numer przesyłki.', { key: 'ship', active: () => !!(Q().trk || Q().delivery) }, extra.delivery, U.trkBox),
-    sec('Wartość i data', 'Wartość zamówienia z dostawą oraz zakres dat złożenia i wymagana data realizacji.', { key: 'val', active: () => !!(Q().min || Q().max || Q().older || Q().from || Q().to || Q().rfrom || Q().rto) }, el('div', { class: 'fx-row' },
+    sec('Wartość i data', 'Wartość zamówienia po rabatach, z dostawą oraz zakres dat złożenia i wymagana data realizacji.', { key: 'val', active: () => !!(Q().min || Q().max || Q().older || Q().from || Q().to || Q().rfrom || Q().rto) }, el('div', { class: 'fx-row' },
       el('label', { class: 'field-inline' }, 'Wartość od (zł)', U.min), el('label', { class: 'field-inline' }, 'do (zł)', U.max)),
       el('div', { class: 'fx-row' }, extra.range, el('label', { class: 'field-inline' }, 'Wiek zamówienia', U.older), U.olderNote),
       el('div', { class: 'fx-row', title: 'Termin „Wymagana data realizacji” z karty zamówienia (osobny od daty złożenia). Pomija zamówienia bez terminu.' }, extra.reqRange)),

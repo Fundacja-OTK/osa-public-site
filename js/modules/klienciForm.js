@@ -1,12 +1,12 @@
 // Formularz klienta (dodawanie i edycja) — walidacja po stronie przeglądarki lustrzana do Workera (clients.js), który i tak sprawdza wszystko.
 // Podstawy na wierzchu, reszta w zwijanych sekcjach (faktura, ceny i grupa, zaawansowane). Zapis wysyła tylko zmienione pola.
-import { el, dateInput } from '../core/ui.js?v=121f734f';
-import { sameValue } from '../core/dirty.js?v=121f734f';
+import { el, dateInput } from '../core/ui.js?v=1a727c00';
+import { sameValue } from '../core/dirty.js?v=1a727c00';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 // Walidatory (czysta logika, wspólna z importem CSV): klienciValid.js
-export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=121f734f';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=121f734f';
+export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=1a727c00';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=1a727c00';
 
 /** Opis pól: sec = sekcja, req = wymagane przy dodawaniu, kind = rodzaj kontrolki. */
 const SPEC = [
@@ -33,7 +33,7 @@ const SPEC = [
   { key: 'group_id', label: 'Grupa klientów', kind: 'group', sec: 'price', tip: 'Grupa decyduje m.in. o limitach zamówień. Grupy tworzy się w Selly.' },
   { key: 'price_level', label: 'Poziom cen', kind: 'select', sec: 'price', opts: [['0', 'detaliczny'], ['1', 'rabaty — poziom 1'], ['2', 'rabaty — poziom 2'], ['3', 'rabaty — poziom 3']], tip: 'Który cennik stosuje sklep wobec klienta (jak w Selly: klient detaliczny / z rabatami poziom 1–3).' },
   { key: 'discount', label: 'Indywidualny rabat (%)', kind: 'num', sec: 'price', tip: 'Rabat procentowy 0–100 na całe zamówienie klienta. Zostaw 0, jeśli klient go nie ma.' },
-  { key: 'salesperson_id', label: 'Opiekun klienta (ID pracownika)', kind: 'int', sec: 'price', tip: 'Numer pracownika z Selly; 0 = brak opiekuna.' },
+  { key: 'salesperson_id', label: 'Opiekun klienta', kind: 'int', sec: 'price', tip: 'Pracownik opiekujący się klientem; zapisywany jest jego numer. Nazwiska pochodzą z listy opiekunów na karcie zamówienia w Selly. Gdy zamiast listy jest pole na numer, nazwisk nie udało się pobrać z Selly — wpisz numer pracownika (0 = brak opiekuna).' },
 
   { key: 'client_type', label: 'Rodzaj konta', kind: 'select', sec: 'adv', opts: [['CLIENT', 'konto podstawowe'], ['SUBACCOUNT_CLIENT', 'subkonto']], tip: 'Subkonto należy do konta głównego (poniżej podaj jego e-mail).' },
   { key: 'subclient_parent', label: 'Subkonto dla konta (e-mail)', kind: 'email', sec: 'adv', opt: 1 },
@@ -47,7 +47,7 @@ const SECTIONS = { base: 'Dane podstawowe', inv: 'Dane do faktury', acc: 'Konto 
 const FOLDED = { inv: 'Faktura, NIP, VAT UE', price: 'Poziom cen, rabat, grupa, opiekun', adv: 'Subkonta, PESEL, dodatkowe pola' };
 
 /**
- * Buduje formularz. o: { client (rekord z Selly albo null przy dodawaniu), groups: [{id,name,count}], creating }.
+ * Buduje formularz. o: { client (rekord z Selly albo null przy dodawaniu), groups: [{id,name,count}], handlers: [{id,name}], creating }.
  * Zwraca { node, changed() → {pole: wartość}, all(), validate() → true gdy bez błędów, dirty(), reset() }.
  */
 export function clientForm(o) {
@@ -65,12 +65,17 @@ export function clientForm(o) {
   const groups = (o.groups || []).slice();
   const cur = initial({ key: 'group_id', kind: 'group' });
   if (cur !== '0' && !groups.some(g => String(g.id) === cur)) groups.push({ id: cur, name: '', count: null });
+  const staff = (o.handlers || []).filter(h => h.name);
+  const curSp = initial({ key: 'salesperson_id', kind: 'int' });
+  if (staff.length && curSp !== '0' && !staff.some(h => String(h.id) === curSp)) staff.push({ id: curSp, name: '' });
   const read = f => { const x = ctl[f.key]; return f.kind === 'flag' ? (x.checked ? 1 : 0) : x.value; };
 
   for (const f of SPEC) {
     orig[f.key] = initial(f);
     const id = 'cf_' + f.key, tip = f.tip || null;
-    if (f.kind === 'flag') ctl[f.key] = el('input', { type: 'checkbox', id, checked: orig[f.key] === 1 });
+    if (f.key === 'salesperson_id' && staff.length) ctl[f.key] = el('select', { id }, el('option', { value: '0', selected: orig[f.key] === '0' }, 'brak opiekuna'),
+      staff.map(h => el('option', { value: String(h.id), selected: String(h.id) === orig[f.key] }, h.name ? h.name + ' (nr ' + h.id + ')' : 'nr ' + h.id)));
+    else if (f.kind === 'flag') ctl[f.key] = el('input', { type: 'checkbox', id, checked: orig[f.key] === 1 });
     else if (f.kind === 'select') ctl[f.key] = el('select', { id }, f.opts.map(([v, t]) => el('option', { value: v, selected: v === orig[f.key] }, t)));
     else if (f.kind === 'group') ctl[f.key] = el('select', { id }, el('option', { value: '0', selected: orig[f.key] === '0' }, 'brak grupy'),
       groups.map(g => el('option', { value: String(g.id), selected: String(g.id) === orig[f.key] }, (g.name || 'Grupa nr ' + g.id) + (g.count != null ? ' (' + g.count + ')' : ''))));

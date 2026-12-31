@@ -1,21 +1,21 @@
 // Karta produktu (#/produkty/<id>) i dodawanie produktu (#/produkty/nowy): nagłówek „w jednym spojrzeniu” (zdjęcie, cena, stan, widoczność, „Co nie gra”),
 // 6 sekcji z podzakładkami (GROUPS), pasek zapisu ze strażnikiem wyjścia, walidacja pól. Telefon: lista sekcji → sekcja na cały ekran z „← Sekcje”.
 // Zapis: products:update (pola) + products:setMeta / setFeatures / setCategories; zdjęcia, warianty i stany magazynowe zapisują się od razu (osobne przyciski).
-import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable, canWrite } from '../core/ui.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { allowRepeat, api, ctx, READONLY_TIP } from '../core/client.js?v=121f734f';
-import { newOpId } from '../core/api.js?v=121f734f';
-import { cachedRead } from '../core/cache.js?v=121f734f';
-import { go, addLeaveGuard } from '../core/router.js?v=121f734f';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=121f734f';
-import { noteVisit } from '../core/recents.js?v=121f734f';
-import { isTyping, addKeyTip } from '../core/shortcuts.js?v=121f734f';
-import { previewModal, shownValue } from './produktPodglad.js?v=121f734f';
-import { variantsPanel } from './produktWarianty.js?v=121f734f';
-import { sameValue, formsDirty } from '../core/dirty.js?v=121f734f';
-import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=121f734f';
-import { cardHead, counterpartStatus, UNITS } from './produktKartaNaglowek.js?v=121f734f';
-import { sellyIdQuery } from './_placeholder.js?v=121f734f';
+import { el, flash, field, money, dateStr, cnt, loadingBox, sellyLink, dl, syncedLabel, menuButton, saveBar, filterSection, isUnavailable, canWrite } from '../core/ui.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { allowRepeat, api, ctx, READONLY_TIP } from '../core/client.js?v=1a727c00';
+import { newOpId } from '../core/api.js?v=1a727c00';
+import { cachedRead } from '../core/cache.js?v=1a727c00';
+import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=1a727c00';
+import { noteVisit } from '../core/recents.js?v=1a727c00';
+import { isTyping, addKeyTip } from '../core/shortcuts.js?v=1a727c00';
+import { previewModal, shownValue } from './produktPodglad.js?v=1a727c00';
+import { variantsPanel } from './produktWarianty.js?v=1a727c00';
+import { sameValue, formsDirty } from '../core/dirty.js?v=1a727c00';
+import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=1a727c00';
+import { cardHead, counterpartStatus, UNITS } from './produktKartaNaglowek.js?v=1a727c00';
+import { sellyIdQuery } from './_placeholder.js?v=1a727c00';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
@@ -260,9 +260,9 @@ export async function renderProductCard(box, id, o) {
       inp('ean', 'podstawowe', 'Kod EAN', { tip: 'Kod kreskowy produktu — zwykle 8 lub 13 cyfr', max: 100, check: v => (v && !/^\d{8,14}$/.test(v) ? 'EAN to zwykle 8–14 cyfr — sprawdź, czy kod jest poprawny.' : '') })),
     grp('Kategoria i producent', null,
       big('category_id', 'podstawowe', 'Kategoria główna', dicts.categories || [], { tip: 'Główna kategoria produktu w sklepie (pełna ścieżka). Kategorie dodatkowe dodasz w zakładce „Powiązane”.', emptyLabel: '— wybierz kategorię —', required: creating }),
-      big('producer_id', 'podstawowe', 'Producent', dicts.producers || [], { tip: 'Producent produktu (lista z Selly). Nowego producenta dodasz w panelu Selly.', emptyLabel: '— bez producenta —' })),
+      big('producer_id', 'podstawowe', 'Producent', dicts.producers || [], { tip: 'Producent produktu (lista z Selly). Nowego producenta dodasz w menu „Producenci”.', emptyLabel: '— bez producenta —' })),
     grp('W sklepie', 'Co klient widzi przy produkcie: dostępność' + (creating ? ', widoczność' : '') + ' i wyróżnienia' + (creating ? '' : '. Widoczność przełączasz w nagłówku karty.'),
-      availOpts.length ? sel('availability_id', 'podstawowe', 'Dostępność', availOpts, { tip: 'Komunikat o dostępności w sklepie. Lista pochodzi z produktów w sklepie — nowe rodzaje dodasz w panelu Selly.', emptyLabel: '— bez zmiany / brak —' })
+      availOpts.length ? sel('availability_id', 'podstawowe', 'Dostępność', availOpts, { tip: 'Komunikat o dostępności w sklepie. Lista pochodzi z produktów w sklepie — nowe rodzaje dodasz w „Statusy dostępności — lista”.', emptyLabel: '— bez zmiany / brak —' })
         : inp('availability_id', 'podstawowe', 'Dostępność (nr w Selly)', { tip: 'Numer dostępności z Selly. Bieżąca: ' + (p.availability || 'brak danych'), kind: 'int', check: numCheck('Dostępność', { int: true }) }),
       creating ? el('div', { class: 'pk-f pk-w-m' }, el('span', { class: 'pk-l' }, 'Widoczność'), chk('visible', 'podstawowe', 'Widoczny w sklepie', 'Nowy produkt jest domyślnie ukryty — włącz, gdy uzupełnisz dane i zdjęcia.', false)) : null,
       el('div', { class: 'pk-f pk-wide' }, el('span', { class: 'pk-l tip', title: 'Oznaczenia wyróżniające produkt w sklepie' + (creating ? '. Bestseller, przedsprzedaż i negocjację ceny ustawisz po dodaniu produktu — w „Opcjach sprzedaży” jego karty.' : '') }, 'Wyróżnienia'),
@@ -292,7 +292,7 @@ export async function renderProductCard(box, id, o) {
   const inSelly = (where, tip) => el('span', { class: 'cw-where tip', title: tip }, 'w Selly: ' + where);
   const elsewhere = [
     ['warianty', 'Ceny wariantów', 'zakładka „Warianty”', 'Własna cena wariantu i ceny hurtowe poziomów 1–3 dla wariantu', 'produkty.produktWarianty'],
-    ['sprzedaz', 'Cena specjalna, ceny prezentu, negocjacja ceny', 'formularz produktu → Opcje promocji / Opcje sprzedaży', 'Pola formularza produktu w Selly, których nie da się zmienić w panelu — zrób to w Selly'],
+    ['sprzedaz', 'Cena specjalna, ceny prezentu, negocjacja ceny', 'formularz produktu → Opcje promocji / Opcje sprzedaży', 'Zmienisz je tutaj, w zakładce „Opcje sprzedaży” tej karty'],
     ['dodatkowe', 'Ceny indywidualne klientów', 'produkt → Ceny indywidualne', 'Osobna cena tego produktu dla wybranego klienta', 'produkty.indywidualneCeny'],
     ['historia', 'Historia ceny', 'produkt → Historia ceny', 'Zmiany ceny w czasie (m.in. najniższa cena z 30 dni)', 'produkty.historiaCeny'],
     ['konfigurator', 'Ceny wg wymiarów', 'produkt → Wymiary', 'Cena liczona z wymiarów podanych przez klienta', 'produkty.produktWymiary'],
@@ -421,7 +421,7 @@ export async function renderProductCard(box, id, o) {
 
   // zakładka Zdjęcia: galeria i dodawanie (js/modules/produktKartaZdjecia.js)
   // ładowana dopiero przy pierwszym rysowaniu zdjęć (po products:extra) — bez dodatkowego żądania przy otwarciu karty
-  const photosView = () => import('./produktKartaZdjecia.js?v=121f734f').then(m => { if (live()) m.photosPanel(photosHost, { id, product: p, photos, variants: r.variants, reload: () => loadExtra(true), sellyRoute }); });
+  const photosView = () => import('./produktKartaZdjecia.js?v=1a727c00').then(m => { if (live()) m.photosPanel(photosHost, { id, product: p, photos, variants: r.variants, reload: () => loadExtra(true), sellyRoute }); });
 
   function featuresView() {
     const rows = feats.map((f, i) => {
@@ -678,15 +678,15 @@ export async function renderProductCard(box, id, o) {
     if (LAZY_TABS.has(t)) loadExtra(false);
     if (t === 'ceny' && priceHost && !priceLoaded) {
       priceLoaded = true;
-      import('./cenyWidok.js?v=121f734f').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
+      import('./cenyWidok.js?v=1a727c00').then(m => m.mountPriceView(priceHost, id, { onSellySaved: res => {
         // ceny w Selly zmienione kalkulatorem: pola poniżej pokazują stare wartości — odświeżamy kartę (gdy nie ma w niej niezapisanych zmian)
         if (res && res.allSaved && !productCardDirty()) { reload(); return; }
         priceStale.replaceChildren(el('div', { class: 'notice info' }, 'Kalkulator zmienił ceny w Selly — pola poniżej pokazują wartości sprzed zapisu. ',
           el('button', { type: 'button', class: 'secondary small', onclick: () => reload(true) }, 'Odśwież kartę')));
       } })).catch(() => { priceLoaded = false; priceHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — przejdź na inną zakładkę i wróć, żeby spróbować ponownie.')); });
     }
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=121f734f').then(m => m.mountProductTab(panels[t], id, t)); }
-    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=121f734f').then(m => m.mountProductGpsr(panels.gpsr, id)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=1a727c00').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=1a727c00').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const g of groups) for (const k of g.list) {
     if (!g.on.includes(k)) {   // przy tworzeniu: zakładki zapisywane osobnymi ekranami Selly — widoczne, wyłączone
@@ -731,7 +731,7 @@ export async function renderProductCard(box, id, o) {
     } }, 'Utwórz kopię');
     openSection(false);   // telefon: okno jest w nagłówku karty
     dupHost.replaceChildren(el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Duplikowanie produktu' }, el('h3', null, 'Zduplikować produkt?'),
-      el('p', { class: 'muted small' }, 'Skopiujemy dane, opisy, ceny, kategorie i atrybuty. Nie kopiujemy: zdjęć, wariantów, stanów magazynowych, EAN i symbolu. Kopia jest ukryta w sklepie, dopóki jej nie włączysz.'),
+      el('p', { class: 'muted small' }, 'Skopiujemy dane, opisy, ceny, kategorie i atrybuty. Nie skopiujemy: zdjęć i plików, wariantów, stanów i lokalizacji w magazynie, EAN i symbolu, opcji sprzedaży (np. przedsprzedaż, prezent), darmowej dostawy, płatności i dostawy, GPSR, tagów ani cen indywidualnych klientów — uzupełnij je w kopii. Kopia jest ukryta w sklepie, dopóki jej nie włączysz.'),
       field('Nazwa kopii', nm), el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', onclick: () => dupHost.replaceChildren() }, 'Anuluj'), go2)));
     nm.focus(); nm.select();
   }
@@ -787,6 +787,6 @@ export async function renderProductCard(box, id, o) {
   if (visSwitch) visSwitch.addEventListener('change', schedRef);
   // Dodatki (odpowiednik i „Co nie gra”, stan automatu cen) startują dopiero po narysowaniu karty — nie konkurują z pierwszą treścią
   const afterPaint = fn => { const run = () => { if (live()) fn(); }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0)); else setTimeout(run, 30); };
-  if (creating) import('../lib/productCheck.js?v=121f734f').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
+  if (creating) import('../lib/productCheck.js?v=1a727c00').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
   if (!creating) bar.node.hidden = true;
 }

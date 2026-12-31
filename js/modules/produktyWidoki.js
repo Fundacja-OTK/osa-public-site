@@ -1,16 +1,9 @@
-// Produkty → „Kończy się” (#/produkty/konczy-sie) i gotowe widoki listy związane ze stanem („Widoki ▾” w produkty.js).
+// Produkty → „Kończy się” (#/produkty/konczy-sie).
 // Dane: products:runway (Worker: stan ÷ średnia dzienna sprzedaż z 7 / 14 dni, kopia D1, bez zapytań do Selly; reguła w worker/modules/productsRunway.js).
 // Adres: ?dni=7|14&prog=<dni zapasu, od których ostrzegamy>&sort=&dir= (tylko wartości różne od domyślnych).
 // Umowa modułu widoku (produkty.js): export function mount(box, { query, listHash, unavailable }) → { stop(), update?(o) }.
-import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=121f734f';
-import { cachedRead } from '../core/cache.js?v=121f734f';
-
-export const WIDOKI_PRESETS = [
-  ['Mało na stanie (1–5 szt.)', 'sod=1&sdo=5', 'Produkty, których stan wynosi od 1 do 5 sztuk — zaraz się skończą'],
-  ['Brak na stanie', 'seg=zero', 'Produkty ze stanem zero (lub ujemnym)'],
-  ['Po kodzie producenta', 'sort=code', 'Wszystkie produkty w kolejności kodów producenta (puste kody na końcu)'],
-  ['Po producencie', 'sort=producer', 'Produkty pogrupowane wg producenta (numer producenta; filtr „Producent” w panelu filtrów wybiera jednego)'],
-];
+import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=1a727c00';
+import { cachedRead } from '../core/cache.js?v=1a727c00';
 
 const PATH = '/produkty/konczy-sie';
 const WARN_DEFAULT = 5, DAYS = [7, 14];
@@ -61,7 +54,7 @@ export function mount(box, o) {
         e => { if (stopped || my !== seq) return; root.replaceChildren(isUnavailable(e) ? o.unavailable() : el('div', { class: 'card' }, el('div', { class: 'empty error', role: 'alert' }, 'Nie udało się policzyć zapasu. ',
           el('button', { type: 'button', class: 'secondary', id: 'rwRetry', onclick: load }, 'Spróbuj ponownie')))); });
   }
-  const setState = p => { st = { ...st, ...p }; history.replaceState(null, '', '#' + href(st)); o.query = new URLSearchParams(href(st).split('?')[1] || ''); if (p.days) load(); else paint(); };
+  const setState = p => { st = { ...st, ...p }; history.replaceState(history.state, '', '#' + href(st)); o.query = new URLSearchParams(href(st).split('?')[1] || ''); if (p.days) load(); else paint(); };
   const onSort = key => setState({ sort: key, dir: st.sort === key ? (st.dir === 'asc' ? 'desc' : 'asc') : (key === 'name' || key === 'runway' ? 'asc' : 'desc') });
 
   function table() {

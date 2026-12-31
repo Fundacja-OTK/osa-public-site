@@ -1,27 +1,25 @@
 // Kupony rabatowe (Selly ?a=rabaty.kuponyRabatowe) — natywny ekran: lista z filtrami, karta kuponu, dodawanie i edycja (rabat, ważność, limity).
 // Kopiowanie = dodanie nowego kuponu z wartościami z karty (przez zwykłe dodawanie, bez trasy kopiowania Selly). Usuwanie (tylko administrator, po potwierdzeniu) jest w panelu; raport wykorzystania i zapis „automatycznych” zostają w Selly (osobne formularze).
-import { createNative } from './sellyNative.js?v=121f734f';
+import { createNative } from './sellyNative.js?v=1a727c00';
+import { yesterdayLike } from './kuponyLogika.js?v=1a727c00';
+import { limitsCard, couponCopy } from './kuponyOgraniczenia.js?v=1a727c00';
 
-const pad = n => String(n).padStart(2, '0');
-/** Wczorajsza data w tym samym zapisie, w jakim Selly podaje daty kuponu (RRRR-MM-DD albo DD.MM.RRRR); inny zapis → null (bez szybkiej akcji). */
-export function yesterdayLike(sample, now = new Date()) {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (/^\d{4}-\d{2}-\d{2}/.test(sample)) return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  if (/^\d{2}\.\d{2}\.\d{4}/.test(sample)) return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear();
-  return null;
-}
+/** Pola przenoszone do kopii (te same panel pozwala edytować). */
+const FIELDS = ['opis', 'rabat_typ', 'rabat', 'rabat_przecenione', 'cena_stala', 'kupon_od', 'kupon_do', 'kupon_tekst', 'liczba_kuponow', 'klient_max_uzycie',
+  'produkty_wartosc_min', 'produkty_wartosc_max', 'produkty_ilosc_min', 'produkty_ilosc_max', 'darmowa_dostawa', 'kupon_automatyczny'];
 
 export default createNative({
-  id: 'kupony', title: 'Kupony rabatowe', screen: 'kupony', a: 'rabaty.kuponyRabatowe', recordRoute: 'rabaty.kuponyRabatoweEdycja', noun: 'kuponu',
+  id: 'kupony', title: 'Kupony rabatowe', screen: 'kupony', a: 'rabaty.kuponyRabatowe', recordRoute: 'rabaty.kuponyRabatoweEdycja', noun: 'kuponu', idText: true, urlText: ['id'],
   remove: { title: 'Usunąć kupon?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Kupon ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
   recordTitle: id => 'Kupon ' + id,   // id = kod kuponu (tekst)
   create: { label: '+ Dodaj kupon', title: 'Nowy kupon', tip: 'Otwiera pusty formularz kuponu; przed wysłaniem do Selly pokażemy podsumowanie' },
   copy: {
-    label: 'Kopiuj kupon', tip: 'Otwiera nowy kupon z rabatem, ważnością i limitami tego kuponu — wpisz nowy kod lub prefiks i zatwierdź (nic nie powstanie bez potwierdzenia)',
-    note: 'Skopiowano rabat, ważność i limity. Wpisz nowy kod albo prefiks kuponu (musi być inny niż istniejące), sprawdź wartości i zapisz.',
-    fields: ['opis', 'rabat_typ', 'rabat', 'rabat_przecenione', 'cena_stala', 'kupon_od', 'kupon_do', 'kupon_tekst', 'liczba_kuponow', 'klient_max_uzycie',
-      'produkty_wartosc_min', 'produkty_wartosc_max', 'produkty_ilosc_min', 'produkty_ilosc_max', 'darmowa_dostawa', 'kupon_automatyczny'],
+    label: 'Kopiuj kupon', tip: 'Otwiera nowy kupon z rabatem i limitami tego kuponu i pokazuje, których ograniczeń kopia nie ma. Nic nie powstanie bez potwierdzenia.',
+    note: 'Skopiowano rabat i limity. Wpisz nowy kod albo prefiks kuponu, inny niż istniejące. Nowy kupon powstanie wyłączony, dopóki nie potwierdzisz ograniczeń.',
+    fields: FIELDS, plan: couponCopy,
   },
+  recordInfo: ({ d }) => limitsCard({ d, skip: FIELDS }),
+  infoHide: f => !FIELDS.includes(f.name) && !/^kupon_/.test(f.name),   // reszta formularza: blok „Ograniczenia” (wyszukiwarka produktów Selly to nie dane kuponu)
   quick: d => {
     const f = n => d.fields.find(x => x.name === n && x.editable);
     const to = f('kupon_do'); if (!to) return [];

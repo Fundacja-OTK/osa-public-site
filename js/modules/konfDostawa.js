@@ -2,14 +2,14 @@
 // Trasa #/dostawa/<id>; wejście z listy „Formy dostawy” (zasob.js → listView) i karty formy dostawy. Edycja: nazwa, aktywność, sposób liczenia,
 // progi kosztów (w tym darmowa dostawa = koszt 0), limity wagi / wartości, płatności z dopłatą, kraje. Zapis: tylko zmienione pola → podgląd (dryRun)
 // z różnicą → okno potwierdzenia (koszty = okno „niebezpieczne”) → zapis → ponowny odczyt. Usuwanie: tylko administrator (native:delete) z wpisaniem numeru.
-import { el, loadingBox } from '../core/ui.js?v=121f734f';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=121f734f';
-import { ctx } from '../core/client.js?v=121f734f';
-import { addLeaveGuard } from '../core/router.js?v=121f734f';
-import { invalidate } from '../core/cache.js?v=121f734f';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=121f734f';
-import { sellyUrl } from './_placeholder.js?v=121f734f';
-import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote } from './sellyNative.js?v=121f734f';
+import { el, loadingBox } from '../core/ui.js?v=1a727c00';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=1a727c00';
+import { ctx } from '../core/client.js?v=1a727c00';
+import { addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { invalidate } from '../core/cache.js?v=1a727c00';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=1a727c00';
+import { sellyUrl } from './_placeholder.js?v=1a727c00';
+import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, SAVE_TIP, changeList } from './sellyNative.js?v=1a727c00';
 
 const SCREEN = 'dostawa';
 const LABELS = { delivery: 'Nazwa w sklepie', paramters_active: 'Aktywna w sklepie', cost_by: 'Koszt liczony według', min_weight: 'Waga minimalna (kg)', max_weight: 'Waga maksymalna (kg)',
@@ -113,9 +113,11 @@ export const dostawa = (() => {
       return ch;
     };
     dirty = () => Object.keys(collect()).length > 0;
-    const tip0 = 'Najpierw zmień któreś z ustawień — przed zapisem pokażemy dokładnie, co się zmieni';
-    const save = el('button', { type: 'button', class: 'primary', id: 'dlvSave', disabled: true, title: tip0, onclick: () => confirmSave(id, collect(), orig, by, collect) }, 'Zapisz w Selly…');
-    const sync = () => { const n = Object.keys(collect()).length; save.disabled = !n; save.title = n ? 'Pokaże podsumowanie zmian (' + n + ') do potwierdzenia, potem zapisze w Selly' : tip0; };
+    const tip0 = 'Najpierw zmień któreś z ustawień — nic nie zapisze się samo';
+    let busy = false;   // zapis w drodze — drugi klik nic nie wysyła
+    const save = el('button', { type: 'button', class: 'primary', id: 'dlvSave', disabled: true, title: tip0, onclick: async () => { if (busy) return; busy = true; try { await confirmSave(id, collect(), orig, by, collect); } finally { busy = false; } } }, 'Zapisz w Selly');
+    const chgs = changeList('dlvChgs'), shown = (n, v) => { const f = by[n] || {}; return f.type === 'checkbox' ? (v ? 'tak' : 'nie') : ((f.options || []).find(o => o.value === v) || {}).text || v; };
+    const sync = () => { const ch = collect(), n = Object.keys(ch).length; chgs.set(Object.keys(ch).map(k => ({ label: labelOf(k, by), before: shown(k, orig[k]), after: shown(k, ch[k]) }))); save.disabled = !n; save.title = n ? SAVE_TIP : tip0; };
     const del = ctx.boot && ctx.boot.isAdmin && can ? el('button', { type: 'button', class: 'secondary danger', id: 'dlvDelete', title: 'Usuwa formę dostawy z Selly (tylko administrator, po wpisaniu numeru)', onclick: () => confirmDelete(id) }, 'Usuń') : null;
 
     root.replaceChildren(
@@ -132,6 +134,7 @@ export const dostawa = (() => {
         pays.length ? sec('Płatności (' + pays.filter(i => by['payment[' + i + ']'].checked).length + ' z ' + pays.length + ')', 'Formy płatności dostępne przy tej dostawie i ich dopłaty', payTable, false, 'dlvSecPay') : null,
         ctr.length ? sec('Kraje dostawy (' + ctrOn + ' z ' + ctr.length + ')', 'Do jakich krajów można zamówić tę formę dostawy', ctrBox, false, 'dlvSecCtr') : null),
       el('p', { class: 'muted' }, 'Opis, logo, punkty odbioru i sklepy zmienisz w Selly („Otwórz w Selly ↗”) — panel odsyła je bez zmian.'),
+      can ? chgs.node : null,
       can ? el('div', { class: 'nat-actions cfg-actions' }, save, del ? [' ', del] : null) : null);
     if (keep) {
       const lost = putValues(root.querySelector('#dlvForm'), keep);
@@ -163,14 +166,14 @@ export const dostawa = (() => {
     if (!pre.ok) { if (pre.code === 'conflict') await conflict(); else showMsg(note('nat-err', pre.error || 'Nie udało się przygotować zapisu')); return; }
     if (!pre.data.diff.length) { showMsg(el('div', { class: 'card', id: 'dlvMsg' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane (forma dostawy ID ' + id + '):'),
-      el('table', { id: 'dlvDiff' }, el('thead', null, el('tr', null, el('th', null, 'Ustawienie'), el('th', null, 'Było'), el('th', null, 'Będzie'))),
+      el('div', { class: 'table-wrap' }, el('table', { id: 'dlvDiff' }, el('thead', null, el('tr', null, el('th', { title: 'Zmieniane ustawienie formy dostawy' }, 'Ustawienie'), el('th', { title: 'Wartość zapisana teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
         el('tbody', null, pre.data.diff.map(x => el('tr', { class: x.danger ? 'cfg-risk-row' : null }, el('td', null, labelOf(x.name, by), x.danger ? ' ⚠' : ''),
-          el('td', { class: 'nat-before' }, x.beforeText || '—'), el('td', null, el('strong', null, x.afterText || '—')))))),
+          el('td', { class: 'nat-before' }, x.beforeText || '—'), el('td', null, el('strong', null, x.afterText || '—'))))))),
       pre.data.danger ? el('p', { id: 'dlvRisk' }, el('strong', null, 'Uwaga: '), 'zmieniasz koszty lub warunki dostawy — klienci zobaczą nowe kwoty w koszyku od razu po zapisie.') : null,
       pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-    confirmDialog({ id: 'dlvConfirm', title: pre.data.danger ? 'Zmienić koszty dostawy w Selly?' : 'Zapisać zmiany w Selly?', body, danger: !!pre.data.danger,
-      confirmLabel: pre.data.danger ? 'Tak, zapisz koszty' : 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
-        const r = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect });
+    return saveOrAsk(pre, go => { confirmDialog({ id: 'dlvConfirm', title: pre.data.danger ? 'Zmienić koszty dostawy w Selly?' : 'Zapisać zmiany w Selly?', body, danger: !!pre.data.danger,
+      confirmLabel: pre.data.danger ? 'Tak, zapisz koszty' : 'Zapisz w Selly', focus: 'cancel', onConfirm: ({ close }) => go(close) }); }, async (extra, close) => {
+        const r = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect, ...extra });
         close();
         if (!root) return;
         if (!r.ok) { if (r.code === 'conflict') await conflict(); else showMsg(note('nat-err', 'Zapis nie powiódł się: ' + (r.error || 'błąd') + unsureNote(r))); return; }
@@ -188,7 +191,7 @@ export const dostawa = (() => {
         dirty = null;
         load(id, el('div', { class: 'card ' + (v ? 'nat-ok' : 'nat-err'), id: 'dlvMsg' }, v ? 'Zapisano w Selly i sprawdzono: wartości zgadzają się.'
           : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + (r.data.mismatches || []).map(n => labelOf(n, by)).join(', ') + '). Sprawdź w Selly.'));
-      } });
+      });
   }
 
   async function confirmDelete(id) {

@@ -14,8 +14,8 @@
 .newver { position: fixed; left: 50%; bottom: var(--s4); transform: translateX(-50%); z-index: 150; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
   padding: var(--s2) var(--s3); background: var(--surface); color: var(--text); border: 1px solid var(--accent); border-radius: var(--r2); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); max-width: calc(100vw - 2 * var(--s4)); }
 
-.fbk-item { display: grid; gap: var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--border); }
-.fbk-item:first-child { border-top: 0; }
+div.fbk-item { display: grid; gap: var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--border); }
+div.fbk-item:first-child { border-top: 0; }
 .fbk-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); color: var(--muted); }
 .fbk-text { white-space: pre-wrap; overflow-wrap: break-word; }
 .fbk-item.closed .fbk-text { color: var(--muted); }
@@ -38,20 +38,35 @@
 .fbk-reply { flex: 1; min-width: 0; }
 .avatar.has-news { box-shadow: 0 0 0 2px var(--danger, #c0392b); }
 
-/* Listy administratora na telefonie: „Zgłoszenia z panelu” (zgloszeniaOsa.js), „Moje sesje” (sesje.js), „Kto się logował” (uzytkownicy.js).
+/* Listy administratora na wspólnej liście (core/listView.js): „Zgłoszenia z panelu” (zgloszeniaOsa.js), „Moje sesje” (sesje.js), „Kto się logował” (uzytkownicy.js).
    Tabele to wiersze-karty ze wspólnego .lv-cards (core) — tu tylko dopasowanie zawartości. */
 .ses-note { margin: 0 0 var(--s2); }
+.ses-start, .fbk-kind { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); }
 .ses-table td.ses-act { text-align: right; }
+#fbkTable td, #sesTable td { vertical-align: top; }
+#fbkTable td.fbk-cell { min-width: 320px; white-space: normal; }
+#fbkTable td.fbk-from { overflow-wrap: anywhere; }
+.fbk-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); min-width: 0; }
+#fbkTable .fbk-text { overflow-wrap: anywhere; }
+.fbk-body .fbk-replybox { margin-top: 0; }
+#errTable td.err-msg { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .fbk-job-name, .fbk-job-st { min-width: 0; }
   .fbk-job-name { flex-basis: 100%; }
   .fbk-job input[type=date] { flex: 1 1 140px; min-width: 0; }
   .fbk-replybox { flex-direction: column; align-items: stretch; }
-  .fbk-head .fbk-status { flex-basis: 100%; }
-  #errTable .err-msg { overflow-wrap: anywhere; }
+  .fbk-reply { width: 100%; min-height: 88px; }
+  /* szeroka komórka z treścią: etykieta nad wartością, na całą szerokość karty */
+  #fbkTable.lv-cards > tbody > tr > td.fbk-cell, #errTable.lv-cards > tbody > tr > td.err-msg { grid-template-columns: minmax(0, 1fr); }
+  #fbkTable td.fbk-cell { min-width: 0; }
+  .fbk-body { overflow-wrap: anywhere; }
   .ses-table td.ses-act { text-align: left; }
   .ses-actions > button { width: 100%; }
   .usr-gcell select { max-width: 100%; }
   .usr-grant { white-space: normal; }
   .usr-sess .ses-box { margin-left: 0; }
+  /* cele dotyku 44 px */
+  #fbkTable details > summary, .fbk-events > summary { display: flex; align-items: center; min-height: 44px; }
+  .ses-end, .fbk-status, .fbk-replybox button, .ses-actions button, .fbk-job input[type=date], .fbk-job button { min-height: 44px; }
+  .fbk-todo a, .fbk-todo code { overflow-wrap: anywhere; }
 }

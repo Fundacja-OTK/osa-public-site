@@ -13,12 +13,17 @@ const ATTRS = { a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'titl
 const URL_ATTRS = new Set(['href', 'src']);
 const SAFE_STYLE = /^[\w\s:;#%.,()'"!-]*$/;
 
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/**
+ * Wartość atrybutu tak, jak ją zapisano: gotowe encje (&gt; &amp; &oacute; &#243;) zostają, koduje się tylko goły „&”, cudzysłów i nawiasy ostre.
+ * Dzięki temu ponowne czyszczenie niczego nie zmienia (wcześniej &gt; → &amp;gt; → &amp;amp;gt; z każdym zapisem opisu, także & w adresach).
+ */
+const escAttr = s => String(s).replace(/&(?!(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});)/gi, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function decodeEntities(s) {
   return s.replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10FFFF)))
     .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Math.min(Number(d), 0x10FFFF)))
     .replace(/&(colon|tab|newline|lpar|rpar);?/gi, (_, n) => ({ colon: ':', tab: '\t', newline: '\n', lpar: '(', rpar: ')' })[n.toLowerCase()])
+    .replace(/&(quot|apos);/gi, (_, n) => (n.toLowerCase() === 'quot' ? '"' : "'"))
     .replace(/&amp;/gi, '&');
 }
 
@@ -47,38 +52,62 @@ function cleanAttrs(tag, rest) {
     else if (name === 'style') { const d = decodeEntities(val); if (!SAFE_STYLE.test(d) || /url\s*\(|expression|javascript|@import|behavior|-moz-binding/i.test(d)) continue; val = d; }
     else if (name === 'target') { target = /^_blank$/i.test(val) ? '_blank' : ''; if (!target) continue; val = '_blank'; }
     else if (name === 'rel') continue;
-    else val = decodeEntities(val);
-    out.push(name + '="' + esc(val) + '"');
+    out.push(name + '="' + escAttr(val) + '"');
   }
   if (tag === 'a' && target) out.push('rel="noopener noreferrer"');
   return out.length ? ' ' + out.join(' ') : '';
 }
 
+/**
+ * Koniec znacznika: pierwszy „>” poza cudzysłowami od pozycji p (albo −1, np. niedomknięty cudzysłów). Wszystko liczone jednym przejściem od końca,
+ * więc czas czyszczenia jest liniowy także dla „<a<a<a…” (wyrażenie regularne w tym miejscu miało czas kwadratowy: 40 kB = 6 s). p nie może maleć.
+ */
+function tagEnds(s) {
+  const pos = [], end = [];
+  for (let k = 0; k < s.length; k++) { const c = s[k]; if (c === '>' || c === '"' || c === "'") pos.push(k); }
+  const last = { '"': -1, "'": -1 };   // najbliższy dalszy cudzysłów tego samego rodzaju (indeks w pos)
+  for (let k = pos.length - 1; k >= 0; k--) {
+    const c = s[pos[k]];
+    if (c === '>') { end[k] = pos[k]; continue; }
+    const j = last[c];
+    end[k] = j < 0 || j + 1 >= pos.length ? -1 : end[j + 1];
+    last[c] = k;
+  }
+  let at = 0;
+  return p => { while (at < pos.length && pos[at] < p) at++; return at < pos.length ? end[at] : -1; };
+}
+
 function sanitizeHtml(input) {
-  const s = String(input == null ? '' : input);
-  let out = '', i = 0;
-  const re = /<!--[\s\S]*?-->|<!--[\s\S]*$|<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|<[!?][^>]*>|</g;
-  let m;
-  while ((m = re.exec(s))) {
-    out += s.slice(i, m.index);
-    i = re.lastIndex;
-    if (m[0][1] === '!' || m[0][1] === '?') continue;   // komentarze, <!DOCTYPE>, instrukcje
-    if (m[2] === undefined) { out += '&lt;'; continue; }          // goły „<” w tekście
-    const closing = m[1] === '/', tag = m[2].toLowerCase();
+  const s = String(input == null ? '' : input), endOf = tagEnds(s), lastGt = s.lastIndexOf('>');
+  const name = /(\/?)([a-zA-Z][a-zA-Z0-9:-]*)/y;
+  let out = '', i = 0, at;
+  while ((at = s.indexOf('<', i)) >= 0) {
+    out += s.slice(i, at);
+    const next = s[at + 1];
+    if (s.startsWith('<!--', at)) {                                  // komentarz (niedomknięty — do końca)
+      const e = s.indexOf('-->', at + 4);
+      i = e < 0 ? s.length : e + 3;
+      continue;
+    }
+    if ((next === '!' || next === '?') && lastGt > at) { i = s.indexOf('>', at + 2) + 1; continue; }   // <!DOCTYPE>, instrukcje
+    name.lastIndex = at + 1;
+    const m = name.exec(s), end = m ? endOf(name.lastIndex) : -1;
+    if (end < 0) { out += '&lt;'; i = at + 1; continue; }            // goły „<” w tekście
+    const rest = s.slice(at + 1 + m[0].length, end), closing = m[1] === '/', tag = m[2].toLowerCase();
+    i = end + 1;
     if (DROP_WITH_CONTENT.has(tag)) {
       if (!closing) {                                                // pomiń do znacznika zamykającego (albo do końca)
-        const end = new RegExp('</' + tag + '\s*>', 'i'); end.lastIndex = 0;
-        const rest = s.slice(i), e = end.exec(rest);
-        i = e ? i + e.index + e[0].length : s.length;
-        re.lastIndex = i;
+        const close = new RegExp('</' + tag + '\\s*>', 'ig');
+        close.lastIndex = i;
+        i = close.exec(s) ? close.lastIndex : s.length;
       }
       continue;
     }
     if (!OK_TAGS.has(tag)) continue;
     if (closing) { if (!VOID.has(tag)) out += '</' + tag + '>'; continue; }
-    out += '<' + tag + cleanAttrs(tag, m[3]) + (VOID.has(tag) ? '>' : '>');
+    out += '<' + tag + cleanAttrs(tag, rest) + '>';
   }
-  return out + s.slice(i).replace(/</g, '&lt;');
+  return out + s.slice(i);
 }
 
 export { sanitizeHtml, safeUrl };

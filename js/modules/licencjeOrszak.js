@@ -1,11 +1,11 @@
 // Karta orszaka (#/licencje/orszak/<ok>): nagłówek (podmiot, miejsce, skąd dane, stan w cyklu odnowienia), oś lat (licencja / pakiet,
 // zamówienia sezonu, numery zamówień licencji), powiązane konta i możliwe duplikaty. Tylko odczyt — akcja „orszak” (Worker), z tymi samymi
 // ustawieniami co lista orszaków. Wczytywany leniwie z licencje.js (lista licencji startuje bez tego pliku).
-import { el, money, plural, loadingBox, pageToolbar } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
+import { el, money, plural, loadingBox, pageToolbar } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
 import { BOOT, ors, commonParams, seasonLabel, WOJ_LABEL, srcTag, orderLink, clientLink, clientUrl, contactLines,
-  cyclePill, todayIso, statusName } from './licencjeWspolne.js?v=121f734f';
-import { cycleOf, cleanLateDays } from '../lib/licCycle.js?v=121f734f';
+  cyclePill, todayIso, statusName } from './licencjeWspolne.js?v=1a727c00';
+import { cycleOf, cleanLateDays } from '../lib/licCycle.js?v=1a727c00';
 
 const OK_RE = /^o[1-9]\d{0,11}$/;
 const cardHref = ok => '#/licencje/orszak/' + ok;
@@ -40,7 +40,7 @@ export function showOrszak(box, ok) {
   api('orszak', Object.assign({ ok }, params)).then(r => {
     if (id !== reqId) return;
     // stary klucz (scalenie grup / przesunięta kotwica) → adres z kluczem kanonicznym, bez nowego wpisu w historii
-    if (r.ok && r.ok !== ok && OK_RE.test(r.ok) && location.hash.indexOf(cardHref(ok)) === 0) history.replaceState(null, '', cardHref(r.ok));
+    if (r.ok && r.ok !== ok && OK_RE.test(r.ok) && location.hash.indexOf(cardHref(ok)) === 0) history.replaceState(history.state, '', cardHref(r.ok));
     box.style.opacity = 1;
     box.replaceChildren(render(r));
   }).catch(err => {
@@ -108,7 +108,7 @@ function yearsAxis(years) {
           years.map(Y => el('td', { class: 'n' }, Y.pack ? el('span', { class: 'lp yes pk', title: 'Pakiet startowy „' + Y.pack.n + '”' + (Y.pack.d ? ', zamówiony ' + fmtDate(Y.pack.d) : '') + (Y.pack.orders.length ? ' (zamówienia: ' + Y.pack.orders.join(', ') + ')' : '') }, 'pakiet') : ''))) : null,
         row('Zamówienia', 'Liczba wszystkich zamówień kont i e-maili tego orszaka w sezonie (liczone statusy), nie tylko licencji',
           years.map(Y => el('td', { class: 'n' }, Y.ordCount ? String(Y.ordCount) : el('span', { class: 'muted' }, '0')))),
-        row('Wartość zamówień', 'Suma wartości tych zamówień w sezonie (produkty + dostawa, zł)',
+        row('Wartość zamówień', 'Suma wartości tych zamówień w sezonie (po rabatach i kuponach, z dostawą, zł)',
           years.map(Y => el('td', { class: 'n nw' }, Y.ordValue ? money(Y.ordValue) + ' zł' : el('span', { class: 'muted' }, '—')))),
         row('Zamówienia licencji', 'Numery zamówień z licencją na ten rok — link otwiera kartę zamówienia. Przekreślone: status nieliczony (np. anulowane)',
           years.map(Y => el('td', null, Y.orders.length ? el('div', { class: 'stack' }, Y.orders.map(o => el('div', {

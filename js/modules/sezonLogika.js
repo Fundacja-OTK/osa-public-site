@@ -86,12 +86,19 @@ export const MANUAL = {
   contacts: ['Kontakty na szczyt spisane', 'Telefony do przewoźników, SpeedMail, drukarni i wsparcia Selly w jednym miejscu'],
 };
 
+/** Skąd kwota w migawce sprzed 23.12.2026 (bez odjętych rabatów): przeliczona albo zostawiona „po staremu”. */
+export function grossNote(s) {
+  if (s && s.basis === 'old') return 'Liczone po staremu: migawka nie ma odjętych rabatów i kuponów, a kopia panelu zmieniła się od jej zapisania, więc nie da się jej przeliczyć. Nie porównuj jej wprost z nowymi liczbami. ';
+  if (s && s.basis === 'recalc') return 'Przeliczone po nowemu: w migawce zapisano ' + zl(s.grossSaved) + ' zł bez odjętych rabatów i kuponów. ';
+  return '';
+}
+
 /** Liczby sezonu → wiersze [etykieta, wartość, podpowiedź]. snap — migawka z archiwum (opcjonalnie: druga kolumna). */
 export function summaryRows(s) {
   if (!s) return [];
   return [
     ['Zamówienia', nf(s.orders), 'Zamówienia złożone w okresie sezonu, bez anulowanych i odrzuconych (jak raporty sprzedaży)'],
-    ['Przychód brutto', zl(s.gross) + ' zł', 'Suma wartości tych zamówień (brutto, z dostawą) z kopii panelu'],
+    ['Przychód brutto', zl(s.gross) + ' zł' + (s.basis === 'old' ? ' (liczone po staremu)' : ''), grossNote(s) + 'Suma wartości tych zamówień (brutto, po rabatach i kuponach, z dostawą) z kopii panelu. Zwroty i nieopłacone są wliczone.'],
     ['Anulowane', nf(s.cancelled), 'Zamówienia w statusach „anulowane” / „odrzucone” — poza liczbami powyżej'],
     ['Licencje', nf(s.licences) + ' szt.', 'Sztuki pozycji z kodem produktu licencyjnego (lista produktów licencji w raporcie licencji), bez anulowanych zamówień'],
     ['Licencje na rok ' + s.season, nf(s.licencesYear) + ' szt.', 'Z tego licencje przypisane do roku ' + s.season + ' (orszaki 6 stycznia ' + s.season + ')'],

@@ -6,20 +6,20 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx, canWriteSection } from '../core/client.js?v=121f734f';
-import { registerListKeys } from '../core/listKeys.js?v=121f734f';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=121f734f';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=121f734f';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=121f734f';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=121f734f';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=121f734f';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=121f734f';
-import { deadlineFor, statusName } from './przesylkiStan.js?v=121f734f';
-import { readyRows } from './przesylkiKontrola.js?v=121f734f';
-import { sortByPickup } from './przesylkiZegar.js?v=121f734f';
-import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=121f734f';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx, canWriteSection } from '../core/client.js?v=1a727c00';
+import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=1a727c00';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=1a727c00';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=1a727c00';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=1a727c00';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=1a727c00';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=1a727c00';
+import { deadlineFor, statusName } from './przesylkiStan.js?v=1a727c00';
+import { readyRows } from './przesylkiKontrola.js?v=1a727c00';
+import { sortByPickup } from './przesylkiZegar.js?v=1a727c00';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=1a727c00';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -170,6 +170,7 @@ function lvFor(key) {
     intro: [m ? el('div', { class: 'notice info', id: 'shipManualNote', role: 'note' }, manualNote(key, name),
       m.native ? [' ', el('a', { href: '#/' + m.native, title: 'Podgląd listy przesyłek ' + name + ' z Selly w panelu' }, 'Podgląd przesyłek ' + name + ' →')] : null) : null].filter(Boolean),
     columns: columns(key), defaultSort: { key: 'date', dir: 'asc' }, sizes: SIZES, defaultSize: DEF_SIZE,
+    memQ: true,   // fraza (dane osób) tylko w pamięci karty, nie w adresie — docs/list-view.md
     search: { fields: SHIP_SEARCH_IN, placeholder: 'Szukaj: numer, nazwisko, miasto, paczkomat, nr przesyłki', label: 'Szukaj w kolejce',
       tip: 'Szuka w numerze zamówienia, imieniu i nazwisku odbiorcy, firmie, mieście, kodzie pocztowym, paczkomacie, numerze przesyłki i sposobie dostawy' },
     views: { storeKey: 'osa-ship-views-' + key, dropQ: true, example: 'np. Rano — InPost', presets: SHIP_VIEWS },

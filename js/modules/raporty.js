@@ -4,21 +4,22 @@
 // Rodzaj raportu wybiera się zakładkami (linki) nad paskiem; panel „Ustawienia” pyta o okres i porównanie, a resztę chowa w „Więcej opcji” (docs/ui-system.md → „Wzorzec ustawień raportu”).
 // Na górze pasek „co oglądasz”: jedno krótkie zdanie (okres · porównanie · statusy) + „Szczegóły ▾” z pełnymi elementami; każdy fragment otwiera swoje ustawienie.
 // Zmiana ustawienia nie czyści ekranu: stare wyniki zostają przyciemnione do nadejścia nowych, a wykres „Okresu” jest aktualizowany w tym samym elemencie.
-import { freshStamp } from '../core/liveRefresh.js?v=121f734f';
-import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { go } from '../core/router.js?v=121f734f';
-import { wojLabel } from '../core/osa.js?v=121f734f';
-import { shortcuts } from '../core/shortcuts.js?v=121f734f';
-import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=121f734f';
-import { validMd, daysInMonth, windowOf, windowText } from './raportyDaty.js?v=121f734f';
-import { variantsBox } from './raportyWarianty.js?v=121f734f';
-import { seasonStartOf } from './raportyWariantyLogika.js?v=121f734f';
-import { zyskRender } from './raportyZysk.js?v=121f734f';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=121f734f';
-import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=121f734f';
-import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=121f734f';
-import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=121f734f';
+import { freshStamp } from '../core/liveRefresh.js?v=1a727c00';
+import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { go } from '../core/router.js?v=1a727c00';
+import { wojLabel } from '../core/osa.js?v=1a727c00';
+import { shortcuts } from '../core/shortcuts.js?v=1a727c00';
+import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=1a727c00';
+import { STATUS_NOTE } from './raportyKit.js?v=1a727c00';
+import { validMd, daysInMonth, windowOf, windowText, comparePeriod, autoGroupOf } from './raportyDaty.js?v=1a727c00';
+import { variantsBox } from './raportyWarianty.js?v=1a727c00';
+import { seasonStartOf } from './raportyWariantyLogika.js?v=1a727c00';
+import { zyskRender } from './raportyZysk.js?v=1a727c00';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=1a727c00';
+import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=1a727c00';
+import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=1a727c00';
+import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=1a727c00';
 
 /** Domyślne wartości ustawień — w adresie zapisujemy tylko to, co się od nich różni. */
 const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '', wf: '', wt: '', szt: '', zp: '' };
@@ -34,8 +35,8 @@ const S = { root: null, built: false, alive: false, Q: { ...DEF }, E: null, data
 
 const GROUPS = [['auto', 'Auto', 'Automatycznie: dni dla krótkich okresów (do 2 miesięcy), tygodnie dla średnich, miesiące dla długich'], ['day', 'Dni', 'Jedna pozycja na dzień'], ['week', 'Tygodnie', 'Tygodnie ISO od poniedziałku (z numerami tygodni w widoku „Lata” i porównaniach)'], ['month', 'Miesiące', 'Miesiące kalendarzowe']];
 const GROUP_WORD = { day: 'dni', week: 'tygodnie', month: 'miesiące' };
-const METRICS = [['value', 'Wartość', 'Suma wartości zamówień (pozycje + dostawa, brutto)'], ['orders', 'Zamówienia', 'Liczba zamówień'], ['avg', 'Średni koszyk', 'Wartość zamówień podzielona przez ich liczbę']];
-const CMP_OPTS = [['prev', 'Poprzedni okres', 'Okres o tej samej długości (tyle samo dni), bezpośrednio przed wybranym'], ['year', 'Ten sam okres rok temu', 'Te same dni kalendarzowe rok wcześniej'], ['off', 'Bez porównania', 'Tylko wybrany okres']];
+const METRICS = [['value', 'Wartość', 'Suma wartości zamówień po rabatach i kuponach (z dostawą, brutto)'], ['orders', 'Zamówienia', 'Liczba zamówień'], ['avg', 'Średni koszyk', 'Wartość zamówień podzielona przez ich liczbę']];
+const CMP_OPTS = [['prev', 'Poprzedni okres', 'Okres bezpośrednio przed wybranym: tyle samo dni, a dla pełnych miesięcy na osi miesięcznej tyle samo pełnych miesięcy (np. cały listopad dla grudnia)'], ['year', 'Ten sam okres rok temu', 'Te same dni kalendarzowe rok wcześniej'], ['off', 'Bez porównania', 'Tylko wybrany okres']];
 
 // ─── Stan ↔ adres ───────────────────────────────────────────────────────────
 
@@ -66,8 +67,8 @@ function effective(Q) {
   const days = daysBetween(from, to), ids = Q.st ? Q.st.split(',').filter(Boolean) : [];
   const now = new Date(), E = { v: Q.v, from, to, days, today, ids, defaultRange: !Q.od && !Q.do, cmp: Q.cmp, group: Q.gr, pcs: Q.szt === '1' && Q.v !== 'zysk', nowTime: [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, '0')).join(':') };
   if (!isYears(Q.v)) {
-    const [pf, pt] = Q.cmp === 'year' ? [addYears(from, -1), addYears(to, -1)] : [addDays(from, -days), addDays(from, -1)];
-    Object.assign(E, { prevFrom: pf, prevTo: pt });
+    const pr = comparePeriod(from, to, Q.gr, Q.cmp === 'year');
+    Object.assign(E, { prevFrom: pr.from, prevTo: pr.to });
   } else {
     const cy = Number(today.slice(0, 4));
     E.yt = Number(Q.yt) || cy; E.yf = Number(Q.yf) || E.yt - 2;
@@ -79,7 +80,7 @@ function effective(Q) {
   }
   return E;
 }
-const autoGroup = days => (days <= 62 ? 'day' : days <= 400 ? 'week' : 'month');
+const autoGroup = autoGroupOf;
 
 // ─── Pasek „co oglądasz” ────────────────────────────────────────────────────
 
@@ -112,7 +113,7 @@ function summaryParts() {
     { k: 'view', text: 'Zestaw: ' + n + ' elem.', short: n ? 'Zestaw: ' + n + ' elem.' : 'Zestaw — dodaj produkty', tip: 'Liczba produktów / rodzin / kategorii w porównaniu. Zestaw jest zapisany w adresie.' },
     ...lataSummary(E, d && d.group ? d : null, sp, GROUP_WORD), ...pcsPart(E, d)]; }
   const g = d ? d.range.group : E.group === 'auto' ? autoGroup(E.days) : E.group;
-  const cmpTip = E.cmp === 'off' ? 'Porównanie jest wyłączone — pokazujemy tylko wybrany okres. Włączysz je w ustawieniach („Porównać z?”).' : 'Okres porównawczy — z nim zestawiane są wszystkie liczby i wykres (' + (E.cmp === 'year' ? 'te same dni rok wcześniej' : 'tyle samo dni bezpośrednio przed wybranym okresem') + '). Na wykresie to linia przerywana.';
+  const cmpTip = E.cmp === 'off' ? 'Porównanie jest wyłączone — pokazujemy tylko wybrany okres. Włączysz je w ustawieniach („Porównać z?”).' : 'Okres porównawczy — z nim zestawiane są wszystkie liczby i wykres (' + (E.cmp === 'year' ? 'te same dni rok wcześniej' : 'bezpośrednio przed wybranym okresem: tyle samo dni, a dla pełnych miesięcy na osi miesięcznej tyle samo pełnych miesięcy') + '). Na wykresie to linia przerywana.';
   return [
     { k: 'range', sw: 'cur', text: (E.v === 'zysk' ? 'Zysk i marża ' : 'Sprzedaż ') + rangeText(E.from, E.to) + ' (' + daysText(E.days) + ')', short: (E.v === 'zysk' ? 'Zysk i marża: ' : 'Sprzedaż: ') + rangeShort(E), tip: 'Okres bieżący — to, co pokazuje raport (słupki w kolorze brązowym). Kliknij, aby zmienić daty.' },
     { k: 'cmp', sw: E.cmp === 'off' ? null : 'cmp', text: E.cmp === 'off' ? 'bez porównania' : 'porównanie z ' + rangeText(E.prevFrom, E.prevTo) + (E.cmp === 'year' ? ' (rok temu)' : ' (poprzedni okres)'), short: E.cmp === 'off' ? 'bez porównania' : E.cmp === 'year' ? 'porównanie z tym samym okresem rok temu' : 'porównanie z poprzednim okresem', tip: cmpTip },
@@ -194,7 +195,7 @@ function tiles(d) {
     deltaEl(cur, pv, { fmt, cmp, curLabel: rangeText(r.from, r.to), prevLabel: cmp ? rangeText(r.prevFrom, r.prevTo) : '' })]);
   const ss = statusPhrase().tip;
   return el('div', { class: 'rp-tiles', id: 'rpKpi' },
-    t('value', 'Sprzedaż', 'Suma wartości zamówień w okresie bieżącym (pozycje + dostawa, brutto). ' + ss, zl0(c.value), p && p.value, zl0, c.value),
+    t('value', 'Sprzedaż', 'Suma wartości zamówień w okresie bieżącym po rabatach i kuponach (pozycje + dostawa + dopłata za płatność − rabaty, brutto).' + (c.discounts > 0 ? ' Odjęte rabaty i kupony: ' + zl(c.discounts) + '.' : '') + (c.surcharges > 0 ? ' Doliczone dopłaty za płatność: ' + zl(c.surcharges) + '.' : '') + ' ' + STATUS_NOTE + ' ' + ss, zl0(c.value), p && p.value, zl0, c.value),
     t('orders', 'Zamówienia', 'Liczba zamówień złożonych w okresie bieżącym. ' + ss, int(c.orders), p && p.orders, int, c.orders),
     t('avg', 'Średni koszyk', 'Wartość sprzedaży podzielona przez liczbę zamówień.', zl(c.avg), p && p.avg, zl, c.avg),
     t('customers', 'Klienci', 'Liczba różnych klientów (adresów e-mail), którzy złożyli zamówienia w okresie bieżącym. Dla okresu porównawczego tej liczby nie liczymy (oszczędza odczyty bazy).', int(c.customers), null, int, c.customers),
@@ -206,6 +207,13 @@ function bucketLabel(key, group) {
   if (group === 'month') return key.slice(5, 7) + '.' + key.slice(0, 4);
   if (group === 'week') return ddmm(key) + '–' + ddmm(addDays(key, 6));
   return ddmm(key);
+}
+
+/** Przedział porównania wiersza: pełny miesiąc = nazwa miesiąca, w pozostałych przypadkach dokładne daty (np. 15.8–31.8), bo przedział porównania nie musi pokrywać się z kalendarzem. */
+export function prevBucketLabel(s, group) {
+  if (group === 'day' || !s.prevFrom) return bucketLabel(s.prevKey, group);
+  if (group === 'month' && s.prevFrom.endsWith('-01') && addDays(s.prevTo, 1).endsWith('-01') && s.prevFrom.slice(0, 7) === s.prevTo.slice(0, 7)) return bucketLabel(s.prevFrom.slice(0, 7), group);
+  return s.prevFrom === s.prevTo ? ddmm(s.prevFrom) : ddmm(s.prevFrom) + '–' + ddmm(s.prevTo);
 }
 
 function chart(d, metric, wrap) {
@@ -235,7 +243,7 @@ function chart(d, metric, wrap) {
     const show = () => {
       tip.replaceChildren(el('strong', null, 'bieżący: ' + bucketLabel(x.key, g) + (g === 'day' ? '.' + x.key.slice(0, 4) : '')),
         el('div', null, int(x.orders) + ' zam. · ' + zl(x.value)), ...(withCost ? costTip(x.cost, { value: x.value, withShipping: true }) : []), el('div', null, 'średni koszyk: ' + zl(x.avg)),
-        cmp ? el('div', { class: 'rp-tip-cmp' }, 'porównanie (' + bucketLabel(x.prevKey, g) + '): ' + int(x.prevOrders) + ' zam. · ' + zl(x.prevValue)) : null);
+        cmp ? el('div', { class: 'rp-tip-cmp' }, 'porównanie (' + prevBucketLabel(x, g) + '): ' + int(x.prevOrders) + ' zam. · ' + zl(x.prevValue)) : null);
       tip.hidden = false;
       tip.style.left = Math.min(Math.max((bx + bw / 2) / W * 100, 14), 86) + '%';
     };
@@ -267,12 +275,12 @@ function chartCard(d) {
 /** Definicje zakładek: kolumny (klucz, nagłówek, tooltip, typ) i wiersze z odpowiedzi serwera. */
 function tabs(d) {
   const g = d.range.group, r = d.range, cmp = r.compare, cur = 'Okres bieżący (' + rangeText(r.from, r.to) + '). ', cm = cmp ? 'Okres porównawczy (' + rangeText(r.prevFrom, r.prevTo) + '). ' : '';
-  const valueCol = { key: 'value', label: 'Wartość', num: true, tip: cur + 'Suma wartości zamówień (pozycje + dostawa, brutto)', fmt: zl, bar: true, type: 'number' };
+  const valueCol = { key: 'value', label: 'Wartość', num: true, tip: cur + 'Suma wartości zamówień po rabatach i kuponach (z dostawą, brutto)', fmt: zl, bar: true, type: 'number' };
   const ordersCol = { key: 'orders', label: 'Zamówienia', num: true, tip: cur + 'Liczba zamówień', fmt: int, type: 'number' };
   const avgCol = { key: 'avg', label: 'Średni koszyk', num: true, tip: cur + 'Wartość podzielona przez liczbę zamówień', fmt: zl, type: 'number' };
   const nameCol = (label, tip) => ({ key: 'name', label, tip: tip || label, text: true, type: 'text', locked: true });
   const prodCols = [{ key: 'qty', label: pcsLabel(d.pcs), num: true, tip: cur + 'Suma ilości sprzedanych sztuk.' + (d.pcs ? PCS_TIP : ''), fmt: qty, type: 'number' }, { key: 'orders', label: 'Zamówienia', num: true, tip: cur + 'W ilu zamówieniach wystąpił produkt', fmt: int, type: 'number' },
-    { ...valueCol, tip: cur + 'Suma wartości pozycji produktu (bez dostawy)' }];
+    { ...valueCol, tip: cur + 'Suma wartości pozycji produktu po rabatach i kuponach (rabat zamówienia podzielony proporcjonalnie na pozycje; bez dostawy)' }];
   // S8: liczba sztuk / zamówień produktu prowadzi do listy zamówień z tym produktem, w okresie i statusach raportu
   const toOrders = x => (x.id ? ordersHref(x.id, x.name, r.from, r.to, d.statuses) : null), ordTip = 'Pokaż zamówienia z tym produktem w okresie ' + rangeText(r.from, r.to) + ' (filtry raportu: okres i liczone statusy)';
   // S2: stan fizyczny na początek sezonu obejmującego początek okresu (kolumna domyślnie ukryta — „Kolumny”); dane dociągane dopiero po jej włączeniu
@@ -288,7 +296,7 @@ function tabs(d) {
           { key: 'prevValue', label: 'Porównanie: wartość', num: true, tip: cm + 'Wartość w odpowiadającym przedziale', fmt: zl, type: 'number' },
           { key: 'diff', label: 'Zmiana (zł)', num: true, tip: 'Wartość bieżąca minus wartość z porównania, ze znakiem', fmt: v => (v > 0 ? '+' : v < 0 ? '−' : '') + zl(Math.abs(v)), type: 'number' },
           { key: 'delta', label: 'Zmiana (%)', num: true, tip: 'Zmiana wartości względem porównania. „—”, gdy w porównaniu było 0 (nie da się policzyć %)', fmt: pctFmt, type: 'number' }] : [])],
-      rows: d.series.map(s => ({ ...s, label: bucketLabel(s.key, g), prevLabel: bucketLabel(s.prevKey, g), diff: Math.round((s.value - s.prevValue) * 100) / 100, delta: pctText(s.value, s.prevValue) })), first: { sort: 'key', dir: 'asc' } },
+      rows: d.series.map(s => ({ ...s, label: bucketLabel(s.key, g), prevLabel: prevBucketLabel(s, g), diff: Math.round((s.value - s.prevValue) * 100) / 100, delta: pctText(s.value, s.prevValue) })), first: { sort: 'key', dir: 'asc' } },
     products: { label: 'Produkty', tip: 'Najlepiej sprzedające się produkty w okresie bieżącym' + (d.productsTotal > d.products.length ? ' (pokazano ' + d.products.length + ' z ' + d.productsTotal + ')' : ''),
       cols: [{ ...nameCol('Produkt', 'Nazwa produktu (link do karty produktu). Strzałka ▸ przy nazwie rozwija sprzedaż w rozbiciu na warianty i opcje.'), link: x => (x.id ? '#/produkty/' + encodeURIComponent(x.id) : null), cell: x => productCell(d, x) },
         { key: 'code', label: 'Kod', tip: 'Kod producenta', text: true, type: 'text', adv: true }, { ...prodCols[0], link: toOrders, linkTip: ordTip }, stockCol, { ...prodCols[1], link: toOrders, linkTip: ordTip }, prodCols[2]],
@@ -296,7 +304,7 @@ function tabs(d) {
     categories: { label: 'Kategorie', tip: 'Sprzedaż wg kategorii produktu (kategoria główna z karty produktu)', cols: [nameCol('Kategoria'), { key: 'products', label: 'Produkty', num: true, tip: 'Ile różnych produktów z tej kategorii sprzedano', fmt: int, type: 'number', adv: true }, ...prodCols.slice(0, 1), valueCol], rows: d.categories },
     producers: { label: 'Producenci', tip: 'Sprzedaż wg producenta produktu', cols: [nameCol('Producent'), { key: 'products', label: 'Produkty', num: true, tip: 'Ile różnych produktów tego producenta sprzedano', fmt: int, type: 'number', adv: true }, ...prodCols.slice(0, 1), valueCol], rows: d.producers },
     statuses: { label: 'Statusy', tip: 'Wszystkie zamówienia okresu wg statusu — także te, których nie liczą kafelki (kolumna „Liczone”)',
-      cols: [{ ...nameCol('Status'), link: x => '#/zamowienia?status=' + encodeURIComponent(x.id) }, { key: 'counted', label: 'Liczone', tip: 'Czy zamówienia w tym statusie wchodzą do sum (wg ustawienia „Co liczyć” w „Więcej opcji”)', text: true, fmt: v => (v ? 'tak' : 'nie'), type: 'text', locked: true }, ordersCol, valueCol], rows: d.byStatus },
+      cols: [{ ...nameCol('Status'), link: x => '#/zamowienia?status=' + encodeURIComponent(x.id) + '&from=' + r.from + '&to=' + r.to, linkTip: 'Pokaż zamówienia w tym statusie z okresu raportu' }, { key: 'counted', label: 'Liczone', tip: 'Czy zamówienia w tym statusie wchodzą do sum (wg ustawienia „Co liczyć” w „Więcej opcji”)', text: true, fmt: v => (v ? 'tak' : 'nie'), type: 'text', locked: true }, ordersCol, valueCol], rows: d.byStatus },
     payments: { label: 'Formy płatności', tip: 'Liczone zamówienia wg formy płatności', cols: [nameCol('Forma płatności'), ordersCol, valueCol, { ...avgCol, adv: true }], rows: d.payments },
     deliveries: { label: 'Formy dostawy', tip: 'Liczone zamówienia wg formy dostawy', cols: [nameCol('Forma dostawy'), ordersCol, valueCol, { ...avgCol, adv: true }], rows: d.deliveries },
     woj: { label: 'Województwa', tip: 'Liczone zamówienia wg województwa klienta: z notatki klienta, a gdy jej brak — przybliżone z kodu pocztowego dostawy',
@@ -586,7 +594,7 @@ function syncControls() {
   u.seasonLink.hidden = !seasonOn; u.seasonLink.textContent = 'Sezon od: ' + MONTHS_LONG[ss - 1] + ' — zmień';
   // porównanie: tylko widoki jednego okresu (rok do roku porównuje lata, zestaw — produkty)
   u.cmpSec.hidden = lata;
-  u.cmpNote.textContent = Q.cmp === 'off' ? 'Raport pokaże tylko wybrany okres.' : rangeText(E.prevFrom, E.prevTo) + ' (' + daysText(E.days) + ')';
+  u.cmpNote.textContent = Q.cmp === 'off' ? 'Raport pokaże tylko wybrany okres.' : rangeText(E.prevFrom, E.prevTo) + ' (' + daysText(daysBetween(E.prevFrom, E.prevTo)) + ')';
   u.cmpNote.title = Q.cmp === 'off' ? '' : 'Dokładne daty okresu porównawczego — na wykresie linia przerywana';
   // więcej opcji: tylko to, co dotyczy widoku; licznik zmienionych, żeby zwinięte nie ukrywało ustawień innych niż domyślne
   u.ytdRow.hidden = !lata; u.seasonGrp.hidden = !seasonOn;
@@ -696,7 +704,7 @@ function mountBoard(el0, params) {
   if (B.view) { B.view.update(o); return undefined; }
   const my = ++B.seq;
   el0.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję raport dla zarządu…')));
-  return import('./raportyZarzad.js?v=121f734f').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
+  return import('./raportyZarzad.js?v=1a727c00').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
 }
 
 export default {

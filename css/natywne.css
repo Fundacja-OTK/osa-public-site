@@ -58,6 +58,15 @@
 .nat-savebar { position: sticky; bottom: var(--s2); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) var(--s3);
   margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r2); box-shadow: var(--shadow-pop); }
 .nat-savebar[hidden] { display: none; }
+/* „było → będzie” na ekranie zamiast w oknie: 3 zmiany (telefon: 1), reszta po rozwinięciu */
+.nat-chgs { flex: 1 1 100%; min-width: 0; font-size: var(--fs-sm); margin: var(--s2) 0; }
+.nat-savebar > .nat-chgs { margin: 0; }
+.nat-chgs[hidden] { display: none; }
+.nat-chgs ul { margin: 0; padding: 0; list-style: none; max-height: 40vh; overflow-y: auto; }
+.nat-chgs li { overflow-wrap: anywhere; padding: 2px 0; }
+.nat-chgs:not(.open) li:nth-child(n+4) { display: none; }
+.nat-chgs > button { display: none; }
+.nat-chgs[data-n="many"] > button, .nat-chgs.has-more > button { display: inline-flex; }
 .nat-chg { margin-right: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
 .nat-mod [id$="Msg"]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 640px) {
@@ -68,11 +77,15 @@
   .nat-switchrow { min-height: 44px; }
   .nat-flags .nat-checks { flex-direction: column; gap: 0; }
   /* karty listy: przyciski kolumn „Karta” / „Usuń” na całą szerokość karty (cel dotyku), link w pierwszej kolumnie jako duży nagłówek */
-  #natTable.lv-cards > tbody > tr > td.nat-open > button { width: 100%; }
+  #natTable.lv-cards > tbody > tr > td.nat-open > :is(button, a) { width: 100%; justify-content: center; }
   #natTable.lv-cards > tbody > tr > td a { display: inline-flex; align-items: center; min-height: 44px; }
   .nat-fold > summary { margin: calc(-1 * var(--s2)) 0; }
-  /* „arkusz” edycji na telefonie: pasek zapisu na całą szerokość przy dolnej krawędzi, przyciski równe i duże */
-  .nat-savebar { bottom: 0; margin-left: calc(-1 * var(--s3)); margin-right: calc(-1 * var(--s3)); border-radius: var(--r2) var(--r2) 0 0; padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }
+  /* „arkusz” edycji na telefonie: pasek zapisu tej samej szerokości co karta, przy dolnej krawędzi, przyciski równe i duże */
+  .card > .nat-savebar { margin-inline: calc(-1 * var(--s4) - 1px); }   /* odstęp i ramka karty */
+  .nat-savebar { bottom: 0; border-radius: var(--r2) var(--r2) 0 0; padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }
+  .nat-chgs:not(.open) li:nth-child(n+2) { display: none; }
+  .nat-chgs[data-n="few"] > button { display: inline-flex; }
+  .nat-chgs > button { min-height: 44px; }
   .nat-chg { flex: 1 1 100%; }
   .nat-savebar > button { flex: 1 1 0; }
 }

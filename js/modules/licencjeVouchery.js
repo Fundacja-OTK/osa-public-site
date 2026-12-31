@@ -2,15 +2,17 @@
 // Dane: akcja vouchers:report (lista kuponów Selly z kopii ≤ 15 min + użycia kuponów z kopii zamówień). Które kupony są voucherami sezonu,
 // wskazuje administrator (vouchers:configSave, domyślnie żaden). Podsumowanie i rozbicie liczone w przeglądarce (lib/voucherStats.js),
 // więc filtry (okres, statusy, kupon, województwo) działają bez nowych zapytań. Kody kuponów to dane sklepu — widzi je każdy z dostępem do raportu.
-import { el, plural, flash, money, downloadMenuButton } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { wojLabel } from '../core/osa.js?v=121f734f';
-import { filterRows, voucherStats } from '../lib/voucherStats.js?v=121f734f';
+import { el, plural, flash, money, downloadMenuButton } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { wojLabel } from '../core/osa.js?v=1a727c00';
+import { filterRows, voucherStats } from '../lib/voucherStats.js?v=1a727c00';
 
 const ROUTE = '/licencje/vouchery';
 const S = { data: null, refresh: false, open: false, saving: false };
 const zl = v => money(v) + ' zł';
+// Selly zapisuje jedną kwotę rabatu na zamówienie — bez podziału na kupony i rabat grupy
+const AMOUNT_NOTE = ' Selly podaje jedną kwotę rabatu na zamówienie. Kupon kwotowy liczymy jego kwotą, a kupon procentowy — resztą rabatu („~” = może zawierać też rabat grupy klientów, „?” = nie da się ustalić, liczone jako 0).';
 const n0 = v => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pl-PL'));
 const wojName = k => (k ? wojLabel(k) || k : 'bez kodu pocztowego');
 const when = ms => (ms ? new Date(ms).toLocaleString('pl-PL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'nigdy');
@@ -61,7 +63,7 @@ function tile(id, label, tip, value) {
 function summary(st) {
   const d = S.data, sel = selectedCoupons(), f = filtersOf(st);
   const rows = filterRows(d.rows || [], f), woj = st.filters.woj;
-  const t = voucherStats(d.coupons || [], rows, f), inWoj = woj ? voucherStats(d.coupons || [], rows.filter(r => (r.woj || '-') === woj), f) : null;
+  const t = voucherStats(d.coupons || [], rows, { ...f, allRows: d.rows || [] }), inWoj = woj ? voucherStats(d.coupons || [], rows.filter(r => (r.woj || '-') === woj), f) : null;
   const shown = inWoj || t;
   const chips = sel.length > 1 ? el('div', { class: 'nd-opts', role: 'group', 'aria-label': 'Kupon' },
     [['', 'Wszystkie vouchery', 'Wszystkie kupony wskazane jako vouchery']].concat(sel.map(c => [c.id, c.code || '#' + c.id, couponName(c)])).map(([id, label, tip]) =>
@@ -71,7 +73,7 @@ function summary(st) {
       el('th', { title: 'Województwo z kodu pocztowego zamówienia (adres dostawy, a bez niego faktury). Kliknij, aby pokazać tylko użycia z tego województwa.' }, 'Województwo'),
       el('th', { class: 'num', title: 'Ile różnych kodów voucherów wykorzystano w zamówieniach z tego województwa' }, 'Wykorzystane kody'),
       el('th', { class: 'num', title: 'Liczba zamówień z voucherem' }, 'Zamówienia'),
-      el('th', { class: 'num', title: 'Suma rabatu z voucherów (pole „rabat” zamówienia)' }, 'Kwota wykorzystana'))),
+      el('th', { class: 'num', title: 'Suma rabatu z voucherów.' + AMOUNT_NOTE }, 'Kwota wykorzystana'))),
     el('tbody', null, t.byWoj.length ? t.byWoj.map(w => el('tr', { class: woj && woj === (w.key || '-') ? 'fx-hl' : null },
       el('td', null, el('a', { href: hrefWith(st, { woj: woj === (w.key || '-') ? '' : w.key || '-' }), title: woj === (w.key || '-') ? 'Pokaż wszystkie województwa' : 'Pokaż tylko użycia z tego województwa' }, wojName(w.key))),
       el('td', { class: 'num' }, n0(w.used)), el('td', { class: 'num' }, n0(w.orders)), el('td', { class: 'num nw' }, zl(w.amount))))
@@ -82,18 +84,19 @@ function summary(st) {
         el('th', { class: 'num', title: 'Liczba kodów kuponu w Selly („wszystkie”)' }, 'Wydane'),
         el('th', { class: 'num', title: 'Różne kody tego kuponu w zamówieniach (przy wybranych filtrach)' }, 'Wykorzystane'),
         el('th', { class: 'num', title: 'Wykorzystane według Selly: wszystkie − dostępne (bez filtrów okresu i statusu)' }, 'Wg Selly'),
-        el('th', { class: 'num', title: 'Wydane − wykorzystane' }, 'Niewykorzystane'),
-        el('th', { class: 'num', title: 'Suma rabatu z kodów tego kuponu' }, 'Kwota'))),
+        el('th', { class: 'num', title: 'Wydane minus użyte kiedykolwiek w liczonych zamówieniach (niezależnie od filtrów okresu i statusu)' }, 'Niewykorzystane'),
+        el('th', { class: 'num', title: 'Suma rabatu z kodów tego kuponu.' + AMOUNT_NOTE }, 'Kwota'))),
       el('tbody', null, t.byCoupon.map(c => el('tr', null, el('td', null, el('b', null, c.code || '#' + c.id), c.opis ? el('div', { class: 'cell-sub' }, c.opis) : null),
         el('td', { class: 'num' }, n0(c.issued)), el('td', { class: 'num' }, n0(c.used)), el('td', { class: 'num' }, n0(c.usedSelly)), el('td', { class: 'num' }, n0(c.unused)), el('td', { class: 'num nw' }, zl(c.amount)))))))) : null;
+  const vague = rows.filter(r => r.amt === '?' && sel.some(c => c.id === r.coupon)).length;
   const scope = (f.status === 'all' ? 'wszystkie statusy' : 'statusy liczone jak w raporcie licencji') + (f.from || f.to ? ', okres ' + (f.from || '…') + ' – ' + (f.to || '…') : '');
   return [
     el('div', { class: 'tabs', id: 'vouTiles' },
       tile('vouIssued', 'wydane kody', 'Liczba kodów wybranych kuponów w Selly („Liczba kuponów — wszystkie”). Selly nie zapisuje województwa przy kodzie — wydane liczymy tylko łącznie.' +
         (t.issued === null ? ' Przy co najmniej jednym kuponie Selly nie podaje liczby kodów.' : ''), n0(t.issued)),
       tile('vouUsed', 'wykorzystane' + (woj ? ' (' + wojName(woj === '-' ? '' : woj) + ')' : ''), 'Różne kody voucherów użyte w zamówieniach z kopii panelu (' + scope + ')', n0(shown.used)),
-      tile('vouUnused', 'niewykorzystane', 'Wydane − wykorzystane (wszystkie województwa)', n0(t.unused)),
-      tile('vouAmount', 'kwota wykorzystana' + (woj ? ' (' + wojName(woj === '-' ? '' : woj) + ')' : ''), 'Suma rabatu z voucherów w tych zamówieniach (pole „rabat” zamówienia)', zl(shown.amount)),
+      tile('vouUnused', 'niewykorzystane', 'Wydane kody minus kody użyte kiedykolwiek w liczonych zamówieniach — stan na dziś. Filtry okresu, statusu i województwa nie zmieniają tej liczby.', n0(t.unused)),
+      tile('vouAmount', 'kwota wykorzystana' + (woj ? ' (' + wojName(woj === '-' ? '' : woj) + ')' : ''), 'Suma rabatu z voucherów.' + AMOUNT_NOTE + (vague ? ' Użyć bez ustalonej kwoty: ' + vague + '.' : ''), zl(shown.amount)),
       tile('vouOrders', plural(shown.orders, 'zamówienie', 'zamówienia', 'zamówień'), 'Zamówienia, w których użyto vouchera', n0(shown.orders))),
     chips,
     el('div', { class: 'table-wrap' }, wojTable),
@@ -130,11 +133,11 @@ const lv = listView({
       cell: r => el('a', { href: '#/zamowienia/' + encodeURIComponent(r.oid), class: 'order-link', title: 'Otwórz zamówienie w panelu OSA' }, r.num || r.oid) },
     { key: 'woj', label: 'Województwo', sort: true, tip: 'Z kodu pocztowego zamówienia (adres dostawy, a bez niego faktury)', value: r => (r.woj ? wojName(r.woj) : ''),
       cell: r => (r.woj ? wojName(r.woj) : el('span', { class: 'muted', title: 'Zamówienie bez kodu pocztowego' }, '—')) },
-    { key: 'amount', label: 'Kwota', sort: true, num: true, tip: 'Rabat z vouchera w tym zamówieniu (pole „rabat” zamówienia)', cls: 'num nw', cell: r => zl(r.amount) },
+    { key: 'amount', label: 'Kwota', sort: true, num: true, tip: 'Rabat z tego vouchera.' + AMOUNT_NOTE, cls: 'num nw', cell: r => (r.amt === '?' ? el('span', { class: 'tip', title: 'Kilka kuponów w zamówieniu bez znanej kwoty — nie da się ustalić, ile rabatu przypada na ten kod' }, '?') : (r.amt === '~' ? '~ ' : '') + zl(r.amount)) },
     { key: 'st', label: 'Status', sort: true, tip: 'Status zamówienia; „nieliczony” = status pomijany w raporcie licencji (np. anulowane)',
       cell: r => el('span', null, r.st, r.counted ? null : el('span', { class: 'tag', style: 'margin-left:6px', title: 'Status nieliczony (jak w ustawieniach raportu licencji) — użycie nie wchodzi do sum przy domyślnym filtrze' }, 'nieliczony')) },
   ],
-  defaultSort: { key: 'd', dir: 'desc' }, search: { placeholder: 'Szukaj kodu, klienta lub zamówienia' },
+  defaultSort: { key: 'd', dir: 'desc' }, memQ: true, search: { placeholder: 'Szukaj kodu, klienta lub zamówienia' },
   local: {
     searchFields: ['code', 'name', 'num'],
     match: (r, st) => filterRows([r], filtersOf(st)).length === 1 && (!st.filters.woj || (r.woj || '-') === st.filters.woj),

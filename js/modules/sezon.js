@@ -1,10 +1,10 @@
 // „Sezon” (#/sezon, tylko administrator): (A) lista kontrolna przed sezonem — pozycje sprawdzane same ze stanów panelu + pozycje ręczne do odhaczenia;
 // (B) zamknięcie sezonu — liczby sezonu z kopii panelu (zamówienia, przychód brutto, licencje, zwroty), wydruk / CSV i migawka w archiwum panelu
 // (nic nie jest kasowane). 0 zapytań do Selly. Serwer: panel/worker/src/modules/season.js (season:get, season:summary, season:mark, season:close).
-import { el, pageToolbar, loadingBox, emptyState, isUnavailable, downloadCsv, flash } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { autoItem, MANUAL, summaryRows, csvRows, progress, seasonLabel, seasonChoices, currentSeason, plTime, plDate, nf, zl } from './sezonLogika.js?v=121f734f';
+import { el, pageToolbar, loadingBox, emptyState, isUnavailable, downloadCsv, flash } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { autoItem, MANUAL, summaryRows, grossNote, csvRows, progress, seasonLabel, seasonChoices, currentSeason, plTime, plDate, nf, zl } from './sezonLogika.js?v=1a727c00';
 
 const MSG_UNAVAILABLE = 'Ekran Sezon wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const MARK = { ok: '✓', warn: '!', bad: '✗', info: 'i' };
@@ -86,19 +86,19 @@ function sumTable(live, snap) {
     el('tbody', null, base.map((r, i) => el('tr', null,
       el('td', null, el('span', { class: 'tip', title: r[2] }, r[0])),
       live ? el('td', { class: 'n' }, L[i][1]) : null,
-      snap ? el('td', { class: 'n' }, Sn[i][1]) : null)))));
+      snap ? el('td', { class: 'n', title: snap.basis && /^Przychód/.test(r[0]) ? grossNote(snap) : null }, Sn[i][1]) : null)))));
 }
 
 function archiveTable(list) {
   if (!list.length) return null;
-  const head = [['Sezon', 'Sezon (rok orszaków 6 stycznia)'], ['Migawka', 'Kiedy zapisano liczby'], ['Zamówienia', 'Zamówienia bez anulowanych'], ['Przychód brutto', 'Suma wartości zamówień brutto'],
+  const head = [['Sezon', 'Sezon (rok orszaków 6 stycznia)'], ['Migawka', 'Kiedy zapisano liczby'], ['Zamówienia', 'Zamówienia bez anulowanych'], ['Przychód brutto', 'Suma wartości zamówień brutto. Po rabatach i kuponach; starsze migawki, których nie da się przeliczyć, mają opis „po staremu”.'],
     ['Licencje', 'Sztuki licencji'], ['Zwroty', 'Zamówienia w statusach „zwrot” / zwroty pieniędzy odhaczone']];
   return el('details', { class: 'dc-det', id: 'szArchive', open: list.length > 1 },
     el('summary', { title: 'Migawki liczb zapisane przy zamknięciu sezonów — do porównań rok do roku' }, 'Archiwum sezonów (' + nf(list.length) + ')'),
     el('div', { class: 'table-wrap' }, el('table', { class: 'dc-table' },
       el('thead', null, el('tr', null, head.map(([l, t], i) => el('th', { title: t, class: i >= 2 ? 'n' : '' }, l)))),
       el('tbody', null, list.map(x => el('tr', null, el('td', null, String(x.season)), el('td', null, plTime(x.ms)), el('td', { class: 'n' }, nf(x.orders)),
-        el('td', { class: 'n' }, zl(x.gross) + ' zł'), el('td', { class: 'n' }, nf(x.licences)), el('td', { class: 'n' }, nf(x.returnOrders) + ' / ' + nf(x.refunds))))))));
+        el('td', { class: 'n' }, el('span', { class: x.basis ? 'tip' : null, title: grossNote(x) || null }, zl(x.gross) + ' zł' + (x.basis === 'old' ? ' (po staremu)' : ''))), el('td', { class: 'n' }, nf(x.licences)), el('td', { class: 'n' }, nf(x.returnOrders) + ' / ' + nf(x.refunds))))))));
 }
 
 function renderSum() {
@@ -125,9 +125,10 @@ function loadSum() {
 
 async function closeSeason() {
   const snap = snapOf();
-  const ok = await confirmDialog({ id: 'szConfirm', title: snap ? 'Zastąpić migawkę sezonu ' + S.season + '?' : 'Zapisać migawkę sezonu ' + S.season + '?',
-    body: (snap ? 'Migawka z ' + plTime(snap.ms) + ' zostanie zastąpiona bieżącymi liczbami. ' : '') + 'Zapisuję tylko liczby (zamówienia, przychód, licencje, zwroty) w archiwum panelu. Żadne zamówienia ani inne dane nie są kasowane.',
-    confirmLabel: snap ? 'Zastąp' : 'Zapisz' });
+  // pierwsza migawka niczego nie zastępuje — bez pytania
+  const ok = !snap || await confirmDialog({ id: 'szConfirm', title: 'Zastąpić migawkę sezonu ' + S.season + '?',
+    body: 'Migawka z ' + plTime((snap || {}).ms) + ' zostanie zastąpiona bieżącymi liczbami. ' + 'Zapisuję tylko liczby (zamówienia, przychód, licencje, zwroty) w archiwum panelu. Żadne zamówienia ani inne dane nie są kasowane.',
+    confirmLabel: 'Zastąp' });
   if (!ok) return;
   try {
     await api('season:close', { season: S.season, ...(snap ? { replace: true } : {}) });

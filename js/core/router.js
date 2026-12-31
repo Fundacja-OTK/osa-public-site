@@ -54,6 +54,29 @@ function createRouter() {
     else { scrollJob++; scrollTo(scrollX, 0); }
   }
 
+  // Numer wpisu historii (history.state.osaIdx): po „Anuluj” w pytaniu o niezapisane zmiany wracamy na wpis, z którego użytkownik wyszedł.
+  // Powrót poznajemy po numerze, nie po adresie — ekrany zmieniają swój adres same (zakładka ?tab=, ?sel=, wyszukiwanie), bez wiedzy routera.
+  // curIdx: wpis pokazanego ekranu; pos: wpis, na którym stoi przeglądarka (w trakcie pytania inny); shown: prawdziwy adres pokazanego ekranu.
+  let curIdx = 1, pos = 1, shown = null, asking = 0;
+  const hashIn = u => { const i = String(u || '').indexOf('#'); return i < 0 ? '' : String(u).slice(i); };
+  const idxOf = () => { const n = history.state && history.state.osaIdx; return Number.isInteger(n) ? n : null; };
+  const stamp = n => { pos = n; try { history.replaceState({ ...(history.state || {}), osaIdx: n }, ''); } catch (e) { /* bez numeru */ } };
+  function onHash(ev) {
+    if (!ev || !ev.oldURL) return again();   // zdarzenie z kodu panelu = pokaż bieżący ekran od nowa
+    if (!asking) shown = hashIn(ev.oldURL);
+    const n = idxOf(), pushed = n === null;
+    if (pushed) stamp(pos + 1); else pos = n;
+    if (pos === curIdx) { resolveSeq++; appNav = false; return undefined; }   // przeglądarka wróciła na pokazany ekran — nie rysujemy go od nowa
+    return resolve(pushed);
+  }
+  const again = () => { if (!asking) shown = location.hash; return resolve(); };
+  /** „Anuluj”: z powrotem na wpis pokazanego ekranu. pushed: link dodał nowy wpis — dostaje od razu adres ekranu, a potem i tak zostaje „do przodu”. */
+  function stay(pushed) {
+    const d = curIdx - pos;
+    if (pushed || !d) history.replaceState(history.state, '', shown);
+    if (d) { pos = curIdx; history.go(d); }
+  }
+
   function register(mod) {
     if (!mod || !mod.id) throw new Error('Moduł bez id');
     modules.set(mod.id, mod);
@@ -69,7 +92,8 @@ function createRouter() {
   function go(path, opts) {
     const h = '#/' + String(path).replace(/^[#/]+/, '');
     appNav = true;
-    if (opts && opts.replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h;
+    if (opts && opts.replace && !asking) shown = location.hash;
+    if (opts && opts.replace) history.replaceState(history.state, '', h); else if (location.hash !== h) location.hash = h;
     if (opts && opts.replace) resolve();
   }
 
@@ -122,7 +146,7 @@ function createRouter() {
   function showFailure(mod, el, err, phase) {
     try { console.error(err); } catch (e) { /* bez konsoli */ }
     clearFailure(el);
-    const retry = () => { clearFailure(el); resolve(); };
+    const retry = () => { clearFailure(el); again(); };
     let box = null;
     try { box = hooks.failed && hooks.failed({ mod, err, phase, retry }); } catch (e) { box = null; }
     if (!box) {
@@ -137,16 +161,25 @@ function createRouter() {
     el.prepend(box);
   }
 
-  async function resolve() {
+  async function resolve(pushed) {
+    if (idxOf() === null) stamp(pos);   // pierwszy ekran
     const seq = ++resolveSeq;
-    if (lastHash !== null && location.hash !== lastHash) {
+    const from = shown;
+    if (lastHash !== null && location.hash !== from) {
       const msg = guardMessage(location.hash);
-      if (msg && !await (await import('./confirm.js?v=121f734f')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' })) { if (seq === resolveSeq) history.replaceState(null, '', lastHash); return; }
+      if (msg) {
+        asking++;
+        let leave = false;
+        try { leave = await (await import('./confirm.js?v=1a727c00')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' }); } finally { asking--; }
+        if (seq !== resolveSeq) return;   // w trakcie pytania adres znów się zmienił — rozstrzyga nowsze przejście
+        if (!leave) { appNav = false; stay(pushed); return; }
+      }
     }
     const prevHash = lastHash, fromApp = appNav;
     appNav = false;
-    if (prevHash != null && pathOf(prevHash) !== pathOf(location.hash)) scrollMem.set(prevHash, scrollY);
+    if (prevHash != null && pathOf(prevHash) !== pathOf(location.hash)) { scrollMem.set(prevHash, scrollY); if (from) scrollMem.set(from, scrollY); }
     lastHash = location.hash;
+    curIdx = pos; shown = location.hash;
     // pomiar czasów ekranów (core/sellyExits.js → perf): start przejścia tylko przy zmianie ścieżki (same filtry „?…” to nie nowy ekran)
     if (hooks.onNav && (prevHash == null || pathOf(prevHash) !== pathOf(location.hash))) { try { hooks.onNav(); } catch (e) { /* tylko pomiar */ } }
     const { id, parts, query } = parseHash(location.hash);
@@ -189,7 +222,13 @@ function createRouter() {
     hooks.container = o.container; hooks.fallback = o.fallback; hooks.onRoute = o.onRoute || null;
     hooks.onLoading = o.onLoading || null; hooks.loading = o.loading || null; hooks.failed = o.failed || null;
     hooks.onNav = o.onNav || null; hooks.onMounted = o.onMounted || null;
-    window.addEventListener('hashchange', resolve);
+    // „wstecz” / „dalej”: przeglądarka przewija stronę jeszcze przed hashchange i zapamiętalibyśmy złe miejsce — przewijaniem zajmuje się router;
+    // przy odświeżeniu strony (F5) zostaje przywracanie przeglądarki
+    const scrollMode = m => { try { history.scrollRestoration = m; } catch (e) { /* starsza przeglądarka */ } };
+    scrollMode('manual');
+    window.addEventListener('pagehide', () => scrollMode('auto'));
+    window.addEventListener('pageshow', ev => { if (ev.persisted) scrollMode('manual'); });
+    window.addEventListener('hashchange', onHash);
     resolve();
   }
 

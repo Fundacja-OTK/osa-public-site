@@ -1,10 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=121f734f';
-import { freshToken } from './auth.js?v=121f734f';
-import { reportApiFailure } from './errorHook.js?v=121f734f';
-import { perf } from './sellyExits.js?v=121f734f';
-import { bindWriteState, flash } from './ui.js?v=121f734f';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=121f734f';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=1a727c00';
+import { freshToken } from './auth.js?v=1a727c00';
+import { reportApiFailure } from './errorHook.js?v=1a727c00';
+import { perf } from './sellyExits.js?v=1a727c00';
+import { bindWriteState, flash } from './ui.js?v=1a727c00';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=1a727c00';
 // odczyt = także każda akcja z jawnej listy odczytów serwera (bez opId, bez blokady „zapis w toku”) — nowe odczyty nie wymagają dopisywania wzorca w api.js
 // wyjątek: shipping:label (GET etykiety z tokenem zapisu) — celowo bez powtórki na zapasowym serwerze, jak dotąd
 setReadList(a => a !== 'shipping:label' && !isWriteAction(a));
@@ -87,6 +87,7 @@ export const READONLY_TIP = 'Zmiany w tej sekcji wymagają zgody administratora 
 export const allowRepeat = action => { if (client.allowRepeat) client.allowRepeat(action); };
 export const apiInfo = client.apiInfo;
 export const onApiInfo = client.onInfo;
+export const onApiDown = cb => { if (client.onDown) client.onDown(cb); };   // żaden serwer nie odpowiedział ('offline' | 'server' | 'db')
 
 /** Kontekst sesji: boot = odpowiedź akcji „init” (email, year, statuses, products, sync, adminUrl…). */
 export const ctx = G.__osaCtx || (G.__osaCtx = { boot: null });

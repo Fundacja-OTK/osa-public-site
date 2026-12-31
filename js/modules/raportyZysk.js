@@ -1,7 +1,7 @@
 // Widok „Zysk i marża” raportów sprzedaży (odpowiednik raportu 15 w Selly: wartości netto, koszty zakupu netto, zysk, marża).
 // Dane: akcja reports:profit (D1). Koszt = BIEŻĄCA cena zakupu produktu z karty, nie historyczna — dlatego widok mówi to wprost.
-import { el, sortTh } from '../core/ui.js?v=121f734f';
-import { zl, zl0, qty, pct1, rangeText, deltaEl, tile } from './raportyKit.js?v=121f734f';
+import { el, sortTh } from '../core/ui.js?v=1a727c00';
+import { zl, zl0, qty, pct1, rangeText, deltaEl, tile, STATUS_NOTE } from './raportyKit.js?v=1a727c00';
 
 const pc = v => (v == null ? '—' : pct1(v) + '%');
 const ppFmt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + pct1(Math.abs(v)) + ' p.p.';
@@ -20,7 +20,7 @@ export function zyskRender(c) {
   const { Q, d, setQ, legend } = c, r = d.range, cmp = r.compare, cur = d.summary.cur, prev = d.summary.prev;
   const top = el('div', { class: 'rp-top muted' }, 'Dane z ostatniej synchronizacji z Selly. Wynik raportu jest zapamiętywany na 5 minut.');
   const note = el('div', { class: 'notice info', id: 'rpCostNote' }, el('b', null, 'Skąd koszt? '),
-    'Koszt zakupu to BIEŻĄCA cena zakupu produktu z jego karty (nie cena z dnia sprzedaży) × sprzedana ilość; wartości netto to cena pozycji bez VAT (stawka produktu). Gdy zmieniałeś ceny zakupu, zysk dawnych okresów jest przybliżony. ',
+    'Koszt zakupu to BIEŻĄCA cena zakupu produktu z jego karty (nie cena z dnia sprzedaży) × sprzedana ilość; wartości netto to cena pozycji bez VAT (stawka z dnia zakupu zapisana w zamówieniu, a gdy jej brak — z karty produktu). Gdy zmieniałeś ceny zakupu, zysk dawnych okresów jest przybliżony. ',
     'Pozycje bez ceny zakupu są pominięte w zysku i marży — pokazujemy je osobno.');
   if (!cur.net) return [top, legend, el('div', { class: 'card' }, el('div', { class: 'empty', id: 'rpEmpty' }, 'Brak sprzedaży w okresie ' + rangeText(r.from, r.to) + ' przy ustawieniu „statusy: ' + c.statusPhrase().text + '”.'))];
   const ss = c.statusPhrase().tip, lbl = rangeText(r.from, r.to), plb = cmp ? rangeText(r.prevFrom, r.prevTo) : '';
@@ -29,7 +29,7 @@ export function zyskRender(c) {
   const marginTile = tile('margin', 'Marża', 'Zysk podzielony przez wartość netto pozycji, które mają cenę zakupu (pozycje bez kosztu nie są liczone). Różnica względem porównania jest w punktach procentowych (p.p.).',
     pc(cur.margin), [cmp && prev && prev.margin != null ? prevLine(pc(prev.margin), 'Marża w okresie porównawczym ' + plb) : null, ppDelta(cur.margin, prev && prev.margin, cmp)]);
   const tiles = el('div', { class: 'rp-tiles', id: 'rpKpi' },
-    t('net', 'Wartość netto', 'Wartość sprzedanych pozycji bez VAT (wszystkie pozycje, także bez ceny zakupu; bez dostawy).', cur.net, prev && prev.net, zl0),
+    t('net', 'Wartość netto', 'Wartość sprzedanych pozycji po rabatach i kuponach, bez VAT (wszystkie pozycje, także bez ceny zakupu; bez dostawy). ' + STATUS_NOTE, cur.net, prev && prev.net, zl0),
     t('cost', 'Koszty zakupu netto', 'Sprzedane sztuki × bieżąca cena zakupu produktu, tylko dla pozycji, które mają cenę zakupu.', cur.cost, prev && prev.cost, zl0),
     t('profit', 'Zysk', 'Wartość netto pozycji z ceną zakupu minus ich koszt zakupu.', cur.profit, prev && prev.profit, zl0), marginTile);
   const cov = cur.uncovNet > 0 ? el('div', { class: 'notice warn', id: 'rpCovNote' }, 'Zysk i marża liczą ' + pct1(cur.coverage) + '% wartości netto sprzedaży. ',

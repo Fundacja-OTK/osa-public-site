@@ -1,14 +1,24 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=121f734f';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=121f734f';
-import { gateBox } from './przesylkiKontrola.js?v=121f734f';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=121f734f';
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=1a727c00';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=1a727c00';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=1a727c00';
+import { gateBox } from './przesylkiKontrola.js?v=1a727c00';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=1a727c00';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
+
+/** Ponowienie NIEPEWNYCH: nigdy główny przycisk ani część „Ponów nieudane” — dopiero po sprawdzeniu w Selly i potwierdzeniu, czym grozi druga próba. */
+function forceButton({ id, n, text, run, write }) {
+  return el('button', { type: 'button', class: 'ghost small-btn', write, id, title: 'Tylko po sprawdzeniu w Selly, że nic nie powstało. Zapytamy jeszcze o potwierdzenie.', onclick: async ev => {
+    const b = ev.currentTarget || ev.target;
+    if (await askConfirm(text + ' Ponów tylko, jeśli w Selly na pewno nic nie ma.', { id: id + 'Ask', title: 'Sprawdzone w Selly? Ponowić niepewne (' + n + ')?', confirmLabel: 'Sprawdziłem, ponów', danger: true, focus: 'cancel' })) { b.disabled = true; run(); }
+  } }, 'Sprawdziłem — ponów niepewne (' + n + ')…');
+}
 
 /** Lista statusów do wyboru z podpowiedzią „Nadane”. */
 function statusSelect(id, label, tip) {
@@ -20,7 +30,8 @@ function statusSelect(id, label, tip) {
 /**
  * Wynik partii (listy przez API i przesyłki formularzem Selly): liczby OK / odrzucone, odrzucone z powodem (link do zamówienia),
  * utworzone (zwinięte), jedna akcja główna — „Ponów nieudane”, a bez błędów „Pobierz etykiety”; niżej status udanych.
- * o: { key, title, okWord, done: [{ id, tracking }], failed: [{ id, error }], retry(ids), retryTip, labels: bool, pendingNote, close }
+ * o: { key, title, okWord, done: [{ id, tracking }], failed: [{ id, error }], retry(ids), retryTip, recheck?(ids),
+ *      force?(ids) + forceText (ponowienie niepewnych po potwierdzeniu — gdy nie ma recheck), labels: bool, pendingNote, close }
  */
 export function resultView(box, o) {
   // „niepewne”: list utworzony bez numeru / etykiety w odczycie zwrotnym albo błąd po wysłaniu żądania — nie ponawiamy tworzenia, tylko „Sprawdź ponownie” (GET)
@@ -39,7 +50,8 @@ export function resultView(box, o) {
     unc.length ? el('div', { class: 'notice warn ship-unc', id: 'shipUncList' },
       el('strong', null, 'Niepewne — sprawdź, zanim ponowisz:'),
       el('ul', { class: 'ord-fails' }, unc.slice(0, 30).map(u => el('li', null, orderLink(u.id), el('span', { class: 'ship-why' }, ' — ' + u.why))),
-        unc.length > 30 ? el('li', { class: 'muted' }, '… i ' + (unc.length - 30) + ' więcej') : null)) : null,
+        unc.length > 30 ? el('li', { class: 'muted' }, '… i ' + (unc.length - 30) + ' więcej') : null),
+      o.force && uncFail.length ? forceButton({ id: 'shipForce', n: uncFail.length, write: 'przesylki', text: o.forceText || '', run: () => o.force(uncFail.map(f => String(f.id))) }) : null) : null,
     failed.length ? el('div', { class: 'notice error ship-fails', id: 'shipFails' },
       el('strong', null, 'Odrzucone — popraw zamówienie i ponów:'),
       el('ul', { class: 'ord-fails' }, failed.slice(0, 30).map(f => el('li', null, orderLink(f.id), el('span', { class: 'ship-why' }, ' — ' + f.error))),
@@ -193,28 +205,24 @@ export function startStatus(ids, title) {
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
 }
 
-export async function setStatusDone(box, ids, statusId, btn) {
+export async function setStatusDone(box, ids, statusId, btn, call = api) {   // call: podmiana w teście
   const batch = Math.max(1, Number(S.ordMeta && S.ordMeta.maxStatusBatch) || 50), key = S.view;
   btn.disabled = true;
   const bar = el('progress', { max: String(ids.length), value: '0', 'aria-label': 'Postęp zmiany statusu' });
   const label = el('div', { class: 'muted small', role: 'status', id: 'shipStatusRes' }, 'Zmieniam status: 0 z ' + ids.length);
   box.append(bar, label);
-  const okIds = [], badIds = [], idOf = x => String(x && typeof x === 'object' ? (x.id != null ? x.id : x.orderId) : x);
-  for (let i = 0; i < ids.length; i += batch) {
-    const chunk = ids.slice(i, i + batch);
-    try {
-      const r = await api('orders:setStatus', { ids: chunk, statusId });
-      const done = new Set((r.done || []).map(idOf));
-      okIds.push(...chunk.filter(id => done.has(id)));
-      badIds.push(...chunk.filter(id => !done.has(id)));
-    } catch (e) { badIds.push(...chunk); }
-    bar.value = okIds.length + badIds.length; label.textContent = 'Zmieniam status: ' + (okIds.length + badIds.length) + ' z ' + ids.length;
-  }
-  noteSent(key, okIds);
-  label.replaceChildren('Status „' + statusName(statusId) + '”: zmieniono ' + okIds.length + ', nieudane ' + badIds.length + '.',
-    ...(badIds.length ? [' (' + badIds.slice(0, 10).map(numOf).join(', ') + (badIds.length > 10 ? ' …' : '') + ') ',
+  // wspólna zmiana statusu porcjami (lib/statusBatch.js): rozróżnia odrzucone od niepewnych — ponowienie niepewnego mogłoby wysłać klientowi drugi e-mail
+  const r = await setStatusInChunks(call, ids, statusId, { batch, onProgress: n => { bar.value = n; label.textContent = 'Zmieniam status: ' + n + ' z ' + ids.length; } });
+  const bad = r.failed.filter(f => !f.uncertain).map(f => f.id), unsure = r.failed.filter(f => f.uncertain).map(f => f.id);
+  const list = x => ' (' + x.slice(0, 10).map(numOf).join(', ') + (x.length > 10 ? ' …' : '') + ') ';
+  const again = x => setStatusDone(box, x.slice(), statusId, btn, call);
+  noteSent(key, r.done);
+  label.replaceChildren('Status „' + statusName(statusId) + '”: zmieniono ' + r.done.length + ', nieudane ' + bad.length + (unsure.length ? ', niepewne ' + unsure.length : '') + (r.gone.length ? ', usunięte w Selly ' + r.gone.length : '') + '.',
+    ...(bad.length ? [list(bad),
       el('button', { type: 'button', class: 'ghost small-btn', write: ['przesylki', 'zamowienia'], id: 'shipStatusRetry', title: 'Spróbuj ponownie zmienić status tylko tym zamówieniom, którym się nie udało',
-        onclick: ev => { ev.target.remove(); setStatusDone(box, badIds.slice(), statusId, btn); } }, 'Ponów nieudane (' + badIds.length + ')')] : []));
+        onclick: ev => { ev.target.remove(); again(bad); } }, 'Ponów nieudane (' + bad.length + ')')] : []),
+    ...(unsure.length ? [el('div', { class: 'notice warn', id: 'shipStatusUnsure' }, 'Niepewne — status mógł się zmienić, a e-mail do klienta wyjść. Sprawdź w Selly: ', unsure.slice(0, 30).map((id, i) => [i ? ', ' : '', orderLink(id)]), unsure.length > 30 ? ' …' : '', ' ',
+      forceButton({ id: 'shipStatusForce', n: unsure.length, write: ['przesylki', 'zamowienia'], text: 'Klient, któremu status jednak się zmienił, może dostać drugi e-mail.', run: () => again(unsure) }))] : []));
   btn.disabled = false;
   S.lv.reload();
 }

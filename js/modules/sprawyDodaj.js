@@ -1,11 +1,11 @@
 // Karta zwrotu / reklamacji — dodawanie pozycji zwrotu i załącznika (Worker: modules/returnsCards.js; plik przechodzi przez wspólną walidację lib/imageUpload.js).
 // Zawsze: podgląd (dryRun — serwer sprawdza kartę w Selly i plik, nic nie wysyła) → okno potwierdzenia → zapis z opId. E-mail do klienta z panelu nie wychodzi.
 // Treść z Selly i od użytkownika wyłącznie przez el() / textContent.
-import { el, flash, money } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { fileToBase64 } from './produktKartaPliki.js?v=121f734f';
-import { dryRunWithButton } from './przyciskSelly.js?v=121f734f';
+import { el, flash, money } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { fileToBase64 } from './produktKartaPliki.js?v=1a727c00';
+import { dryRunWithButton } from './przyciskSelly.js?v=1a727c00';
 
 export const ATTACH_MAX_MB = 6;
 const ACCEPT = '.pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/zip,image/jpeg,image/png,image/webp,image/gif';

@@ -1,6 +1,6 @@
 // Wspólne drobiazgi ekranu „Raporty sprzedaży” (raporty.js = powłoka i widok „Okres”, raportyLata.js = widok „Lata”): formaty liczb i dat,
 // różnica między okresem bieżącym a porównawczym, wykresy SVG w kolorach motywu.
-import { el, money } from '../core/ui.js?v=121f734f';
+import { el, money } from '../core/ui.js?v=1a727c00';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const svg = (tag, attrs, ...kids) => {
@@ -18,8 +18,8 @@ export const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', '
 export const MONTHS_LONG = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 
 // ─── Daty (yyyy-MM-dd, południe UTC — bez przesunięć strefy) ────────────────
-export { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=121f734f';
-import { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=121f734f';
+export { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=1a727c00';
+import { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=1a727c00';
 const pad = n => String(n).padStart(2, '0');
 const parse = s => new Date(s + 'T12:00:00Z');
 export const ddmm = d => d.slice(8, 10) + '.' + d.slice(5, 7);
@@ -104,6 +104,8 @@ export function zoomButton(target, title, legend) {
 // ─── „Przeliczaj na sztuki” (S3 / S4) ───────────────────────────────────────
 /** Etykieta miary sztuk: przeliczone wartości zawsze nazwane wprost. */
 export const pcsLabel = (on, plain) => (on ? 'Sztuki (przeliczone)' : plain || 'Sztuki');
+/** Uczciwy opis zakresu sprzedaży (które statusy wchodzą do sum) — dopisywany do podpowiedzi kwot. */
+export const STATUS_NOTE = 'Domyślnie pomijamy tylko zamówienia anulowane i odrzucone — zwroty i nieopłacone są wliczone.';
 export const PCS_TIP = ' Przeliczone na sztuki: sprzedane opakowania × liczba sztuk w opakowaniu (z nazwy produktu, np. „(50 szt.)” → 50, albo ustawiona ręcznie w rodzinie produktów).';
 /** Znaczek „×50” przy produkcie, którego ilość przeliczono (mult > 1). */
 export const multBadge = r => (r && r.mult > 1 ? el('span', { class: 'rp-mult tip', title: 'Opakowanie = ' + r.mult + ' szt.' + (r.units != null ? ' Sprzedane opakowania: ' + qty(r.units) + ' → ' + qty(r.units * r.mult) + ' szt.' : '') }, '×' + r.mult) : null);

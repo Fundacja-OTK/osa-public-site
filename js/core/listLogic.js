@@ -5,6 +5,18 @@ export const isEmptyVal = v => v == null || (typeof v === 'string' && v.trim() =
 const str = v => (v == null ? '' : String(v));
 export const normText = s => str(s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+/**
+ * Podpis sumy pod listą zamówień: { label, tip }. Serwer zapasowy (d.window — początek okna, d.partial — nie wszystko pobrane) sumuje tylko okno
+ * ostatnich dni, więc nie wolno pisać „wszystkie zamówienia”.
+ */
+export function sumScope(d) {
+  const what = 'Suma wartości (po rabatach i kuponach, z dostawą i dopłatą za płatność) ';
+  if (!d || !d.window) return { label: 'Razem dla bieżących filtrów (wszystkie strony): ', tip: what + 'wszystkich zamówień pasujących do bieżących filtrów i wyszukiwania, ze wszystkich stron — nie tylko widocznej strony' };
+  const since = d.window.slice(8, 10) + '.' + d.window.slice(5, 7) + '.' + d.window.slice(0, 4);
+  return { label: 'Razem od ' + since + (d.partial ? ' (tylko pobrane zamówienia)' : '') + ', serwer zapasowy: ',
+    tip: what + 'zamówień złożonych od ' + since + ' i pasujących do filtrów. Serwer zapasowy nie widzi starszych zamówień' + (d.partial ? ', a w tym okresie było ich więcej, niż może pobrać — suma jest ZANIŻONA' : '') + '.' };
+}
+
 /** Klucz sortowania kolumny: `sort: true` = klucz kolumny, napis = własny klucz, brak = kolumna bez sortowania. */
 export const sortKeyOf = c => (c.sort === true ? c.key : typeof c.sort === 'string' ? c.sort : '');
 /** Pierwszy kierunek po kliknięciu nowej kolumny (CLAUDE.md): liczby malejąco, tekst rosnąco; `firstDir` nadpisuje (np. daty). */
@@ -108,6 +120,12 @@ export function writeState(st, spec) {
 /** Czy adres niesie wartości trzymane w pamięci (link z ?q= / filtrem `mem`) — wtedy trzeba je zapamiętać i usunąć z adresu. */
 export function inLink(get, spec) {
   return !!(hidesQ(spec, str(get('q'))) || (spec.filters || []).some(f => f.mem && str(get(paramOf(spec, f)))));
+}
+/** Usuwa z parametrów trasy (URLSearchParams) wartości trzymane w pamięci. */
+export function dropMem(query, spec) {
+  if (!query || !query.delete) return;
+  if (spec.memQ) query.delete('q');
+  for (const f of spec.filters || []) if (f.mem) query.delete(paramOf(spec, f));
 }
 /** Zapamiętuje w spec.mem wartości trzymane poza adresem (spec.memQ, filtry `mem`) — wołać przed zapisem stanu do adresu. */
 export function keepMem(st, spec) {

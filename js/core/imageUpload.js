@@ -1,8 +1,8 @@
 // Wspólny wybór i wgranie obrazka do Selly (logo producenta; gotowe także dla zdjęć produktów).
 // Przeglądarka robi tylko wstępne sprawdzenie (rozmiar, magiczne bajty) dla szybkiej podpowiedzi — rozstrzyga serwer (panel/worker/src/lib/imageUpload.js).
 // Podgląd przed wysłaniem: adres blob: (dozwolony w CSP img-src), zwalniany po zamknięciu; plik nie trafia do pamięci przeglądarki na stałe.
-import { el, flash } from './ui.js?v=121f734f';
-import { confirmDialog } from './confirm.js?v=121f734f';
+import { el, flash } from './ui.js?v=1a727c00';
+import { confirmDialog } from './confirm.js?v=1a727c00';
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const LABEL = { png: 'PNG', jpeg: 'JPG', webp: 'WebP', gif: 'GIF' };
@@ -46,7 +46,7 @@ export function imageUploadCard(o) {
   const input = el('input', { type: 'file', accept, id: o.id + 'File', disabled: !o.canEdit, 'aria-label': 'Wybierz plik obrazka z dysku',
     title: o.canEdit ? 'Dozwolone: ' + okList + ', do 5 MB. Obrazek zobaczysz przed wysłaniem.' : 'Brak uprawnień do zmian w tej sekcji' });
   const send = el('button', { type: 'button', class: 'primary', write: o.write, id: o.id + 'Send', disabled: true,
-    title: 'Najpierw wybierz plik — przed wysłaniem zobaczysz podgląd i potwierdzisz' }, o.actionLabel || (current ? 'Podmień' : 'Wgraj'));
+    title: 'Najpierw wybierz plik — podgląd zobaczysz przed wysłaniem' }, o.actionLabel || (current ? 'Podmień' : 'Wgraj'));
 
   const reset = () => { drop(); file = null; input.value = ''; prev.hidden = true; prev.replaceChildren(); send.disabled = true; };
   const err = t => msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, t));
@@ -62,13 +62,23 @@ export function imageUploadCard(o) {
     file = f; objUrl = URL.createObjectURL(f);
     prev.replaceChildren(el('img', { src: objUrl, alt: 'Podgląd wybranego pliku' }), el('div', { class: 'muted small' }, 'Wybrany plik: ' + LABEL[t] + ', ' + kb(f.size) + ' — jeszcze nie wysłany.'));
     prev.hidden = false; send.disabled = !o.canEdit;
-    send.title = 'Pokaże okno potwierdzenia, potem wyśle obrazek do Selly';
+    send.title = current ? 'Zapyta przed zastąpieniem obecnego obrazka' : 'Wysyła wybrany obrazek do Selly';
   });
 
+  /** Pierwszy obrazek: od razu, z blokadą przycisku; błąd przy karcie zamiast w oknie. */
+  const sendNow = async c => {
+    const t = send.textContent; let bad = false;
+    send.disabled = true; send.textContent = 'Wysyłam…';
+    await c.onConfirm({ fail: m => { bad = true; err(m); } });
+    if (bad) send.textContent = t;
+    return !bad;
+  };
   send.addEventListener('click', async () => {
     if (!file) return;
     const f = file;
-    const ok = await confirmDialog({
+    // podgląd wybranego pliku jest już na ekranie; pytamy tylko przed zastąpieniem istniejącego obrazka (starego panel nie odzyska)
+    const ask = current ? confirmDialog : sendNow;
+    const ok = await ask({
       title: o.confirmTitle || 'Wgrać obrazek do Selly?', id: o.id + 'Confirm', confirmLabel: o.actionLabel || 'Wgraj', write: o.write,
       items: [o.confirmText || 'Obrazek zostanie wysłany do Selly i od razu widoczny w sklepie.',
         el('div', { class: 'iu-confirm' }, current ? el('figure', null, el('img', { src: current, alt: 'Obecny', referrerpolicy: 'no-referrer' }), el('figcaption', { class: 'muted small' }, 'Teraz')) : null,

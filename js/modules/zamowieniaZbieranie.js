@@ -4,11 +4,11 @@
 // Stan: tylko w tej przeglądarce (localStorage `osa.pick.<ID zamówień>`), wyłącznie klucze pozycji (ID produktu + cechy wariantu) i liczby,
 // wpisy starsze niż 48 h kasowane przy wejściu; bez wspólnego postępu między urządzeniami (świadomie). Zero zapytań do serwera —
 // dane przyszły z kopii D1 w zamowieniaKompletacja.js. Zeskanowanych kodów nie zapisujemy ani nie logujemy.
-import { el, plural } from '../core/ui.js?v=121f734f';
-import { wedge } from '../core/shortcuts.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { openScan, cleanCode, closeScan } from '../core/scan.js?v=121f734f';
-import { pickState, packSummary, packSaved, readSaved, isStale, PICK_PREFIX } from './zamowieniaSkan.js?v=121f734f';
+import { el, plural } from '../core/ui.js?v=1a727c00';
+import { wedge } from '../core/shortcuts.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { openScan, cleanCode, closeScan } from '../core/scan.js?v=1a727c00';
+import { pickState, packSummary, packSaved, readSaved, isStale, PICK_PREFIX } from './zamowieniaSkan.js?v=1a727c00';
 
 const store = {
   read(k, rows) { try { return readSaved(localStorage.getItem(PICK_PREFIX + k), rows, Date.now()); } catch (e) { return { counts: {}, foreign: 0 }; } },

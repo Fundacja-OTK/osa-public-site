@@ -5,12 +5,11 @@
 // „Dodaj do furgonetka.pl” (tylko administrator, potwierdzenie): rozszerzenie otwiera kartę „Śledzone” na pierwszym planie i dodaje numery po jednym;
 // rozszerzenie najpierw pokazuje własne okno z listą numerów (fgStart) — bez zgody w nim nic nie doda; wynik (adres szczegółów) zapisuje shipTrack:fgMark.
 // „Sprawdź ponownie” (tylko administrator, potwierdzenie): shipTrack:reset zeruje stan zaznaczonych (także „doręczona”), ≤ 50 naraz. Treść z FedEx / furgonetki wyłącznie przez el() / textContent.
-import { el, flash, cnt, statusPill } from '../core/ui.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=121f734f';
-import { EXT_BATCH, SAVE_BATCH, FG_MAX, RESET_MAX, FG_URL_RE, MSG_NO_EXT, fedexPage, extractNumbers, cleanResult, batches, rowState, STATE_FILTER, needsCheck, fgName, hasTrackExt, extCall } from './statusyPrzesylekLogic.js?v=121f734f';
+import { el, flash, cnt, statusPill } from '../core/ui.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=1a727c00';
+import { EXT_BATCH, SAVE_BATCH, FG_MAX, RESET_MAX, FG_URL_RE, MSG_NO_EXT, fedexPage, extractNumbers, cleanResult, batches, rowState, STATE_FILTER, needsCheck, fgName, hasTrackExt, extCall } from './statusyPrzesylekLogic.js?v=1a727c00';
 
 const NOUN = ['przesyłka', 'przesyłki', 'przesyłek'];
 const DAYS = [[30, '30 dni'], [60, '60 dni'], [120, '120 dni'], [365, 'rok']];
@@ -107,16 +106,8 @@ async function addToFurgo(rows) {
   if (!hasTrackExt()) { flash(null, MSG_NO_EXT, 'error'); return; }
   const list = rows.filter(r => !r.fgUrl).slice(0, FG_MAX);
   if (!list.length) { flash(null, 'Zaznaczone przesyłki są już dodane do furgonetka.pl.'); return; }
-  const ok = await confirmDialog({
-    id: 'trkFgConfirm', title: 'Dodać ' + cnt(list.length, 'przesyłkę', 'przesyłki', 'przesyłek') + ' do śledzenia w furgonetka.pl?', confirmLabel: 'Dodaj do furgonetka.pl', write: true,
-    body: 'Rozszerzenie OSA otworzy kartę furgonetka.pl (Moje konto → Śledzone) na pierwszym planie i doda numery po kolei jako FedEx. ' +
-      'Najpierw rozszerzenie pokaże własne okno z listą numerów — kliknij w nim „Zezwól”. ' +
-      'Musisz być zalogowany w furgonetka.pl. Nie przełączaj kart, dopóki dodawanie trwa — furgonetka zapisuje formularz tylko w aktywnej karcie.' +
-      (rows.filter(r => !r.fgUrl).length > FG_MAX ? '\n\nJednorazowo najwyżej ' + FG_MAX + ' — resztę dodasz kolejnym razem.' : ''),
-    items: list.slice(0, 8).map(r => r.n + ' — ' + fgName(r)).concat(list.length > 8 ? ['… i ' + (list.length - 8) + ' więcej'] : []),
-  });
-  if (!ok) return;
-  const run = S.run = { active: true, stop: false, text: 'Potwierdź dodanie w oknie rozszerzenia OSA…' };
+  // bez okna panelu: rozszerzenie i tak pokazuje własne z listą numerów („Zezwól”)
+  const run = S.run = { active: true, stop: false, text: 'Dodaję ' + cnt(list.length, 'przesyłkę', 'przesyłki', 'przesyłek') + ': kliknij „Zezwól” w oknie rozszerzenia OSA. Zaloguj się w furgonetka.pl i nie przełączaj kart do końca.' };
   renderTop();
   const grant = await extCall({ op: 'fgStart', numbers: list.map(r => r.n) }, 150000);
   if (!grant.ok) {
@@ -149,14 +140,6 @@ async function resetRows(rows) {
   if (!isAdmin() || (S.run && S.run.active)) return;
   const list = rows.filter(r => r.checked).slice(0, RESET_MAX);
   if (!list.length) { flash(null, 'Zaznaczone przesyłki nie były jeszcze sprawdzane — nie ma czego zerować.'); return; }
-  const ok = await confirmDialog({
-    id: 'trkResetConfirm', title: 'Wyzerować stan ' + cnt(list.length, 'przesyłki', 'przesyłek', 'przesyłek') + '?', confirmLabel: 'Wyzeruj stan', write: true,
-    body: 'Panel zapomni zapisany status FedEx (także „doręczona”) — przy następnym „Sprawdź statusy” numery zostaną pobrane od nowa. ' +
-      'Przydatne, gdy przesyłkę błędnie uznano za doręczoną. Link do furgonetka.pl zostaje.' +
-      (rows.filter(r => r.checked).length > RESET_MAX ? '\n\nJednorazowo najwyżej ' + RESET_MAX + '.' : ''),
-    items: list.slice(0, 8).map(r => r.n + ' — ' + (r.status || rowState(r).label)).concat(list.length > 8 ? ['… i ' + (list.length - 8) + ' więcej'] : []),
-  });
-  if (!ok) return;
   try {
     const d = await api('shipTrack:reset', { opId: newOpId(), numbers: list.map(r => r.n) });
     flash(null, 'Wyzerowano stan: ' + cnt(d.reset || 0, 'przesyłka', 'przesyłki', 'przesyłek') + '. Kliknij „Sprawdź statusy”, żeby pobrać je od nowa.');

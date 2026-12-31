@@ -4,12 +4,12 @@
 // w Selly się nie zmienia. Kolejka (payments:refundQueue): nadpłaty i zamówienia anulowane z „zapłacono” > 0, minus zwroty już odhaczone.
 // Do serwera idą tylko numery zamówień, kwoty (gr), data obciążenia i skrót pozycji wyciągu (SHA-256, bez treści) — wyciąg zostaje w przeglądarce.
 // Zwroty towaru i korekty faktur nie są jeszcze w tej liście (v1) — tylko link do „Zwroty i reklamacje”.
-import { el, money, plural, pageToolbar, flash, isUnavailable } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { matchRefunds } from './wplatyMatch.js?v=121f734f';
-import { lineHashes } from './wplatyLedger.js?v=121f734f';
+import { el, money, plural, pageToolbar, flash, isUnavailable } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { matchRefunds } from './wplatyMatch.js?v=1a727c00';
+import { lineHashes } from './wplatyLedger.js?v=1a727c00';
 
 const zlGr = g => money((Number(g) || 0) / 100) + ' zł';
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
@@ -48,11 +48,12 @@ function confirmMark(rows) {
   const items = rows.filter(r => r.leftGr > 0);
   if (!items.length || Q.busy) return;
   const sum = items.reduce((a, r) => a + r.leftGr, 0), n = items.length;
-  confirmDialog({ id: 'rfConfirm', title: 'Odhaczyć zwrot w ' + n + ' ' + plural(n, 'zamówieniu', 'zamówieniach', 'zamówieniach') + '?', confirmLabel: 'Oznacz jako zwrócone', focus: 'cancel',
+  // jedno zamówienie: jednym kliknięciem (kwota jest w wierszu, obok „Cofnij”); kilka naraz: jedno okno z sumą
+  const ask = n === 1 ? Promise.resolve(true) : confirmDialog({ id: 'rfConfirm', title: 'Odhaczyć zwrot w ' + n + ' ' + plural(n, 'zamówieniu', 'zamówieniach', 'zamówieniach') + '?', confirmLabel: 'Oznacz jako zwrócone', focus: 'cancel',
     body: el('div', null, el('p', null, 'Suma zwrotów: ', el('b', null, zlGr(sum)), '.'),
       el('p', { id: 'rfConfirmNote' }, 'Zwrot zostanie odhaczony tylko w panelu — kwota „zapłacono” w Selly się nie zmienia. Możesz to cofnąć.'),
-      el('p', { class: 'muted' }, 'Najpierw przelej pieniądze klientowi w banku; tu tylko zaznaczasz, że to zrobione.')) })
-    .then(async yes => {
+      el('p', { class: 'muted' }, 'Najpierw przelej pieniądze klientowi w banku; tu tylko zaznaczasz, że to zrobione.')) });
+  ask.then(async yes => {
       if (!yes) return;
       Q.busy = true;
       const r = await chunks('payments:refundMark', items, 'items', x => ({ orderId: x.id, gr: x.leftGr }));
@@ -62,23 +63,19 @@ function confirmMark(rows) {
       Q.lv.clearSelection(); Q.lv.reload();
     });
 }
-function confirmUndo(ids, label) {
+/** Cofnięcie zmienia tylko znacznik w panelu (zwrot można odhaczyć ponownie) — bez okna. */
+async function undoMark(ids) {
   if (!ids.length || Q.busy) return;
-  confirmDialog({ id: 'rfUndoDlg', title: 'Cofnąć odhaczenie ' + label + '?', confirmLabel: 'Cofnij', danger: true, focus: 'cancel',
-    body: el('p', null, 'Zamówienie wróci na listę „do zwrotu”. W Selly nic się nie zmienia.') })
-    .then(async yes => {
-      if (!yes) return;
-      Q.busy = true;
-      const r = await chunks('payments:refundUndo', ids, 'ids', x => x);
-      Q.busy = false; Q.last = null; Q.cache = null;
-      flash(null, r.failed.length ? 'Nie udało się cofnąć: ' + failText(r.failed) : 'Cofnięto ' + r.done.length + ' ' + plural(r.done.length, 'zwrot', 'zwroty', 'zwrotów') + '.', r.failed.length ? 'error' : undefined);
-      Q.lv.reload();
-    });
+  Q.busy = true;
+  const r = await chunks('payments:refundUndo', ids, 'ids', x => x);
+  Q.busy = false; Q.last = null; Q.cache = null;
+  flash(null, r.failed.length ? 'Nie udało się cofnąć: ' + failText(r.failed) : 'Cofnięto ' + r.done.length + ' ' + plural(r.done.length, 'zwrot', 'zwroty', 'zwrotów') + '.', r.failed.length ? 'error' : undefined);
+  Q.lv.reload();
 }
 function lastNotice() {
   const r = Q.last; if (!r || !r.done.length) return null;
   return el('p', { class: 'notice ok', id: 'rfLast', role: 'status' }, 'Odhaczono ' + r.done.length + ' ' + plural(r.done.length, 'zwrot', 'zwroty', 'zwrotów') + ' (' + zlGr(r.done.reduce((a, d) => a + d.gr, 0)) + '). ',
-    el('button', { type: 'button', class: 'ghost', write: 'wplaty', id: 'rfLastUndo', title: 'Cofa odhaczenie zwrotów z ostatniej operacji (tylko znacznik w panelu)', onclick: () => confirmUndo(r.done.map(d => d.refundId), 'ostatnich zwrotów') }, 'Cofnij'));
+    el('button', { type: 'button', class: 'ghost', write: 'wplaty', id: 'rfLastUndo', title: 'Cofa odhaczenie zwrotów z ostatniej operacji (tylko znacznik w panelu)', onclick: () => undoMark(r.done.map(d => d.refundId)) }, 'Cofnij'));
 }
 
 function buildQueue() {
@@ -93,11 +90,11 @@ function buildQueue() {
       { key: 'left', label: 'Do zwrotu', tip: 'Ile jeszcze trzeba oddać: kwota do zwrotu minus zwroty już odhaczone w panelu', sort: true, num: true, value: r => r.leftGr,
         cell: r => el('td', { class: 'n', title: 'Do zwrotu łącznie ' + zlGr(r.refundGr) + (r.refundedGr ? ', odhaczono ' + zlGr(r.refundedGr) : '') }, zlGr(r.leftGr)) },
       { key: 'done', label: 'Zwrócono', tip: 'Zwroty odhaczone w panelu (suma). „Cofnij” zdejmuje odhaczenie — w Selly nic się nie zmienia', sort: true, num: true, value: r => r.refundedGr,
-        cell: r => el('td', { class: 'n' }, r.refundedGr ? zlGr(r.refundedGr) : '—', r.refunds && r.refunds.length ? [' ', el('button', { type: 'button', class: 'ghost rf-undo', write: 'wplaty', title: 'Cofnij odhaczenie zwrotu w tym zamówieniu', onclick: () => confirmUndo(r.refunds.map(x => x.refundId), 'zwrotu w ' + (r.number || r.id)) }, 'Cofnij')] : null) },
+        cell: r => el('td', { class: 'n' }, r.refundedGr ? zlGr(r.refundedGr) : '—', r.refunds && r.refunds.length ? [' ', el('button', { type: 'button', class: 'ghost rf-undo', write: 'wplaty', title: 'Cofnij odhaczenie zwrotu w tym zamówieniu', onclick: () => undoMark(r.refunds.map(x => x.refundId)) }, 'Cofnij')] : null) },
       { key: 'since', label: 'Od kiedy', tip: 'Data ostatniej zmiany zamówienia w Selly (np. anulowania lub wpłaty) — przybliża, od kiedy czeka zwrot', sort: true, value: r => r.modified || r.date || '', cell: r => String(r.modified || r.date || '').slice(0, 10) || '—' },
       { key: 'selly', label: 'Selly', tip: 'Otwórz zamówienie w panelu Selly (nowa karta)', cell: r => el('a', { class: 'btn-quiet', href: sellyOrder(r.id), target: '_blank', rel: 'noopener', title: 'Otwórz to zamówienie w panelu Selly (nowa karta)' }, '↗ Selly') },
     ],
-    defaultSort: { key: 'since', dir: 'desc' }, search: { placeholder: 'Szukaj numeru zamówienia lub klienta' },
+    defaultSort: { key: 'since', dir: 'desc' }, memQ: true, search: { placeholder: 'Szukaj numeru zamówienia lub klienta' },
     local: { searchFields: r => [r.number, r.id, who(r)], match: (r, st) => (st.filters.stan === 'all' ? true : st.filters.stan === 'done' ? r.leftGr <= 0 : r.leftGr > 0) },
     filters: [{ key: 'stan', label: 'Stan', tip: 'Domyślnie tylko zamówienia, w których zostało coś do zwrotu', options: [['done', 'zwrócone (odhaczone)'], ['all', 'wszystkie']], all: 'do zwrotu' }],
     load: async () => {
@@ -113,7 +110,7 @@ function buildQueue() {
       noun: ['zamówienie', 'zamówienia', 'zamówień'], label: r => 'zamówienie ' + (r.number || r.id),
       disabled: r => (r.leftGr > 0 ? '' : 'Zwrot w tym zamówieniu jest już odhaczony w całości'),
       actions: rows => [el('button', { type: 'button', class: 'primary', write: 'wplaty', id: 'rfMark', disabled: Q.busy || !rows.some(r => r.leftGr > 0),
-        title: 'Pokaże podsumowanie do potwierdzenia — odhacza zwrot tylko w panelu, „zapłacono” w Selly bez zmian', onclick: () => confirmMark(rows) }, 'Oznacz jako zwrócone (' + rows.filter(r => r.leftGr > 0).length + ')')],
+        title: 'Odhacza zwrot tylko w panelu, „zapłacono” w Selly bez zmian. Przy kilku zamówieniach najpierw pokaże sumę. Można cofnąć.', onclick: () => confirmMark(rows) }, 'Oznacz jako zwrócone (' + rows.filter(r => r.leftGr > 0).length + ')')],
     },
     empty: 'Nie ma nic do zwrotu.', emptyHint: 'Nadpłaty i anulowane zamówienia z wpłatą z ostatnich 2 lat pojawią się tutaj.', emptyFiltered: 'Brak zamówień pasujących do wyszukiwania i filtrów.',
     errorBox: (e, retry) => (isUnavailable(e) ? el('div', { class: 'empty error' }, 'Lista zwrotów wymaga backendu Cloudflare — chwilowo niedostępny. ', el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie')) : null),
@@ -223,20 +220,15 @@ function confirmImport(rows) {
       if (r.done.length) flash(null, 'Odhaczono ' + r.done.length + ' ' + plural(r.done.length, 'zwrot', 'zwroty', 'zwrotów') + '.');
     });
 }
-function undoImport() {
+async function undoImport() {
   const res = W.result; if (!res || W.busy) return;
   const ids = res.done.map(d => d.refundId);
-  confirmDialog({ id: 'wpRefundsUndoDlg', title: 'Cofnąć odhaczenie ' + ids.length + ' ' + plural(ids.length, 'zwrotu', 'zwrotów', 'zwrotów') + '?', confirmLabel: 'Cofnij', danger: true, focus: 'cancel',
-    body: el('p', null, 'Zamówienia wrócą na listę „do zwrotu”. W Selly nic się nie zmienia.') })
-    .then(async yes => {
-      if (!yes) return;
-      W.busy = true; render();
-      const u = await chunks('payments:refundUndo', ids, 'ids', x => x);
-      W.busy = false;
-      const back = new Set(u.done.map(d => d.refundId));
-      for (const row of W.rows) if (row.refundId && back.has(row.refundId)) { row.status = ''; row.refundId = null; }
-      res.undone = u.done.length;
-      render();
-      flash(null, 'Cofnięto ' + u.done.length + ' z ' + ids.length + '.');
-    });
+  W.busy = true; render();
+  const u = await chunks('payments:refundUndo', ids, 'ids', x => x);
+  W.busy = false;
+  const back = new Set(u.done.map(d => d.refundId));
+  for (const row of W.rows) if (row.refundId && back.has(row.refundId)) { row.status = ''; row.refundId = null; }
+  res.undone = u.done.length;
+  render();
+  flash(null, 'Cofnięto ' + u.done.length + ' z ' + ids.length + '.');
 }

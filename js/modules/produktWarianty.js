@@ -4,10 +4,10 @@
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { cachedRead } from '../core/cache.js?v=121f734f';
-import { previewModal } from './produktPodglad.js?v=121f734f';
+import { el, flash, money, filterSection } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { cachedRead } from '../core/cache.js?v=1a727c00';
+import { previewModal } from './produktPodglad.js?v=1a727c00';
 
 const str = v => (v == null ? '' : String(v));
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -71,7 +71,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=121f734f').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=1a727c00').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   if (!variantsError && vs.length) {   // zdjęcie wariantu: z galerii produktu albo z dysku — moduł i opcje z Selly wczytywane dopiero po rozwinięciu
@@ -81,7 +81,7 @@ export function variantsPanel(host, o) {
     det.addEventListener('toggle', () => {
       if (!det.open) return;
       if (photo) { photo.load(); return; }
-      import('./produktKartaPliki.js?v=121f734f').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
+      import('./produktKartaPliki.js?v=1a727c00').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
     });
     host.append(det);
   }
@@ -230,7 +230,7 @@ export function addVariantForm(host, o) {
         el('label', { class: 'pk-chk', title: 'Wariant oznaczony jako promowany na karcie produktu' }, promo, el('span', { class: 'tip' }, 'Promocja'))))),
     filterSection('Ceny hurtowe, VAT, dostawa', el('div', { class: 'pk-grid' }, MORE.map(([k, label, kind, tip]) => mk(k, label, kind, tip, k === 'vat' ? str(product.vat_rate) : ''))), { fold: true, tip: 'Opcje dodatkowe' }),
     msg,
-    el('div', { class: 'ord-actions' }, go, el('button', { type: 'button', class: 'secondary', id: 'prodVarNewCancel', onclick: () => o.onClose() }, 'Anuluj'))));
+    el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'prodVarNewCancel', onclick: () => o.onClose() }, 'Anuluj'), go)));
   groups().then(list => { groupList = list; addPair(); }, e => { msg.textContent = 'Nie udało się wczytać grup wariantów: ' + (e.message || 'błąd'); msg.hidden = false; });
 
   function submit() {

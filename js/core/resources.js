@@ -274,7 +274,7 @@ export const RESOURCES = {
 
   subskrypcje: {
     id: 'subskrypcje', a: 'subskrypcje', idField: 'subscription_id', one: 'subskrypcja', many: 'Subskrypcje', addLabel: null, canCreate: false, canEdit: true, canDelete: false, titleField: 'number',
-    defaultSort: null, searchHint: 'Szukaj na bieżącej stronie (numer, e-mail, nazwisko)',
+    defaultSort: null, memQ: true, searchHint: 'Szukaj na bieżącej stronie (numer, e-mail, nazwisko)',
     readOnlyNote: null,
     editNote: 'Zmiany zapisują się w Selly bez powiadamiania klienta. Subskrypcji nie można tu dodać ani usunąć (API Selly na to nie pozwala); pozycje subskrypcji są tylko do podglądu.',
     filters: [{ key: 'status_id', label: 'Status', type: 'ref', ref: 'statusy', tip: 'Pokaż tylko subskrypcje o wybranym statusie zamówienia' },
@@ -331,7 +331,7 @@ export const RESOURCES = {
 
   opinie: {
     id: 'opinie', a: 'opinie', idField: 'review_id', one: 'opinia', many: 'Opinie o produktach', addLabel: null, canCreate: false, canEdit: true, canDelete: true, noGet: true, titleField: 'signature',
-    parent: true, defaultSort: { key: 'created_at', dir: 'desc' }, searchHint: 'Szukaj na bieżącej stronie (treść, podpis)',
+    parent: true, defaultSort: { key: 'created_at', dir: 'desc' }, memQ: true, searchHint: 'Szukaj na bieżącej stronie (treść, podpis)',
     deleteWarn: 'Opinia zniknie z produktu.',
     readOnlyNote: 'Ukrywanie, pokazywanie, edycja i usuwanie opinii wymagają znajomości produktu, a Selly nie podaje go na liście. Wpisz więc w filtrze „Produkt (ID)” numer jednego produktu — wtedy opinie można moderować.',
     filters: [{ key: 'product_ids', label: 'Produkt (ID)', type: 'text', tip: 'Numer produktu (albo kilka po przecinku). Przy jednym numerze możesz moderować opinie tego produktu.' },

@@ -4,11 +4,11 @@
 // Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
 // (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Kategorie i tagi bloga: dodawanie, edycja (karta = formularz Selly z numerem wpisu), usuwanie — administrator. Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
 // Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
-import { createNative } from './sellyNative.js?v=121f734f';
+import { createNative } from './sellyNative.js?v=1a727c00';
 
 export const screens = {
   cms: createNative({
-    id: 'cms', title: 'Strony informacyjne', screen: 'cms', a: 'cms', recordRoute: 'cms.page', noun: 'strony',
+    id: 'cms', title: 'Strony informacyjne', screen: 'cms', a: 'cms', recordRoute: 'cms.page', noun: 'strony', urlText: ['n'],
     recordTitle: id => 'Strona nr ' + id,
     labels: { page: 'Nazwa strony', html_title: 'Tytuł (title)', page_h1: 'Nagłówek H1', page_htaccess: 'Adres (URL) strony', html_description: 'Opis dla wyszukiwarek (description)', html_keywords: 'Słowa kluczowe (keywords)',
       meta_noindex: 'Ukryj przed wyszukiwarkami (noindex)', template: 'Szablon', display: 'Strona wyświetlana', html_editor: 'Uruchamiaj edytor HTML przy edycji', for_logged_only: 'Dostępna dla', html_body: 'Treść strony' },
@@ -32,7 +32,7 @@ export const screens = {
     },
     remove: { title: 'Usunąć aktualność?', tip: 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)', body: id => 'Wpis nr ' + id + ' zniknie z Selly. Tego nie da się cofnąć z panelu.' },
     recordTitle: id => 'Aktualność ' + id,
-    create: { title: 'Nowa aktualność', label: 'Dodaj aktualność', tip: 'Dodaje aktualność w Selly (przed wysłaniem pokażemy podsumowanie). Zdjęcie dodasz potem w Selly.' },
+    create: { title: 'Nowa aktualność', label: 'Dodaj aktualność', tip: 'Dodaje aktualność w Selly. Zdjęcie dodasz potem w Selly.' },
     labels: { tytul: 'Tytuł', skrot: 'Krótki opis (zajawka)', tresc: 'Treść aktualności', publikacjaDzien: 'Publikacja — dzień', publikacjaMiesiac: 'Publikacja — miesiąc', publikacjaRok: 'Publikacja — rok',
       wycofanieDzien: 'Wycofanie — dzień', wycofanieMiesiac: 'Wycofanie — miesiąc', wycofanieRok: 'Wycofanie — rok', wycofanieBrak: 'Bez daty wycofania' },
     labelOf: f => /^wyswietlanie_\d+$/.test(f.name) ? 'Pokaż w: ' + (f.label || 'sklep ' + f.name.slice(13)) : '',
@@ -51,7 +51,7 @@ export const screens = {
     headerTips: { 'Nazwa': 'Nazwa menu', 'Zmienna w szablonach': 'Nazwa zmiennej, którą szablon sklepu wstawia w tym miejscu', 'Wyświetlanie': 'Czy menu jest włączone' },
   }),
   bloki: createNative({
-    id: 'bloki', title: 'Bloki HTML', screen: 'bloki', a: 'znaczniki', recordRoute: 'znaczniki.edycja', noun: 'bloku',
+    id: 'bloki', title: 'Bloki HTML', screen: 'bloki', a: 'znaczniki', recordRoute: 'znaczniki.edycja', noun: 'bloku', urlText: ['t'],
     recordTitle: id => 'Blok nr ' + id,
     labels: { znacznik: 'Znacznik', sklep_id: 'Sklep', opis: 'Opis bloku', tresc: 'Treść bloku', status_aktywny: 'Blok widoczny na stronie', status_edytor: 'Uruchamiaj edytor HTML przy edycji' },
     fieldTips: { status_aktywny: 'Gdy odznaczone, blok znika ze sklepu', status_edytor: 'Tylko wygoda w Selly — nie zmienia wyglądu sklepu' },

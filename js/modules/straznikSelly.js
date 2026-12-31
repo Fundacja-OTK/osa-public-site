@@ -2,10 +2,9 @@
 // formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
 // Zakładka „Gotowość zapisów”: sucha próba zapisu każdego ekranu z zapisem (formularz Selly kontra definicja ekranu; same nazwy pól).
 // Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
+import { el, dateStr } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
@@ -179,8 +178,6 @@ function routesList() {
 }
 
 async function reset(key) {
-  const ok = await confirmDialog({ title: 'Sprawdzić stronę od nowa?', body: 'Wzorzec tej strony zostanie skasowany, a strażnik przy następnym przebiegu zapisze nowy po automatycznej walidacji (tylko diagnostyka).', confirmLabel: 'Sprawdź od nowa' });
-  if (!ok) return;
   await api('guard:reset', { key });   // serwer od razu sprawdza tę stronę (raz na minutę); gdy limit — zostaje do przebiegu crona
   S.data = null;
   if (S.lvS) S.lvS.reload();

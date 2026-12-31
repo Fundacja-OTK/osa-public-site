@@ -1,11 +1,11 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { sessionsBox } from './sesje.js?v=121f734f';
+import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { sessionsBox } from './sesje.js?v=1a727c00';
 
 const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
@@ -165,7 +165,7 @@ function build() {
       S.alert],
     columns: cols(), defaultSort: { key: 'lastMs', dir: 'desc' }, sizeStore: 'osa-usr-size',
     rowId: r => r.login, rowAttrs: r => ({ 'data-login': r.login }),
-    search: { placeholder: 'Szukaj: login, część panelu…', label: 'Szukaj kont', tip: 'Szuka w loginie Selly i nazwach części panelu, do których konto ma dostęp' },
+    memQ: true, search: { placeholder: 'Szukaj: login, część panelu…', label: 'Szukaj kont', tip: 'Szuka w loginie Selly i nazwach części panelu, do których konto ma dostęp' },
     local: { searchFields: r => [r.login, ...permsText(r)] },
     load: async () => {
       const r = await api('logins:list');

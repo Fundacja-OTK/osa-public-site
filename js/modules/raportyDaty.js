@@ -44,6 +44,20 @@ export function windowText(w) {
   return { text: w.wf === w.wt ? t(w.wf) : t(w.wf) + '–' + t(w.wt), days: daysBetween(a, b), wraps: w.wf > w.wt };
 }
 
+/** Oś automatyczna widoków „Okres” i „Zysk” (jak autoGroup w panel/worker/src/modules/reports.js). */
+export const autoGroupOf = days => (days <= 62 ? 'day' : days <= 400 ? 'week' : 'month');
+/**
+ * Okres porównawczy (ta sama reguła co prevRange w panel/worker/src/modules/reports.js — zgodność pilnuje tests/unit/raportyLiczby.test.js):
+ * rok temu = te same daty; „poprzedni” = tyle samo dni przed okresem, a dla pełnych miesięcy na osi miesięcznej — tyle samo pełnych miesięcy.
+ */
+export function comparePeriod(from, to, group, yoy) {
+  if (yoy) return { from: addYears(from, -1), to: addYears(to, -1) };
+  const days = daysBetween(from, to), last = addDays(from, -1);
+  if ((group === 'auto' || !group ? autoGroupOf(days) : group) !== 'month' || !from.endsWith('-01') || to !== monthEnd(to)) return { from: addDays(from, -days), to: last };
+  const t = 2 * (Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7)) - 1) - (Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7)));
+  return { from: Math.floor(t / 12) + '-' + pad(t % 12 + 1) + '-01', to: last };
+}
+
 /** Okresy do porównania. Okres obejmujący dzisiejszy dzień kończy się dziś, a przy „do dzisiejszego dnia” wcześniejsze lata też (ten sam dzień kalendarzowy). */
 export function lataPeriods(E) {
   const out = [];
@@ -62,7 +76,6 @@ export function lataPeriods(E) {
   const cur = out.find(p => p.from <= E.today && E.today <= p.fullTo);
   if (cur) for (const p of out) {
     if (p === cur) { p.to = E.today; p.partial = partialMonth(E.today); }
-    else if (E.group === 'day') { /* widok dzienny: zakończone lata idą do końca okresu (p.to = fullTo) */ }
     else if (E.ytd) { const t = addYears(E.today, p.Y - cur.Y); p.to = t > p.fullTo ? p.fullTo : t < p.from ? p.from : t; }
     else {
       // pełne okresy: miesiąc, w którym jest dziś, wcześniejsze lata liczymy tylko do tego samego dnia (reszta miesięcy zostaje pełna)
@@ -70,8 +83,29 @@ export function lataPeriods(E) {
       if (t >= p.from && t < me && t < p.to) { p.cutFrom = addDays(t, 1); p.cutTo = me < p.to ? me : p.to; }
     }
   }
+  // oś „Dzień”: linie zakończonych lat idą do końca okresu, ale kafle, tabele i „Zmiana” liczą je do tego samego dnia (jak na osi miesięcznej)
+  if (cur && E.group === 'day') for (const p of out) if (p !== cur && (p.cutFrom || p.to < p.fullTo)) p.fullLine = true;
   if (cur) for (const p of out) if (cur.partial && p !== cur) p.partial = cur.partial;
   return E.group === 'week' ? applyWeekly(out, E) : out;
+}
+
+/** Czy lista produktów okresu jest ucięta (serwer oddaje najwyżej 500 najlepszych na okres). */
+export const listCut = p => p.productsTotal > p.products.length;
+/**
+ * Produkt w okresach: vs — wartości miary, off[i] — produktu nie ma na UCIĘTEJ liście okresu (sprzedaż nieznana, a nie 0), badge — „nowy” / „wycofany”
+ * tylko wtedy, gdy brak sprzedaży jest pewny. per[i] = wiersz produktu z listy okresu albo null.
+ */
+export function productCells(per, P, m) {
+  const last = P.length - 1, vs = P.map((_, i) => (per[i] && per[i][m]) || 0), off = P.map((p, i) => !per[i] && listCut(p));
+  const before = vs.slice(0, last).some(v => v > 0), sure = !off.slice(0, last).some(Boolean);
+  return { vs, off, badge: last > 0 && vs[last] > 0 && !before && sure ? 'nowy' : vs[last] === 0 && before && !off[last] ? 'wycofany' : '' };
+}
+
+/** Ile jednostek osi obejmują sumy okresu (do średniej „na dzień / tydzień / miesiąc”): rozpoczęty miesiąc liczy się jako ułamek (10 z 31 dni = 0,32). */
+export function unitsCounted(p, group) {
+  let n = 0;
+  for (let d = p.from; d <= p.to; d = addDays(d, 1)) if (!(p.cutFrom && d >= p.cutFrom && d <= p.cutTo)) n += group === 'month' ? 1 / Number(monthEnd(d).slice(8)) : group === 'week' ? 1 / 7 : 1;
+  return n;
 }
 
 // ─── Tygodnie ISO (kopia panel/worker/src/lib/weeks.js — testy pilnują zgodności) ──────────────────────────────
@@ -112,16 +146,36 @@ export function applyWeekly(out, E) {
   for (const p of out) { if (E.per === 'year') p.isoY = p.Y; delete p.cutFrom; delete p.cutTo; delete p.cutAt; delete p.toAt; delete p.partial; }
   if (!cur) return out;
   cur.to = E.today; cur.partial = pw;
+  if (E.per !== 'year') {
+    // sezon / „te same dni”: tygodnie to 7-dniowe bloki od początku okresu, bez odpowiednika dnia tygodnia w innych latach — porównanie do tej samej DATY
+    const day = { sameDate: true, short: ddmmOf(E.today), range: 'do ' + ddmmOf(E.today), note: 'Porównanie do tego samego dnia: do ' + ddmmOf(E.today) + ' w każdym roku' };
+    const end = addDays(cur.from, 7 * weekSlot(E.today, cur) + 6), left = daysBetween(E.today, end) - 1;   // ile dni zostało do końca bieżącego bloku
+    for (const p of out) {
+      p.partial = day;
+      if (p === cur) continue;
+      const t = addYears(E.today, p.Y - cur.Y);
+      if (E.ytd) p.to = t > p.fullTo ? p.fullTo : t < p.from ? p.from : t;
+      else if (left > 0 && t >= p.from && t < p.to) { p.cutFrom = addDays(t, 1); const e = addDays(t, left); p.cutTo = e < p.to ? e : p.to; }
+    }
+    return out;
+  }
+  const noWeek = [];   // lata ISO bez bieżącego tygodnia (53.)
   for (const p of out) {
     if (p === cur) continue;
     p.partial = pw;
-    if (E.per === 'year') {
+    {
       const iy = p.isoY + (pw.y - cur.Y);
-      if (pw.w > isoWeeksInYear(iy)) { p.weekNA = true; continue; }   // tygodnia 53 nie ma w tym roku
+      if (pw.w > isoWeeksInYear(iy)) { p.weekNA = true; noWeek.push(iy); continue; }   // tygodnia 53 nie ma w tym roku
       const d = isoWeekDate(iy, pw.w, pw.wd);
       if (E.ytd) { p.to = d > p.fullTo ? p.fullTo : d < p.from ? p.from : d; if (d >= p.from && d <= p.fullTo) p.toAt = pw.nowTime; }
       else if (d >= p.from && d <= p.fullTo) { p.cutFrom = d; p.cutAt = pw.nowTime; const sun = isoWeekDate(iy, pw.w, 7); p.cutTo = sun < p.to ? sun : p.to; }
-    } else if (E.ytd) { const t = addYears(E.today, p.Y - cur.Y); p.to = t > p.fullTo ? p.fullTo : t < p.from ? p.from : t; }
+    }
+  }
+  if (noWeek.length) {   // opis zgodny z obliczeniem: tych lat nie da się uciąć do tego samego dnia tygodnia
+    const how = E.ytd ? 'do tej samej daty (' + ddmmOf(E.today) + ')' : 'w całości', rest = noWeek.length < out.length - 1;
+    const pn = { ...pw, text: 'tydz. ' + pw.w + ': wcześniejsze lata ' + (rest ? 'bez tego tygodnia ' : '') + how,
+      note: 'Tygodnia ' + pw.w + ' nie ma w ' + noWeek.join(', ') + ' — tam liczymy ' + how + (rest ? '; w pozostałych latach do ' + pw.short + ' w tygodniu ' + pw.w : '') };
+    for (const p of out) p.partial = pn;
   }
   return out;
 }

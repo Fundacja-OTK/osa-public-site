@@ -1,9 +1,9 @@
 // „Dziennik zmian” (tylko administrator panelu): kto, kiedy i co zmienił przez panel OSA — odczyt tabeli audit z D1 (akcja audit:list).
 // Treść wpisu („Szczegóły”) to NIEZAUFANY tekst (pisany przez różne moduły, część z danymi wpisanymi przez ludzi): wyłącznie textContent
 // (el() / td), obcięta do DETAIL_MAX znaków; pełny tekst w podpowiedzi (atrybut title — też tekst). Stronicowanie kursorem (beforeId) — bez liczby wszystkich.
-import { el, isUnavailable } from '../core/ui.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
+import { el, isUnavailable } from '../core/ui.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
 
 export const DETAIL_MAX = 160;
 const DAY = 86400e3, RANGE_DEF_DAYS = 7, RANGE_MAX_DAYS = 92;
@@ -75,7 +75,7 @@ async function loginOptions() {
   const out = new Map();
   try { for (const l of (await api('logins:list')).logins || []) if (l && l.login) out.set(l.login, l.login); } catch (e) { /* lista loginów pomocnicza */ }
   out.set('strażnik-selly', 'strażnik-selly (automat)');
-  const q = new URLSearchParams((location.hash.split('?')[1]) || '').get('login');   // login z linku „Co robił →” spoza listy
+  const q = lv.state && lv.state.filters && lv.state.filters.login;   // login z linku „Co robił →” spoza listy
   if (q && !out.has(q)) out.set(q, q);
   return [...out.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pl'));
 }
@@ -96,7 +96,7 @@ const lv = listView({
   ],
   search: false, defaultSort: null, sizes: [50, 100], defaultSize: 50, sizeStore: 'osa-dzn-size',
   filters: [
-    { key: 'login', label: 'Kto', tip: 'Tylko wpisy wybranej osoby (login Selly)', options: loginOptions, all: 'wszyscy' },
+    { key: 'login', label: 'Kto', tip: 'Tylko wpisy wybranej osoby (login Selly)', options: loginOptions, all: 'wszyscy', mem: true },
     { key: 'prefix', label: 'Część panelu', tip: 'Tylko wpisy z wybranej części panelu (grupa akcji)', options: GROUPS, all: 'wszystkie' },
     { key: 'from', label: 'Od dnia', type: 'date', tip: 'Wpisy od tego dnia (puste = 7 dni przed „Do dnia”). Zakres najwyżej ' + RANGE_MAX_DAYS + ' dni', section: 'Okres' },
     { key: 'to', label: 'Do dnia', type: 'date', tip: 'Wpisy do tego dnia włącznie (puste = dziś)', section: 'Okres' },

@@ -2,13 +2,13 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=121f734f';
-import { go } from './router.js?v=121f734f';
-import { cachedRead } from './cache.js?v=121f734f';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=121f734f';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=121f734f';
-import * as LL from './listLogic.js?v=121f734f';
-import { rememberList, takeQ, listMem } from './recents.js?v=121f734f';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=1a727c00';
+import { go } from './router.js?v=1a727c00';
+import { cachedRead } from './cache.js?v=1a727c00';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=1a727c00';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=1a727c00';
+import * as LL from './listLogic.js?v=1a727c00';
+import { rememberList, takeQ, listMem } from './recents.js?v=1a727c00';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -507,7 +507,10 @@ export function listView(o0) {
       const handed = emb ? '' : takeQ(o.route);
       if (handed) { S.st.q = handed; S.st.page = 1; LL.keepMem(S.st, spec); }
       // link z frazą / danymi osobowymi (memQ, filtr mem): wartość do pamięci karty, adres bez niej (zastąpiony wpis historii)
-      if (!emb && LL.inLink(qget, spec)) { LL.keepMem(S.st, spec); try { history.replaceState(history.state, '', '#' + o.route + LL.writeState(S.st, spec)); } catch (e) { /* bez historii */ } }
+      if (!emb && LL.inLink(qget, spec)) {
+        LL.keepMem(S.st, spec); LL.dropMem(query, spec);   // także z parametrów trasy: moduł pokazuje ten sam widok ponownie bez nowej nawigacji
+        try { history.replaceState(history.state, '', '#' + o.route + LL.writeState(S.st, spec)); } catch (e) { /* bez historii */ }
+      }
       noteMem();
       if (!emb && /^\/[a-z0-9-]+$/.test(o.route || '')) rememberList(o.route.slice(1), location.hash);   // „← Wróć do listy” po F5 i z karty rekordu
       sync();

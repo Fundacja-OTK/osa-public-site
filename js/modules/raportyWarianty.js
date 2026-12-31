@@ -1,9 +1,9 @@
 // Raporty sprzedaży — sprzedaż jednego produktu w rozbiciu na warianty i opcje (S1). Dociągane dopiero po rozwinięciu wiersza produktu
 // (akcja reports:variants, jedno wąskie zapytanie), więc lista produktów nie kosztuje więcej. Domyślnie pełne warianty; gdy tekst wariantu ma
 // nazwane cechy („Rozmiar: L, Kolor: czerwony”), „Rozbij według” pozwala zsumować po jednej z nich (np. tylko rozmiar albo tylko lokalizacja).
-import { el, loadingBox } from '../core/ui.js?v=121f734f';
-import { zl, int, qty, rangeText, pcsLabel, PCS_TIP } from './raportyKit.js?v=121f734f';
-import { variantDims, groupVariants, variantsMatch } from './raportyWariantyLogika.js?v=121f734f';
+import { el, loadingBox } from '../core/ui.js?v=1a727c00';
+import { zl, int, qty, rangeText, pcsLabel, PCS_TIP } from './raportyKit.js?v=1a727c00';
+import { variantDims, groupVariants, variantsMatch } from './raportyWariantyLogika.js?v=1a727c00';
 
 const DIM_KEY = 'osa-rp-var-dim';
 const lastDim = () => { try { return localStorage.getItem(DIM_KEY) || ''; } catch (e) { return ''; } };
@@ -29,7 +29,7 @@ export function variantsBox(o) {
       const rows = groupVariants(p.rows, dim), max = Math.max(1, ...rows.map(r => r.value));
       body.replaceChildren(el('table', { class: 'rp-small rp-vartable' },
         el('thead', null, el('tr', null, th(dim || 'Wariant', dim ? 'Wartość cechy „' + dim + '” wybranej przy zamówieniu (pozostałe cechy zsumowane)' : 'Wariant / opcje produktu wybrane przy zamówieniu — tekst z pozycji zamówienia'),
-          th(pcsLabel(o.pcs), 'Suma sprzedanych sztuk w tym wariancie.' + (o.pcs ? PCS_TIP : ''), 1), th('Zamówienia', 'W ilu pozycjach zamówień wystąpił ten wariant', 1), th('Wartość', 'Suma wartości pozycji (brutto, bez dostawy)', 1), th('Udział', 'Jaką część wartości produktu daje ten wariant', 1))),
+          th(pcsLabel(o.pcs), 'Suma sprzedanych sztuk w tym wariancie.' + (o.pcs ? PCS_TIP : ''), 1), th('Zamówienia', 'W ilu zamówieniach wystąpił ten wariant', 1), th('Wartość', 'Suma wartości pozycji po rabatach i kuponach (brutto, bez dostawy)', 1), th('Udział', 'Jaką część wartości produktu daje ten wariant', 1))),
         el('tbody', null, rows.map(r => el('tr', { 'data-variant': r.label }, el('td', null, r.label), el('td', { class: 'n' }, qty(r.qty)), el('td', { class: 'n' }, int(r.orders)), el('td', { class: 'n' }, zl(r.value)),
           el('td', { class: 'n' }, p.value ? Math.round(r.value / p.value * 1000) / 10 + '%' : '—', el('span', { class: 'rp-share', 'aria-hidden': 'true' }, el('span', { style: 'width:' + (r.value / max * 100).toFixed(1) + '%' })))))),
         el('tfoot', null, el('tr', { class: 'rp-total' }, el('th', { scope: 'row' }, 'Razem'), el('td', { class: 'n' }, qty(p.qty)), el('td', { class: 'n' }, int(p.orders)), el('td', { class: 'n' }, zl(p.value)), el('td', { class: 'n' }, '100%')))));

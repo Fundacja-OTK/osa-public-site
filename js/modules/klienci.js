@@ -1,27 +1,27 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=121f734f';
-import { freshStamp } from '../core/liveRefresh.js?v=121f734f';
-import { showWhenDirty } from '../core/dirty.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { go, addLeaveGuard } from '../core/router.js?v=121f734f';
-import { noteVisit } from '../core/recents.js?v=121f734f';
-import { listHashOf, backLabel } from '../core/recents.js?v=121f734f';
-import { registerListKeys } from '../core/listKeys.js?v=121f734f';
-import { clientForm } from './klienciForm.js?v=121f734f';
-import { mountBlockToggle } from './klienciBlokada.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=121f734f';
-import { renderGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=121f734f';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, READ_VIEW_IDS } from './klienciNatywne.js?v=121f734f';
-import { renderImport } from './klienciImport.js?v=121f734f';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=121f734f';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=1a727c00';
+import { freshStamp } from '../core/liveRefresh.js?v=1a727c00';
+import { showWhenDirty } from '../core/dirty.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { noteVisit } from '../core/recents.js?v=1a727c00';
+import { listHashOf, backLabel } from '../core/recents.js?v=1a727c00';
+import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
+import { clientForm } from './klienciForm.js?v=1a727c00';
+import { mountBlockToggle } from './klienciBlokada.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=1a727c00';
+import { renderGroups, leaveGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=1a727c00';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, leaveNative, READ_VIEW_IDS } from './klienciNatywne.js?v=1a727c00';
+import { renderImport } from './klienciImport.js?v=1a727c00';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=1a727c00';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
-const FILTERS = ['registered', 'nip', 'level', 'group', 'country', 'type', 'newsletter', 'blocked', 'lapsed'];
+const FILTERS = ['registered', 'nip', 'level', 'group', 'sp', 'country', 'type', 'newsletter', 'blocked', 'lapsed'];
 const SIZES = [25, 50, 100, 200];
 // Gotowe widoki „Widoki ▾”: [nazwa, parametry adresu, opis] (bez wyszukiwanej frazy — to dane osób)
 // Sezon 1.07–30.06 (jak w licencjach); etykieta „2026/27” liczona z daty — nazwy widoków zależą od bieżącego sezonu
@@ -149,6 +149,7 @@ const FILTER_DEFS = [
   fsel('nip', 'NIP', 'Czy klient ma wpisany NIP w danych do faktury', [['', 'bez ograniczeń'], ['yes', 'z NIP'], ['no', 'bez NIP']]),
   fsel('level', 'Poziom cen', 'Który cennik stosuje sklep wobec klienta; „z indywidualnym rabatem” = rabat procentowy większy od zera', [['', 'wszystkie'], ['0', 'detaliczny'], ['1', 'rabaty — poziom 1'], ['2', 'rabaty — poziom 2'], ['3', 'rabaty — poziom 3'], ['custom', 'z indywidualnym rabatem']]),
   fsel('group', 'Grupa', 'Grupa klientów w Selly (liczba w nawiasie = klientów w grupie)', [['', 'wszystkie']]),
+  fsel('sp', 'Opiekun', 'Pracownik przypisany do klienta w Selly (liczba w nawiasie = klientów). Nazwiska pochodzą z listy opiekunów na karcie zamówienia w Selly; „nr …” to numer bez dopasowanego nazwiska.', [['', 'wszyscy'], ['0', 'bez opiekuna']]),
   fsel('country', 'Państwo', 'Państwo z adresu klienta', [['', 'wszystkie']]),
   fsel('type', 'Rodzaj konta', 'Konto podstawowe albo subkonto (podrzędne konto firmy)', [['', 'wszystkie'], ['CLIENT', 'konta podstawowe'], ['SUBACCOUNT_CLIENT', 'subkonta']]),
   fsel('blocked', 'Blokada zamówień', 'Klienci z włączoną blokadą składania zamówień w sklepie (pole „Zablokowane składanie zamówień przez klienta” w Selly; blokadę ustawisz na karcie klienta)', [['', 'bez ograniczeń'], ['yes', 'zablokowani'], ['no', 'bez blokady']]),
@@ -156,6 +157,18 @@ const FILTER_DEFS = [
   fsel('newsletter', 'Newsletter', 'Czy klient zapisał się na newsletter', [['', 'bez ograniczeń'], ['yes', 'zapisani'], ['no', 'niezapisani']]),
 ];
 const groupOpts = () => mergeGroups((S.meta && S.meta.groups) || [], S.groupOpts || []);
+const handlerOf = id => (((S.meta && S.meta.handlers) || []).find(h => String(h.id) === String(id)) || {}).name || '';
+/** „nazwisko (nr X)”, a bez dopasowania sam numer — numer zawsze widać, bo to on jest zapisany u klienta. */
+const handlerLabel = (id, name) => (name ? name + ' (nr ' + id + ')' : 'nr ' + id);
+/** Opiekun na karcie (odświeża się po wczytaniu słowników). */
+function handlerText(id) {
+  const node = el('span');
+  const paint = () => { const name = handlerOf(id); node.textContent = handlerLabel(id, name); node.title = name ? 'Nazwisko z listy opiekunów na karcie zamówienia w Selly, dopasowane po numerze pracownika (zgodność numerów niesprawdzona). U klienta zapisany jest numer.' : 'Numer pracownika zapisany u klienta — nie ma do niego nazwiska na liście opiekunów z karty zamówienia.'; };
+  paint();
+  loadMeta();   // wejście prosto na kartę: słowników jeszcze nikt nie pobrał
+  if (S.metaP) S.metaP.then(paint);
+  return node;
+}
 const groupLabel = r => (r.groupId && String(r.groupId) !== '0' ? groupName(groupOpts(), r.groupId) : '');
 /** Nazwy grup z Selly (natywna lista, raz na 5 min) — do kolumny „Grupa” i menu „Przypisz do grupy”. Błąd = zostają numery / nazwy własne. */
 function loadGroupOpts() {
@@ -166,12 +179,13 @@ function loadGroupOpts() {
 function syncFacets() {
   const f = S.meta || {};
   S.lv.setOptions('group', [['', 'wszystkie'], ['none', 'bez grupy'], ...(f.groups || []).map(g => [String(g.id), (g.name || 'Grupa nr ' + g.id) + ' (' + g.count + ')'])]);
+  S.lv.setOptions('sp', [['', 'wszyscy'], ['0', 'bez opiekuna'], ...(f.handlers || []).filter(h => h.n > 0).map(h => [String(h.id), handlerLabel(h.id, h.name) + ' (' + h.n + ')'])]);
   S.lv.setOptions('country', [['', 'wszystkie'], ...(f.countries || []).map(c => [c.name, c.name + ' (' + c.n + ')'])]);
 }
 function loadMeta() {
   if (S.facets || S.facetsLoading) return;
   S.facetsLoading = true;
-  api('clients:meta').then(m => { S.meta = m || {}; S.facets = (m && m.facets) || {}; syncFacets(); S.ui.osa.sync(); }).catch(() => {}).then(() => { S.facetsLoading = false; });
+  S.metaP = api('clients:meta').then(m => { S.meta = m || {}; S.facets = (m && m.facets) || {}; syncFacets(); S.ui.osa.sync(); }).catch(() => {}).then(() => { S.facetsLoading = false; });
 }
 
 /** Pasek zaznaczenia: przypisanie do grupy (podgląd → potwierdzenie → zapis po kolei, klienciGrupy.js). */
@@ -429,7 +443,7 @@ async function renderDetail(id) {
     ['Indywidualny rabat', Number(c.discount) > 0 ? String(c.discount).replace('.', ',') + '%' : '', 'Rabat procentowy klienta na zamówienia'],
     ['Konto utworzone', dateStr(c.created_at)], ['Ostatnie logowanie', dateStr(c.last_login_at)],
     ['Newsletter', c.newsletter != null && c.newsletter !== '' ? (isOn(c.newsletter) ? 'tak' : 'nie') : '', 'Czy klient zapisał się na newsletter'],
-    ['Opiekun (ID)', Number(c.salesperson_id) > 0 ? String(c.salesperson_id) : '', 'Numer pracownika opiekującego się klientem w Selly'],
+    ['Opiekun', Number(c.salesperson_id) > 0 ? handlerText(c.salesperson_id) : '', 'Pracownik opiekujący się klientem w Selly'],
     ['Rodzaj konta', c.client_type === 'SUBACCOUNT_CLIENT' ? 'subkonto' : '', 'Subkonto należy do konta głównego'],
     ['Zgody', [isOn(c.marketing_agree) ? 'marketingowa' : '', isOn(c.vat_ue) ? 'VAT UE' : ''].filter(Boolean).join(', '), 'Zgoda marketingowa i status klienta VAT UE']]);
   box.replaceChildren(hero,
@@ -488,7 +502,7 @@ async function renderForm(id) {
   }
   if (my !== S.routeSeq) return;
   const name = client ? (fullName(client.first_name, client.last_name) || client.invoice_company || client.email || ('Klient ' + id)) : '';
-  const form = clientForm({ client, groups: (meta && meta.groups) || [], creating });
+  const form = clientForm({ client, groups: (meta && meta.groups) || [], handlers: (meta && meta.handlers) || [], creating });
   const back = creating ? S.listHash : '#/klienci/' + encodeURIComponent(id);
   const msg = el('div', { role: 'alert', id: 'cliFormMsg' });
   let busy = false;
@@ -539,6 +553,8 @@ async function renderForm(id) {
 
 // ─── Trasa ──────────────────────────────────────────────────────────────────
 
+const NATIVE_VIEWS = ['notatki', 'subkonta-uprawnienia', ...READ_VIEW_IDS];
+
 function mountRoute() {
   const route = S.route;
   if (!S.lv) buildList();
@@ -552,10 +568,13 @@ function mountRoute() {
   S.lv.node.hidden = !!route.id && !S.split; S.detailBox.hidden = !route.id;
   if (S.split || wasSplit) S.lv.render();
   dropGuard(); S.note = null;
-  if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash }); return; }
-  if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; renderSubPerms(S.detailBox, { back: S.listHash }); return; }
-  if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; renderReadView(S.detailBox, { back: S.listHash, id: route.id }); return; }
-  if (route.id === 'grupy') { S.routeSeq++; renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, query: route.query }); return; }
+  if (!NATIVE_VIEWS.includes(route.id)) leaveNative();
+  if (route.id !== 'grupy') leaveGroups();
+  const params = { parts: route.rest, query: route.query };   // ekrany natywne: dalsza część adresu (karta, filtry)
+  if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash, params }); return; }
+  if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; renderSubPerms(S.detailBox, { back: S.listHash, params }); return; }
+  if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; renderReadView(S.detailBox, { back: S.listHash, id: route.id, params }); return; }
+  if (route.id === 'grupy') { S.routeSeq++; renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, query: route.query, rest: route.rest }); return; }
   if (route.id === 'import') {
     const my = ++S.routeSeq;
     const meta = S.meta ? Promise.resolve(S.meta) : api('clients:meta').then(m => (S.meta = m || {})).catch(() => ({}));
@@ -577,8 +596,8 @@ export default {
   mount(el0, params) {
     applyBadgePrefs();
     if (!S.root) { S.root = el0; el0.classList.add('cli-root'); S.detailBox = el('div', { class: 'cli-detail', id: 'cliDetail' }); S.detailBox.hidden = true; el0.append(S.detailBox); }
-    S.route = { id: (params && params.parts && params.parts[0]) || '', sub: (params && params.parts && params.parts[1]) || '', query: params && params.query };
+    S.route = { id: (params && params.parts && params.parts[0]) || '', sub: (params && params.parts && params.parts[1]) || '', rest: ((params && params.parts) || []).slice(1), query: params && params.query };
     mountRoute();
   },
-  unmount() { if (S.lv) S.lv.stop(); S.routeSeq++; dropGuard(); S.note = null; },
+  unmount() { leaveNative(); leaveGroups(); if (S.lv) S.lv.stop(); S.routeSeq++; dropGuard(); S.note = null; },
 };

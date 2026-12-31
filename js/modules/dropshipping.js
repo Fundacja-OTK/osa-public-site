@@ -1,16 +1,16 @@
 // Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
 // Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
 // zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=121f734f';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { sortRows } from '../core/listLogic.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { go } from '../core/router.js?v=121f734f';
-import { guardForm } from '../core/dirty.js?v=121f734f';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=121f734f';
-import { registerListKeys } from '../core/listKeys.js?v=121f734f';
-import { uncertainWrite, statusNeedsConfirm, allPackages } from './dropshippingLogic.js?v=121f734f';
+import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=1a727c00';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { sortRows } from '../core/listLogic.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { go } from '../core/router.js?v=1a727c00';
+import { guardForm } from '../core/dirty.js?v=1a727c00';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=1a727c00';
+import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
+import { uncertainWrite, statusNeedsConfirm, allPackages } from './dropshippingLogic.js?v=1a727c00';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },
@@ -152,8 +152,8 @@ function packageForm(pk, isNew, typed) {
       'Wstępna = w przygotowaniu; zatwierdzona / wysłana = gotowa; skasowana = ignorowana'),
     field('Data wysyłki', dateInput({ id: 'dsSent', value: f.sent_date, label: 'Data wysyłki', title: 'Kiedy paczka została lub zostanie wysłana do dostawcy (może być pusta)', onChange: v => { f.sent_date = v; } }), 'Kiedy paczka została lub zostanie wysłana do dostawcy (może być pusta)'),
     field('Opis', el('textarea', { id: 'dsDesc', rows: '3', maxlength: '2000', oninput: ev => { f.package_description = ev.target.value; } }, f.package_description), 'Notatka do paczki — widoczna w Selly (maks. 2000 znaków)'),
-    el('div', { class: 'bm-row' }, el('button', { type: 'button', class: 'primary', write: 'dropshipping', id: 'dsSave', onclick: save }, isNew ? 'Utwórz paczkę' : 'Zapisz zmiany'),
-      el('a', { class: 'btn-secondary', id: 'dsCancel', href: '#/dropshipping' }, isNew ? 'Anuluj' : 'Wróć do listy')));
+    el('div', { class: 'ord-actions' }, el('a', { class: 'btn-secondary', id: 'dsCancel', href: '#/dropshipping' }, isNew ? 'Anuluj' : 'Wróć do listy'),
+      el('button', { type: 'button', class: 'primary', write: 'dropshipping', id: 'dsSave', onclick: save }, isNew ? 'Utwórz paczkę' : 'Zapisz zmiany')));
 }
 
 function confirmDialog({ id, title, text, ok, onOk }) {
@@ -192,8 +192,8 @@ function paintCard(keep) {
       C.truncated ? el('p', { class: 'muted' }, 'Pokazano pierwsze 400 pozycji.') : null,
       prodRows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'dsProdTable' }, el('thead', null, el('tr', null,
         el('th', null, el('span', { title: 'Nazwa produktu z kopii panelu (dane z Selly)' }, 'Produkt')), el('th', null, el('span', { title: 'Kod producenta' }, 'Kod')),
-        el('th', null, el('span', { class: 'tip', title: 'Ile sztuk zamówiono u dostawcy w tej paczce' }, 'Ilość')), el('th', null, el('span', { class: 'tip', title: 'Magazyn, do którego trafi towar' }, 'Magazyn')), el('th', null, ''))),
-        el('tbody', null, ...prodRows))) : emptyState({ id: 'dsNoProducts', text: 'Ta paczka nie ma jeszcze produktów.', hint: 'Dodaj je wyszukiwarką powyżej.' }),
+        el('th', null, el('span', { class: 'tip', title: 'Ile sztuk zamówiono u dostawcy w tej paczce' }, 'Ilość')), el('th', null, el('span', { class: 'tip', title: 'Magazyn, do którego trafi towar' }, 'Magazyn')), el('th', { title: 'Zapis zmian w wierszu i usunięcie produktu z paczki' }, 'Akcje'))),
+        el('tbody', null, ...prodRows))) : emptyState({ id: 'dsNoProducts', text: 'Ta paczka nie ma jeszcze produktów.', hint: editable ? 'Dodaj je wyszukiwarką poniżej.' : '' }),
       editable ? addProducts(pk, C) : el('p', { class: 'muted' }, 'Paczka jest skasowana — zmień jej status, aby dodawać produkty.')));
 }
 
@@ -208,7 +208,7 @@ function addProducts(pk, C) {
     queue.replaceChildren(...[...picked.values()].map(x => el('div', { class: 'ds-q', 'data-id': x.id }, el('span', { class: 'ds-q-name' }, x.name || 'produkt ' + x.id),
       el('input', { type: 'number', min: '1', max: '100000', value: String(x.qty), class: 'ds-qty', 'aria-label': 'Ilość', title: 'Ile sztuk dodać do paczki', oninput: ev => { x.qty = Number(ev.target.value); } }),
       el('select', { class: 'ds-wh', 'aria-label': 'Magazyn', title: 'Magazyn, do którego trafi towar', onchange: ev => { x.wh = ev.target.value; } }, el('option', { value: '0' }, '— brak —'), (C.warehouses || []).map(w => el('option', { value: String(w.id), selected: String(w.id) === x.wh }, w.name))),
-      el('button', { type: 'button', class: 'secondary small-btn', title: 'Usuń z listy do dodania', onclick: () => { picked.delete(x.id); paintQueue(); } }, '✕'))));
+      el('button', { type: 'button', class: 'secondary small-btn', title: 'Usuń z listy do dodania', 'aria-label': 'Usuń z listy do dodania: ' + (x.name || 'produkt ' + x.id), onclick: () => { picked.delete(x.id); paintQueue(); } }, '✕'))));
     const b = $('dsAddBtn'); if (b) { b.disabled = !picked.size; b.textContent = picked.size ? 'Dodaj do paczki (' + picked.size + ')' : 'Dodaj do paczki'; }
   };
   const search = async q => {

@@ -5,9 +5,9 @@
 //    edycja i dodawanie (GET/POST/PUT /api/warehouses — products:warehouses / warehouseSave; zapis wymaga prawa do sekcji „Magazyny”),
 //  - usuwanie produktu (DELETE /api/products/{id} — products:delete, tylko administrator panelu).
 // Każdy zapis: walidacja → podgląd zmian → potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
-import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { previewModal } from './produktPodglad.js?v=121f734f';
+import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { previewModal } from './produktPodglad.js?v=1a727c00';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const sellyRoute = route => ((ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK) + '?a=' + route;
@@ -233,7 +233,7 @@ export function warehousesScreen(box, o) {
       el('div', { class: 'pk-grid' }, WH_FIELDS.map(field)),
       el('div', { class: 'pk-chks pk-wide' }, WH_FLAGS.map(flag)),
       filterSection('Opisy magazynu', el('div', { class: 'pk-grid' }, WH_TEXTS.map(area)), { fold: true, tip: 'Opcje dodatkowe' }),
-      err, el('div', { class: 'ord-actions' }, save, el('button', { type: 'button', class: 'secondary', id: 'whCancel', onclick: close }, 'Anuluj'))));
+      err, el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'whCancel', onclick: close }, 'Anuluj'), save)));
     ins.name.focus();
     formHost.scrollIntoView({ block: 'nearest' });
   }

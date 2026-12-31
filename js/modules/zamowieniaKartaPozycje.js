@@ -1,11 +1,11 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=121f734f';
-import { allowRepeat, api, ctx } from '../core/client.js?v=121f734f';
-import { orderLink } from './zamowieniaKarta.js?v=121f734f';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=121f734f';
-import { importRetry } from '../core/preload.js?v=121f734f';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=1a727c00';
+import { allowRepeat, api, ctx } from '../core/client.js?v=1a727c00';
+import { orderLink } from './zamowieniaKarta.js?v=1a727c00';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=1a727c00';
+import { importRetry } from '../core/preload.js?v=1a727c00';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=121f734f');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=1a727c00');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -207,7 +207,7 @@ export function itemsCard(C) {
     const cid = C.row && C.row.clientId;
     // wybór wariantu i ceny (wyborProduktu.js + logika) wczytuje się dopiero z tym panelem — karta i lista zamówień go nie potrzebują (budżet plików: tests/e2e/perf.e2e.js)
     let lib = null, libJob = null, terms = null, choice = 0;
-    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=121f734f'), import.meta.url).then(m => {
+    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=1a727c00'), import.meta.url).then(m => {
       lib = m; terms = !cid && Number(C.o.user_id) > 0 ? m.UNKNOWN_TERMS : null;
       if (cid) m.loadClientTerms(cid).catch(() => m.UNKNOWN_TERMS).then(t => { terms = t; if (pick) pick.refresh(); });
     }, e => { libJob = null; throw e; }));

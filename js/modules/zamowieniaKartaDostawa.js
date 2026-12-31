@@ -1,11 +1,11 @@
 // Karta zamówienia — wspólne pola formularza i podgląd zmian, sekcje kontaktu, adresów, dostawy i płatności, faktury, przesyłka (część zamowieniaKarta.js).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=121f734f';
-import { sameValue } from '../core/dirty.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=121f734f';
-import { loadSplit } from './zamowieniaKarta.js?v=121f734f';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=121f734f';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=1a727c00';
+import { sameValue } from '../core/dirty.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=1a727c00';
+import { loadSplit } from './zamowieniaKarta.js?v=1a727c00';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=1a727c00';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
@@ -245,12 +245,12 @@ export function invoicesCard(C) {
   const host = el('div', { class: 'card', id: 'ordInvoices' });
   const pick = (inv, keys) => { for (const k of keys) if (inv[k] != null && inv[k] !== '') return inv[k]; return ''; };
   // Wystawianie: formularz Selly „Utworzenie faktury do zamówienia” na sesji użytkownika (fakturaWystaw.js → invoices:issue) — numer i dane
-  // sprzedawcy nadaje Selly (nie REST API, które wymagałoby wpisania numeru ręcznie). Korekta i usunięcie: w Selly (administrator).
+  // sprzedawcy nadaje Selly (nie REST API, które wymagałoby wpisania numeru ręcznie). Korekta i usunięcie: tylko administrator (lista faktur → „Więcej ▾”).
   // Paragon, faktura wFirma i korekta (tylko administrator): przyciski tylko, gdy Strażnik Selly odnalazł i sprawdził formularz (invoices:forms);
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=121f734f');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=1a727c00');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -270,7 +270,7 @@ export function invoicesCard(C) {
     !hasActive && on('receipt') ? kindBtn('receipt', 'ordInvReceipt', 'Wystaw paragon…', 'Podgląd paragonu przygotowanego przez Selly (pozycje, kwoty) i wystawienie po potwierdzeniu') : null,
     !hasActive && on('wfirma') ? kindBtn('wfirma', 'ordInvWfirma', 'Faktura wFirma…', 'Podgląd faktury, którą Selly wystawi przez integrację z wFirma, i wystawienie po potwierdzeniu') : null,
     fallback(hasActive ? ['correction'] : ['receipt', 'wfirma']),
-    hasActive && isAdmin ? sellyLink('Korekta / usunięcie w Selly ↗', issueUrl(admin, C.id), 'Tylko administrator: korekta i usunięcie faktury są w panelu Selly (numeracja korekt). Otwiera fakturę tego zamówienia w nowej karcie.') : null,
+    hasActive && isAdmin ? sellyLink('Faktura w Selly ↗', issueUrl(admin, C.id), 'Otwiera fakturę tego zamówienia w Selly (nowa karta). Usunąć ją możesz też w panelu: „Wszystkie faktury” → „Więcej ▾” (poza fakturami przekazanymi do KSeF / wFirma).') : null,
     hasActive ? null : sellyLink('Wystaw w Selly ↗', issueUrl(admin, C.id), 'Otwiera w nowej karcie ekran Selly „Utworzenie faktury do zamówienia” — gdy trzeba zmienić pozycje, kwoty albo dane nabywcy przed wystawieniem'),
     el('a', { href: '#/zamowienia/faktury', class: 'btn-link', id: 'ordInvAll', title: 'Lista faktur ze wszystkich zamówień: filtry, rozliczenia, eksport' }, 'Wszystkie faktury →'));
   let links = linksFor(false);
@@ -319,7 +319,7 @@ export function invoicesCard(C) {
 
 const SELLY_ONLY = [
   ['Usuwanie pozycji z zamówienia (poza administratorem panelu)', 'API pozwala pozycje dodawać i zmieniać, ale nie usuwać. Administrator panelu usuwa pozycję przyciskiem „Usuń…” przy pozycji (formularzem Selly).'],
-  ['Usuwanie faktury; paragon, korekta i faktura wFirma — dopóki Strażnik Selly ich nie włączy', 'Numerację prowadzi Selly. Fakturę VAT wystawisz w sekcji „Faktury i paragon” (formularzem Selly); paragon, fakturę wFirma i korektę (administrator) — tamże, gdy Strażnik Selly odnajdzie i sprawdzi ich formularze w Selly.'],
+  ['Usuwanie faktury (poza administratorem panelu); paragon, korekta i faktura wFirma — dopóki Strażnik Selly ich nie włączy', 'Numerację prowadzi Selly. Fakturę VAT wystawisz w sekcji „Faktury i paragon” (formularzem Selly); paragon, fakturę wFirma i korektę (administrator) — tamże, gdy Strażnik Selly odnajdzie i sprawdzi ich formularze w Selly. Fakturę usuwa administrator: „Wszystkie faktury” → „Więcej ▾” → „Usuń fakturę…”.'],
   ['Paragon (numer i data)', 'Numerację paragonów prowadzi Selly. Opiekuna, datę sprzedaży, paczkę i wagę, notatkę grupową, zaplanowaną zmianę statusu i komentarz do historii zdarzeń (bez e-maila do klienta) zmienisz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”.'],
   ['Dodawanie załączników, SMS do klienta', 'Załączniki obejrzysz i pobierzesz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”; dodasz je w Selly. Panel nie wysyła wiadomości do klienta.'],
   ['Ceny zakupu pozycji w magazynach', 'Brak zapisu w API zamówień.'],
@@ -410,7 +410,7 @@ export async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=121f734f'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=1a727c00'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });
@@ -460,7 +460,7 @@ export const shipSection = c => section(c, { id: 'ship', title: 'Adres wysyłki'
 export const invoiceSection = c => section(c, {
   id: 'invoice', title: 'Dane do faktury',
   fields: [{ k: 'invoice_as_ship', label: 'takie same jak adres wysyłki', type: 'flag', wide: true, tip: 'Po zaznaczeniu Selly użyje adresu wysyłki także na dokumencie sprzedaży' },
-    { k: 'invoice_type', label: 'Dokument sprzedaży', type: 'select', text: true, wide: true, tip: 'Czy klient chce paragon, czy fakturę (Selly przyjmuje tylko te dwie wartości). Sam dokument wystawia się w panelu Selly.',
+    { k: 'invoice_type', label: 'Dokument sprzedaży', type: 'select', text: true, wide: true, tip: 'Czy klient chce paragon, czy fakturę (Selly przyjmuje tylko te dwie wartości). Sam dokument wystawisz niżej, w sekcji „Faktury i paragon”.',
       options: () => DOC_TYPES },
     ...addrFields('invoice', 'nabywcy')],
   view: o => {
@@ -483,7 +483,7 @@ function deadlineNode(c, o) {
   if (!k || clean(o.tracking_code) || ![10, 11, 0].includes(new Date().getMonth())) return '';   // poza listopad–styczeń: bez wiersza i bez ładowania
   const span = el('span', { class: 'ship-dl tip', id: 'ordDeadline' });
   const hide = () => { const dd = span.parentElement; if (dd) { dd.hidden = true; if (dd.previousElementSibling) dd.previousElementSibling.hidden = true; } };
-  import('./przesylkiZegar.js?v=121f734f').then(async z => {
+  import('./przesylkiZegar.js?v=1a727c00').then(async z => {
     const now = Date.now();
     const m = await api('shipping:meta'), d = m.deadline || {}, cc = (d.carriers && d.carriers[k]) || {};
     const r = z.deadlineMark(now, (m.pickup || {})[k], { target: d.target, min: cc.min, max: cc.max }, c.exact.carrier.name);

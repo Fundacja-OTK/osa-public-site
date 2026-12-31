@@ -1,10 +1,10 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { go } from '../core/router.js?v=121f734f';
-import { stepper } from './magazynyKrok.js?v=121f734f';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=121f734f';
+import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { go } from '../core/router.js?v=1a727c00';
+import { stepper } from './magazynyKrok.js?v=1a727c00';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=1a727c00';
 
 const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
 // Wpisane ilości (ID produktu → liczba; bez danych osobowych) przetrwają przeładowanie karty — np. po utracie zasięgu w trakcie liczenia
@@ -130,12 +130,12 @@ export function magInwent() {
     el('h2', null, 'Inwentaryzacja (ewidencja fizyczna)'),
     el('p', { class: 'muted small', id: 'magInvInfo' }, 'Liczenie trafia do ewidencji fizycznej panelu, żeby porównać je z Selly — stanów w Selly nie zmienia (do tego jest „Zmień stan”). ' +
       'Możesz wypełnić formularz stanami z Selly i poprawić tylko różnice' + (first ? ', albo ' : '.'), first ? el('a', { href: '#/magazyny/start' }, 'wypełnić wszystkie magazyny naraz') : null, first ? '.' : null),
-    el('div', { class: 'toolbar' }, el('label', null, 'Magazyn: ', whSel), fill,
+    el('div', { class: 'toolbar' }, el('label', { title: 'Magazyn, w którym liczysz towar' }, 'Magazyn: ', whSel), fill,
       first ? el('label', { class: 'tip', title: 'Data liczenia (godz. 00:00): od niej ewidencja pokazuje w „Do rozliczenia” wysłane zamówienia. Ustawiana tylko przy pierwszym zapisie ewidencji — zwykle dzień, w którym liczysz towar.' }, 'Data liczenia: ', dateIn) : null),
     fillMsg,
-    el('details', { class: 'fold' }, el('summary', null, el('span', null, 'Wklej z Excela')),
+    el('details', { class: 'fold' }, el('summary', { title: 'Wklej policzone ilości skopiowane z arkusza zamiast wpisywać je po kolei' }, el('span', null, 'Wklej z Excela')),
       el('p', { class: 'muted small' }, 'Dwie kolumny: kod (albo nazwa produktu) i ilość. Dopasowanie najpierw po kodzie, potem po nazwie.'), pasteBox, el('div', { class: 'row' }, load), unm),
-    lv.node, el('div', { class: 'muted small', style: 'margin-top:8px' }, info), msg, el('div', { class: 'row' }, save)));
+    lv.node, el('p', { class: 'muted small' }, info), msg, el('div', { class: 'row' }, save)));
   showUnm(); lv.mount(mag.query); upd();
   return box;
 }
@@ -166,11 +166,11 @@ export function magStart() {
   if (pv.unknown.count) notices.push(el('div', { class: 'notice warn', id: 'magPvUnknown' },
     el('div', null, pv.unknown.count + ' ' + plural(pv.unknown.count, 'produkt nie ma', 'produkty nie mają', 'produktów nie ma') + ' jeszcze sprawdzonych stanów w magazynach Selly — ' +
       (started ? 'w ewidencji zostaną bez zmian' : 'nie trafią do ewidencji (będą w niej 0)') + '. Uzupełnij je z Selly przed zapisem albo policz później ręcznie.'),
-    el('details', null, el('summary', null, 'Pokaż'), el('ul', null, pv.unknown.list.map(x => el('li', null, x.name || 'Produkt ' + x.id)), more(pv.unknown.count, pv.unknown.list.length)))));
+    el('details', null, el('summary', { title: 'Lista produktów bez sprawdzonych stanów' }, 'Pokaż'), el('ul', null, pv.unknown.list.map(x => el('li', null, x.name || 'Produkt ' + x.id)), more(pv.unknown.count, pv.unknown.list.length)))));
   if (pv.negative.count) notices.push(el('div', { class: 'notice warn', id: 'magPvNeg' },
     el('div', null, pv.negative.count + ' ' + plural(pv.negative.count, 'pozycja ma', 'pozycje mają', 'pozycji ma') + ' w Selly stan ujemny — panel go nie przepisze (' +
       (started ? 'w ewidencji zostanie bez zmian' : 'w ewidencji będzie 0') + '). Popraw stan w Selly albo policz te produkty ręcznie.'),
-    el('details', null, el('summary', null, 'Pokaż'), el('ul', null, pv.negative.list.map(x => el('li', null, (x.name || 'Produkt ' + x.id) + ' · ' + x.whName + ': ' + (x.qty == null ? 'nieczytelny' : nf(x.qty)))), more(pv.negative.count, pv.negative.list.length)))));
+    el('details', null, el('summary', { title: 'Lista pozycji ze stanem ujemnym w Selly' }, 'Pokaż'), el('ul', null, pv.negative.list.map(x => el('li', null, (x.name || 'Produkt ' + x.id) + ' · ' + x.whName + ': ' + (x.qty == null ? 'nieczytelny' : nf(x.qty)))), more(pv.negative.count, pv.negative.list.length)))));
   if (pv.stale) notices.push(el('div', { class: 'muted small', id: 'magPvStale' }, pv.stale + ' ' + plural(pv.stale, 'produkt ma', 'produkty mają', 'produktów ma') +
     ' starsze dane (≈) — zmienił się albo był zamówiony po ostatnim sprawdzeniu stanów. Warto je najpierw uzupełnić.'));
   if (pv.otherWh) notices.push(el('div', { class: 'muted small' }, 'Pominięto ' + pv.otherWh + ' ' + plural(pv.otherWh, 'stan', 'stany', 'stanów') + ' w magazynach Selly, których nie ma na liście magazynów panelu.'));
@@ -223,11 +223,11 @@ export function magStart() {
     pv.refresh.needed ? [magRefreshBox(pv.refresh.needed, async () => { await magLoadSelly(); await magLoadPreview(); }),
       el('div', { class: 'muted small' }, 'Uzupełnianie: ok. jedno zapytanie do Selly na produkt, porcjami po ' + pv.refresh.perCall + ' i z przerwami — reszta sklepu działa normalnie.')] : null,
     block ? el('div', { class: 'notice warn', id: 'magPvBlock' }, block) : null,
-    started && pv.moves && !block ? el('label', { style: 'display:block;margin-top:8px', title: 'Potwierdzenie jest wymagane, bo ewidencja już trwa — zapis zmieni policzone wcześniej stany' }, confirm,
-      ' Rozumiem: stany w ewidencji panelu zostaną zastąpione stanami z Selly (różnice zapiszą się jako korekty).') : null,
+    started && pv.moves && !block ? el('div', { class: 'row' }, el('label', { title: 'Potwierdzenie jest wymagane, bo ewidencja już trwa — zapis zmieni policzone wcześniej stany' }, confirm,
+      ' Rozumiem: stany w ewidencji panelu zostaną zastąpione stanami z Selly (różnice zapiszą się jako korekty).')) : null,
     msg,
-    el('div', { class: 'row' }, startBtn,
-      el('a', { class: 'btn-secondary', href: '#/magazyny/inwentaryzacja', title: 'Policz towar w jednym magazynie i wpisz ilości (formularz można wypełnić stanami z Selly)' }, 'Policz ręcznie'), back));
+    el('div', { class: 'ord-actions' }, back,
+      el('a', { class: 'btn-secondary', href: '#/magazyny/inwentaryzacja', title: 'Policz towar w jednym magazynie i wpisz ilości (formularz można wypełnić stanami z Selly)' }, 'Policz ręcznie'), startBtn));
 }
 
 // ── Historia ───────────────────────────────────────────────────────────────

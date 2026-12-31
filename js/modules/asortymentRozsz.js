@@ -1,12 +1,12 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { go } from '../core/router.js?v=121f734f';
-import { guardForm } from '../core/dirty.js?v=121f734f';
-import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=121f734f';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { go } from '../core/router.js?v=1a727c00';
+import { guardForm } from '../core/dirty.js?v=1a727c00';
+import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=1a727c00';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -15,7 +15,7 @@ export const screens = {
   'grupy-cech': createNative({
     id: 'grupy-cech', title: 'Grupy cech', screen: 'grupy-cech', a: 'grupyCech', recordRoute: 'grupyCech.edit', idParam: 'grupaCech', noun: 'grupy',
     recordTitle: id => 'Grupa cech nr ' + id,
-    create: { title: 'Nowa grupa cech', label: 'Dodaj grupę cech', tip: 'Dodaje grupę, w której układasz wzorce cech produktów (przed wysłaniem pokażemy podsumowanie)' },
+    create: { title: 'Nowa grupa cech', label: 'Dodaj grupę cech', tip: 'Dodaje grupę, w której układasz wzorce cech produktów' },
     labels: { nazwa: 'Nazwa grupy', opis: 'Opis' }, fieldTips: { nazwa: 'Nazwa pokazywana przy wzorcach cech tej grupy', opis: 'Opis wewnętrzny (opcjonalny)' },
     headerTips: { 'ID': 'Numer grupy w Selly', 'Nazwa': 'Nazwa grupy cech', 'Liczba wzorców': 'Ile wzorców cech należy do grupy', 'Działanie': 'Dostępne działania w Selly (usuwanie grupy tylko tam)' },
     links: [{ href: '#/opisy', label: 'Wzorce cech', tip: 'Wzorce cech produktów (opisy zaawansowane)' }, { href: '#/slowniki', label: 'Słowniki cech', tip: 'Słowniki wartości cech' }],
@@ -56,14 +56,14 @@ export const screens = {
       { href: '#/tagi-ed', label: 'Tagi', tip: 'Tagi: SEO, opisy, dodawanie' }],
   }),
   'tagi-ed': createNative({
-    id: 'tagi-ed', title: 'Tagi — SEO i opisy', screen: 'tagi-ed', a: 'tags', recordRoute: 'tags.edit', noun: 'tagu',
+    id: 'tagi-ed', title: 'Tagi — SEO i opisy', screen: 'tagi-ed', a: 'tags', recordRoute: 'tags.edit', noun: 'tagu', urlText: ['t'],
     recordTitle: id => 'Tag nr ' + id,
     create: { title: 'Nowe tagi', label: 'Dodaj tagi', tip: 'Dodaje jeden lub wiele tagów naraz (każdy w osobnej linii) — przed wysłaniem pokażemy podsumowanie' },
     headerTips: { 'Nazwa': 'Nazwa tagu i adres w sklepie', 'Rozmiar': 'Rozmiar tagu w chmurze tagów', 'Liczba produktów': 'Ile produktów ma ten tag', 'Liczba kategorii': 'Ile kategorii ma ten tag', 'Działanie': 'Dostępne działania w Selly (usuwanie tagu tylko tam)' },
     links: [{ href: '#/tagi', label: 'Tagi (lista)', tip: 'Zwykła lista tagów' }],
   }),
   'producenci-ed': createNative({
-    id: 'producenci-ed', title: 'Producenci — strona i dostawa', screen: 'producenci-ed', a: 'producenci', recordRoute: 'producenci.producent', noun: 'producenta',
+    id: 'producenci-ed', title: 'Producenci — strona i dostawa', screen: 'producenci-ed', a: 'producenci', recordRoute: 'producenci.producent', noun: 'producenta', urlText: ['n'],
     recordTitle: id => 'Producent nr ' + id,
     create: { title: 'Nowy producent', label: 'Dodaj producenta', tip: 'Dodaje producenta (logo dodasz w Selly) — przed wysłaniem pokażemy podsumowanie' },
     headerTips: { 'Producent': 'Nazwa producenta i adres w sklepie', 'Ilość produktów': 'Wszystkie / wyświetlane produkty tego producenta', 'Działanie': 'Dostępne działania w Selly (usuwanie tylko tam)' },
@@ -106,7 +106,9 @@ async function mountPart(host, kid, P, again) {   // again: niezapisane zaznacze
     return el('label', { class: 'field check' }, el('span', null, P.label(f)), c);
   });
   const val = c => (c.checked ? c.dataset.on : '');
-  const save = async () => {
+  let busy = false;   // zapis w drodze — drugi klik nic nie wysyła
+  const save = async () => { if (busy) return; busy = true; try { await doSave(); } finally { busy = false; } };
+  const doSave = async () => {
     const changes = {}, expect = {};
     for (const [n, c] of ctl) if (val(c) !== orig[n]) { changes[n] = val(c); expect[n] = orig[n]; }
     if (!Object.keys(changes).length) { flash('', 'Bez zmian — nic do zapisania'); return; }
@@ -118,8 +120,8 @@ async function mountPart(host, kid, P, again) {   // again: niezapisane zaznacze
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
       el('ul', null, pre.data.diff.map(x => el('li', null, el('strong', null, lbl(x.name) + ': '), (x.before ? 'tak' : 'nie') + ' → ' + (x.after ? 'tak' : 'nie')))),
       pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-    confirmDialog({ id: 'kuConfirm', title: P.confirm, body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
-      const w = await sellyCall({ op: 'save', screen: P.screen, id: kid, changes, expect });
+    return saveOrAsk(pre, go => { confirmDialog({ id: 'kuConfirm', title: P.confirm, body, confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: ({ close }) => go(close) }); }, async (extra, close) => {
+      const w = await sellyCall({ op: 'save', screen: P.screen, id: kid, changes, expect, ...extra });
       close();
       if (!w || !w.ok) {
         if (w && w.code === 'conflict') mountPart(host, kid, P, { mine: changes, seen: { ...orig }, text: AGAIN_CONFLICT });
@@ -129,15 +131,19 @@ async function mountPart(host, kid, P, again) {   // again: niezapisane zaznacze
       flash('', w.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło pól — sprawdź w Selly');
       const bad = w.data.verified ? [] : w.data.mismatches || [];
       mountPart(host, kid, P, bad.length ? { mine: Object.fromEntries(Object.entries(changes).filter(([n]) => bad.includes(n))), seen: { ...orig }, text: AGAIN_UNSURE } : undefined);
-    } });
+    });
   };
+  const chgs = changeList('kuChgs_' + P.screen);
+  const upd = () => chgs.set(can ? fields.filter(f => val(ctl.get(f.name)) !== orig[f.name]).map(f => ({ label: P.label(f), before: orig[f.name] ? 'tak' : 'nie', after: val(ctl.get(f.name)) ? 'tak' : 'nie' })) : []);
+  host.onchange = upd;
   host.replaceChildren(el('p', { class: 'muted small tip', title: P.tip }, P.tip + '.'),
     rows.length ? el('div', { class: 'ku-list' }, rows) : el('p', { class: 'muted' }, 'Selly nie zwróciło żadnych pozycji do wyboru.'),
+    chgs.node,
     el('div', { class: 'ord-actions' },
-      can && rows.length ? el('button', { type: 'button', class: 'primary', id: 'kuSave_' + P.screen, write: 'kategorie', title: 'Pokaże podsumowanie zmian, a po potwierdzeniu zapisze je w Selly', onclick: save }, P.save) : null, open),
+      can && rows.length ? el('button', { type: 'button', class: 'primary', id: 'kuSave_' + P.screen, write: 'kategorie', title: SAVE_TIP, onclick: save }, P.save) : null, open),
     can ? null : el('p', { class: 'muted small' }, 'Tylko podgląd — zapis niedostępny. Zmienisz w Selly.'));
   guardForm(host, () => can && [...ctl].some(([n, c]) => val(c) !== orig[n]));
-  if (again) { const m = restoreForm(again, fields, ctl, f => P.label(f)); host.prepend(m); m.focus(); }
+  if (again) { const m = restoreForm(again, fields, ctl, f => P.label(f)); upd(); host.prepend(m); m.focus(); }
 }
 
 let seq = 0;

@@ -1,16 +1,16 @@
 // Karta zamówienia z edycją (moduł Zamówienia) — nagłówek „w jednym spojrzeniu”, „Następny krok”, „Więcej ▾”, uwagi, zamówienia rozdzielone, historia zdarzeń, układ sekcji.
 // Pozycje i sumy: zamowieniaKartaPozycje.js; dostawa, płatność, adresy, faktury i wspólne pola formularza: zamowieniaKartaDostawa.js; pola z formularza Selly: zamowieniaKartaSelly.js.
 // Backend: orders:update / orders:updateItem / orders:addItem / orders:invoices / orders:invoiceUpdate / orders:get, products:list (wyszukiwarka produktów).
-import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural, loadingBox } from '../core/ui.js?v=121f734f';
-import { photoSrc } from '../core/photo.js?v=121f734f';
-import { neighborRecord } from '../core/shortcuts.js?v=121f734f';
-import { payState, orderSteps } from '../lib/payState.js?v=121f734f';
-import { PN } from '../lib/paymentNote.js?v=121f734f';
-import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { api, ctx, canWriteSection } from '../core/client.js?v=121f734f';
-import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=121f734f';
-import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=121f734f';
+import { gateWrite, el, flash, money, store, copyToClipboard, toggleSwitch, plural, loadingBox } from '../core/ui.js?v=1a727c00';
+import { photoSrc } from '../core/photo.js?v=1a727c00';
+import { neighborRecord } from '../core/shortcuts.js?v=1a727c00';
+import { payState, orderSteps } from '../lib/payState.js?v=1a727c00';
+import { PN } from '../lib/paymentNote.js?v=1a727c00';
+import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { api, ctx, canWriteSection } from '../core/client.js?v=1a727c00';
+import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=1a727c00';
+import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=1a727c00';
 
 /** Sekcja „Meta (Selly)”: <details> zwinięte; treść (zamowieniaMeta.js) i zapytanie do Selly dopiero po pierwszym rozwinięciu. */
 function orderMetaCard(C) {
@@ -24,7 +24,7 @@ function orderMetaCard(C) {
     if (!d.open || done) return;
     done = true;
     body.replaceChildren(loadingBox('Pobieram meta z Selly…'));
-    import('./zamowieniaMeta.js?v=121f734f').then(m => m.fillOrderMeta(C, body), () => {
+    import('./zamowieniaMeta.js?v=1a727c00').then(m => m.fillOrderMeta(C, body), () => {
       done = false;
       body.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać tej sekcji — zwiń ją i rozwiń ponownie albo odśwież stronę.'));
     });
@@ -32,8 +32,8 @@ function orderMetaCard(C) {
   return d;
 }
 // dotychczasowe eksporty karty (zamowienia.js, zamowieniaFakturyKit.js) — bez zmian adresów importu
-export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=121f734f';
-export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=121f734f';
+export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=1a727c00';
+export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=1a727c00';
 
 // ─── Nagłówek karty: najważniejsze w jednym spojrzeniu, oznaczenia, „Następny krok”, „Więcej ▾”, sąsiednie zamówienia ─────────
 
@@ -75,7 +75,7 @@ function cardMenu(C, card) {
   const close = focus => { det.open = false; if (focus) sum.focus(); };
   const onDoc = ev => { if (!det.isConnected || !det.contains(ev.target)) close(false); };
   det.addEventListener('toggle', () => { if (det.open) document.addEventListener('mousedown', onDoc, true); else document.removeEventListener('mousedown', onDoc, true); });
-  det.addEventListener('toggle', () => { if (det.open && !afterSale.dataset.on) { afterSale.dataset.on = '1'; import('./zamowieniaKartaAkcje.js?v=121f734f').then(m => m.printDocs().then(docs => afterSale.replaceChildren(...m.afterSaleItems(C, item, docs)))).catch(() => { afterSale.dataset.on = ''; }); } });
+  det.addEventListener('toggle', () => { if (det.open && !afterSale.dataset.on) { afterSale.dataset.on = '1'; import('./zamowieniaKartaAkcje.js?v=1a727c00').then(m => m.printDocs().then(docs => afterSale.replaceChildren(...m.afterSaleItems(C, item, docs)))).catch(() => { afterSale.dataset.on = ''; }); } });
   pop.addEventListener('click', ev => { if (ev.target.closest('.menu-item')) close(false); });
   det.addEventListener('keydown', ev => {
     if (!det.open) return;
@@ -351,7 +351,7 @@ export function richNodes(html, sanitize) {
   };
   return [...doc.body.childNodes].flatMap(walk);
 }
-const looksHtml = s => /<\/?[a-z][^>]*>|&(?:[a-z]+|#\d+|#x[0-9a-f]+);/i.test(s);
+const looksHtml = s => { const m = /<\/?[a-z]/i.exec(s); return !!(m && s.indexOf('>', m.index) >= 0) || /&(?:[a-z]+|#\d+|#x[0-9a-f]+);/i.test(s); };   // bez [^>]* — czas liniowy
 function enhanceEvents(root) {
   if (!root) return;
   const rich = [];
@@ -361,7 +361,7 @@ function enhanceEvents(root) {
     if (/komentarz|notatk|uwag/i.test(type)) { li.classList.add(...cmClass('event').split(' ')); li.title = 'Komentarz w historii zdarzeń'; }
   }
   // moduł czyszczenia HTML ładowany tylko, gdy w historii jest HTML (budżet plików karty — tests/e2e/perf)
-  if (rich.length) import('../lib/htmlSanitize.js?v=121f734f').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
+  if (rich.length) import('../lib/htmlSanitize.js?v=1a727c00').then(m => { for (const sp of rich) sp.replaceChildren(...richNodes(sp.textContent, m.sanitizeHtml)); }).catch(() => {});
 }
 
 // ─── Układ karty: kolejność sekcji (przeciąganie + ↑ ↓), zwijanie, numer w nagłówku ─────────

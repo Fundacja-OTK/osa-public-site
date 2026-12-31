@@ -5,11 +5,11 @@
 // Pola: EAN, waga, wymiary (domyślnie) + tytuł i opis SEO („Kolumny ▾”). Ceny, VAT i nazwa celowo poza siatką (ryzyko pomyłki przy wklejaniu).
 // Siatka to edytor, nie lista — świadome odstępstwo od core/listView.js (docs/list-view.md). Ładowana tylko na tej trasie (produkty.js → SUB).
 // Treść z komórek i schowka trafia do DOM wyłącznie przez value / textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkGrid.test.js).
-import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { addLeaveGuard } from '../core/router.js?v=121f734f';
-import * as G from '../lib/gridPaste.js?v=121f734f';
+import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { addLeaveGuard } from '../core/router.js?v=1a727c00';
+import * as G from '../lib/gridPaste.js?v=1a727c00';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;
@@ -17,7 +17,7 @@ const COLS_KEY = 'osa-grid-cols';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Parametry listy produktów przenoszone w adresie (te same nazwy co products:list; link buduje produkty.js → gridHref); reszta adresu jest ignorowana
 const Q = { q: 's', searchIn: 's', stock: 's', lowBelow: 'n', visible: 'b', photo: 'b', categoryId: 's', producerId: 's', whId: 's', location: 's',
-  weightFrom: 'n', weightTo: 'n', qtyFrom: 'n', qtyTo: 'n', issue: 's', compl: 's', missing: 's', sort: 's', dir: 's' };
+  weightFrom: 'n', weightTo: 'n', qtyFrom: 'n', qtyTo: 'n', priceFrom: 'n', priceTo: 'n', promo: 's', availabilityId: 's', compare: 'b', stockWhId: 's', issue: 's', compl: 's', missing: 's', sort: 's', dir: 's' };
 const SEO_HINT = /^seo|^html_/;
 
 function paramsOf(query) {

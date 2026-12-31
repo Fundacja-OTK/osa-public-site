@@ -1,9 +1,9 @@
 // Moduł „Magazyny” — porównanie, do rozliczenia i ruch ewidencji. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, store, norm, filterSection } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { go } from '../core/router.js?v=121f734f';
-import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=121f734f';
+import { $, el, store, norm, filterSection } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { go } from '../core/router.js?v=1a727c00';
+import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=1a727c00';
 
 export function magPorownanie() {
   const d = mag.data, hasSs = !!(mag.ss && mag.ss.stock);
@@ -114,7 +114,7 @@ export function magRuch() {
   const f = mag.form, d = mag.data, box = el('div'), msg = el('div'), fields = el('div', { class: 'mag-form' });
   const dl = el('datalist', { id: 'magProducts' }, d.products.map(p => el('option', { value: prodLabel(p) })));
   const draw = () => {
-    const field = (label, tip, input) => el('label', { class: 'field' }, el('span', { class: 'label' }, el('span', { class: tip ? 'tip' : null, title: tip }, label)), input);
+    const field = (label, tip, input) => el('label', { class: 'field' }, el('span', { class: 'label' }, el('span', { class: tip ? 'tip' : null, title: tip || label }, label)), input);
     const prod = el('input', { type: 'text', list: 'magProducts', value: f.product, placeholder: 'Zacznij pisać nazwę lub kod…', autocomplete: 'off' });
     prod.addEventListener('input', () => { f.product = prod.value; });
     const qty = el('input', { type: 'number', step: 'any', value: f.qty, inputmode: 'decimal' });
@@ -126,10 +126,10 @@ export function magRuch() {
     fields.replaceChildren(
       field('Rodzaj ruchu', null, kinds), el('div', { class: 'muted small' }, MOVE_TIPS[f.type]),
       field('Produkt', 'Wybierz z listy podpowiedzi: „nazwa · kod”', prod),
-      field(f.type === 'korekta' ? 'Zmiana ilości (+ dodaje, − odejmuje)' : 'Ilość', f.type === 'korekta' ? 'Np. -2 gdy brakuje dwóch sztuk, 3 gdy znalazły się trzy' : null, qty),
+      field(f.type === 'korekta' ? 'Zmiana ilości (+ dodaje, − odejmuje)' : 'Ilość', f.type === 'korekta' ? 'Np. -2 gdy brakuje dwóch sztuk, 3 gdy znalazły się trzy' : 'Ile sztuk (liczba większa od zera)', qty),
       f.type === 'przesuniecie' ? field('Z magazynu', 'Magazyn, z którego zabierasz towar', whSelect(f.from, v => { f.from = v; }, 'Z magazynu')) : null,
-      field(f.type === 'korekta' ? 'Magazyn' : 'Do magazynu', null, whSelect(f.to, v => { f.to = v; }, 'Magazyn docelowy')),
-      field('Notatka', null, note));
+      field(f.type === 'korekta' ? 'Magazyn' : 'Do magazynu', f.type === 'korekta' ? 'Magazyn, którego stan poprawiasz' : 'Magazyn, do którego trafia towar', whSelect(f.to, v => { f.to = v; }, 'Magazyn docelowy')),
+      field('Notatka', 'Zobaczysz ją w historii ewidencji (najwyżej 200 znaków)', note));
   };
   const go = el('button', { type: 'button', class: 'primary', id: 'magMoveSave', write: 'magazyny', title: 'Zapisuje ruch w ewidencji fizycznej panelu — stanów w Selly nie zmienia' }, 'Zapisz ruch');
   go.addEventListener('click', async () => {

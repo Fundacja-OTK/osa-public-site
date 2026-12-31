@@ -3,7 +3,7 @@
 // Wysyłamy WYŁĄCZNIE: trasę Selly (wartość a=, np. zamowienia.add) i trasę panelu bez identyfikatorów (np. /zamowienia/:id).
 // Bez numerów rekordów, parametrów adresu, tekstu i danych użytkownika. Paczka co najwyżej raz na minutę i przy ukryciu strony; błędy są ciche.
 // Ten sam plik (już wczytywany przy starcie — bez dodatkowego żądania) mierzy też czasy ekranów u prawdziwych użytkowników: sekcja „Czasy ekranów” niżej.
-import { deliver } from './delivery.js?v=121f734f';
+import { deliver } from './delivery.js?v=1a727c00';
 
 export const FLUSH_MS = 60000;
 export const MAX_ROWS = 20;        // zgodnie z limitem Workera (modules/exits.js)
@@ -18,9 +18,13 @@ export function sellyRouteOf(href, adminUrl, base) {
   return SELLY_RE.test(route) ? route.toLowerCase() : null;
 }
 
+/** Ekrany, w których numerem karty jest tekst (np. kod kuponu) — w statystyce i zgłoszeniach błędów zamiast niego „:id”. */
+const TEXT_ID = new Set(['kupony']);
+export const hideTextId = path => { const s = String(path || '').split('/'), i = s[0] === '' ? 1 : 0; if (TEXT_ID.has(s[i]) && s[i + 1] && s[i + 1] !== 'nowy') s[i + 1] = ':id'; return s.join('/'); };
+
 /** Ekran panelu z hasha: bez parametrów; segmenty z cyfrą (numery, identyfikatory, numery zamówień) → :id. */
 export function panelRouteOf(hash) {
-  const path = String(hash || '').replace(/^#/, '').split('?')[0].split('#')[0];
+  const path = hideTextId(String(hash || '').replace(/^#/, '').split('?')[0].split('#')[0]);
   const segs = path.split('/').filter(Boolean).slice(0, 6).map(s => (/\d/.test(s) || s.length > 30 ? ':id' : s.toLowerCase()));
   return ('/' + segs.join('/')).slice(0, 80);
 }

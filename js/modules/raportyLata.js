@@ -1,16 +1,16 @@
 // Widok „Lata” raportów sprzedaży — odpowiednik „Analizy OSA” z rozszerzenia (extension/content/reportsAnalysis.js), ale z danych D1:
 // kilka okresów (lat, sezonów albo tych samych dni w każdym roku) obok siebie. Ostatni okres = „bieżący”, przedostatni = „porównanie”.
 // Kolory jak w widoku „Okres”: bieżący = pełna brązowa linia, porównanie = przerywana niebieska, wcześniejsze = cienkie.
-import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=121f734f';
-import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref } from './raportyKit.js?v=121f734f';
-import { variantsBox } from './raportyWarianty.js?v=121f734f';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, matchSearch } from '../core/ui.js?v=1a727c00';
+import { svg, zl, zl0, int, qty, addDays, addYears, daysBetween, rangeText, deltaEl, pctText, pctFmt, niceMax, sparkline, tile, MONTHS, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, STATUS_NOTE } from './raportyKit.js?v=1a727c00';
+import { variantsBox } from './raportyWarianty.js?v=1a727c00';
 
-import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText } from './raportyDaty.js?v=121f734f';
+import { lataPeriods, partialMonth, weekLabel, isoWeekStart, weekRangeText, unitsCounted, listCut, productCells } from './raportyDaty.js?v=1a727c00';
 export { lataPeriods, partialMonth };
 const nfCompact = new Intl.NumberFormat('pl-PL', { notation: 'compact', maximumFractionDigits: 1 });
 const pad = n => String(n).padStart(2, '0');
 /** Okres w formie wysyłanej do Workera (z polami tygodniowymi: isoY, toAt, cutAt, gdy są). */
-export const periodReq = p => ({ from: p.from, to: p.to, axisTo: p.fullTo, label: p.label, ...(p.cutFrom ? { cutFrom: p.cutFrom, cutTo: p.cutTo } : {}), ...(p.cutAt ? { cutAt: p.cutAt } : {}), ...(p.toAt ? { toAt: p.toAt } : {}), ...(p.isoY ? { isoY: p.isoY } : {}) });
+export const periodReq = p => ({ from: p.from, to: p.to, axisTo: p.fullTo, label: p.label, ...(p.cutFrom ? { cutFrom: p.cutFrom, cutTo: p.cutTo } : {}), ...(p.cutAt ? { cutAt: p.cutAt } : {}), ...(p.toAt ? { toAt: p.toAt } : {}), ...(p.isoY ? { isoY: p.isoY } : {}), ...(p.fullLine ? { fullLine: true } : {}) });
 export const lataRequest = E => ({ periods: E.periods.map(periodReq), statusIds: E.ids, group: ['day', 'week', 'month'].includes(E.group) ? E.group : 'auto', ...(E.pcs ? { pcs: true } : {}) });
 const GROUP_UNIT = { day: 'dzień', week: 'tydzień', month: 'miesiąc' };
 /** Etykiety osi: krótka („t47”, „lis”, „17.11”) i pełna do podpowiedzi („tydz. 47 (17–23.11)”) dla przedziału k okresu ref. */
@@ -40,7 +40,7 @@ export function lataSummary(E, d, sp, GW) {
     { k: 'range', short, text: 'Sprzedaż w latach ' + P[0].label + (n > 1 ? '–' + last.label : '') + ' (' + mode + ')', tip: 'Okresy obok siebie: ' + P.map(p => p.label + ' ' + rangeText(p.from, p.to)).join('; ') + '. Kliknij, aby zmienić lata lub rodzaj okresów.' },
     { k: 'range', sw: 'cur', text: 'bieżący ' + last.label + ': ' + rangeText(last.from, last.to), tip: 'Okres bieżący — ostatni z wybranych. Na wykresie: gruba brązowa linia.' },
     { k: 'cmp', sw: n > 1 ? 'cmp' : null, text: n > 1 ? 'porównanie z ' + prev.label + ': ' + rangeText(prev.from, prev.to) : 'bez porównania (jeden okres)', short: n > 1 ? 'porównanie z ' + prev.label + (E.ytd && last.partial ? ' (do tego samego dnia)' : '') : 'bez porównania', tip: n > 1 ? 'Okres porównawczy — przedostatni z wybranych; wszystkie zmiany („vs porównanie”) liczone są względem niego. Na wykresie: przerywana niebieska linia. ' + (E.ytd ? 'Bieżący okres jest liczony do dziś, więc wcześniejsze lata też kończą się tego samego dnia kalendarzowego.' : 'Okresy są pełne (bez przycinania do dzisiejszego dnia).') : 'Wybrano tylko jeden okres — zwiększ zakres lat, aby coś porównać.' },
-    ...(last.partial ? [{ k: 'range', text: last.partial.w ? last.partial.range + ' w każdym roku' : MONTHS_LONG[Number(E.today.slice(5, 7)) - 1] + ': do ' + last.partial.short + ' w każdym roku', tip: last.partial.note + (last.partial.w ? '. Bieżący tydzień jest jeszcze niepełny, więc wcześniejsze lata liczymy do tego samego dnia tygodnia i godziny — pozostałe tygodnie są pełne. Tygodnie liczone wg ISO 8601 (poniedziałek = początek).' : '. Bieżący miesiąc jest jeszcze niepełny, więc wcześniejsze lata liczymy do tego samego dnia — pozostałe miesiące są pełne.') }] : []),
+    ...(last.partial ? [{ k: 'range', text: last.partial.text ? last.partial.text : last.partial.w || last.partial.sameDate ? last.partial.range + ' w każdym roku' : MONTHS_LONG[Number(E.today.slice(5, 7)) - 1] + ': do ' + last.partial.short + ' w każdym roku', tip: last.partial.note + (last.partial.text ? '. Tygodnie liczone wg ISO 8601 (poniedziałek = początek).' : last.partial.sameDate ? '. Bieżący tydzień jest jeszcze niepełny, więc wcześniejsze okresy liczymy do tej samej daty.' : last.partial.w ? '. Bieżący tydzień jest jeszcze niepełny, więc wcześniejsze lata liczymy do tego samego dnia tygodnia i godziny — pozostałe tygodnie są pełne. Tygodnie liczone wg ISO 8601 (poniedziałek = początek).' : '. Bieżący miesiąc jest jeszcze niepełny, więc wcześniejsze lata liczymy do tego samego dnia — pozostałe miesiące są pełne.') }] : []),
     { k: 'status', text: 'statusy: ' + sp.text, short: sp.short, tip: sp.tip + ' Kliknij, aby zmienić.' },
     { k: 'group', text: 'oś czasu: ' + GW[g], short: E.group === 'auto' ? undefined : 'po ' + { day: 'dniach', week: 'tygodniach', month: 'miesiącach' }[E.group], tip: 'Na jakie przedziały dzielimy czas na wykresie i w mapie' + (E.group === 'auto' ? ' — wybrane automatycznie (miesiące dla okresów dłuższych niż 62 dni).' : '.') },
   ];
@@ -49,14 +49,14 @@ export function lataSummary(E, d, sp, GW) {
 // ─── Miary ──────────────────────────────────────────────────────────────────
 
 const MEAS = {
-  value: { label: 'Sprzedaż (brutto)', short: 'Sprzedaż', i: 1, kind: 'money', tip: 'Suma wartości zamówień (pozycje + dostawa, brutto)' },
+  value: { label: 'Sprzedaż (brutto)', short: 'Sprzedaż', i: 1, kind: 'money', tip: 'Suma wartości zamówień po rabatach i kuponach (z dostawą, brutto). ' + STATUS_NOTE },
   orders: { label: 'Zamówienia', short: 'Zamówienia', i: 0, kind: 'int', tip: 'Liczba zamówień' },
   avg: { label: 'Średni koszyk', short: 'Średni koszyk', kind: 'money', tip: 'Wartość zamówień podzielona przez ich liczbę' },
   units: { label: 'Sprzedane sztuki', short: 'Sztuki', i: 3, kind: 'qty', tip: 'Suma ilości produktów w liczonych zamówieniach' },
   ship: { label: 'Koszty dostawy', short: 'Dostawa', i: 2, kind: 'money', tip: 'Suma kosztów dostawy doliczonych w zamówieniach (brutto)', neutral: true },
 };
 const FMT = { money: zl0, int, qty };
-const DETAIL = { qty: ['Zamówione sztuki', 'Suma sztuk produktu w liczonych zamówieniach', qty], value: ['Wartość', 'Suma wartości pozycji produktu (bez dostawy)', zl0], orders: ['Zamówienia z produktem', 'W ilu zamówieniach wystąpił produkt (zamówienie z kilkoma produktami liczy się przy każdym)', int] };
+const DETAIL = { qty: ['Zamówione sztuki', 'Suma sztuk produktu w liczonych zamówieniach', qty], value: ['Wartość', 'Suma wartości pozycji produktu po rabatach i kuponach (bez dostawy)', zl0], orders: ['Zamówienia z produktem', 'W ilu zamówieniach wystąpił produkt (zamówienie z kilkoma produktami liczy się przy każdym)', int] };
 
 /** Miary z nazwami zależnymi od „Przeliczaj na sztuki” — przeliczone liczby zawsze podpisane wprost. */
 const measOf = pcs => (pcs ? { ...MEAS, units: { ...MEAS.units, label: 'Sztuki (przeliczone)', short: 'Sztuki (przeliczone)', tip: MEAS.units.tip + '.' + PCS_TIP } } : MEAS);
@@ -149,6 +149,7 @@ export function sortRows(rows, st, get) {
 
 // ─── Widok ──────────────────────────────────────────────────────────────────
 
+const OFF_TIP = p => 'W okresie ' + p.label + ' sprzedano ' + int(p.productsTotal) + ' różnych produktów, a lista obejmuje ' + int(p.products.length) + ' najlepszych (wg wartości). Ten produkt jest poza nią — mógł się sprzedawać. Dokładny przebieg pokazuje karta produktu (kliknij nazwę).';
 const L = { more: 0, product: null, productKey: '' };
 
 export function lataRender(c) {
@@ -159,7 +160,9 @@ export function lataRender(c) {
   const pLabel = (i, long) => P[i].label + (long ? ' (' + roleOf(i, n) + ')' : '');
   const rangeOf = i => rangeText(E.periods[i].from, E.periods[i].to);
   const none = P.every(p => !p.orders);
-  if (d.group === 'day') P.forEach((p, i) => { const e = E.periods[i]; p.cutKs = e.cutFrom ? [daysBetween(e.from, e.cutFrom) - 1, daysBetween(e.from, e.cutTo) - 1] : null; });
+  if (d.group === 'day') P.forEach((p, i) => { const e = E.periods[i]; p.cutKs = e.cutFrom && !e.fullLine ? [daysBetween(e.from, e.cutFrom) - 1, daysBetween(e.from, e.cutTo) - 1] : null; });
+  // oś „Dzień”: linia dłuższa niż to, co wchodzi do sum — mówi o tym każdy wiersz „Razem”
+  const lineNote = E.periods.some(p => p.fullLine) ? ' Wcześniejsze okresy pokazujemy dzień po dniu do końca, ale sumujemy tylko do tego samego dnia co okres bieżący.' : '';
   const pm = E.periods[last].partial, partial = pm ? { k: P[last].last, label: 'do ' + pm.short, note: pm.note } : null;
   const legend = el('div', { class: 'rp-legend', id: 'rpLegend', role: 'group', 'aria-label': 'Oznaczenia kolorów' }, ...P.map((p, i) => el('span', { class: 'tip', title: 'Okres ' + roleOf(i, n) + ': ' + p.label + ', ' + rangeOf(i) + '. Razem: ' + zl0(p.value) + ', ' + int(p.orders) + ' zam.' }, swatch(i, n), el('b', null, p.label + ' '), roleOf(i, n) + ' · ' + rangeOf(i))));
   const top = el('div', { class: 'rp-top muted' }, 'Dane z ostatniej synchronizacji z Selly. Okresy zakończone dawno temu są zapamiętywane na kilka godzin, bieżący na 10 minut.');
@@ -182,9 +185,9 @@ export function lataRender(c) {
   const tiles = [kt('main', M.short + ' · ' + pLabel(last, true), M.tip + '. Okres bieżący ' + P[last].label + ': ' + rangeOf(last) + '. Statusy: ' + c.statusPhrase().text, totalOf(m, P[last]), cmp ? totalOf(m, P[prev]) : null, fmt, M.neutral)];
   if (m !== 'orders') tiles.push(kt('orders', 'Zamówienia · ' + P[last].label, 'Liczba liczonych zamówień w okresie ' + P[last].label, P[last].orders, cmp ? P[prev].orders : null, int));
   if (m !== 'units') tiles.push(kt('units', (c.pcs ? 'Sztuki (przeliczone)' : 'Sprzedane sztuki') + ' · ' + P[last].label, 'Suma ilości produktów w liczonych zamówieniach okresu ' + P[last].label + '.' + (c.pcs ? PCS_TIP : ''), P[last].units, cmp ? P[prev].units : null, qty));
-  tiles.push(kt('products', 'Produkty ze sprzedażą · ' + P[last].label, 'Ile różnych produktów sprzedano w okresie ' + P[last].label + ' (z listy do 500 najlepszych na okres)', P[last].productsTotal, cmp ? P[prev].productsTotal : null, int));
-  const filledAvg = i => { const k = P[i].last + 1; return k ? (m === 'avg' ? totalOf(m, P[i]) : totalOf(m, P[i]) / k) : 0; };
-  tiles.push(kt('avgper', 'Średnio na ' + unit, 'Wartość miary „' + M.short + '” podzielona przez liczbę ' + (d.group === 'month' ? 'miesięcy' : d.group === 'week' ? 'tygodni' : 'dni') + ' okresu (do dziś w okresie bieżącym)', filledAvg(last), cmp ? filledAvg(prev) : null, fmt, M.neutral));
+  tiles.push(kt('products', 'Produkty ze sprzedażą · ' + P[last].label, 'Ile różnych produktów sprzedano w okresie ' + P[last].label + '', P[last].productsTotal, cmp ? P[prev].productsTotal : null, int));
+  const filledAvg = i => { const k = unitsCounted(E.periods[i], d.group); return k ? (m === 'avg' ? totalOf(m, P[i]) : totalOf(m, P[i]) / k) : 0; };
+  tiles.push(kt('avgper', 'Średnio na ' + unit, 'Wartość miary „' + M.short + '” podzielona przez liczbę ' + (d.group === 'month' ? 'miesięcy' : d.group === 'week' ? 'tygodni' : 'dni') + ' okresu, które wchodzą do sum. ' + (d.group === 'day' ? 'Okres bieżący: do dziś.' : 'Niepełny ' + unit + ' liczy się jako część (np. 10 z 31 dni), więc początek miesiąca nie zaniża średniej.'), filledAvg(last), cmp ? filledAvg(prev) : null, fmt, M.neutral));
   const vals = P[last].buckets.map((_, k) => bucketVal(m, P[last], k)), best = vals.reduce((a, v, k) => (v != null && (a < 0 || v > vals[a]) ? k : a), -1);
   if (best >= 0 && m !== 'avg') tiles.push(tile('best', 'Najlepszy ' + unit + ' · ' + P[last].label, 'Przedział z największą wartością miary „' + M.short + '” w okresie ' + P[last].label, fmt(vals[best]), [el('div', { class: 'muted small' }, axisFull(best))]));
   if (n >= 3 && m !== 'avg') tiles.push(kt('growth', 'Zmiana ' + P[0].label + ' → ' + P[last].label, 'Suma miary w pierwszym i w ostatnim okresie — jak bardzo zmieniła się przez cały zakres lat', totalOf(m, P[last]), totalOf(m, P[0]), fmt, M.neutral));
@@ -206,9 +209,9 @@ export function lataRender(c) {
 
   // ── mapa miesięcy
   const heatMax = Math.max(0, ...P.flatMap(p => p.buckets.map((_, k) => bucketVal(m, p, k)).filter(v => v != null && v > 0)));
-  const heat = el('section', { class: 'card rp-card' }, el('div', { class: 'rp-head' }, el('h2', { class: 'tip', title: 'Wiersz = okres, kolumna = ' + unit + '. Im ciemniejsze pole, tym większa wartość miary „' + M.short + '” (najciemniejsze = największa wartość ze wszystkich pól).' }, 'Mapa ' + (d.group === 'month' ? 'miesięcy' : 'dni')), el('span', { class: 'muted small' }, M.label + ' — im ciemniej, tym więcej')),
+  const heat = el('section', { class: 'card rp-card' }, el('div', { class: 'rp-head' }, el('h2', { class: 'tip', title: 'Wiersz = okres, kolumna = ' + unit + '. Im ciemniejsze pole, tym większa wartość miary „' + M.short + '” (najciemniejsze = największa wartość ze wszystkich pól).' }, 'Mapa ' + (d.group === 'month' ? 'miesięcy' : d.group === 'week' ? 'tygodni' : 'dni')), el('span', { class: 'muted small' }, M.label + ' — im ciemniej, tym więcej')),
     el('div', { class: 'table-wrap' }, el('table', { class: 'rp-heat', id: 'lataHeat' },
-      el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Okres' }, 'Okres')), axis.map((a, k) => el('th', { class: 'n' }, el('span', { title: axisFull(k) }, a))), el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Suma (albo średnia — dla średniego koszyka) miary w całym okresie' }, 'Razem')))),
+      el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Okres' }, 'Okres')), axis.map((a, k) => el('th', { class: 'n' }, el('span', { title: axisFull(k) }, a))), el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Suma (albo średnia — dla średniego koszyka) miary w okresie.' + lineNote }, 'Razem')))),
       el('tbody', null, [...P.keys()].reverse().map(i => el('tr', { 'data-p': P[i].label }, el('th', { scope: 'row', title: 'Okres ' + P[i].label + ' (' + roleOf(i, n) + ', ' + rangeOf(i) + ')' }, swatch(i, n), P[i].label), axis.map((a, k) => {
         const v = bucketVal(m, P[i], k);
         if (v == null) return el('td', { class: 'n rp-hna', title: 'Po zakończeniu okresu (tego dnia jeszcze nie było)' }, '·');
@@ -218,7 +221,7 @@ export function lataRender(c) {
       }), el('td', { class: 'n rp-htotal' }, fmt(totalOf(m, P[i])))))))));
 
   // ── podsumowanie okresów
-  const sumCols = [['value', 'Sprzedaż', 'Suma wartości zamówień (brutto)', zl0], ['orders', 'Zamówienia', 'Liczba zamówień', int], ['avg', 'Średni koszyk', 'Wartość / liczba zamówień', zl], ['units', pcsLabel(c.pcs), 'Suma sprzedanych sztuk.' + (c.pcs ? PCS_TIP : ''), qty], ['ship', 'Dostawa', 'Suma kosztów dostawy', zl0]];
+  const sumCols = [['value', 'Sprzedaż', 'Suma wartości zamówień po rabatach i kuponach (z dostawą, brutto)', zl0], ['orders', 'Zamówienia', 'Liczba zamówień', int], ['avg', 'Średni koszyk', 'Wartość / liczba zamówień', zl], ['units', pcsLabel(c.pcs), 'Suma sprzedanych sztuk.' + (c.pcs ? PCS_TIP : ''), qty], ['ship', 'Dostawa', 'Suma kosztów dostawy', zl0]];
   const summary = el('section', { class: 'card rp-card', id: 'lataSum' }, el('div', { class: 'rp-head' }, el('h2', null, 'Podsumowanie okresów'), el('span', { class: 'rp-grow' }),
     downloadMenuButton('lataSumDl', () => ({ sheet: 'Okresy', file: 'raport-sprzedazy-lata-podsumowanie', columns: [{ header: 'Okres', type: 'text', width: 14 }, { header: 'Rola', type: 'text', width: 14 }, { header: 'Zakres', type: 'text', width: 24 }, ...sumCols.map(s => ({ header: s[1], type: 'number', width: 14 }))],
       rows: P.map((p, i) => [p.label, roleOf(i, n), rangeOf(i), ...sumCols.map(s => totalOf(s[0], p))]), note: c.sentence() }), null, false, { cls: 'secondary', label: 'Pobierz', title: 'Pobierz podsumowanie okresów jako Excel albo CSV' })),
@@ -230,13 +233,15 @@ export function lataRender(c) {
   // ── produkty
   const items = new Map();
   P.forEach((p, i) => { for (const r of p.products) { const k = r.id || 'n:' + r.name; let it = items.get(k); if (!it) items.set(k, it = { key: r.id || '', k, name: r.name, code: r.code, per: new Array(n).fill(null) }); it.per[i] = r; it.name = r.name || it.name; it.code = r.code || it.code; if (r.mult > 1) it.mult = r.mult; } });
+  // Serwer oddaje do 500 produktów na okres: gdy było ich więcej, brak produktu na liście NIE znaczy „0 sprzedaży” — pokazujemy to wprost i nie zgadujemy
+  const cut = P.map(listCut), offList = (it, i) => cut[i] && !it.per[i];
   const dm = Q.dm, [dmLabel, dmTip, dmFmt] = DETAIL[dm];
   const mv = (it, i) => (it.per[i] ? it.per[i][dm] : 0) || 0;
   const lastTotal = [...items.values()].reduce((s, it) => s + mv(it, last), 0);
   const q = (Q.q || '').trim();
   let rows = [...items.values()].filter(it => it.per.some(v => v && v[dm])).filter(it => !q || matchSearch([it.name, String(it.key), it.code || ''], q)).map(it => {
-    const vs = P.map((_, i) => mv(it, i)), cur = vs[last], before = cmp ? vs[prev] : null, everBefore = vs.slice(0, last).some(v => v > 0);
-    return { it, vs, sum: vs.reduce((a, b) => a + b, 0), cur, before, chg: cmp ? pctText(cur, before) : null, share: lastTotal ? cur / lastTotal : 0, badge: !everBefore && cur > 0 && last > 0 ? 'nowy' : cur === 0 && everBefore ? 'wycofany' : '' };
+    const { vs, off, badge } = productCells(it.per, P, dm), cur = vs[last], before = cmp ? vs[prev] : null;
+    return { it, vs, off, sum: vs.reduce((a, b) => a + b, 0), cur, before, chg: cmp && !off[last] && !off[prev] ? pctText(cur, before) : null, share: lastTotal ? cur / lastTotal : 0, badge };
   });
   const st = sortState(Q, 'prod', { sort: 'p' + last, dir: 'desc' });
   const getP = (r, col) => (col === 'name' ? r.it.name.toLowerCase() : col === 'code' ? r.it.code : col === 'chg' ? r.chg : col === 'share' ? r.share : col === 'sum' ? r.sum : /^p\d+$/.test(col) ? r.vs[Number(col.slice(1))] : null);
@@ -253,23 +258,23 @@ export function lataRender(c) {
     th('share', 'Udział ' + P[last].label, 'Jaką część całej miary „' + dmLabel + '” w okresie ' + P[last].label + ' dał ten produkt', true, 'desc'))),
   el('tbody', null, shown.map(r => el('tr', { 'data-key': r.it.key || r.it.k, class: String(Q.item) === String(r.it.key) && r.it.key ? 'is-sel' : null },
     el('td', null, r.it.key ? el('a', { href: '#/raporty' + itemHash(Q, r.it.key), class: 'rp-pname', title: 'Pokaż kartę szczegółów produktu (przebieg miesięczny, porównanie okresów, warianty)', onclick: ev => { ev.preventDefault(); openItem(r.it.key); } }, r.it.name) : r.it.name, multBadge(r.it), bad(r)),
-    el('td', null, r.it.code || ''), ...r.vs.map((v, i) => el('td', { class: 'n' }, !v ? '—' : r.it.key && dm !== 'value' ? el('a', { href: ordersHref(r.it.key, r.it.name, E.periods[i].from, E.periods[i].to, d.statuses), title: ordersTip(i) }, dmFmt(v)) : dmFmt(v))), el('td', { class: 'n' }, dmFmt(r.sum)),
+    el('td', null, r.it.code || ''), ...r.vs.map((v, i) => el('td', { class: 'n' }, r.off[i] ? el('span', { class: 'muted tip', title: OFF_TIP(P[i]) }, 'poza listą') : !v ? '—' : r.it.key && dm !== 'value' ? el('a', { href: ordersHref(r.it.key, r.it.name, E.periods[i].from, E.periods[i].to, d.statuses), title: ordersTip(i) }, dmFmt(v)) : dmFmt(v))), el('td', { class: 'n' }, dmFmt(r.sum)),
     cmp ? el('td', { class: 'n ' + (r.chg > 0 ? 'rp-up' : r.chg < 0 ? 'rp-down' : '') }, pctFmt(r.chg)) : null,
     el('td', { class: 'n' }, lastTotal ? (r.share * 100).toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + '%' : '—')))));
   const dmSel = el('select', { id: 'lataDm', 'aria-label': 'Miara produktów', title: 'Co zestawiać w tabeli produktów i w „wzrostach / spadkach”', onchange: ev => setQ({ dm: ev.target.value }, true) }, Object.entries(DETAIL).map(([k, v]) => el('option', { value: k, selected: k === dm, title: v[1] }, v[0])));
   const search = el('input', { type: 'search', id: 'lataSearch', value: Q.q, placeholder: 'Szukaj produktu: nazwa, kod, ID', 'aria-label': 'Szukaj produktu', title: 'Filtruje tabelę produktów po nazwie, kodzie producenta albo ID',
     oninput: debounce(() => setQ({ q: search.value.trim() }, true), 300) });
-  const prodCard = el('section', { class: 'card rp-card', id: 'lataItems' }, el('div', { class: 'rp-head' }, el('h2', { class: 'tip', title: 'Produkty z listy do ' + 500 + ' najlepszych (wg wartości) w każdym okresie. Wiersz = produkt, kolumny = okresy.' }, 'Produkty'), el('span', { class: 'muted small' }, rows.length + ' pozycji'),
+  const prodCard = el('section', { class: 'card rp-card', id: 'lataItems' }, el('div', { class: 'rp-head' }, el('h2', { class: 'tip', title: 'Produkty sprzedane w wybranych okresach. Wiersz = produkt, kolumny = okresy.' + (cut.some(Boolean) ? ' W okresach z ponad 500 produktami lista obejmuje 500 najlepszych (wg wartości) — pozostałe mają opis „poza listą”.' : '') }, 'Produkty'), el('span', { class: 'muted small' }, rows.length + ' pozycji'),
     el('span', { class: 'rp-grow' }), el('label', { class: 'field-inline' }, 'Miara', dmSel), search,
     downloadMenuButton('lataItemsDl', () => ({ sheet: 'Produkty', file: 'raport-sprzedazy-lata-produkty', columns: [{ header: 'ID', type: 'text', width: 10 }, { header: 'Produkt', type: 'text', width: 40 }, { header: 'Kod', type: 'text', width: 14 }, ...P.map(p => ({ header: dmLabel + ' ' + p.label, type: 'number', width: 14 }))],
-      rows: rows.map(r => [r.it.key, r.it.name, r.it.code || '', ...r.vs]), note: c.sentence() + ' · miara: ' + dmLabel }), null, !rows.length, { cls: 'secondary', label: 'Pobierz tabelę', title: 'Pobierz tabelę produktów (wszystkie wiersze po filtrze) jako Excel albo CSV' })),
+      rows: rows.map(r => [r.it.key, r.it.name, r.it.code || '', ...r.vs.map((v, i) => (r.off[i] ? '' : v))]), note: c.sentence() + ' · miara: ' + dmLabel }), null, !rows.length, { cls: 'secondary', label: 'Pobierz tabelę', title: 'Pobierz tabelę produktów (wszystkie wiersze po filtrze) jako Excel albo CSV' })),
     rows.length ? el('div', { class: 'table-wrap rp-wrap' }, itemTable) : el('div', { class: 'empty' }, q ? 'Żaden produkt nie pasuje do „' + Q.q + '” w okresach ' + P.map(p => p.label).join(', ') + '.' : 'Brak sprzedaży produktów w tych okresach.'),
     rows.length > shown.length ? el('button', { type: 'button', class: 'secondary', id: 'lataMore', title: 'Pokaż kolejne 100 produktów', onclick: () => { L.more += 100; setQ({}, true); } }, 'Pokaż więcej (' + (rows.length - shown.length) + ')') : null);
 
   // ── wzrosty i spadki
   let movers = null;
   if (cmp) {
-    const diffs = [...items.values()].map(it => ({ it, cur: mv(it, last), before: mv(it, prev) })).map(x => ({ ...x, diff: x.cur - x.before }));
+    const diffs = [...items.values()].filter(it => !offList(it, last) && !offList(it, prev)).map(it => ({ it, cur: mv(it, last), before: mv(it, prev) })).map(x => ({ ...x, diff: x.cur - x.before }));
     const list = (arr, title, cls, id, tip) => el('div', { class: 'card rp-card', id }, el('h2', { class: 'tip', title: tip }, title), el('p', { class: 'muted small' }, dmLabel + ': ' + pLabel(last) + ' kontra ' + pLabel(prev)),
       arr.length ? el('ol', { class: 'rp-movers' }, arr.map(x => el('li', { 'data-key': x.it.key }, x.it.key ? el('a', { href: '#/raporty' + itemHash(Q, x.it.key), onclick: ev => { ev.preventDefault(); openItem(x.it.key); }, title: 'Pokaż kartę szczegółów produktu' }, x.it.name) : el('span', null, x.it.name),
         el('span', { class: 'muted rp-mv' }, dmFmt(x.before) + ' → '), el('b', null, dmFmt(x.cur)), el('span', { class: 'rp-delta ' + cls }, (x.diff > 0 ? '▲ +' : '▼ −') + dmFmt(Math.abs(x.diff)))))) : el('p', { class: 'muted' }, 'Brak'));
@@ -303,7 +308,7 @@ export function lataRender(c) {
       rows: axis.map((a, k) => [axisFull(k), ...P.map(p => { const v = bucketVal(m, p, k); return v == null ? '' : v; })]), note: c.sentence() + ' · miara: ' + M.label }), null, false, { cls: 'secondary', label: 'Pobierz', title: 'Pobierz dane wykresu jako Excel albo CSV' })),
     el('div', { class: 'table-wrap rp-wrap' }, el('table', { class: 'rp-small' }, el('thead', null, el('tr', null, el('th', null, el('span', { title: 'Przedział osi czasu (według okresu bieżącego)' }, unit[0].toUpperCase() + unit.slice(1))), ...P.map((p, i) => el('th', { class: 'n' }, el('span', { class: 'tip', title: M.label + ' w okresie ' + p.label + ' (' + roleOf(i, n) + ')' }, p.label))))),
       el('tbody', null, axis.map((a, k) => el('tr', null, el('th', { scope: 'row', title: 'Przedział osi czasu: ' + axisFull(k) }, axisFull(k)), ...P.map(p => { const v = bucketVal(m, p, k); return el('td', { class: 'n' }, v == null ? '·' : fmt(v)); }))),
-        el('tr', { class: 'rp-total' }, el('th', { scope: 'row', title: 'Suma (dla średniego koszyka — średnia) wszystkich przedziałów okresu' }, 'Razem'), ...P.map(p => el('td', { class: 'n' }, fmt(totalOf(m, p)))))))));
+        el('tr', { class: 'rp-total' }, el('th', { scope: 'row', title: 'Suma (dla średniego koszyka — średnia) przedziałów okresu.' + lineNote }, 'Razem'), ...P.map(p => el('td', { class: 'n' }, fmt(totalOf(m, p)))))))));
 
   const itemBox = el('div', { id: 'lataItemBox' });
   const nodes = [top, legend, kpis, chartCard, heat, summary, ...(movers ? [movers] : []), catCard, prodCard, itemBox, raw];
@@ -316,8 +321,9 @@ const itemHash = (Q, key) => { const p = new URLSearchParams(); for (const k of 
 /** Karta produktu: liczby w okresach, słupki, przebieg miesięczny z osobnego zapytania. */
 function showItem(c, box, it, x) {
   const { P, E, n, last, prev, cmp, dm, dmLabel, dmFmt, rangeOf, pLabel, d } = x, v = (i, k) => (it.per[i] && it.per[i][k]) || 0;
+  const kv = (i, k) => (listCut(P[i]) && !it.per[i] ? null : v(i, k));   // poza listą 500 = nie wiadomo, nie 0
   const dl = (cur, pv, f) => deltaEl(cur, pv, { fmt: f, cmp, curLabel: pLabel(last), prevLabel: cmp ? pLabel(prev) : '' });
-  const kp = (label, tip, cur, pv, f) => tile('i-' + label, label + ' · ' + P[last].label, tip, cur == null ? '—' : f(cur), [cmp ? el('div', { class: 'rp-prevline' }, el('i', { class: 'rp-sw cmp' }), 'porównanie: ' + (pv == null ? '—' : f(pv))) : null, dl(cur, pv, f)]);
+  const kp = (label, tip, cur, pv, f) => tile('i-' + label, label + ' · ' + P[last].label, tip, cur == null ? '—' : f(cur), [cmp ? el('div', { class: 'rp-prevline' }, el('i', { class: 'rp-sw cmp' }), 'porównanie: ' + (pv == null ? '—' : f(pv))) : null, dl(cur, cur == null ? null : pv, f)]);
   const avgP = i => (v(i, 'qty') ? v(i, 'value') / v(i, 'qty') : null), per = i => (v(i, 'orders') ? v(i, 'qty') / v(i, 'orders') : null);
   const maxBar = Math.max(1, ...P.map((_, i) => v(i, dm)));
   const lastP = E.periods[last];
@@ -328,8 +334,8 @@ function showItem(c, box, it, x) {
       it.key ? el('a', { href: '#/produkty/' + encodeURIComponent(it.key), class: 'btn-link', title: 'Otwiera kartę produktu w panelu' }, 'Karta produktu') : null,
       it.key ? el('a', { href: ordersHref(it.key, it.name, lastP.from, lastP.to, d.statuses), class: 'btn-link', id: 'lataItemOrders', title: 'Zamówienia zawierające ten produkt w okresie bieżącym (' + rangeOf(last) + '), w statusach liczonych w raporcie' }, 'Zamówienia z produktem (' + P[last].label + ')') : null,
       el('button', { type: 'button', class: 'secondary', id: 'lataItemClose', 'aria-label': 'Zamknij kartę produktu', title: 'Zamknij kartę produktu', onclick: () => c.setQ({ item: '' }, true) }, '✕')),
-    el('div', { class: 'rp-tiles' }, kp(pcsLabel(c.pcs), 'Suma sprzedanych sztuk tego produktu.' + (c.pcs ? PCS_TIP : ''), v(last, 'qty'), cmp ? v(prev, 'qty') : null, qty), kp('Wartość', 'Suma wartości pozycji produktu (bez dostawy)', v(last, 'value'), cmp ? v(prev, 'value') : null, zl0),
-      kp('Zamówienia', 'W ilu zamówieniach wystąpił produkt', v(last, 'orders'), cmp ? v(prev, 'orders') : null, int), kp(c.pcs ? 'Średnia cena za sztukę' : 'Średnia cena', 'Wartość podzielona przez liczbę sztuk', avgP(last), cmp ? avgP(prev) : null, zl),
+    el('div', { class: 'rp-tiles' }, kp(pcsLabel(c.pcs), 'Suma sprzedanych sztuk tego produktu.' + (c.pcs ? PCS_TIP : ''), kv(last, 'qty'), cmp ? kv(prev, 'qty') : null, qty), kp('Wartość', 'Suma wartości pozycji produktu po rabatach i kuponach (bez dostawy)', kv(last, 'value'), cmp ? kv(prev, 'value') : null, zl0),
+      kp('Zamówienia', 'W ilu zamówieniach wystąpił produkt', kv(last, 'orders'), cmp ? kv(prev, 'orders') : null, int), kp(c.pcs ? 'Średnia cena za sztukę' : 'Średnia cena', 'Wartość podzielona przez liczbę sztuk', avgP(last), cmp ? avgP(prev) : null, zl),
       kp('Sztuk na zamówienie', 'Średnia liczba sztuk produktu w jednym zamówieniu', per(last), cmp ? per(prev) : null, qty)),
     el('div', { class: 'rp-grid2' }, el('div', null, el('h3', null, dmLabel + ' w okresach'), el('div', { class: 'rp-bars' }, P.map((p, i) => el('div', { class: 'rp-barrow' }, el('span', null, swatch(i, n), p.label), el('div', { class: 'rp-bartrack' }, el('div', { style: 'width:' + (v(i, dm) / maxBar * 100) + '%;background:' + style(i, n).color })), el('b', null, dmFmt(v(i, dm))))))),
       el('div', null, el('div', { class: 'rp-head' }, el('h3', null, dmLabel + (d.group === 'month' ? ' miesiącami' : d.group === 'week' ? ' tygodniami' : ' dniami')), el('span', { class: 'rp-grow' }), zoomButton(() => document.getElementById('lataItemLine'), it.name + ' — ' + dmLabel)), sub, chartHost)),

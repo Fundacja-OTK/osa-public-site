@@ -1,5 +1,5 @@
 // Czysta (bez DOM) logika widoku „Zestaw”: zapis zestawu w adresie i etykiety osi czasu — wydzielone do testów jednostkowych.
-import { isoWeekOf, weekLabel } from './raportyDaty.js?v=121f734f';
+import { isoWeekOf, weekLabel } from './raportyDaty.js?v=1a727c00';
 
 export const MAX_SET = 12;
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
@@ -58,7 +58,8 @@ export function zestawMatrix(d, m) {
     const vs = P.map(p => seriesVal(p.series[j], m)), cur = n ? vs[last] : 0, before = n > 1 ? vs[prev] : null;
     return { item, j, vs, sum: vs.reduce((a, b) => a + b, 0), cur, before, chg: n > 1 ? changePct(cur, before) : null, share: 0 };
   });
-  const totals = P.map((_, i) => rows.reduce((a, r) => a + r.vs[i], 0)), curTotal = n ? totals[last] : 0;
+  // zamówienia: jedno zamówienie z dwoma elementami zestawu to nadal jedno (serwer podaje liczbę różnych zamówień)
+  const totals = P.map((p, i) => (m === 'orders' && p.orders != null ? p.orders : rows.reduce((a, r) => a + r.vs[i], 0))), curTotal = n ? totals[last] : 0;
   for (const r of rows) r.share = curTotal ? r.cur / curTotal : 0;
   return { rows, totals, sumAll: totals.reduce((a, b) => a + b, 0), cur: curTotal, before: n > 1 ? totals[prev] : null, chg: n > 1 ? changePct(curTotal, totals[prev]) : null };
 }
@@ -73,6 +74,7 @@ export function bucketValues(s, m, last, nb) {
 }
 /** Seria „Razem” okresu: w przedziale k suma wartości wszystkich elementów (null w przyszłości). */
 export function sumBucketValues(p, m, nb) {
+  if (m === 'orders' && p.orderBuckets) return Array.from({ length: nb }, (_, k) => (k > p.last ? null : p.orderBuckets[k] || 0));
   const i = BUCKET_IDX[m], out = [];
   for (let k = 0; k < nb; k++) out.push(k > p.last ? null : p.series.reduce((a, s) => a + ((s.buckets[k] && s.buckets[k][i]) || 0), 0));
   return out;

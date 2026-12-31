@@ -3,15 +3,15 @@
 // Każdy zapis: podgląd (dryRun) → okno potwierdzenia → native:save z opId (ponowienie nie zdubluje wpisu w historii); usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, loadingBox, statusPill } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { go, addLeaveGuard } from '../core/router.js?v=121f734f';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=121f734f';
-import { sellyUrl } from './_placeholder.js?v=121f734f';
-import { caseTone, nextStep } from './sprawy.js?v=121f734f';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=121f734f';
-import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote } from './sellyNative.js?v=121f734f';
+import { el, loadingBox, statusPill } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=1a727c00';
+import { sellyUrl } from './_placeholder.js?v=1a727c00';
+import { caseTone, nextStep } from './sprawy.js?v=1a727c00';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=1a727c00';
+import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=1a727c00';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));
@@ -186,19 +186,22 @@ export function showCaseCard(box, cfg, part, query, alive) {
     }
 
     // ─── zapis z podglądem ───
+    let held = null;   // zapis bez pewnego wyniku: ta sama zmiana idzie ponownie z tym samym opId (bez drugiego wpisu w historii)
     async function saveFlow(changes, title) {
       if (!Object.keys(changes).length) return;
+      const print = JSON.stringify(changes);
       const expect = Object.fromEntries(Object.keys(changes).filter(k => !events.includes(k) && Object.prototype.hasOwnProperty.call(orig, k)).map(k => [k, orig[k]]));
       const pre = await sellyCall({ op: 'save', screen: cfg.id, id: part, changes, expect, dryRun: true });
       if (!alive()) return;
       if (!pre.ok) { if (pre.code === 'conflict') conflict(); else say(pre.error || 'Nie udało się przygotować zapisu.'); return; }
       if (!pre.data.diff.length) { say('Bez zmian — wartości są już takie w Selly.', true); return; }
-      const opId = newOpId();
+      const opId = held && held.print === print ? held.opId : newOpId();
       confirmDialog({ id: P + 'Confirm', title, danger: !!pre.data.danger, confirmLabel: 'Zapisz w Selly', focus: 'cancel', write: C.write || null,
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, lab2), pre.data.danger ? el('p', null, el('strong', null, 'Zmieniasz pole wysokiego ryzyka (kwota) — sprawdź wartość.')) : null,
           pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
         onConfirm: async ({ close, fail }) => {
           const r = await sellyCall({ op: 'save', screen: cfg.id, id: part, changes, expect, opId });
+          held = !r.ok && (isUnsure(r) || r.code === 'pending' || unsureNote(r)) ? { print, opId } : null;
           if (!r.ok && r.code === 'conflict') { close(); conflict(); return; }
           if (!r.ok) { fail((r.error || 'Zapis nie powiódł się.') + unsureNote(r)); return; }
           close();
@@ -293,6 +296,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, n => { const f = fields.find(x => x.name === n); return f ? lab(f) : n; }), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
         onConfirm: async ({ close, fail }) => {
           const r = await sellyCall({ op: 'create', screen: cfg.id, values, opId });
+          if (isUnsure(r)) { close(); say(unsureBody('create', r)); return; }
           if (!r.ok || (r.data && r.data.failed)) { fail((r.ok ? ((r.data.notices || []).find(n => n.kind === 'error') || {}).text : r.error) || 'Selly odrzuciło dane.'); return; }
           close(); cur = { box, dirty: () => false }; if (cfg.invalidate) cfg.invalidate(); go(cfg.route);
         } });

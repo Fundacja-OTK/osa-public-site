@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { liveRefresh } from '../core/liveRefresh.js?v=121f734f';
-import { canSee } from '../lib/panelAuth.js?v=121f734f';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=121f734f';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { liveRefresh } from '../core/liveRefresh.js?v=1a727c00';
+import { canSee } from '../lib/panelAuth.js?v=1a727c00';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=1a727c00';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -72,8 +72,21 @@ export function todoSettings() {
 }
 const shiftDay = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
 
-function trend(cur, prev, what) {
-  if (!prev) return el('span', { class: 'pl-trend flat tip', title: 'Brak zamówień w poprzednich 30 dniach — nie ma z czym porównać.' }, 'brak porównania');
+/** Okres listy za licznikiem z 60 dni — bez niego lista pokazywała też starsze zamówienia (5 na kaflu, 8 na liście). */
+const since = d => (d && d.today ? '&from=' + shiftDay(d.today, -59) : '');
+
+/**
+ * Tryb zapasowy: pulpit z najnowszych zamówień (najwyżej 400 z 30 dni). → [zdania] do paska nad kaflami ([] = pełne dane z bazy panelu).
+ * noPrev: serwer zapasowy nie liczy poprzednich 30 dni — „0” to brak danych, a nie brak zamówień.
+ */
+export function backupNote(d) {
+  if (!d || !d.degraded) return [];
+  return ['Serwer zapasowy: liczby z ostatnich 30 dni, bez porównania z poprzednim okresem.', ...(d.partial ? ['Zamówień było więcej, niż zapas może pobrać — sumy i liczniki są ZANIŻONE.'] : [])];
+}
+export const noPrevText = d => (d && d.degraded ? 'Serwer zapasowy nie liczy poprzednich 30 dni — porównanie wróci razem z serwerem głównym.' : 'Brak zamówień w poprzednich 30 dniach — nie ma z czym porównać.');
+
+function trend(cur, prev, what, d) {
+  if (!prev) return el('span', { class: 'pl-trend flat tip', title: noPrevText(d) }, 'brak porównania');
   const pct = Math.round((cur - prev) / prev * 100);
   const cls = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
   return el('span', { class: 'pl-trend-row' },
@@ -91,9 +104,9 @@ function tiles(d) {
   const pairs = n => [el('span', { class: 'pl-big' }, String(n)), el('span', { class: 'pl-unit' }, n === 1 ? 'zamówienie' : 'zamówień')];
   const big = n => [el('span', { class: 'pl-big' }, n == null ? '—' : n.toLocaleString('pl-PL'))];
   return el('div', { class: 'pl-tiles' },
-    tile('plToday', 'Dziś', pairs(k.ordersToday), 'wartość: ' + zl(k.valueToday), 'Zamówienia złożone dziś (czas sklepu), bez anulowanych. Wartość = pozycje + dostawa, brutto.'),
-    tile('plWeek', 'Ostatnie 7 dni', pairs(k.orders7), 'wartość: ' + zl(k.value7), 'Zamówienia z ostatnich 7 dni łącznie z dzisiejszym, bez anulowanych. Wartość = pozycje + dostawa, brutto.'),
-    tile('plMonth', 'Ostatnie 30 dni', pairs(k.orders30), el('div', null, el('div', null, 'wartość: ' + zl(k.value30)), trend(k.orders30, k.prevOrders30, 'zamówienia')),
+    tile('plToday', 'Dziś', pairs(k.ordersToday), 'wartość: ' + zl(k.valueToday), 'Zamówienia złożone dziś (czas sklepu), bez anulowanych. Wartość po rabatach i kuponach, z dostawą, brutto.'),
+    tile('plWeek', 'Ostatnie 7 dni', pairs(k.orders7), 'wartość: ' + zl(k.value7), 'Zamówienia z ostatnich 7 dni łącznie z dzisiejszym, bez anulowanych. Wartość po rabatach i kuponach, z dostawą, brutto.'),
+    tile('plMonth', 'Ostatnie 30 dni', pairs(k.orders30), el('div', null, el('div', null, 'wartość: ' + zl(k.value30)), trend(k.orders30, k.prevOrders30, 'zamówienia', d)),
       'Zamówienia z ostatnich 30 dni łącznie z dzisiejszym, bez anulowanych. Trend porównuje z 30 dniami wcześniej.'),
     tile('plTotal', 'Wszystkie zamówienia', big(k.totalOrders), 'w całej historii sklepu', 'Liczba wszystkich zamówień zapisanych w panelu (w każdym statusie), z ostatniej synchronizacji z Selly.', '#/zamowienia'),
     tile('plClients', 'Klienci', big(k.totalClients), 'konta i dane z zamówień', 'Liczba klientów zapisanych w panelu (z ostatniej synchronizacji z Selly).', '#/klienci'),
@@ -159,7 +172,7 @@ function chartCard(d) {
   const segs = el('div', { class: 'pl-segs', role: 'group', 'aria-label': 'Co pokazać na wykresie' });
   const seg = (m, label, tip) => el('button', { type: 'button', class: 'pl-seg', 'data-mode': m, 'aria-pressed': String(mode === m), title: tip,
     onclick: () => { mode = m; store(MODE_KEY, m); for (const b of segs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.mode === m)); draw(); } }, label);
-  segs.append(seg('value', 'Wartości zamówień', 'Słupki = suma wartości zamówień danego dnia (pozycje + dostawa, brutto, bez anulowanych)'),
+  segs.append(seg('value', 'Wartości zamówień', 'Słupki = suma wartości zamówień danego dnia (po rabatach i kuponach, z dostawą, brutto, bez anulowanych)'),
     seg('count', 'Ilość zamówień', 'Słupki = liczba zamówień złożonych danego dnia (bez anulowanych)'));
   draw();
   return el('section', { class: 'card pl-card pl-chart' },
@@ -170,7 +183,7 @@ function chartCard(d) {
 // ─── Listy ──────────────────────────────────────────────────────────────────
 
 function todoCard(d) {
-  const rows = d.byStatus.length ? d.byStatus.map(s => el('a', { class: 'pl-row pl-todo', href: '#/zamowienia?status=' + encodeURIComponent(s.statusId), 'data-status': s.statusId,
+  const rows = d.byStatus.length ? d.byStatus.map(s => el('a', { class: 'pl-row pl-todo', href: '#/zamowienia?status=' + encodeURIComponent(s.statusId) + since(d), 'data-status': s.statusId,
     title: 'Pokaż zamówienia w statusie „' + s.name + '” (' + s.count + ' z ostatnich 60 dni)' }, el('span', null, s.name), el('span', { class: 'pl-count' }, String(s.count)), el('span', { class: 'pl-chev', 'aria-hidden': 'true' }, '›')))
     : [el('div', { class: 'muted pl-none' }, 'Brak otwartych zamówień z ostatnich 60 dni.')];
   return el('section', { class: 'card pl-card', id: 'plTodo' }, el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Zamówienia z ostatnich 60 dni w statusach, które jeszcze nie są zamknięte (poza wysłanymi, zrealizowanymi, anulowanymi i zwrotami).' }, 'Otwarte zamówienia wg statusu')), ...rows);
@@ -183,9 +196,9 @@ export function todoItem(it, d) {
   const st = encodeURIComponent(it.statusId || '');
   const t = d.todo || {};
   switch (it.key) {
-    case 'new': return { text: 'Nowe zamówienia do obsługi (' + it.name + ')', href: '#/zamowienia?status=' + st,
+    case 'new': return { text: 'Nowe zamówienia do obsługi (' + it.name + ')', href: '#/zamowienia?status=' + st + since(d),
       tip: 'Zamówienia w statusie „' + it.name + '” z ostatnich 60 dni. Kliknij, by zobaczyć listę przefiltrowaną do tego statusu.' };
-    case 'paid': return { text: 'Opłacone, jeszcze nieprzetworzone (' + it.name + ')', href: '#/zamowienia?status=' + st,
+    case 'paid': return { text: 'Opłacone, jeszcze nieprzetworzone (' + it.name + ')', href: '#/zamowienia?status=' + st + since(d),
       tip: 'Zamówienia w statusie „' + it.name + '” z ostatnich 60 dni — klient zapłacił, a zamówienie nie poszło dalej (np. do wysyłki).' };
     case 'unpaid': return { text: 'Nieopłacone od ponad ' + t.unpaidDays + ' ' + (t.unpaidDays === 1 ? 'dnia' : 'dni') + ' (' + it.name + ')',
       href: '#/zamowienia?status=' + st + '&from=' + shiftDay(d.today, -59) + '&to=' + shiftDay(it.olderThan, -1),
@@ -275,11 +288,12 @@ export function seasonTiles(d) {
       tip: 'Produkty SpeedMail z alertem stanu (jak „Do uwagi” w Wysyłka SpeedMail → Stan): stop = nie ma już towaru, czerwony = zapas na mniej dni niż próg albo poniżej minimum, żółty = rozważ dosyłkę, przedsprzedaż = zlecono ponad próg % towaru. Progi ustawiasz w SpeedMail → Ustawienia.' });
   }
   if (s.price && s.price.auto) {
-    const p = s.price, n = p.paused + p.review;
+    const p = s.price, w = p.wait || 0, n = p.total != null ? p.total : p.paused + p.review;   // total: bez powtórzeń (starszy serwer: suma)
+    const stop = p.blocked ? (p.blocked === 'off' ? 'przełączanie wyłączone' : p.blocked === 'gate' ? 'przełączanie czeka na potwierdzenie' : 'przełączanie WSTRZYMANE') : '';
     out.push({ id: 'plSPrice', label: 'Kontrola cen', count: n, unit: ['produkt', 'produkty', 'produktów'], section: 'produkty',
-      sub: n ? [p.paused ? 'wstrzymane / błąd: ' + p.paused : '', p.review ? 'do zatwierdzenia: ' + p.review : ''].filter(Boolean).join(' · ') : 'ceny okresów zgodne',
-      href: '#/ustalanie-cen' + (p.paused ? '?auto=paused' : p.review ? '?auto=review' : ''),
-      tip: 'Produkty z automatyczną zmianą cen okresów (' + p.auto + '), które wymagają reakcji: wstrzymane (ktoś zmienił cenę ręcznie w Selly, błąd zapisu, blokada) albo do zatwierdzenia (ustawienia kalkulatora zmieniły się po zapisie cen). Kliknij, by otworzyć „Ustalanie cen” z tym filtrem.' });
+      sub: n || stop ? [stop, p.paused ? 'wstrzymane / błąd: ' + p.paused : '', w ? 'panel ponawia / w kolejce: ' + w : '', p.review ? 'do zatwierdzenia: ' + p.review : ''].filter(Boolean).join(' · ') : 'automat bez uwag',
+      href: '#/ustalanie-cen' + (p.paused || w ? '?auto=paused' : p.review ? '?auto=review' : ''),
+      tip: 'Produkty z automatyczną zmianą cen okresów (' + p.auto + '), które wymagają uwagi: wstrzymane lub z błędem (ktoś zmienił cenę ręcznie w Selly, błąd zapisu, inny VAT), ponawiane i czekające w kolejce (panel dokończy sam) albo do zatwierdzenia (ustawienia kalkulatora zmieniły się po zapisie cen). Kliknij, by otworzyć „Ustalanie cen” z tym filtrem.' });
   }
   // Przełączanie cen okresów (Worker: modules/priceHurt.js hurtNotices): zapowiedź na jutro, potem potwierdzenie albo alarm (czerwony)
   const ps = s.periodSwitch;
@@ -353,6 +367,7 @@ function render(d) {
   const opts = document.getElementById('plTodoOpts'), wasOpen = !!(opts && opts.open);   // rozwinięte „Ustawienia” zostają rozwinięte po odświeżeniu
   root.replaceChildren(...[
     el('div', { class: 'pl-top' }, live ? live.node : el('span', { class: 'muted tip', title: 'Dane z ostatniej synchronizacji z Selly' }, 'Dane z synchronizacji: ' + syncedLabel(d.syncedMs))),
+    backupNote(d).length ? el('div', { class: 'notice warn', id: 'plBackup', role: 'status' }, backupNote(d).join(' ')) : null,
     seasonCard(d), todayCard(d), tiles(d), chartCard(d),
     el('div', { class: 'pl-cols' }, el('div', null, todoCard(d), eventsCard(d)), latestCard(d)),
     quick()].filter(Boolean));

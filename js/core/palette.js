@@ -1,12 +1,12 @@
 // Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
 // (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=121f734f';
-import { api } from './client.js?v=121f734f';
-import { go } from './router.js?v=121f734f';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=121f734f';
-import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=121f734f';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote, handQ } from './recents.js?v=121f734f';
-import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=121f734f';
+import { el } from './ui.js?v=1a727c00';
+import { api } from './client.js?v=1a727c00';
+import { go } from './router.js?v=1a727c00';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=1a727c00';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=1a727c00';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote, handQ } from './recents.js?v=1a727c00';
+import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=1a727c00';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
@@ -37,7 +37,7 @@ const REC = {
     const hit = (d.rows || []).find(r => String(r.id) === res.id) || { id: res.id, number: res.number };
     return { ...d, rows: [{ ...hit, note: yearNote(res) }, ...(d.rows || []).filter(r => String(r.id) !== res.id)] };
   },
-    row: r => ({ id: r.id, label: r.number || r.id, sub: [r.note || '', [r.firstName, r.lastName].filter(Boolean).join(' ') || r.company || '', r.total != null ? r.total + ' zł' : ''].filter(Boolean).join(' · ') }) },
+    row: r => ({ id: r.id, label: r.number || r.id, sub: [r.note || '', [r.firstName, r.lastName].filter(Boolean).join(' ') || r.company || '', r.due != null ? r.due + ' zł' : r.total != null ? r.total + ' zł' : ''].filter(Boolean).join(' · ') }) },
   clients: { title: 'Klienci', type: 'client', run: q => api('clients:list', { q, pageSize: TOP }),
     row: r => ({ id: r.id, label: r.name || r.company || ('Klient ' + r.id), sub: [r.company && r.company !== r.name ? r.company : '', r.city].filter(Boolean).join(' · ') }) },
   products: { title: 'Produkty', type: 'product', run: q => api('products:list', { q, pageSize: TOP }),
@@ -45,7 +45,7 @@ const REC = {
 };
 
 // Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
-const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=121f734f').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=1a727c00').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
   tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
 const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
 
@@ -61,7 +61,7 @@ function pasteRows(raw) {
   const parcel = v => row('Szukaj zamówienia po numerze przesyłki ' + v, 'List przewozowy', '#/zamowienia?q=' + encodeURIComponent(v), 'Lista zamówień z tym numerem przesyłki');
   switch (c.kind) {
     case 'order': return [row('Otwórz zamówienie ' + c.value, 'Numer zamówienia', '#/zamowienia?q=' + e, 'Otwiera kartę zamówienia o tym numerze (bez roku: bieżący rok, a gdy go brak — poprzedni); gdy nie istnieje, pokazuje wyszukiwanie',
-      () => import('./scan.js?v=121f734f').then(m => m.routeCode(c.value)))];
+      () => import('./scan.js?v=1a727c00').then(m => m.routeCode(c.value)))];
     case 'ean': return [row('Szukaj produktu po EAN ' + c.value, 'Kod kreskowy', '#/produkty/tryb-magazynowy?q=' + e, 'Otwiera Tryb magazynowy z tym kodem EAN (stan, lokalizacje)')];
     case 'parcel': return [parcel(c.value)];
     case 'nip': return [row('Szukaj klienta po NIP ' + c.value, 'NIP', '#/klienci', 'Lista klientów z tym NIP w danych do faktury (NIP nie trafia do adresu strony)', toClients),
@@ -272,7 +272,7 @@ export function initPalette(o) {
     { keys: ['ctrl+k'], label: 'Ctrl K', desc: 'Szukaj w panelu (ekrany, zamówienia, klienci, produkty)', run: () => openPalette(), tip: '#sbSearch, #tbSearch' },
     { keys: ['?'], label: '?', desc: 'Pokaż skróty klawiszowe', run: () => openHelp(), tip: '#keysHelp' },
     { keys: ['/'], label: '/', desc: 'Szukaj w panelu (na ekranach z listą: pole szukania listy)', run: () => openPalette() },
-    { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Zapisz otwarty formularz (z podglądem zmian, jeśli ekran go ma)', run: () => saveCurrent() },
+    { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Zapisz otwarty formularz (zapyta tylko przy ryzykownej zmianie)', run: () => saveCurrent() },
     { keys: ['['], label: '[', desc: 'Poprzedni rekord z listy, z której otwarto kartę', run: () => stepRecord(-1) },
     { keys: [']'], label: ']', desc: 'Następny rekord z listy, z której otwarto kartę', run: () => stepRecord(1) },
     { keys: ['\\'], label: '\\', desc: 'Zwiń / rozwiń menu boczne', run: () => toggleSidebar(), tip: '#sbCollapse' },

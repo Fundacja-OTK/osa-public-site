@@ -1,15 +1,15 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=121f734f';
-import { go, addLeaveGuard } from '../core/router.js?v=121f734f';
-import { guardForm } from '../core/dirty.js?v=121f734f';
-import { RESOURCES } from '../core/resources.js?v=121f734f';
-import { registerListKeys } from '../core/listKeys.js?v=121f734f';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=121f734f';
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=1a727c00';
+import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { guardForm } from '../core/dirty.js?v=1a727c00';
+import { RESOURCES } from '../core/resources.js?v=1a727c00';
+import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=1a727c00';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -140,6 +140,7 @@ export function createResource(id) {
       intro: def.readOnlyNote ? [el('div', { class: 'sub muted zs-note' }, def.readOnlyNote)] : [],
       columns: columns(), defaultSort: def.defaultSort || null,
       sizes: def.tree ? [50, 100, 200] : [25, 50], defaultSize: def.tree ? PAGE_TREE : PAGE,
+      memQ: !!def.memQ,   // zasoby z danymi osób (core/resources.js): fraza poza adresem
       search: { placeholder: def.searchHint, label: def.searchHint, tip: def.searchTip || def.searchHint },
       filters: (def.filters || []).map(f => ({ key: f.key, label: f.label, tip: f.tip || f.label, type: f.type === 'date' || f.type === 'text' ? f.type : 'select', id: 'zsF-' + f.key,
         options: f.type === 'ref' ? () => options(f.ref).then(o => o.map(x => [x.value, x.label])) : f.options })),

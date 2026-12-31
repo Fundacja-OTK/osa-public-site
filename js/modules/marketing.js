@@ -2,8 +2,9 @@
 // (partnerzy, prowizje, konfiguracja), ankieta do zamówień, statystyki wyszukiwarki, powiadomienia o koszykach, automatyczna wysyłka kuponów.
 // Listy z adresami e-mail / telefonami / IP maskuje serwer (maskPii) — pełne dane tylko w Selly. Wysyłka masowa (newsletter, kupony) zostaje w Selly.
 // Newsletter: administrator może usunąć zaznaczone adresy (działanie zbiorcze — formularz Selly z wyłącznie zaznaczonymi; serwer: native:bulk).
-import { createNative } from './sellyNative.js?v=121f734f';
-import { createSettings } from './sellyNativeSettings.js?v=121f734f';
+import { createNative } from './sellyNative.js?v=1a727c00';
+import { createSettings } from './sellyNativeSettings.js?v=1a727c00';
+import { surveyExport } from './ankietaEksport.js?v=1a727c00';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...(extra || {}) });
 const MASK_TIP = ' — adres i dane kontaktowe są częściowo ukryte; pełne zobaczysz w Selly';
@@ -31,7 +32,7 @@ export const screens = {
   ankieta: ro('ankieta', 'Ankieta do zamówień — wyniki', 'sondy', 'odpowiedzi', {
     'Id': 'Numer odpowiedzi w ankiecie', 'Odpowiedź': 'Treść odpowiedzi do wyboru', 'Liczba odpowiedzi': 'Ile razy klienci wybrali tę odpowiedź',
     'Odpowiedzi tekstowe': 'Odpowiedzi wpisane przez klientów własnymi słowami',
-  }),
+  }, { listTools: surveyExport }),
   'ankieta-edycja': createSettings({ id: 'ankieta-edycja', title: 'Ankieta do zamówień — pytanie i odpowiedzi', screen: 'ankieta-edycja', a: 'sondy.edycja', picker: true,
     intro: 'Pytanie zadawane przy zamówieniu i odpowiedzi do wyboru. Wybierz ankietę z listy. Czyszczenie odpowiedzi i eksport zostają w Selly.' }),
   'newsletter-klienci': ro('newsletter-klienci', 'Newsletter — klienci zapisani', 'newsletter.customers', 'klienci', { 'Adres e-mail': 'Adres klienta zapisanego na newsletter' + MASK_TIP, 'Imię i nazwisko': 'Dane klienta' + MASK_TIP }),

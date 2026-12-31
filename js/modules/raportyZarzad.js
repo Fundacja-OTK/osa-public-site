@@ -2,11 +2,11 @@
 // Wszystkie liczby liczy serwer (akcja reports:board, panel/worker/src/modules/reportsBoard.js) z kopii panelu i oddaje WYŁĄCZNIE agregaty:
 // sprzedaż brutto, zamówienia, średni koszyk rok do roku, licencje wg cyklu odnowienia, województwa (grupy < 5 klientów w „inne”), top 5 produktów.
 // Ładowany dopiero na tej trasie (modules/raporty.js → mountBoard). Umowa: mount(box, { query }) → { stop(), update(o) }.
-import { el, pageToolbar, loadingBox, isUnavailable, segmented } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { go } from '../core/router.js?v=121f734f';
-import { wojLabel } from '../core/osa.js?v=121f734f';
-import { zl, int, qty, deltaEl, rangeText, MONTHS_LONG } from './raportyKit.js?v=121f734f';
+import { el, pageToolbar, loadingBox, isUnavailable, segmented } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { go } from '../core/router.js?v=1a727c00';
+import { wojLabel } from '../core/osa.js?v=1a727c00';
+import { zl, int, qty, deltaEl, rangeText, MONTHS_LONG, STATUS_NOTE } from './raportyKit.js?v=1a727c00';
 
 const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -43,10 +43,10 @@ function salesBlock(d) {
   const P = d.period, cur = d.sales.cur, prev = d.sales.prev, cl = rangeText(P.from, P.to), pl = rangeText(P.prevFrom, P.prevTo);
   const prevLine = (v, fmt) => (prev ? el('div', { class: 'bd-prev' }, 'rok wcześniej: ' + fmt(v)) : null);
   const dl = (a, b, fmt) => deltaEl(a, b, { fmt, cmp: true, curLabel: cl, prevLabel: pl });
-  const base = ' Liczone zamówienia: wszystkie poza anulowanymi i odrzuconymi (jak domyślnie w „Raportach sprzedaży”). Porównanie: te same dni rok wcześniej (' + pl + ').';
+  const base = ' Liczone zamówienia: wszystkie poza anulowanymi i odrzuconymi (jak domyślnie w „Raportach sprzedaży”). ' + STATUS_NOTE + ' Porównanie: te same dni rok wcześniej (' + pl + ').';
   return el('section', { class: 'bd-sec', id: 'bdSales' }, el('h3', null, 'Sprzedaż'),
     el('div', { class: 'bd-kpis' },
-      kpi('value', 'Sprzedaż brutto', 'Suma wartości zamówień brutto (z VAT i kosztem dostawy) złożonych w okresie ' + cl + '.' + base, zl(cur.value), [prevLine(prev && prev.value, zl), dl(cur.value, prev && prev.value, zl)]),
+      kpi('value', 'Sprzedaż brutto', 'Suma wartości zamówień brutto po rabatach i kuponach (z VAT i kosztem dostawy) złożonych w okresie ' + cl + '.' + base, zl(cur.value), [prevLine(prev && prev.value, zl), dl(cur.value, prev && prev.value, zl)]),
       kpi('orders', 'Zamówienia', 'Liczba zamówień złożonych w okresie ' + cl + '.' + base, int(cur.orders), [prevLine(prev && prev.orders, int), dl(cur.orders, prev && prev.orders, int)]),
       kpi('avg', 'Średni koszyk', 'Sprzedaż brutto podzielona przez liczbę zamówień.' + base, zl(cur.avg), [prevLine(prev && prev.avg, zl), dl(cur.avg, prev && prev.avg, zl)])));
 }
@@ -57,7 +57,7 @@ function licBlock(d) {
   if (!d.licences) return el('section', { class: 'bd-sec', id: 'bdLic' }, head, el('div', { class: 'notice' }, 'Brak konfiguracji licencji (liczonych statusów) — liczby licencji pominięte.'));
   const c = d.licences.cur, p = d.licences.prev, Y = c.season, P = d.period;
   head.textContent = 'Licencje na sezon ' + seasonText(Y);
-  const rule = ' Liczone orszaki (kilka kont jednego orszaku = jeden orszak), z licencją albo kompletnym pakietem startowym — ta sama reguła co kafle „Stan odnowień” na stronie Licencji.';
+  const rule = ' Liczone orszaki (kilka kont jednego orszaku = jeden orszak; kilka orszaków kupionych z jednego konta = kilka orszaków, jak w „Przedłużeniach”), z licencją albo kompletnym pakietem startowym — ta sama reguła co kafle „Stan odnowień” na stronie Licencji.';
   const prevLine = v => el('div', { class: 'bd-prev' }, 'rok wcześniej: ' + int(v));
   const dl = (a, b) => deltaEl(a, b, { fmt: int, cmp: true, curLabel: rangeText(P.from, P.to), prevLabel: rangeText(P.prevFrom, P.prevTo) });
   return el('section', { class: 'bd-sec', id: 'bdLic' }, head,
@@ -69,7 +69,7 @@ function licBlock(d) {
         prevLine(p.sold), dl(c.sold, p.sold)]),
       kpi('active', 'Z licencją na sezon', 'Orszaki z licencją na sezon ' + seasonText(Y) + ' na dzień ' + rangeText(c.asOf, c.asOf) + ' (zakupy po tym dniu nie są liczone).' + rule, int(c.active),
         [prevLine(p.active), dl(c.active, p.active)]),
-      kpi('renew', 'Odnowiły', 'Ile orszaków z licencją na sezon ' + seasonText(Y - 1) + ' kupiło już licencję na ' + seasonText(Y) + ' (stan na ' + rangeText(c.asOf, c.asOf) + ').' + rule,
+      kpi('renew', 'Odnowiły', 'Ile orszaków z licencją na sezon ' + seasonText(Y - 1) + ' kupiło już licencję na ' + seasonText(Y) + ' (stan na ' + rangeText(c.asOf, c.asOf) + '). Uwaga: „Przedłużenia” na stronie Licencji liczą bazę szerzej — orszaki z licencją z jednego z DWÓCH poprzednich sezonów.' + rule,
         int(c.renewedAll) + ' z ' + int(c.prevSeason), [el('div', { class: 'bd-prev tip', title: 'Orszaki z licencją ' + seasonText(Y - 1) + ', które jeszcze nie kupiły ' + seasonText(Y) }, 'jeszcze nie odnowiły: ' + int(c.pending)),
           el('div', { class: 'bd-prev' }, 'rok wcześniej: ' + int(p.renewedAll) + ' z ' + int(p.prevSeason))])));
 }

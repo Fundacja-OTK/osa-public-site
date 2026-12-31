@@ -3,12 +3,12 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote } from './sellyNative.js?v=121f734f';
-import { guardForm } from '../core/dirty.js?v=121f734f';
-import { ctx, api } from '../core/client.js?v=121f734f';
-import { lazyFold } from './klienciExtra.js?v=121f734f';
+import { el, flash, sellyLink } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=1a727c00';
+import { guardForm } from '../core/dirty.js?v=1a727c00';
+import { ctx, api } from '../core/client.js?v=1a727c00';
+import { lazyFold } from './klienciExtra.js?v=1a727c00';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -40,9 +40,10 @@ export function nativeEditor(fields, opts, again) {
     el('span', { class: 'nat-lbl tip', title: tips[f.name] || lab(f) }, lab(f)), control(f, fieldPrefix, lab(f), tips[f.name]))));
   const wrap = el('div');
   const msg = el('div', { role: 'status', id: prefix + 'Msg' });
-  const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: prefix + 'Save', disabled: true, title: 'Najpierw zmień któreś pole — przed zapisem pokażemy dokładnie, co trafi do Selly' }, 'Zapisz w Selly…');
+  const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: prefix + 'Save', disabled: true, title: SAVE_TIP }, 'Zapisz w Selly');
   const isDirty = () => Object.keys(collect(form, orig)).length > 0;
-  const sync = () => { save.disabled = !isDirty(); };
+  const chgs = changeList(prefix + 'Chgs'), shown = (n, v) => { const f = fields.find(x => x.name === n) || {}; return f.type === 'checkbox' ? (v ? 'tak' : 'nie') : ((f.options || []).find(o => o.value === v) || {}).text || v; };
+  const sync = () => { const ch = collect(form, orig); save.disabled = !Object.keys(ch).length; chgs.set(Object.keys(ch).map(n => ({ label: labels[n] || n, before: shown(n, orig[n]), after: shown(n, ch[n]) }))); };
   const redo = async (mine, text) => {
     const r = await sellyCall({ op: 'read', screen, view: 'record', id });
     if (!wrap.isConnected) return;
@@ -63,9 +64,10 @@ export function nativeEditor(fields, opts, again) {
     if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
     const table = el('table', { id: prefix + 'Diff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
       el('tbody', null, pre.data.diff.map(d => el('tr', null, el('td', null, labels[d.name] || d.label || d.name), el('td', { class: 'nat-before' }, d.beforeText || '—'), el('td', null, el('strong', null, d.afterText || '—'))))));
-    const dlg = confirmDialog({ id: prefix + 'Confirm', title, body: el('div', null, table, (pre.data.warn || warn) ? el('p', { class: 'muted' }, pre.data.warn || warn) : null),
-      confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: async ({ close }) => {
-        const res = await sellyCall({ op: 'save', screen, id, changes, expect });
+    save.disabled = true;
+    try { await saveOrAsk(pre, go => { confirmDialog({ id: prefix + 'Confirm', title, body: el('div', null, table, (pre.data.warn || warn) ? el('p', { class: 'muted' }, pre.data.warn || warn) : null),
+      confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: ({ close }) => go(close) }); }, async (extra, close) => {
+        const res = await sellyCall({ op: 'save', screen, id, changes, expect, ...extra });
         close();
         if (!res.ok && res.code === 'conflict') { await redo(collect(form, orig), AGAIN_CONFLICT); return; }
         if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Zapis nie powiódł się: ' + (res.error || 'błąd') + unsureNote(res))); return; }
@@ -73,10 +75,9 @@ export function nativeEditor(fields, opts, again) {
         const bad = res.data.verified ? [] : res.data.mismatches || [];
         if (bad.length) { await redo(Object.fromEntries(Object.entries(changes).filter(([n]) => bad.includes(n))), AGAIN_UNSURE); return; }
         if (onDone) onDone();
-      } });
-    return dlg;
+      }); } finally { sync(); }
   });
-  wrap.append(form, msg, el('div', { class: 'ord-actions' }, save));
+  wrap.append(form, msg, chgs.node, el('div', { class: 'ord-actions' }, save));
   guardForm(wrap, isDirty);
   if (again) { wrap.prepend(restoreForm(again, fields, form, lab)); sync(); }
   return wrap;
@@ -135,6 +136,7 @@ export function producerDiscountsFold(id, sellyUrl) {
           onConfirm: async ({ close }) => {
             const res = await sellyCall({ op: 'create', screen: 'klient-rabaty-prod', values, query: { id: String(id) } });
             close();
+            if (isUnsure(res)) { msg.replaceChildren(el('div', { class: 'notice error' }, unsureBody('create', res))); return; }
             if (!res.ok || (res.data && res.data.failed)) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Dodawanie nie powiodło się: ' + ((res && res.error) || 'Selly zgłosiło błąd — sprawdź w Selly'))); return; }
             flash('', 'Rabat dodany w Selly'); reload();
           } });
@@ -280,19 +282,28 @@ const clientLink = href => {
     return /^klienci\.(edit|view)$/.test(a || '') && /^\d{1,12}$/.test(id || '') ? { href: '#/klienci/' + id, tip: 'Otwiera kartę klienta w panelu OSA' } : null; } catch (e) { return null; }
 };
 
-function subView(box, back, title, sub, native) {
+/** Ekran natywny pod trasą #/klienci/<widok>[/<numer>]: jeden na sesję strony (lista i filtry w pamięci, jeden strażnik wyjścia), adresy jak w pozostałych ekranach natywnych. */
+const made = new Map();
+const once = (id, make) => { if (!made.has(id)) made.set(id, make()); return made.get(id); };
+let onScreen = null;   // { native, host } — widok teraz na ekranie
+export function leaveNative() { if (onScreen) onScreen.native.unmount(); onScreen = null; }
+function subView(box, { back, view, params, baseQuery, keep }, title, sub, native) {
+  const at = { base: 'klienci/' + view, baseQuery, keep };
+  if (onScreen && onScreen.native === native && onScreen.title === title && box.contains(onScreen.host)) { native.mount(onScreen.host, params, at); return native; }
+  leaveNative();
   const host = el('div', { id: 'cliNatHost' });
   box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'ord-detail-top' }, el('a', { href: back, class: 'btn-secondary', id: 'cliNatBack' }, '← Wróć do listy klientów')),
     el('div', { class: 'card-head' }, el('h2', null, title), el('div', { class: 'sub' }, sub))), host);
-  native.mount(host);
+  onScreen = { native, host, title };
+  native.mount(host, params, at);
   return native;
 }
 
-export function renderNotes(box, { back }) {
-  return subView(box, back, 'Notatki klientów', 'Klienci z wpisaną notatką (z Selly, na Twojej sesji). Treść notatki zmienisz na karcie klienta, status — w sekcji „Status notatki”.',
-    createNative({ id: 'klienci-notatki', title: 'Notatki klientów', screen: 'klienci-notatki', a: 'klienci.notatki', recordRoute: null, noun: 'notatki', cellLink: clientLink,
+export function renderNotes(box, { back, params }) {
+  return subView(box, { back, params, view: 'notatki' }, 'Notatki klientów', 'Klienci z wpisaną notatką (z Selly, na Twojej sesji). Treść notatki zmienisz na karcie klienta, status — w sekcji „Status notatki”.',
+    once('notatki', () => createNative({ id: 'klienci-notatki', title: 'Notatki klientów', screen: 'klienci-notatki', a: 'klienci.notatki', recordRoute: null, noun: 'notatki', cellLink: clientLink,
       headerTips: { 'Data Status': 'Data notatki i jej status (otwarte / zamknięte)', Notatki: 'Treść notatki klienta', 'Imię i nazwisko E-mail': 'Klient — kliknij, aby otworzyć kartę', 'Działania': 'Działania' },
-      labels: { st: 'Status', s: 'Sortuj według', o: 'Kolejność' } }));
+      labels: { st: 'Status', s: 'Sortuj według', o: 'Kolejność' } })));
 }
 
 const READ_VIEWS = {
@@ -301,27 +312,26 @@ const READ_VIEWS = {
   'ceny-produktow': { title: 'Ceny produktów dla klientów', sub: 'Indywidualne ceny klientów (netto / brutto) — filtr po kategorii lub producencie (podgląd). Cenę dodasz, zmienisz i usuniesz na karcie klienta → „Ceny indywidualne produktów”.', screen: 'klienci-ceny', a: 'klienci.produktyCeny', noun: 'cen' },
 };
 export const READ_VIEW_IDS = Object.keys(READ_VIEWS);
-export function renderReadView(box, { back, id }) {
+export function renderReadView(box, { back, id, params }) {
   const v = READ_VIEWS[id];
   if (!v) return null;
   // Ceny produktów: Selly pokazuje je tylko dla jednego klienta (klienci.produktyCeny?id=<klient>) — najpierw wybór klienta (numer w adresie widoku: ?klient=)
-  let base = null;
+  let kl = '';
   if (id === 'ceny-produktow') {
-    const kl = new URLSearchParams(String(location.hash || '').split('?')[1] || '').get('klient') || '';
-    if (!/^\d{1,12}$/.test(kl)) return clientChooser(box, back, v);
-    base = { id: kl };
+    kl = (params && params.query && params.query.get('klient')) || '';
+    if (!/^\d{1,12}$/.test(kl)) { leaveNative(); return clientChooser(box, back, v); }
   }
-  return subView(box, back, v.title + (base ? ' — klient nr ' + base.id : ''), v.sub,
-    createNative({ id: v.screen, title: v.title, screen: v.screen, a: v.a, recordRoute: null, noun: v.noun, cellLink: clientLink, ...(base ? { baseQuery: base } : {}),
-      labels: { inv_num: 'Numer faktury', date_from: 'Od daty', date_to: 'Do daty', pay_status: 'Płatność', order_id: 'Zamówienie', s: 'Sortuj według', o: 'Kolejność', kid: 'Kategoria', ptid: 'Producent' } }));
+  return subView(box, { back, params, view: id, ...(kl ? { baseQuery: { id: kl }, keep: { klient: kl } } : {}) }, v.title + (kl ? ' — klient nr ' + kl : ''), v.sub,
+    once(id, () => createNative({ id: v.screen, title: v.title, screen: v.screen, a: v.a, recordRoute: null, noun: v.noun, cellLink: clientLink,
+      labels: { inv_num: 'Numer faktury', date_from: 'Od daty', date_to: 'Do daty', pay_status: 'Płatność', order_id: 'Zamówienie', s: 'Sortuj według', o: 'Kolejność', kid: 'Kategoria', ptid: 'Producent' } })));
 }
 
 const PERM_PART ={ allowed: 'dozwolone', scope: 'zakres danych' };
-export function renderSubPerms(box, { back }) {
-  return subView(box, back, 'Uprawnienia subkont', 'Co mogą robić w sklepie subkonta na poziomie pełnym, średnim i niskim. Zmiana działa od razu dla wszystkich subkont z danym poziomem.',
-    createNative({ id: 'subkonta-uprawnienia', title: 'Uprawnienia subkont', screen: 'subkonta-uprawnienia', a: 'subClientPermissions', recordRoute: 'subClientPermissions.edit', noun: 'poziomu uprawnień',
+export function renderSubPerms(box, { back, params }) {
+  return subView(box, { back, params, view: 'subkonta-uprawnienia' }, 'Uprawnienia subkont', 'Co mogą robić w sklepie subkonta na poziomie pełnym, średnim i niskim. Zmiana działa od razu dla wszystkich subkont z danym poziomem.',
+    once('subkonta-uprawnienia', () => createNative({ id: 'subkonta-uprawnienia', title: 'Uprawnienia subkont', screen: 'subkonta-uprawnienia', a: 'subClientPermissions', recordRoute: 'subClientPermissions.edit', noun: 'poziomu uprawnień',
       recordTitle: () => 'Poziom uprawnień subkont', headerTips: { 'Poziom uprawnień': 'Poziom przypisywany subkontu na karcie klienta', Akcje: 'Działania' },
-      labelOf: f => { const m = /^rules\[([^\]]+)\]\[(allowed|scope)\]$/.exec(f.name); return m ? m[1] + ' — ' + PERM_PART[m[2]] : ''; } }));
+      labelOf: f => { const m = /^rules\[([^\]]+)\]\[(allowed|scope)\]$/.exec(f.name); return m ? m[1] + ' — ' + PERM_PART[m[2]] : ''; } })));
 }
 
 /** Wybór klienta przed listą cen (Selly nie ma widoku cen wszystkich klientów): wyszukiwanie w kopii panelu (clients:list) → link z ?klient=<numer>. */

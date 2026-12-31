@@ -2,7 +2,8 @@
 // (#cardSignIn); hasło idzie wyłącznie do serwera głównego (Worker), który przekazuje je do Selly i nigdzie go nie zapisuje.
 // Po zalogowaniu: token sesji (256 bitów) w localStorage — wspólny dla kart (nowa karta otwiera panel od razu; zalogowanie / wylogowanie
 // w jednej karcie dociera do pozostałych przez zdarzenie „storage”) + krótki token dla serwera zapasowego (Apps Script), odświeżany w tle.
-import { $ } from './ui.js?v=121f734f';
+import { $ } from './ui.js?v=1a727c00';
+import { isOffline, MSG_NO_INTERNET } from './api.js?v=1a727c00';
 
 const ENV = () => window.OSA_CONFIG || {};
 export const SESSION_KEY = 'osa-sess';
@@ -107,12 +108,12 @@ export async function authCall(action, params, token, { fetchImpl = (...a) => fe
     res = await fetchImpl(url, { method: 'POST', headers: Object.assign({ 'Content-Type': 'text/plain;charset=UTF-8' }, token ? { Authorization: 'Bearer ' + token } : {}),
       body: JSON.stringify({ action, params: params || {} }), signal: ctl ? ctl.signal : undefined });
   } catch (e) {
-    throw Object.assign(new Error('Serwer główny panelu nie odpowiada, więc nie można się teraz zalogować (serwer zapasowy nie obsługuje logowania). Sprawdź internet i spróbuj za kilka minut.'), { code: 'network' });
+    throw Object.assign(new Error(isOffline() ? MSG_NO_INTERNET : 'Serwer panelu chwilowo nie odpowiada, więc nie można się zalogować. Pracuj w Selly i spróbuj za kilka minut.'), { code: 'network' });
   } finally { clearTimeout(timer); }
   let body = null;
   try { body = await res.json(); } catch (e) { /* niżej */ }
-  if (!body || typeof body !== 'object' || res.status >= 500) throw Object.assign(new Error('Serwer główny panelu chwilowo nie działa — logowanie jest niemożliwe (serwer zapasowy go nie obsługuje). Spróbuj za kilka minut.'), { code: 'network' });
-  if (!body.ok) throw Object.assign(new Error(body.code === 'd1_unavailable' ? 'Baza serwera głównego chwilowo nie działa — logowanie jest niemożliwe. Spróbuj za kilka minut.' : (body.error || 'Nie udało się zalogować.')), { code: body.code });
+  if (!body || typeof body !== 'object' || res.status >= 500) throw Object.assign(new Error('Serwer panelu chwilowo nie działa, więc nie można się zalogować. Pracuj w Selly i spróbuj za kilka minut.'), { code: 'network' });
+  if (!body.ok) throw Object.assign(new Error(body.code === 'd1_unavailable' ? 'Baza panelu chwilowo nie działa, więc nie można się zalogować. Zwykle wraca najpóźniej w nocy — do tego czasu pracuj w Selly.' : (body.error || 'Nie udało się zalogować.')), { code: body.code });
   return body.data;
 }
 
@@ -165,7 +166,7 @@ function refreshGas() {
 
 /**
  * Token dla backendu: kind 'cloudflare' (domyślnie) → token sesji; 'gas' → token zapasowy (odświeżany przez Worker, gdy kończy się ważność;
- * gdy Worker nie działa — zostaje dotychczasowy, ważny do 2 h). force = poprzedni token odrzucony (401): sesja się skończyła →
+ * gdy Worker nie działa — zostaje dotychczasowy, ważny najwyżej 20 min — GAS_TOKEN_TTL_MS). force = poprzedni token odrzucony (401): sesja się skończyła →
  * ekran logowania; obietnica czeka na ponowne zalogowanie (także w innej karcie).
  */
 export async function freshToken(force, kind) {
@@ -270,6 +271,7 @@ function wire() {
       if (!r.need2fa) r = await completePerms(r, () => { $('loginBtn').textContent = 'Sprawdzam uprawnienia w Selly…'; });
     } catch (e) {
       showError('loginErr', e.message);
+      const out = $('loginSelly'); if (out) out.hidden = !['network', 'd1_unavailable'].includes(e.code) || isOffline();   // panel stoi → droga do Selly
     } finally {
       $('loginPass').value = '';
       busy(form, false);

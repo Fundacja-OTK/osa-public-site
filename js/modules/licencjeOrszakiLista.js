@@ -2,10 +2,10 @@
 // Lista na core/listView.js (docs/list-view.md): szukanie, sortowanie nagłówkiem, strony i karty na telefonie; dane liczy widok orszaków
 // (licencjeOrszaki.js → renderDetail(C)), lista tylko je pokazuje (`local`). W adresie: ?stan=…&q=…&sort=…&dir=…&page=…&size=…;
 // województwo (klik w tabelę sekcji 1), zakładka liczone / pozostałe i menu „Filtry” zostają w pamięci widoku (ors), jak dotąd.
-import { el, norm, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { sortRows } from '../core/listLogic.js?v=121f734f';
-import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, cycleInfo, cyclePill, cycleTip, rowKeys, foldDesc } from './licencjeWspolne.js?v=121f734f';
+import { el, norm, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { sortRows } from '../core/listLogic.js?v=1a727c00';
+import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, cycleInfo, cyclePill, cycleTip, rowKeys, foldDesc } from './licencjeWspolne.js?v=1a727c00';
 
 // Kolejność stanów przy sortowaniu kolumny „Stan” (od najlepszego do utraconych)
 const CYC_ORDER = ['odnowil', 'pozno', 'odzyskany', 'nowy', 'czeka', 'zagrozony', 'utracony1', 'utracony2'];
@@ -24,7 +24,9 @@ const DETAIL_FILTERS = [
 let X = null;
 const rowId = rowKeys('o');
 const searchFields = e => [e.name, e.org, e.kind, e.town, e.email, e.phone];
-const cyc = e => (X.C.cycle.of.get(e) || null);
+/** Stan wiersza (konta): przy filtrze „stan” — ten orszak konta, który do niego pasuje (z jednego konta można kupić dla kilku orszaków), inaczej orszak konta. */
+const cycRow = (C, e) => (ors.stan && (C.cycle.all.get(e) || []).find(s => s.key === ors.stan)) || C.cycle.of.get(e) || null;
+const cyc = e => cycRow(X.C, e);
 const townOf = e => e.town || e.name || e.email || '';
 // Sortowania (puste zawsze na końcu); przy równych wartościach — wg miejscowości
 const SORT = {
@@ -56,7 +58,7 @@ const COLS = [
     tip: () => (X ? 'Czy orszak złożył dowolne zamówienie w sezonie ' + seasonLabel(X.C.Y) + ' (1 lipca ' + (X.C.Y - 1) + ' – 30 czerwca ' + X.C.Y + ')' : 'Zamówienia w sezonie'),
     cell: e => { const has = (e.ord || []).indexOf(X.C.Y) >= 0; return el('span', { class: 'lp' + (has ? ' yes' : ''), title: has ? 'Zamówienie w sezonie' : 'Bez zamówień w sezonie' }, has ? '✓' : '—'); } },
   { key: 'stan', label: 'Stan', sort: true, value: SORT.stan,
-    tip: () => (X ? 'Stan w cyklu odnowienia licencji ' + X.C.Y + ' (jak kafle „Stan odnowień na sezon ' + seasonLabel(X.C.Y) + '” wyżej). Najedź na stan, by zobaczyć daty zakupów i regułę. Próg spóźnienia: ' + X.C.late + ' dni.' : 'Stan odnowienia'), cell: e => cyclePill(cyc(e), X.C.late, X.C.today) },
+    tip: () => (X ? 'Stan w cyklu odnowienia licencji ' + X.C.Y + ' (jak kafle „Stan odnowień na sezon ' + seasonLabel(X.C.Y) + '” wyżej). Najedź na stan, by zobaczyć daty zakupów i regułę. Próg spóźnienia: ' + X.C.late + ' dni.' : 'Stan odnowienia'), cell: e => { const more = (X.C.cycle.all.get(e) || []).length - 1; return more > 0 ? [cyclePill(cyc(e), X.C.late, X.C.today), el('span', { class: 'muted small tip', title: 'Z tego konta kupiono licencje dla ' + (more + 1) + ' różnych orszaków (jak w „Przedłużeniach”). Kafle „Stan odnowień” liczą każdy z nich osobno, tu widać jeden.' }, ' +' + more)] : cyclePill(cyc(e), X.C.late, X.C.today); } },
   { key: 'tags', label: 'Tagi', tip: 'Tagi z notatki klienta w Selly (np. #nieaktywny)', sort: true, value: SORT.tags,
     cell: e => ((e.tags || []).length ? el('div', { class: 'ors-tags' }, e.tags.map(t => el('span', { class: 'tag', title: 'Tag z notatki klienta w Selly — można go pominąć w opcjach zaawansowanych' }, '#' + t))) : '') },
 ];
@@ -116,7 +118,7 @@ export function renderDetail(C) {
   const excl = new Set(ors.excl);
   // Filtr stanu odnowienia (kafel „Stan odnowień”, ?stan=…): wszystkie orszaki w tym stanie, bez podziału na liczone / pozostałe
   const stan = !unlinkedView && ors.stan ? ors.stan : null;
-  const cycOf = e => C.cycle.of.get(e) || null;
+  const cycOf = e => cycRow(C, e);
   const activeAll = unlinkedView ? C.unlinked
     : stan ? state.orszaki.orszaki.filter(e => inWoj(e) && (cycOf(e) || {}).key === stan)
       : [...C.activeSet].filter(inWoj);
@@ -174,7 +176,7 @@ function detailTable(rows) {
   const T = h => ({ header: h, type: 'text' }), Cn = h => ({ header: h, type: 'center' });
   const columns = [T('Orszak / klient'), T('Miejscowość orszaku'), T('Województwo'), T('Podmiot'), T('Rodzaj podmiotu'), T('Źródło danych'), T('Email'), T('Telefon')]
     .concat(licYears.map(y => Cn(LIC_WORD([y]) + ' ' + y)), [Cn('Zamówienie w sezonie ' + seasonLabel(Y)), T('Stan odnowienia ' + seasonLabel(Y)), T('Stan — szczegóły'), T('Tagi'), Cn(cap(C.names.yes))]);
-  const info = cycleInfo(Y, C.late), st = e => C.cycle.of.get(e) || null;
+  const info = cycleInfo(Y, C.late), st = e => cycRow(C, e);
   const data = rows.map(e => [e.name, e.town, WOJ_LABEL[e.woj] || e.wojLabel || '',
     e.org || '', e.kind || '', srcText(e), e.email, e.phone]
     .concat(licYears.map(y => { const p = (e.packs || []).find(x => x.y === y); return p ? (p.lic ? 'licencja + pakiet' : 'pakiet') : yn((e.lic || []).indexOf(y) >= 0); }),

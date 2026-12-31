@@ -1,12 +1,13 @@
 // Przesyłki — przewoźnicy bez API (Furgonetka, Poczta Polska, Rohlig Suus): „Utwórz przesyłkę” / „Prześlij do bufora” formularzem panelu Selly
 // (jak przycisk w Selly) i — dla administratora — sprawdzenie budowy tego formularza (shipping:inspect*). Treść z Selly przez el() / textContent.
-import { el, cnt, loadingBox, sellyLink } from '../core/ui.js?v=121f734f';
-import { askConfirm } from '../core/confirm.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=121f734f';
-import { S, KIND, courierName, manKinds, shipReady, shipTwo, screenOf, sellyScreenUrl, numOf, noteMade } from './przesylkiStan.js?v=121f734f';
-import { resultView } from './przesylkiWynik.js?v=121f734f';
-import { gateBox } from './przesylkiKontrola.js?v=121f734f';
+import { el, cnt, loadingBox, sellyLink } from '../core/ui.js?v=1a727c00';
+import { askConfirm } from '../core/confirm.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { furgoFlow, manField, manValue, costText as costTextOf } from './przesylkiFurgo.js?v=1a727c00';
+import { S, KIND, courierName, manKinds, shipReady, shipTwo, screenOf, sellyScreenUrl, numOf, noteMade } from './przesylkiStan.js?v=1a727c00';
+import { resultView } from './przesylkiWynik.js?v=1a727c00';
+import { gateBox } from './przesylkiKontrola.js?v=1a727c00';
+import { manualOutcome, manualError } from '../lib/shipResult.js?v=1a727c00';
 
 /** Selly: „Brak danych konfiguracyjnych dla <X>” = sposób dostawy tego zamówienia nie ma konfiguracji <X> w Selly (to nie błąd panelu). */
 export function noConfigHint(attempts) {
@@ -129,23 +130,24 @@ export function startManual(given, kind) {
         cancelBtn()));
   }
 
+  const results = new Map();   // zamówienie → wynik ostatniej próby; ponowienie części nie gubi reszty (zwłaszcza niepewnych)
   async function run(ids, per) {
     const bar = el('progress', { max: String(ids.length), value: '0', id: 'shipProgress', 'aria-label': 'Postęp' });
     const label = el('div', { class: 'muted small', role: 'status' }, K.doing + ' 0 z ' + ids.length);
     box.replaceChildren(el('h3', null, K.doing), bar, label);
-    const done = [], failed = [];
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i], p = per[id] || {};
-      try {
-        const x = await api('shipping:manualCreate', { carrier: key, kind, orderId: id, values: p.values || {}, expect: p.expect });
-        if (x && x.ok && x.data && x.data.created) { done.push({ id, tracking: x.data.tracking || '' }); S.sel.delete(id); }
-        else failed.push({ id, code: (x && x.code) || '', error: (x && x.error) || ((x && x.data && x.data.notices) || []).filter(n => n.kind === 'error').map(n => n.text).join(' ') || 'Selly nie potwierdziło utworzenia — sprawdź w Selly' });
-      } catch (e) { failed.push({ id, error: e.message || 'błąd połączenia — sprawdź w Selly, czy przesyłka nie powstała' }); }
+      let r;
+      try { r = manualOutcome(await api('shipping:manualCreate', { carrier: key, kind, orderId: id, values: p.values || {}, expect: p.expect })); } catch (e) { r = manualError(e); }
+      results.set(id, r);
+      if (r.created) S.sel.delete(id);
       bar.value = i + 1; label.textContent = K.doing + ' ' + (i + 1) + ' z ' + ids.length;
     }
+    const all = [...results].map(([id, r]) => ({ id, ...r })), done = all.filter(r => r.created), failed = all.filter(r => !r.created);
     if (kind === 'create') noteMade(key, done.map(d => d.id));
     resultView(box, { key, title: failed.length ? K.fail : K.done, okWord: 'Udane', done, failed, labels: false, pendingNote: 'numer przesyłki pojawi się po synchronizacji', close,
-      retry: ids2 => run(ids2, {}), retryTip: 'Spróbuj ponownie tylko dla nieudanych (z ustawieniami wypełnionymi przez Selly). Najpierw sprawdź w Selly, czy przesyłka nie powstała mimo błędu.' });
+      retry: ids2 => run(ids2, {}), retryTip: 'Spróbuj ponownie tylko dla odrzuconych (z ustawieniami wypełnionymi przez Selly). Niepewne mają osobną listę — najpierw sprawdź je w Selly.',
+      force: ids2 => run(ids2, {}), forceText: kind === 'create' ? 'Każda przesyłka, która jednak powstała, zostanie utworzona i policzona drugi raz.' : 'Zamówienie, które jednak trafiło do bufora, zostanie przekazane drugi raz.' });
     S.lv.reload();
   }
 }
@@ -199,6 +201,7 @@ export async function startInspect(r) {
       d.approved ? el('div', { class: 'notice info' }, 'Formularz tego przewoźnika jest już zatwierdzony w panelu.') : null),
     status,
     el('div', { class: 'ord-actions' },
+      el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: close }, 'Zamknij'),
       el('button', { type: 'button', class: 'secondary', id: 'shipInspSave', disabled: !st.forms.length, title: st.forms.length ? 'Zapisuje tę budowę (bez wartości) jako propozycję dla panelu — jeszcze niczego nie włącza' : 'Brak formularza do zapisania',
         onclick: async ev => {
           ev.target.disabled = true;
@@ -206,6 +209,8 @@ export async function startInspect(r) {
             box.querySelector('#shipInspApprove').disabled = !!s2.data.missing.length; }
           catch (e) { status.replaceChildren(el('div', { class: 'notice error' }, e.message || 'Nie zapisano.')); ev.target.disabled = false; }
         } }, 'Zapisz budowę dla panelu'),
+      d.approved ? el('button', { type: 'button', class: 'ghost', id: 'shipInspRevoke', title: 'Wyłącza tworzenie przesyłek ' + name + ' w panelu (wraca „Utwórz w Selly ↗”)',
+        onclick: async ev => { ev.target.disabled = true; try { await api('shipping:inspectApprove', { carrier: key, approve: false }); status.replaceChildren(el('div', { class: 'notice info' }, 'Cofnięto zatwierdzenie.')); S.meta = null; S.remount(); } catch (e) { ev.target.disabled = false; } } }, 'Cofnij zatwierdzenie') : null,
       el('button', { type: 'button', class: 'primary', id: 'shipInspApprove', disabled: !d.saved || !!d.missing.length,
         title: 'Włącza w panelu „Utwórz przesyłkę” dla ' + name + ' według zapisanej budowy (po sprawdzeniu z właścicielem). Tworzenie przesyłki jest płatne.',
         onclick: async ev => {
@@ -213,9 +218,6 @@ export async function startInspect(r) {
           ev.target.disabled = true;
           try { await api('shipping:inspectApprove', { carrier: key, approve: true }); status.replaceChildren(el('div', { class: 'notice info' }, 'Zatwierdzono — „Utwórz przesyłkę” jest włączone.')); S.meta = null; S.remount(); }
           catch (e) { status.replaceChildren(el('div', { class: 'notice error' }, e.message || 'Nie zatwierdzono.')); ev.target.disabled = false; }
-        } }, 'Zatwierdź formularz'),
-      d.approved ? el('button', { type: 'button', class: 'ghost', id: 'shipInspRevoke', title: 'Wyłącza tworzenie przesyłek ' + name + ' w panelu (wraca „Utwórz w Selly ↗”)',
-        onclick: async ev => { ev.target.disabled = true; try { await api('shipping:inspectApprove', { carrier: key, approve: false }); status.replaceChildren(el('div', { class: 'notice info' }, 'Cofnięto zatwierdzenie.')); S.meta = null; S.remount(); } catch (e) { ev.target.disabled = false; } } }, 'Cofnij zatwierdzenie') : null,
-      el('button', { type: 'button', class: 'secondary', id: 'shipClose', onclick: close }, 'Zamknij')));
+        } }, 'Zatwierdź formularz')));
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
 }

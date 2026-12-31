@@ -1,11 +1,13 @@
-// „Ustalanie cen” — automatyczne zmiany cen wg kalendarza (Worker: modules/priceAuto.js). Jeden wydzielony element do osadzenia w kroku 4
-// kalkulatora i w oknie zapisu (autoSwitchBlock) + teksty stanów automatu wspólne z listą „Ustalanie cen” (AUTO_STATE).
+// „Ustalanie cen” — automatyczne zmiany cen wg kalendarza (Worker: modules/priceAuto.js, priceHurt.js). Jeden wydzielony element do osadzenia w kroku 4
+// kalkulatora i w oknie zapisu (autoSwitchBlock); teksty stanów — modules/cenyAutoTeksty.js.
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, flash, toggleSwitch } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { badge } from './cenyFormat.js?v=121f734f';
+import { el, flash, toggleSwitch } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { badge } from './cenyFormat.js?v=1a727c00';
+import { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, hurtTip, logReason, alertParts } from './cenyAutoTeksty.js?v=1a727c00';   // jeden słownik tekstów (tryb panel / Selly)
+export { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, logReason, alertParts };
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 /** Data w czasie polskim słownie: „1 marca 2027”. */
@@ -16,30 +18,9 @@ export function plDate(ms) {
   } catch (e) { return new Date(ms).toISOString().slice(0, 10); }
 }
 
-/** Stan automatu (pole `auto` z price:get stored / price:list) → [etykieta, wyjaśnienie, ton plakietki]. */
-export const AUTO_STATE = {
-  none: ['—', 'Ceny tego produktu nie były jeszcze zapisane w Selly z kalkulatora — panel nie ma planu okresów do sprawdzenia', 'neutral'],
-  off: ['wyłączona', 'Kontrola wyłączona — panel nie sprawdza, czy Selly zmienił ceny w kolejnych okresach', 'neutral'],
-  on: ['włączona', 'Panel sprawdza, czy Selly zmienił ceny zgodnie z planem, gdy zacznie się kolejny okres wg kalendarza (panel sam cen nie zmienia)', 'ok'],
-  manual: ['wstrzymany: zmiana ręczna w Selly', 'Ktoś zmienił cenę tego produktu bezpośrednio w Selly — panel jej nie nadpisze. Włącz automat ponownie (ceny z Selly zostaną do najbliższej zmiany okresu) albo zapisz ceny z kalkulatora', 'warn'],
-  error: ['niezgodne z planem', 'Po początku okresu ceny w Selly są inne niż w planie albo nie udało się ich odczytać — sprawdź „Automatyzacje zmian cen” produktu w Selly; panel sprawdzi ponownie następnej nocy', 'bad'],
-  hold: ['nie zaplanowano', 'Zmiany cen okresów nie są zaplanowane w Selly — przyczyna w dzienniku kontroli', 'warn'],
-  review: ['do zatwierdzenia', 'Ustawienia (profil) kalkulatora zmieniły się po zapisie cen — plan okresów (i harmonogram w Selly) jest z poprzedniego zapisu. Otwórz produkt i zapisz ceny w Selly, żeby zatwierdzić nowe', 'warn'],
-};
-/** Przyczyny wstrzymania / błędu (kod z serwera). */
-export const AUTO_CODE = {
-  manual: 'zmiana ręczna w Selly', write: 'błąd zapisu w Selly', read: 'błąd odczytu z Selly', verify: 'odczyt kontrolny pokazał inne ceny', missing: 'brak produktu w Selly',
-  gate: 'tryb sprawdzania zapisu cen (czeka na potwierdzenie administratora)', below: 'cena poniżej minimum bez zatwierdzenia administratora',
-  vat: 'stawka VAT w Selly zmieniła się — zapisz ceny ponownie', data: 'uszkodzone zatwierdzone ceny — zapisz ceny ponownie', unverified: 'zapis bez odczytu kontrolnego',
-  on: 'włączony', off: 'wyłączony', resume: 'wznowiony',
-  selly: 'ceny w Selly inne niż plan okresu', nosched: 'zmiany okresów nie są zaplanowane w Selly',
-};
-/** Klucz widoku: review ma pierwszeństwo przed „włączony”. */
-export const autoKey = a => (!a ? 'none' : a.review && a.state === 'on' ? 'review' : a.state || 'none');
-
 /**
  * „Automatyczne zmiany cen” — zdanie o najbliższej zmianie + przełącznik (osadzane w kroku 4 i w oknie zapisu).
- * st: { on: boolean (stan przełącznika), state: none|off|on|manual|error|hold, code?: string, review?: boolean,
+ * st: { on: boolean (stan przełącznika), state: none|off|on|manual|error|hold|wait, code?, src?, mode?, blocked? (modules/priceAuto.js autoView), review?: boolean,
  *       next: { ms, label } | null (najbliższa zmiana okresu wg kalendarza: data 00:00 PL i nazwa okresu), example?: { ms, label },
  *       schedule?: { mode: 'selly' | 'panel', why } (serwer: lib/promoPrices.js schedStatus), sched?: wynik price:schedSave po zapisie }
  * opts: { id = 'cwAuto', onToggle(on) — zmiana przełącznika, disabled?: string (powód — przełącznik wyłączony z tooltipem),
@@ -65,9 +46,10 @@ export function autoSwitchBlock(st, opts = {}) {
     ? ['Panel sprawdza, czy Selly zmienił ceny zgodnie z planem, gdy zacznie się kolejny okres', ex ? ' (np. ' + plDate(ex.ms).replace(/ \d{4}$/, '') + ' → ' + ex.label + ')' : '', '. ',
       next ? ['Najbliższa zmiana: ', el('strong', null, plDate(next.ms) + ' → ' + next.label), '.'] : 'Kalendarz ma cały rok jeden okres — zmian nie będzie.']
     : ['Kontrola wyłączona — gdy zacznie się kolejny okres', next ? ' (' + plDate(next.ms) + ' → ' + next.label + ')' : '', ', panel nie sprawdzi cen w Selly.'];
-  const warn = key === 'manual' || key === 'error' || key === 'hold' || key === 'review'
-    ? el('p', { class: 'notice ' + (key === 'error' ? 'error' : 'warn') + ' cw-small', id: id + 'State', title: AUTO_STATE[key][1] },
-      el('strong', null, 'Kontrola cen: ' + AUTO_STATE[key][0]), st.code && AUTO_CODE[st.code] && key !== 'manual' ? ' (' + AUTO_CODE[st.code] + ')' : '', ' — ' + AUTO_STATE[key][1] + '.')
+  const say = autoText(st);
+  const warn = ['manual', 'error', 'hold', 'wait', 'review'].includes(key)
+    ? el('p', { class: 'notice ' + (key === 'error' ? 'error' : 'warn') + ' cw-small', id: id + 'State', title: say[1] },
+      el('strong', null, 'Automat cen: ' + say[0]), ' — ' + say[1] + '.')
     : null;
   // zmiany okresów: harmonogram w „Automatyzacjach zmian cen” Selly (panel sam cen nie zmienia) albo zdanie, czemu jeszcze nie — automat panelu — rzeczowe zdanie dlaczego
   const how = sc && !(panel && !(res && res.error)) ? el('p', { class: 'cw-hint', id: id + 'Sched', title: 'Zmiany cen okresów zakłada w Selly „Zapisz ceny w Selly” jako „Automatyzacje zmian cen” (nazwy „OSA: …”); panel sam cen nie zmienia' },
@@ -81,13 +63,6 @@ export function autoSwitchBlock(st, opts = {}) {
   return el('div', { class: 'cw-auto', id }, sw, el('p', { class: 'cw-small', id: id + 'Lead' }, lead), how, hurt, conflictBox(res, id, opts.onSkipConflicts), warn);
 }
 
-/** Przyczyny ostatniego przełączenia cen okresu (kod z serwera, modules/priceHurt.js). */
-export const HURT_CODE = {
-  read: 'nie udało się odczytać produktu z Selly', write: 'błąd zapisu w Selly', verify: 'odczyt kontrolny po zapisie pokazał inne ceny', missing: 'brak produktu w Selly',
-  reject: 'Selly odrzuciło zapis cen (automat ponawia)', shape: 'Selly zwróciło dane produktu o innej budowie (zmiana API) — nic nie zapisano',
-  vat: 'stawka VAT produktu w Selly zmieniła się — zapisz ceny z kalkulatora, żeby przeliczyć plan', below: 'cena poniżej minimum bez zatwierdzenia administratora',
-  data: 'uszkodzony plan okresów — zapisz ceny z kalkulatora', manual: 'cena zmieniona ręcznie w Selly — panel jej nie nadpisał (użyj „Przełącz teraz”, żeby zdecydować)',
-};
 const HURT_FIELD = { price: 'cena sklepowa', discount_price_level_1: 'poziom 1', discount_price_level_2: 'poziom 2', discount_price_level_3: 'poziom 3' };
 const grText = v => (Number.isSafeInteger(v) ? (v / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
 const opIdOf = () => 'hn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -142,9 +117,10 @@ export function hurtNote(h, opts = {}) {
   if (opts.on === false) return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, name), ' — zmiana cen wg kalendarza jest wyłączona dla tego produktu, więc panel nie zmieni ' + (panel ? 'cen' : 'poziomów hurtowych') + ' w kolejnych okresach.');
   const next = h.nextMs ? ['najbliższe: ', el('strong', null, plDate(h.nextMs) + (h.nextLabel ? ' → ' + h.nextLabel : '')), '.'] : 'kalendarz ma cały rok jeden okres — zmian nie będzie.';
   const when = h.ms ? ' (' + plDate(h.ms) + ')' : '';
-  const status = h.state === 'wait' ? badge('czeka: ' + (HURT_CODE[h.code] || h.code || 'ponowienie'), 'warn', 'Panel ponowi przełączenie za ok. 2 godziny (przez 3 dni od początku okresu).', id + 'St')
-    : h.state === 'error' ? badge('błąd: ' + (HURT_CODE[h.code] || h.code || 'nieznany'), 'error', 'Przez 3 dni nie udało się przełączyć — panel spróbuje na początku następnego okresu (wysłano e-mail). Możesz też zapisać ceny z kalkulatora.', id + 'St')
-    : h.state === 'hold' ? badge('wstrzymane: ' + (HURT_CODE[h.code] || h.code || ''), 'warn', 'Panel nie zmienił ' + (panel ? 'cen' : 'poziomów') + ' w tym okresie — przyczyna obok.', id + 'St')
+  const cen = panel ? 'cen' : 'poziomów';
+  const status = h.state === 'wait' ? badge('czeka: ' + (HURT_CODE[h.code] || h.code || 'ponowienie'), 'warn', hurtTip(h, cen), id + 'St')
+    : h.state === 'error' ? badge('błąd: ' + (HURT_CODE[h.code] || h.code || 'nieznany'), 'error', hurtTip(h, cen), id + 'St')
+    : h.state === 'hold' ? badge('wstrzymane: ' + (HURT_CODE[h.code] || h.code || ''), 'warn', hurtTip(h, cen), id + 'St')
     : h.state === 'ok' && h.month ? badge('ok: ' + (h.monthLabel || h.month), '', 'W Selly są ' + what + ' z planu tego okresu' + when + '.', id + 'St') : null;
   return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, name), panel ? ': panel sam wpisuje ceny na początku każdego okresu — ' : ' przełącza panel automatycznie na początku każdego okresu — ', next, status ? [' Ostatnie przełączenie: ', status] : null, now ? [' ', now] : null);
 }

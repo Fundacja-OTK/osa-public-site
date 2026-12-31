@@ -1,14 +1,14 @@
 // Przesyłki — wspólny stan modułu i pomocnicze funkcje bez DOM (przewoźnicy, statusy, paczkomaty, etykiety pobrane, „Następny krok”).
 // Używają: przesylki.js (powłoka), przesylkiKolejka.js (tabela), przesylkiWynik.js (tworzenie listów, etykiety, status), przesylkiReczne.js (formularz Selly).
-import { store, today, norm } from '../core/ui.js?v=121f734f';
-import { ctx } from '../core/client.js?v=121f734f';
-import { deadlineMark, DEADLINE_DEFAULT } from './przesylkiZegar.js?v=121f734f';
+import { store, today, norm } from '../core/ui.js?v=1a727c00';
+import { ctx } from '../core/client.js?v=1a727c00';
+import { deadlineMark, DEADLINE_DEFAULT } from './przesylkiZegar.js?v=1a727c00';
 
 export const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 export const MSG_UNAVAILABLE = 'Moduł Przesyłki wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 const COURIER_FALLBACK = [{ key: 'inpost', name: 'InPost' }, { key: 'dpd', name: 'DPD' }, { key: 'dhl', name: 'DHL' }, { key: 'orlenpaczka', name: 'Orlen Paczka' }, { key: 'ups', name: 'UPS' }];
 export const OTHER = {
-  fedex: { name: 'FedEx', title: 'FedEx — przez magazyn SpeedMail', text: 'Przesyłki FedEx nie są nadawane z panelu — idą przez magazyn SpeedMail, poza Selly. Zamówienia do wysyłki SpeedMail przygotujesz w module Magazyny.',
+  fedex: { name: 'FedEx', title: 'FedEx — przez magazyn SpeedMail', text: 'Przesyłki FedEx nie są nadawane z panelu — idą przez magazyn SpeedMail, poza Selly. Zamówienia do wysyłki SpeedMail przygotujesz w „Wysyłce SpeedMail”.',
     href: '#/speedmail', link: 'Otwórz wysyłkę SpeedMail →', tip: 'Przechodzi do kreatora wysyłki SpeedMail', external: false,
     more: { href: '#/statusy-przesylek', link: 'Statusy przesyłek FedEx →', tip: 'Statusy nadanych przesyłek FedEx (sprawdzane przez rozszerzenie OSA) i dodawanie niedoręczonych do furgonetka.pl' } },
 };

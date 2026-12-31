@@ -6,20 +6,20 @@
 // kombinacje i „Skąd ta cena?” w zakładkach. Nagłówek: profil, cofnij / ponów, „Widok ▾” (prezentacja), „Więcej ▾” (pobranie cennika, ustawienia — cenyUstawienia.js).
 // Rdzeń liczenia: lib/priceCore.js (port 1:1). Serwer rozstrzyga: Worker sam przelicza cennik z profilu w D1 i odrzuca zapis przy rozbieżności.
 // Klawiatura: strzałki po macierzy, Enter / F2 wpisanie ceny, Esc, Delete, Ctrl+Z / Ctrl+Y (cofnij / ponów zmiany cen i pól; w polu tekstowym działa cofanie pola).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=121f734f';
-import { showWhenDirty } from '../core/dirty.js?v=121f734f';
-import { T } from './cenyTeksty.js?v=121f734f';
-import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { api, ctx, canWriteSection } from '../core/client.js?v=121f734f';
-import { addLeaveGuard } from '../core/router.js?v=121f734f';
-import { shortcuts, isTyping } from '../core/shortcuts.js?v=121f734f';
-import { createHistory } from './cenyHistoria.js?v=121f734f';
-import { isScrubbing, scrubId } from './cenyScrub.js?v=121f734f';
-import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=121f734f';
-import { autoSwitchBlock, AUTO_STATE, autoKey, plDate } from './cenyAuto.js?v=121f734f';
-import { compatLine, compatSync } from './cenyZgodnosc.js?v=121f734f';
-import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=121f734f';
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=1a727c00';
+import { showWhenDirty } from '../core/dirty.js?v=1a727c00';
+import { T } from './cenyTeksty.js?v=1a727c00';
+import { el, flash, segmented, toggleSwitch, menuButton, placePop, downloadXlsx, downloadCsv, tableMatrix, loadingBox } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { api, ctx, canWriteSection } from '../core/client.js?v=1a727c00';
+import { addLeaveGuard } from '../core/router.js?v=1a727c00';
+import { shortcuts, isTyping } from '../core/shortcuts.js?v=1a727c00';
+import { createHistory } from './cenyHistoria.js?v=1a727c00';
+import { isScrubbing, scrubId } from './cenyScrub.js?v=1a727c00';
+import { R, zl, zlRat, pct, bpPct, t, parseError, monthLabel, customerLabel, qtyLabel, stepHeader, badge, delta, tipSpan } from './cenyFormat.js?v=1a727c00';
+import { autoSwitchBlock, AUTO_STATE, autoKey, autoText, plDate } from './cenyAuto.js?v=1a727c00';
+import { compatLine, compatSync } from './cenyZgodnosc.js?v=1a727c00';
+import { priceMatrix, amountMatrix, priceTable, breakdownDrawer, stepsTable, detailsTools, editablePrice, COLUMNS, cenLabel } from './cenyCennik.js?v=1a727c00';
 
 const newOp = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const PREFS = 'osa-ceny-widok';
@@ -492,9 +492,9 @@ export function mountPriceView(host, id, o = {}) {
       below ? alertLine('cwBelowLine', 'warn', [el('strong', null, nCen(below)), ' poniżej ceny minimalnej (' + zlRat(list().floor) + ' netto)'],
         'Sprzedaż z zyskiem mniejszym niż minimalny z ustawień. Zapis takiej ceny zatwierdza w oknie zapisu tylko administrator panelu — albo podnieś cenę.') : null,
       S.month !== S.data.month ? alertLine('cwMonthNote', 'info', 'Podgląd okresu „' + monthLabel(cfg, S.month) + '” — w Selly obowiązuje teraz „' + monthLabel(cfg, S.data.month) + '”',
-        'Zakładka okresu to tylko podgląd cennika. Porównanie z Selly i „Zapisz ceny w Selly” dotyczą okresu bieżącego wg kalendarza; ceny kolejnych okresów ustawia w Selly harmonogram (Automatyzacje zmian cen).',
+        'Zakładka okresu to tylko podgląd cennika. Porównanie z Selly i „Zapisz ceny w Selly” dotyczą okresu bieżącego wg kalendarza; ceny kolejnych okresów zmienią się same w dniu ich rozpoczęcia, gdy automat cen produktu jest włączony.',
         el('button', { type: 'button', class: 'linkbtn', id: 'cwMonthCur', title: 'Przełącza cennik na typ miesiąca, który jest teraz wg kalendarza', onclick: () => act.setMonth(S.data.month) }, 'Pokaż bieżący')) : null,
-      ai.attention && tg.unsaved.months.length ? alertLine('cwAutoLine', 'warn', ['Zmiana cen wg kalendarza: ', el('strong', null, AUTO_STATE[ai.key][0])], AUTO_STATE[ai.key][1],
+      ai.attention && tg.unsaved.months.length ? alertLine('cwAutoLine', 'warn', ['Zmiana cen wg kalendarza: ', el('strong', null, ai.say[0])], ai.say[1],
         el('button', { type: 'button', class: 'linkbtn', id: 'cwAutoShow', title: 'Rozwija sekcję „Zmiana cen wg kalendarza” z przełącznikiem kontroli',
           onclick: () => { S.folds.auto = true; savePrefs(S); renderLive(); const sw = root.querySelector('#cwAutoSw'); if (sw) sw.focus(); } }, 'Pokaż')) : null,
       changed && ai.key !== 'manual' && S.saved && S.saved === snapshotKey() && S.month === S.data.month ? alertLine('cwDrift', 'info', 'W Selly są inne ceny niż w zapamiętanej kalkulacji',
@@ -1009,9 +1009,9 @@ export function mountPriceView(host, id, o = {}) {
   function autoInfo() {
     const cfg = S.data.config, a = (S.data.stored && S.data.stored.auto) || { state: 'none' }, key = autoKey(a);
     const nc = PS.nextChange(cfg.calendar, Date.now(), S.data.mapping.saleDays), next = nc ? { ms: nc.ms, label: monthLabel(cfg, nc.month) } : null;
-    const attention = S.autoOn && ['manual', 'error', 'hold', 'review'].includes(key);
-    const text = !S.autoOn ? 'wyłączona' : attention ? AUTO_STATE[key][0] : a.state === 'on' ? 'włączona' : 'włączy się po zapisie';
-    return { a, key, next, attention, text: text + (S.autoOn && next ? ' (następna ' + shortDate(next.ms) + ' → ' + next.label + ')' : ''), tip: !S.autoOn ? AUTO_STATE.off[1] : AUTO_STATE[attention ? key : 'on'][1] };
+    const attention = S.autoOn && ['manual', 'error', 'hold', 'wait', 'review'].includes(key), say = autoText(a);
+    const text = !S.autoOn ? 'wyłączona' : attention || key === 'blocked' ? say[0] : a.state === 'on' ? 'włączona' : 'włączy się po zapisie';
+    return { a, key, next, attention, say, text: text + (S.autoOn && next ? ' (następna ' + shortDate(next.ms) + ' → ' + next.label + ')' : ''), tip: !S.autoOn ? AUTO_STATE.off[1] : (attention || key === 'blocked' ? say : AUTO_STATE.on)[1] };
   }
   /** Przełączanie hurtu przez panel (price:get → hurt, modules/priceHurt.js) z nazwami okresów; null = serwer nie podał. */
   function hurtInfo() {
@@ -1050,7 +1050,7 @@ export function mountPriceView(host, id, o = {}) {
   /** „Automatyczne zmiany cen” (cenyAuto.js): w kroku 4 przełącznik przy zatwierdzonych cenach działa od razu (price:autoSet), w oknie zapisu (sfx „D”) — trafia do zapisu. */
   function autoBlock(sfx, after) {
     const ai = autoInfo(), live = !sfx && ai.a.state !== 'none';
-    return autoSwitchBlock({ on: S.autoOn, state: ai.a.state, code: ai.a.code, review: ai.a.review, next: ai.next, schedule: S.data.schedule || null, sched: S.schedRes || null, hurt: hurtInfo() }, { id: 'cwAuto' + sfx,   // uprawnienia sprawdza serwer (price:autoSet → prawo zmian w Produktach)
+    return autoSwitchBlock({ ...ai.a, on: S.autoOn, next: ai.next, schedule: S.data.schedule || null, sched: S.schedRes || null, hurt: hurtInfo() }, { id: 'cwAuto' + sfx,   // uprawnienia sprawdza serwer (price:autoSet → prawo zmian w Produktach)
       // kolizje z automatyzacjami właściciela: zapis harmonogramu bez kolidujących okresów (serwer ponownie sprawdza listę i ich nie zapisuje)
       onSkipConflicts: () => confirmDialog({ id: 'cwSchedSkipDlg', title: 'Zapisać harmonogram bez kolidujących okresów?', write: 'produkty', confirmLabel: 'Zapisz bez nich',
         body: 'Panel zapisze w Selly zmiany cen pozostałych okresów. W okresach kolidujących cenę ustala Twoja automatyzacja — panel jej nie zmienia i nie sprawdza tam cen.',
@@ -1061,8 +1061,8 @@ export function mountPriceView(host, id, o = {}) {
       onToggle: async on => {
         S.autoOn = on;
         if (!live) { if (after) after(); else renderLive(); return; }
-        try { await api('price:autoSet', { id, on, opId: newOp() }); flash('', on ? 'Kontrola cen okresów włączona' : 'Kontrola cen okresów wyłączona'); await load(true, S.profileId); }
-        catch (e) { S.autoOn = !on; flash('', 'Nie zmieniono ustawienia kontroli: ' + (e.message || 'błąd'), 'error'); renderLive(); }
+        try { await api('price:autoSet', { id, on, opId: newOp() }); flash('', on ? 'Automat cen włączony' : 'Automat cen wyłączony — ceny w Selly nie zmienią się same'); await load(true, S.profileId); }
+        catch (e) { S.autoOn = !on; flash('', 'Nie zmieniono ustawienia automatu cen: ' + (e.message || 'błąd'), 'error'); renderLive(); }
       } });
   }
   /** Strefa „Dla zaawansowanych” (dawny krok 5 i dodatki): jedna zwijana sekcja z zakładkami zamiast długiej kolumny. */
@@ -1411,7 +1411,7 @@ export function mountPriceView(host, id, o = {}) {
     live.settingsLoaded = true;
     const d = S.data;
     live.settings.replaceChildren(loadingBox('Wczytuję ustawienia…'));
-    import('./cenyUstawienia.js?v=121f734f').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
+    import('./cenyUstawienia.js?v=1a727c00').then(m => { if (alive) live.settings.replaceChildren(m.settingsPanel({ config: d.config, mapping: d.mapping, version: d.version, isDefault: d.isDefault, profileId: S.profileId, profiles: d.profiles || null, gate: d.gate || null,
       onSaved: async () => { dropOverrides(); const tab = S.tab; if (await load(true, S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); flash('', 'Zapisano ustawienia — ceny przeliczone wg nowych ustawień'); } },
       onProfiles: async pid => { const tab = S.tab; if (pid && pid !== S.profileId) dropOverrides(); if (await load(true, pid || S.profileId)) { hist.reset(snap()); if (tab === 'settings') setTab('settings'); } } })); })
       .catch(() => { live.settingsLoaded = false; live.settings.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać ustawień — wróć do kalkulatora i otwórz „Więcej ▾ → Ustawienia cennika” ponownie.')); });

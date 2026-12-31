@@ -4,13 +4,13 @@
 // Dane i zapis: Worker accounts:* (panel/worker/src/modules/sellyAccounts.js) — formularze Selly na sesji Selly administratora; serwer rozstrzyga
 // o wszystkim (własne konto, ostatni administrator, budowa formularza, potwierdzenia). Każdy zapis: podgląd z serwera → potwierdzenie → zapis z opId.
 // Hasła: panel nie wyświetla ani nie zapamiętuje haseł; pole hasła jest tylko w formularzu nowego konta (wymaga go Selly) i czyści się po wysłaniu.
-import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=121f734f';
-import { api, ctx } from '../core/client.js?v=121f734f';
-import { addLeaveGuard, go } from '../core/router.js?v=121f734f';
-import { listView } from '../core/listView.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { sellyUrl } from './_placeholder.js?v=121f734f';
-import * as L from './kontaLogika.js?v=121f734f';
+import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=1a727c00';
+import { api, ctx } from '../core/client.js?v=1a727c00';
+import { addLeaveGuard, go } from '../core/router.js?v=1a727c00';
+import { listView } from '../core/listView.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { sellyUrl } from './_placeholder.js?v=1a727c00';
+import * as L from './kontaLogika.js?v=1a727c00';
 
 const S = { data: null, dataP: null, seq: 0, dirty: false, cached: {} };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
@@ -74,7 +74,7 @@ function accountsList() {
     hideCol: c => c.key === 'twoFa' && !(S.data && S.data.twoFaCol),
     local: { searchFields: ['login', 'name', 'email'], match: (a, st) => (!st.filters.stan || (st.filters.stan === 'z' ? a.blocked === true : a.blocked !== true))
       && (!st.filters.grupa || (a.groups || []).includes(st.filters.grupa)) },
-    search: { placeholder: 'Szukaj loginu, nazwiska, e-maila' },
+    memQ: true, search: { placeholder: 'Szukaj loginu, nazwiska, e-maila' },
     filters: [
       { key: 'stan', label: 'Stan', tip: 'Tylko aktywne albo tylko zablokowane konta', options: [['a', 'aktywne'], ['z', 'zablokowane']] },
       { key: 'grupa', label: 'Grupa', tip: 'Tylko konta z wybranej grupy', options: async () => ((await loadData()).groups || []).map(g => [g.id, g.name]) },

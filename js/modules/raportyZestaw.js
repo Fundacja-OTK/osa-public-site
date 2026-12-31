@@ -1,14 +1,14 @@
 // Widok „Zestaw” raportów sprzedaży: dowolny zestaw produktów (albo całych rodzin, kategorii, producentów) obok siebie w okresach (lata / sezony / te same dni), jak w widoku „Lata”.
 // Wybór: wyszukiwarka + chipy; zestaw siedzi w adresie (set=p11,p12,c5,r3), więc link można wysłać; nazwane zestawy zapamiętuje przeglądarka (localStorage).
-import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=121f734f';
-import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=121f734f';
-import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=121f734f';
-import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=121f734f';
+import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=1a727c00';
+import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=1a727c00';
+import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=1a727c00';
+import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=1a727c00';
 export { MAX_SET, parseSet, setKeys, axisLabels };
 
 const SETS_KEY = 'osa.raporty.zestawy';
 const KIND = { p: 'Produkt', c: 'Kategoria', r: 'Producent' };
-const MEAS = { value: ['Wartość', zl0, 'Suma wartości pozycji (bez dostawy, brutto)'], qty: ['Sztuki', qty, 'Suma sprzedanych sztuk'], orders: ['Zamówienia', int, 'W ilu zamówieniach wystąpił produkt (zamówienie z kilkoma produktami liczy się przy każdym)'] };
+const MEAS = { value: ['Wartość', zl0, 'Suma wartości pozycji po rabatach i kuponach (bez dostawy, brutto)'], qty: ['Sztuki', qty, 'Suma sprzedanych sztuk'], orders: ['Zamówienia', int, 'W ilu zamówieniach wystąpił produkt (zamówienie z kilkoma elementami zestawu liczy się przy każdym, a w „Razem” raz)'] };
 const NAMES = new Map();   // klucz elementu (p11) → nazwa, z wyszukiwarki i odpowiedzi serwera
 
 export function loadSaved() { const v = store(SETS_KEY); return Array.isArray(v) ? v.filter(x => x && typeof x.name === 'string' && typeof x.set === 'string') : []; }

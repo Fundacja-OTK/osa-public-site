@@ -1,11 +1,12 @@
 // Przełącznik „Blokada zamówień” w karcie klienta: stan i zapis przez natywny ekran `klient-blokada` (sesja Selly zalogowanego użytkownika;
-// formularz klienta w Selly, zmieniane tylko pole blokada_zamawiania). Zapis: podgląd zmian (dryRun) → potwierdzenie → zapis → weryfikacja.
+// formularz klienta w Selly, zmieniane tylko pole blokada_zamawiania). Zapis: podgląd zmian (dryRun) → przy zakładaniu blokady potwierdzenie → zapis → weryfikacja.
 // Gdy odczyt się nie uda (brak uprawnień, serwer niedostępny) zostaje zwykły link do karty w Selly.
-import { el, sellyLink, flash } from '../core/ui.js?v=121f734f';
-import { confirmDialog } from '../core/confirm.js?v=121f734f';
-import { sellyCall } from './sellyNative.js?v=121f734f';
+import { el, sellyLink, flash } from '../core/ui.js?v=1a727c00';
+import { confirmDialog } from '../core/confirm.js?v=1a727c00';
+import { sellyCall, saveOrAsk } from './sellyNative.js?v=1a727c00';
 
 const SCREEN = 'klient-blokada', FIELD = 'blokada_zamawiania';
+let savedAt = 0;   // po zapisie w tym samym miejscu stoi przycisk o odwrotnym działaniu: drugi klik dwukliku nie może go trafić
 const isOn = v => v !== '' && v != null && v !== '0';
 
 function modal(title, body, okLabel, onOk) {
@@ -24,9 +25,9 @@ export async function mountBlockToggle(host, id, fallbackLink) {
 function paint(host, id, cur, fallbackLink, onValue) {
   const blocked = cur !== '';
   const btn = el('button', { type: 'button', id: 'cliBlockBtn', write: 'klienci', class: blocked ? 'secondary' : 'danger',
-    title: blocked ? 'Zdejmuje blokadę — klient znów będzie mógł składać zamówienia (zapis w Selly na Twojej sesji, po potwierdzeniu)'
+    title: blocked ? 'Zdejmuje blokadę — klient znów będzie mógł składać zamówienia (zapis w Selly na Twojej sesji, od razu)'
       : 'Klient nie będzie mógł składać nowych zamówień w sklepie (zapis w Selly na Twojej sesji, po potwierdzeniu)',
-    onclick: () => change(host, id, cur, blocked ? '' : onValue, fallbackLink, onValue) }, blocked ? 'Odblokuj zamówienia' : 'Zablokuj zamówienia');
+    onclick: async ev => { if (Date.now() - savedAt < 600) return; const b = ev.currentTarget; b.disabled = true; try { await change(host, id, cur, blocked ? '' : onValue, fallbackLink, onValue); } finally { b.disabled = false; } } }, blocked ? 'Odblokuj zamówienia' : 'Zablokuj zamówienia');
   host.replaceChildren(
     el('span', { id: 'cliBlockState', class: 'tip' + (blocked ? ' error' : ''), title: 'Pole „Zablokowane składanie zamówień przez klienta” z karty klienta w Selly' }, blocked ? 'Zamówienia: zablokowane' : 'Zamówienia: dozwolone'),
     ' ', btn, ' ', fallbackLink());
@@ -40,11 +41,13 @@ async function change(host, id, cur, next, fallbackLink, onValue) {
   const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
     el('p', null, el('strong', null, next ? 'Zablokowane składanie zamówień przez klienta: TAK' : 'Zablokowane składanie zamówień przez klienta: NIE')),
     pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-  modal(next ? 'Zablokować zamówienia klienta?' : 'Odblokować zamówienia klienta?', body, 'Zapisz w Selly', async close => {
-    const r = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect });
+  // zdjęcie blokady: serwer mówi „bez ryzyka” → od razu; założenie blokady: okno
+  return saveOrAsk(pre, go => modal(next ? 'Zablokować zamówienia klienta?' : 'Odblokować zamówienia klienta?', body, next ? 'Zablokuj zamówienia' : 'Odblokuj zamówienia', go), async (extra, close) => {
+    const r = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect, ...extra });
     close();
     if (!r || !r.ok) { flash('', (r && r.code === 'conflict' ? '' : 'Zapis nie powiódł się: ') + ((r && r.error) || 'błąd')); return; }
     flash('', r.data.verified ? 'Zapisano w Selly i sprawdzono' : 'Selly przyjęło zapis, ale nie potwierdziło pola — sprawdź kartę w Selly');
+    savedAt = Date.now();
     paint(host, id, r.data.verified ? next : cur, fallbackLink, onValue);
   });
 }

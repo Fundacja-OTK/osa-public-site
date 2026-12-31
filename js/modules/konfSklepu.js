@@ -1,7 +1,7 @@
 // Konfiguracja sklepu — natywne ekrany „strona ustawień” (extension/lib/sellyNative.js, blok `// === konfiguracja sklepu ===`).
 // Każdy eksport to moduł jednej pozycji menu (shell.js → LAZY). Edytowalne tylko proste, niskiego ryzyka ustawienia; reszta to podgląd + „Zmień w Selly ↗”.
-import { createSettings } from './sellyNativeSettings.js?v=121f734f';
-export { dostawa } from './konfDostawa.js?v=121f734f';
+import { createSettings } from './sellyNativeSettings.js?v=1a727c00';
+export { dostawa } from './konfDostawa.js?v=1a727c00';
 
 export const konf = createSettings({ id: 'konf', title: 'Konfiguracja podstawowa', screen: 'konf', a: 'configuration' });
 export const panelKonf = createSettings({ id: 'panel-konf', title: 'Konfiguracja panelu', screen: 'panel-konf', a: 'configuration.panelOptions' });
@@ -24,8 +24,8 @@ export const extra = Object.fromEntries([
   S('allegro-wysylka', 'Allegro — mapowanie czasu wysyłki', 'allegro.shippingTime', 'Jaki czas wysyłki z sklepu trafia do ofert Allegro.'),
   S('allegro-operatorzy', 'Allegro — operatorzy przesyłek', 'allegro.packageOperators', 'Którego operatora Allegro odpowiada każda forma dostawy w sklepie.'),
   S('allegro-szablony', 'Allegro — szablony aukcji', 'allegro.templates', 'Szablony aukcji (tylko podgląd).'),
-  S('allegro-statusy', 'Allegro — mapowanie statusów zamówień', 'allegro.ordersMapping', 'Który status Allegro odpowiada statusom zamówień sklepu (tylko podgląd).'),
-  S('allegro-dostawy', 'Allegro — mapowanie form dostawy', 'allegro.shippingMapping', 'Która metoda dostawy Allegro odpowiada formom dostawy sklepu (tylko podgląd).'),
+  S('allegro-statusy', 'Allegro — mapowanie statusów zamówień', 'allegro.ordersMapping', 'Który status Allegro odpowiada statusom zamówień sklepu. Zmieniasz tylko listy mapowania — przed zapisem pokażemy zmiany.'),
+  S('allegro-dostawy', 'Allegro — mapowanie form dostawy', 'allegro.shippingMapping', 'Która metoda dostawy Allegro odpowiada formom dostawy sklepu. Zmieniasz tylko listy mapowania — przed zapisem pokażemy zmiany.'),
   S('ceneo-opinie', 'Ceneo — ankieta po zakupie', 'scripts.integracjaCeneo', 'Integracja z Ceneo: ankieta po zakupie (GUID ukryty).'),
   S('ceneo-konto', 'Ceneo — konto i opcje feedu', 'marketplace', 'Opcje konta i feedu Ceneo. Klucz API jest ukryty.'),
   S('ceneo-mapa', 'Ceneo — mapowanie kategorii', 'configuration.ceneoMap', 'Do której kategorii Ceneo trafiają produkty z kategorii sklepu.', { picker: true }),
@@ -37,7 +37,7 @@ export const extra = Object.fromEntries([
   S('ai','Narzędzia AI — konfiguracja', 'narzedziaAI'),
   S('slajdy', 'Pokaz slajdów', 'scripts.slider', 'Slajdy strony głównej sklepu.'),
   S('ksztalty', 'Kształty produktów', 'configuration.shapes'),
-  S('atrybuty-nazwy', 'Nazwy atrybutów (warianty i opcje)', 'produkty.atrybuty', 'Nazwy atrybutów produktów (np. kolory, rozmiary). Dodawanie atrybutów, opisy, pozycje i zdjęcia: w Selly.'),
+  S('atrybuty-nazwy', 'Nazwy atrybutów (warianty i opcje)', 'produkty.atrybuty', 'Nazwy atrybutów produktów (np. kolory, rozmiary). Dodawanie, usuwanie i kolejność atrybutów: ekran „Warianty i opcje”. Opisy i zdjęcia atrybutów: w Selly.'),
   S('producenci-prowizje', 'Producenci — prowizje w programie partnerskim', 'producenci.ppProwizje', 'Procent prowizji partnerów od sprzedaży produktów danego producenta. Zmiana wpływa na kwoty należne partnerom.'),
   S('dostawy-konf', 'Formy dostawy — konfiguracja', 'configuration.deliveries', 'Kolejność i aktywność form dostawy. Koszty, progi darmowej dostawy, płatności i kraje: lista „Formy dostawy” → forma → „Koszty i warunki”.',
     { ...DICTS, links: [{ href: '#/dostawy', label: 'Formy dostawy — koszty', tip: 'Lista form dostawy; z karty przejdziesz do edycji kosztów i warunków' }] }),

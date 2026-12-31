@@ -2,12 +2,12 @@
 // lista orszaków (licencjeOrszakiLista.js) i „Dane do poprawienia w Selly” (licencjePoprawki.js).
 // Serwer zwraca fakty o każdym orszaku (lata licencji, sezony z zamówieniem, notatka, tagi); kryteria liczymy tutaj, więc przełączanie
 // opcji działa od razu. Każdy orszak liczy się w zestawieniu raz — także gdy spełnia kilka kryteriów naraz (nie sumujemy kryteriów).
-import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=121f734f';
-import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=121f734f';
-import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=121f734f';
-import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=121f734f';
-import { cycleInfo, todayIso } from './licencjeWspolne.js?v=121f734f';
-import { renderAnomalies } from './licencjePoprawki.js?v=121f734f';
+import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=1a727c00';
+import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=1a727c00';
+import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=1a727c00';
+import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=1a727c00';
+import { cycleInfo, todayIso } from './licencjeWspolne.js?v=1a727c00';
+import { renderAnomalies } from './licencjePoprawki.js?v=1a727c00';
 
 /**
  * Warunki zestawienia = kolumny tabeli województw: każdy rok licencji z zakresu osobno, potem
@@ -251,7 +251,7 @@ function cycleTiles(C) {
   const warn = coverageWarning(Y - 3, state.orszaki.dataFrom, 'stanów „nowi”, „wrócili” i „nie ma ich 2+ sezony”');
   return el('div', { id: 'orsCycle', class: 'cyc' },
     el('h3', { class: 'cyc-head' }, 'Stan odnowień na sezon ' + seasonLabel(Y),
-      el('span', { class: 'muted small tip', title: 'Każdy orszak liczony raz — kilka kont jednego orszaku (rozpoznanych jak w „Przedłużeniach”) to jeden orszak. ' +
+      el('span', { class: 'muted small tip', title: 'Każdy orszak liczony raz — kilka kont jednego orszaku (rozpoznanych jak w „Przedłużeniach”) to jeden orszak, a kilka orszaków kupionych z jednego konta to kilka orszaków. ' +
         'Liczba orszaków z licencją do roku ' + Y + ': ' + cycle.groups + '. Próg spóźnienia: ' + C.late + ' dni (zmienisz w „⚙ Ustawienia zaawansowane”).' },
         ' · ' + orszakowN(cycle.groups) + ', próg ' + C.late + ' dni')),
     el('div', { class: 'tabs' }, tiles),

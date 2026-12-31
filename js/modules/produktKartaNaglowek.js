@@ -2,8 +2,9 @@
 // i stan automatu cen; „Co nie gra” i odpowiednik z poprzedniego roku (counterpartStatus) oraz opcje tworzenia (bez wysyłki / cena później).
 // Reguły i progi: lib/productCheck.js (ładowany po pokazaniu karty — nie wydłuża startu); odpowiednik: products:counterpart (odczyt z kopii panelu).
 // Przeniesione z produktKarta.js bez zmian zachowania (k = stan karty); jeden plik = jedno żądanie przy otwarciu karty (budżet perf).
-import { el, money, flash, cnt } from '../core/ui.js?v=121f734f';
-import { api } from '../core/client.js?v=121f734f';
+import { el, money, flash, cnt } from '../core/ui.js?v=1a727c00';
+import { api } from '../core/client.js?v=1a727c00';
+import { autoKey, autoText, autoWhy } from './cenyAutoTeksty.js?v=1a727c00';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -12,10 +13,7 @@ const num = v => (v == null || v === '' || isNaN(Number(v)) ? '—' : String(Num
 const LV_LABEL = { wazne: 'ważne', uwaga: 'uwaga', info: 'informacja' };
 const newOp = () => 'pn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 export const UNITS = [[1, 'szt.'], [2, 'g'], [3, 'kg'], [4, 'mb'], [5, 'm²'], [6, 'm³'], [7, 'opak.']];
-// Automat cen w nagłówku: stan z price:list (kopia panelu). Krótkie etykiety — pełne opisy stanów: modules/cenyAuto.js AUTO_STATE (zakładka Ceny).
-const AUTO_SHORT = { none: ['bez kalkulacji', 'neutral', 'Ceny tego produktu nie były zapisane z kalkulatora — automat nie ma czego przełączać'], off: ['wyłączony', 'neutral', 'Ceny w Selly zmieniasz sam'],
-  on: ['włączony', 'ok', 'Panel sam zmieni ceny w Selly, gdy zacznie się kolejny okres wg kalendarza'], manual: ['wstrzymany', 'warn', 'Ktoś zmienił cenę bezpośrednio w Selly — panel jej nie nadpisze'],
-  error: ['błąd zapisu', 'bad', 'Ostatni zapis cen do Selly się nie udał — panel ponowi następnej nocy'], hold: ['wstrzymany', 'warn', 'Automat czeka na decyzję'], review: ['do zatwierdzenia', 'warn', 'Ustawienia kalkulatora zmieniły się po zapisie cen — zatwierdź nowe ceny'] };
+// Automat cen w nagłówku: stan z price:list (kopia panelu); etykiety i opisy wspólne z listą „Ustalanie cen” (cenyAutoTeksty.js).
 
 /** k: { creating, id, p, r, dicts, reg, stockList, whName, tabHref, tabClick, fix, visSwitch, refBox, live } → { hero, facts, loadAuto } */
 export function cardHead(k) {
@@ -110,9 +108,10 @@ export function cardHead(k) {
       const d = await api('price:list', { q: String(id), pageSize: 10 });
       if (!live()) return;
       const row = ((d && d.rows) || []).find(x => String(x.id) === String(id));
-      const a = (row && row.auto) || { state: 'none' }, key = a.review && a.state === 'on' ? 'review' : AUTO_SHORT[a.state] ? a.state : 'none', [label, tone, tip] = AUTO_SHORT[key];
+      const a = (row && row.auto) || { state: 'none' }, key = autoKey(a), [text, tip, tone] = autoText(a), label = key === 'none' ? 'bez kalkulacji' : text, why = autoWhy(a);
       set(el('a', { class: 'pk-auto ' + tone, id: 'prodAutoState', href: tabHref('ceny'), onclick: tabClick('ceny'), title: tip + '. Szczegóły i przełącznik: zakładka „Ceny”.' }, label),
-        key === 'on' && a.next && a.next.ms ? el('span', { class: 'muted small', title: 'Najbliższa zmiana okresu wg kalendarza' }, 'zmiana: ' + new Date(a.next.ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' }) + (a.next.label ? ' → ' + a.next.label : '')) : null);
+        why ? el('span', { class: 'muted small' }, why) : null,
+        (key === 'on' || key === 'review') && a.nextMs ? el('span', { class: 'muted small', title: 'Najbliższa zmiana okresu wg kalendarza' }, 'zmiana: ' + new Date(a.nextMs).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' }) + (a.nextLabel ? ' → ' + a.nextLabel : '')) : null);
     } catch (e) { if (live()) set(el('span', { class: 'muted', id: 'prodAutoState', title: 'Nie udało się sprawdzić stanu automatu cen — zobacz zakładkę „Ceny”' }, '—')); }
   }
   return { hero, facts, loadAuto };
@@ -230,7 +229,7 @@ export function counterpartStatus(k) {
   async function lookupRef(refId) {
     const seq = ++RS.seq, name = String(valOf('name')).trim();
     try {
-      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=121f734f')).PC;
+      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=1a727c00')).PC;
       let d = { ref: null, candidates: [] };
       if (!creating || name.length >= 3) d = await api('products:counterpart', { ...(creating ? { name } : { id }), ...(refId ? { refId } : {}) });
       if (seq !== RS.seq || !live()) return;
