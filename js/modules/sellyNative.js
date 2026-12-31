@@ -3,23 +3,32 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // a okno potwierdzenia — tylko przy ryzyku wskazanym przez serwer (saveOrAsk; docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite, flash } from '../core/ui.js?v=1a727c00';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=1a727c00';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=1a727c00';
-import { allowRepeat, api, ctx } from '../core/client.js?v=1a727c00';
-import { freshStamp } from '../core/liveRefresh.js?v=1a727c00';
-import { sellyUrl } from './_placeholder.js?v=1a727c00';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=1a727c00';
-import { addLeaveGuard, go } from '../core/router.js?v=1a727c00';
-import { rememberList, listHashOf, listMem } from '../core/recents.js?v=1a727c00';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=1a727c00';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=1a727c00';
+import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite, flash, sellyLink } from '../core/ui.js?v=8393ab54';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=8393ab54';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=8393ab54';
+import { allowRepeat, api, ctx } from '../core/client.js?v=8393ab54';
+import { freshStamp } from '../core/liveRefresh.js?v=8393ab54';
+import { sellyUrl } from './_placeholder.js?v=8393ab54';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=8393ab54';
+import { addLeaveGuard, go } from '../core/router.js?v=8393ab54';
+import { rememberList, listHashOf, listMem } from '../core/recents.js?v=8393ab54';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=8393ab54';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=8393ab54';
 
-/** Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). */
+/**
+ * Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). Zapis bez pewnej odpowiedzi panel
+ * najpierw sam sprawdza w Selly (sellySprawdz.js): wynik to zwykłe „zapisano” albo code 'not_saved'. o.known: numery wierszy listy sprzed dodania.
+ */
 /** Tytuł komunikatu błędu ekranu natywnego wg klasy odmowy (Worker modules/auth.js nativeCall; silnik 03-parse.js page()); inaczej `fallback`. */
 const ERR_TITLES = { login: 'Sesja Selly wygasła', denied: 'Brak uprawnień w Selly', redirect: 'Selly otworzyło inny ekran', layout: 'Selly chwilowo nie odpowiada poprawnie', budget: 'Limit zapytań do Selly', uncertain: 'Nie wiadomo, czy Selly zapisało', network: 'Brak połączenia z Selly', forbidden: 'Brak dostępu' };
 export const nativeErrTitle = (code, fallback = 'Nie udało się pobrać danych z Selly') => Object.prototype.hasOwnProperty.call(ERR_TITLES, code) ? ERR_TITLES[code] : fallback;
-export function sellyCall(req) {
+export async function sellyCall(req, o) {
+  const r = await rawCall(req);
+  if (!WRITE_OPS.has(req.op) || req.dryRun || r.ok || r.refused || !(isUnsure(r) || ['network', 'http'].includes(r.code))) return r;
+  try { return await (await import('./sellySprawdz.js?v=8393ab54')).checkNative(rawCall, req, r, o); } catch (e) { return r; }
+}
+const WRITE_OPS = new Set(['save', 'create', 'delete', 'bulk']);
+function rawCall(req) {
   return api('native:' + req.op, req).catch(e => ({ ok: false, code: e.code === 403 ? 'forbidden' : e.code === 501 ? 'unavailable' : 'backend', ...(e.uncertain ? { unknown: true } : {}), error: e.code === 501
     ? 'Ten ekran działa tylko przez serwer główny panelu, który chwilowo nie odpowiada — spróbuj za kilka minut albo otwórz go w Selly.' : e.message }));
 }
@@ -254,16 +263,18 @@ export function changeList(id, more) {
 /** Ten sam wynik jednym zdaniem — gdy użytkownik jest już na innym ekranie (bez przycisku ponowienia); '' = wynik pewny. */
 export const unsureText = r => (isUnsure(r) ? 'nie wiadomo, czy Selly to wykonało. ' + (r.error || 'Sprawdź w Selly, zanim spróbujesz ponownie.') : '');
 export const isUnsure = r => !!r && !r.ok && (r.unknown === true || r.code === 'uncertain' || r.code === 'pending');
+const AGAIN = { create: 'Nie ma w Selly — dodaj jeszcze raz', send: 'Nie wyszło — wyślij jeszcze raz', bulk: 'Nie wykonało się — ponów' };
 /**
- * Niepewne dodanie / wysyłka / działanie zbiorcze → treść komunikatu [tekst, przycisk] zamiast „nie powiodło się”. Ponowny klik idzie z tym samym opId (core/api.js),
- * więc nie doda drugi raz; przycisk — dopiero po sprawdzeniu w Selly — pozwala wysłać jako nową operację. op: 'create' | 'send' | 'bulk'.
+ * Niepewne dodanie / wysyłka / działanie zbiorcze, którego panel sam nie umiał sprawdzić (sellySprawdz.js) → treść komunikatu [tekst, przyciski] zamiast „nie powiodło się”.
+ * Zwykły ponowny klik idzie z tym samym opId (core/api.js), więc nie doda drugi raz; „…jeszcze raz” od razu wysyła nową operację (again()). op: 'create' | 'send' | 'bulk'; url: miejsce w Selly.
  */
-export function unsureBody(op, r) {
-  const b = el('button', { type: 'button', class: 'secondary small', id: 'natCheckedRetry', title: 'Użyj dopiero po sprawdzeniu w Selly, że nic nie dotarło — inaczej może powstać drugi wpis albo wyjść druga wiadomość',
-    onclick: () => { allowRepeat('native:' + op); b.replaceWith(el('span', { class: 'muted', role: 'status' }, 'Możesz wysłać jeszcze raz.')); } }, 'Sprawdziłem — nie ma, pozwól ponowić');
-  return [el('p', null, el('strong', null, 'Nie wiadomo, czy Selly to wykonało. '), (r && r.error) || 'Sprawdź w Selly, zanim spróbujesz ponownie.'), el('p', null, b)];
+export function unsureBody(op, r, again, url) {
+  const b = el('button', { type: 'button', class: 'secondary small', id: 'natCheckedRetry', title: 'Użyj po sprawdzeniu w Selly, że nic nie dotarło — inaczej może powstać drugi wpis albo wyjść druga wiadomość',
+    onclick: () => { b.disabled = true; allowRepeat('native:' + op); again(); } }, AGAIN[op] || AGAIN.bulk);
+  return [el('p', null, el('strong', null, 'Nie wiadomo, czy Selly to wykonało. '), op === 'send' ? 'Panel nie widzi wysłanych wiadomości — zajrzyj do historii w Selly.' : 'Panel nie mógł tego sam sprawdzić — zajrzyj do Selly.'),
+    el('p', { class: 'nat-actions' }, b, url ? sellyLink('Sprawdź w Selly ↗', url, 'Otwiera w Selly miejsce, w którym widać wynik (nowa karta)') : null)];
 }
-export const unsureNote = r => (r && ['network', 'backend', 'http'].includes(r.code) ? ' Nie wiadomo, czy zmiana dotarła do Selly — zanim ponowisz, sprawdź to w Selly.' : '');
+export const unsureNote = r => (r && !r.refused && (isUnsure(r) || ['network', 'http'].includes(r.code)) ? ' Panel nie mógł sam sprawdzić, czy zmiana dotarła do Selly — zajrzyj tam przed ponowieniem.' : '');
 
 const numeric = vals => vals.length > 0 && vals.every(v => v === '' || /^-?[\d\s.,]+(\s?(zł|PLN|szt\.?))?$/.test(v));
 const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0;
@@ -279,7 +290,7 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0
  *  moderate: { approve?: { label, tip }, reject?: { label, tip, title } } (kolumna „Moderacja” na liście: przyciski z linków Selly w wierszu; serwer: native:act, ekran z `act`),
  *  bulk: { tip?, title?, done?(n) } (kolumna „Zaznacz” + przycisk działania zbiorczego w pasku: podgląd zaznaczonych → potwierdzenie → native:bulk; ekran z `bulk`;
  *        nazwa, ostrzeżenie, limit i „tylko administrator” przychodzą z serwera w data.bulk), links:
- *  remove: { title?, tip?, body?(id) } (przycisk „Usuń” na karcie — tylko administrator; serwer: native:delete, ekran z `del`), links: [{ href:"#/…", label, tip }] (powiązane widoki panelu w pasku — linki drugorzędne),
+ *  remove: { title? („Usunąć grupę?” — nazwę wpisu dopisuje panel), tip?, body?(id) (skutek), effect? (true = body zastępuje opis z serwera), blocked?(wiersz, nagłówki) → powód, onDone?(id) } (przycisk „Usuń” na karcie — tylko administrator; serwer: native:delete, ekran z `del`), links: [{ href:"#/…", label, tip }] (powiązane widoki panelu w pasku — linki drugorzędne),
  *  contentTitle (nagłówek edytora treści HTML — pola `content` z odpowiedzi serwera; edytor: tresciEdytor.js),
  *  listHash: () => adres (lista jest częścią innego ekranu, który ma własny adres listy — np. sekcja w „Grupach klientów”; filtry sekcji tylko w pamięci, karty mają adres),
  *  idText: true (numerem rekordu jest tekst, np. kod kuponu), urlText: [filtry tekstowe bez danych osób — mogą być w adresie; pozostałe frazy zostają w pamięci karty] }
@@ -589,7 +600,7 @@ export function createNative(cfg) {
         r.cells.map((c, i) => (skip[i] ? null : el('td', { 'data-label': i ? heads[i] || null : null }, cellBody(c, cards && r.id, i)))),
         cards ? el('td', { class: 'nat-open' }, r.id ? openBtn(r) : '') : null,
         modCol ? el('td', { class: 'nat-mod', 'data-label': 'Moderacja' }, (r.acts || []).map(k => modButton(r.actId, k, r.pg, safe))) : null,
-        delCol ? el('td', { class: 'nat-open' }, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, disabled: safe ? true : null, title: safeModeTip(safe, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null,
+        delCol ? el('td', { class: 'nat-open' }, r.delId ? el('button', { type: 'button', class: 'secondary small danger', 'data-del': r.delId, disabled: safe || (cfg.remove.blocked && cfg.remove.blocked(r, d.headers)) ? true : null, title: safeModeTip(safe, (cfg.remove.blocked && cfg.remove.blocked(r, d.headers)) || cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: ev => { ev.stopPropagation(); confirmDelete(r.delId, true); } }, 'Usuń') : '') : null,
         bulkCol ? el('td', { class: 'nat-sel', 'data-label': 'Zaznacz' }, r.bulkRef ? bulkBox(r) : '') : null))))) :
       emptyState({ id: 'natEmpty', text: roEmpty ? 'Selly nie pokazuje tu listy do odczytu (strona może być zbudowana inaczej albo nic tu jeszcze nie ma).' : filtered ? 'Brak pozycji dla tych filtrów.' : 'Selly nie ma tu jeszcze żadnych pozycji.',
         hint: roEmpty ? 'Otwórz ją w Selly.' : filtered ? 'Zmień filtry albo kliknij „Wyczyść”.' : null,
@@ -896,7 +907,7 @@ export function createNative(cfg) {
   const listQuery = pg => { const q = { ...S.q }; if (pg > 1) q.p = String(pg); return q; };   // strona Selly, z której pochodzi wiersz („Wczytaj kolejne”)
   const modButton = (id, kind, pg, safe) => el('button', { type: 'button', class: 'secondary small', write: gate, 'data-act': kind, 'data-act-id': id, disabled: safe ? true : null, title: safeModeTip(safe, (cfg.moderate[kind] && cfg.moderate[kind].tip) || MOD[kind].tip),
     onclick: ev => { ev.stopPropagation(); const b = ev.currentTarget; b.disabled = true; moderate(id, kind, pg).finally(() => { if (b.isConnected) b.disabled = false; }); } }, (cfg.moderate[kind] && cfg.moderate[kind].label) || MOD[kind].label);
-  const listMsg = (cls, text) => { const old = root && root.querySelector('#natMsg'); if (old) old.remove(); const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(note(cls, Array.isArray(text) ? text : el('p', null, text)));  focusMsg(); };
+  const listMsg = (cls, text) => { const old = root && root.querySelector('#natMsg'); if (old) old.remove(); const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(typeof cls === 'object' ? cls : note(cls, Array.isArray(text) ? text : el('p', null, text)));  focusMsg(); };   // (węzeł) albo (klasa, treść)
   async function moderate(id, kind, pg) {
     const at = vseq, query = listQuery(pg), label = (cfg.moderate[kind] && cfg.moderate[kind].label) || MOD[kind].label;
     const pre = await sellyCall({ op: 'act', screen: cfg.screen, id, act: kind, query, dryRun: true });
@@ -921,18 +932,28 @@ export function createNative(cfg) {
   const delNoneNote = d => !!(d && d.del && d.del.available === false);
   async function confirmDelete(id, fromList) {
     const at = vseq;
+    const show = node => { if (fromList) listMsg(node); else showMsg(node); };
     const pre = await sellyCall({ op: 'delete', screen: cfg.screen, id, dryRun: true });
     if (!root || at !== vseq) return;
-    if (!pre || !pre.ok) { const eb = note('nat-err', el('p', null, (pre && pre.error) || 'Nie udało się przygotować usunięcia')); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); focusMsg(); } else showMsg(eb); return; }
-    ask({ id: 'natDelConfirm', title: cfg.remove.title || 'Usunąć wpis?', danger: true, confirmLabel: 'Usuń', focus: 'cancel',
-      body: el('div', null, el('p', null, cfg.remove.body ? cfg.remove.body(id) : 'Usunąć ' + (cfg.recordTitle ? cfg.recordTitle(id) : 'wpis nr ' + id) + ' z Selly?'), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
+    if (!pre || !pre.ok) { show(note('nat-err', el('p', null, (pre && pre.error) || 'Nie udało się przygotować usunięcia'))); return; }
+    // jedno okno: nazwa w tytule, pod nią skutek jednym akapitem
+    const name = pre.data.label || rowName(id), effect = [cfg.remove.body ? cfg.remove.body(id) : '', cfg.remove.body && cfg.remove.effect ? '' : pre.data.warn || ''].filter(Boolean).join(' ');
+    ask({ id: 'natDelConfirm', title: (cfg.remove.title || 'Usunąć wpis?').replace(/\?$/, '') + (name ? ' „' + name + '”?' : '?'), danger: true, confirmLabel: 'Usuń', focus: 'cancel',
+      body: el('div', null, el('p', null, effect || 'Zniknie z Selly: ' + (cfg.recordTitle ? cfg.recordTitle(id) : 'wpis nr ' + id) + '.'), /cofnąć/.test(effect) ? null : el('p', null, el('strong', null, 'Tego nie można cofnąć.'))),
       onConfirm: async ({ close }) => {
         const r = await sellyCall({ op: 'delete', screen: cfg.screen, id });
         close();
         if (moved(at, what(id) + ': ' + (r && r.ok ? 'usunięto w Selly.' : 'usuwanie nie powiodło się — ' + ((r && r.error) || 'błąd')), !(r && r.ok))) return;
-        if (!r || !r.ok) { const eb = note('nat-err', el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd'))); if (fromList) { const tb = root && root.querySelector('.page-toolbar'); if (tb) tb.after(eb); focusMsg(); } else showMsg(eb); return; }
-        await toList(note('nat-ok', 'Usunięto w Selly.'));
+        if (!r || !r.ok) { show(note('nat-err', el('p', null, 'Usuwanie nie powiodło się: ' + ((r && r.error) || 'błąd')))); return; }
+        await toList(note('nat-ok', 'Usunięto w Selly' + (name ? ': ' + name : '') + '.'));
+        if (cfg.remove.onDone) { try { cfg.remove.onDone(id); } catch (e) { /* odświeżenie widoków obok listy nie może przerwać */ } }
       } });
+  }
+  /** Nazwa wpisu z wczytanej listy: pierwsza komórka z tekstem innym niż numer i podpisy przycisków. */
+  function rowName(id) {
+    const r = S.data && (S.data.rows || []).find(x => String(x.delId || x.id) === String(id));
+    const c = r && r.cells.find(x => { const t = String((x && x.text) || '').trim(); return t && t !== String(id) && !/^[\d\s.,:-]+$/.test(t) && !ACT_WORD.test(t); });
+    return c ? String(c.text).trim().slice(0, 80) : '';
   }
   /** Działanie zbiorcze (cfg.bulk; serwer: native:bulk): zaznaczone wiersze jednej strony Selly → podgląd (dokładnie te pozycje, zamaskowane) → okno „niebezpieczne” → wysyłka → lista od nowa. */
   async function confirmBulk(bk) {
@@ -947,16 +968,17 @@ export function createNative(cfg) {
       body: el('div', null, el('p', null, 'Selly wykona „' + bk.label + '” dla tych pozycji (adresy częściowo ukryte — pełne są w Selly):'),
         el('ul', { id: 'natBulkList', class: 'nat-bulk-list', 'aria-label': 'Pozycje do wykonania (' + p.count + ')' }, p.rows.map(x => el('li', null, x.label))),
         p.warn ? el('p', { class: 'muted' }, p.warn) : null, p.destructive ? el('p', null, el('strong', null, 'Tego nie można cofnąć z panelu.')) : null),
-      onConfirm: async ({ close }) => {
+      onConfirm: async ({ close }) => run(close) });
+      async function run(close) {
         const r = await sellyCall({ op: 'bulk', screen: cfg.screen, refs, query });
-        close();
+        if (close) close();
         const ok = !!(r && r.ok), t = !ok ? bk.label + ' — nie powiodło się: ' + ((r && r.error) || 'błąd') : r.data.verified ? (cfg.bulk.done ? cfg.bulk.done(r.data.count) : 'Gotowe w Selly: ' + r.data.count + ' ' + (r.data.count === 1 ? 'pozycja' : 'pozycji') + '.') : (r.data.note || 'Selly nie potwierdziło zmiany — sprawdź w Selly.');
         if (moved(at, cfg.title + ': ' + (unsureText(r) || t), !ok || !r.data.verified)) return;
-        if (isUnsure(r)) { listMsg('nat-err', unsureBody('bulk', r)); return; }
+        if (isUnsure(r)) { listMsg('nat-err', unsureBody('bulk', r, () => run(), sellyList())); return; }
         if (!ok) { listMsg('nat-err', t); return; }
         S.flash = note(r.data.verified ? 'nat-ok' : 'nat-err', el('p', null, t));
         await loadList();
-      } });
+      }
   }
   /** Wysyłka do klienta (cfg.send): domyślnie nic nie jest zaznaczone; przycisk aktywny dopiero po zaznaczeniu; potem podgląd (adresat) → okno „niebezpieczne” → native:send. */
   function sendBlock(id) {
@@ -981,17 +1003,17 @@ export function createNative(cfg) {
       el('p', null, el('strong', null, 'Selly wyśle wiadomość do klienta: '), opts.map(o => o.label).join(', '), '.'),
       el('p', null, 'Adresat (e-mail z karty w Selly): ', el('strong', { id: 'natSendTo' }, pre.data.to || '(brak adresu na karcie)')),
       pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null, el('p', null, el('strong', null, 'Tego nie można cofnąć.')));
-    ask({ id: 'natSendConfirm', title: cfg.send.confirmTitle || 'Wysłać wiadomość do klienta?', danger: true, confirmLabel: 'Tak, wyślij do klienta', focus: 'cancel', body,
-      onConfirm: async ({ close }) => {
+    ask({ id: 'natSendConfirm', title: cfg.send.confirmTitle || 'Wysłać wiadomość do klienta?', danger: true, confirmLabel: 'Tak, wyślij do klienta', focus: 'cancel', body, onConfirm: ({ close }) => run(close) });
+      async function run(close) {
         const r = await sellyCall({ op: 'send', screen: cfg.screen, id, fields, expect });
-        close();
+        if (close) close();
         if (moved(at, what(id) + ': ' + (unsureText(r) || (r.ok && !r.data.failed ? 'wysłano wiadomość w Selly.' : 'wysyłka nie powiodła się — ' + (r.error || 'Selly ją odrzuciło'))), !r.ok || r.data.failed)) return;
-        if (isUnsure(r)) { box(note('nat-err', unsureBody('send', r))); return; }
+        if (isUnsure(r)) { box(note('nat-err', unsureBody('send', r, () => run(), sellyRecord(id)))); return; }
         if (!r.ok || r.data.failed) { const m = r.ok ? ((r.data.notices.find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło wysyłkę') : r.error; box(note('nat-err', 'Wysyłka nie powiodła się: ' + (m || 'błąd'))); return; }
         S.stale = true;
         const notes = (r.data.notices || []).map(n => n.text).join(' ');
         await reloadKeep(id, Object.fromEntries(S.rec.fields.map(f => [f.name, f.value])), note('nat-ok', 'Wysłano w Selly.' + (notes ? ' Selly: ' + notes + '.' : '') + ' Sprawdź historię zdarzeń na karcie.'));
-      } });
+      }
   }
   async function confirmSave(id, changes, orig) {
     const hasContent = !!(S.rec.content && S.rec.content.length);
@@ -1006,8 +1028,9 @@ export function createNative(cfg) {
     if (!pre.ok) { failed(pre, true); return; }
     if (!pre.data.diff.length) { showMsg(note('', 'Bez zmian — wartości są już takie w Selly.')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'), diffTable(pre.data.diff, ['Było', 'Będzie']), contentDiffs(changes, orig), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-    return saveOrAsk(pre, go => modal('Zapisać zmiany w Selly?', body, 'Zapisz w Selly', go), async (extra, close) => {
-      const r = await sellyCall({ op: 'save', screen: cfg.screen, id, changes, expect, ...extra });
+    return saveOrAsk(pre, go => modal('Zapisać zmiany w Selly?', body, 'Zapisz w Selly', go), run);
+    async function run(opt, close) {
+      const r = await sellyCall({ op: 'save', screen: cfg.screen, id, changes, expect, ...opt });
       close();
       if (moved(at, what(id) + ': ' + (!r.ok ? 'zapis nie powiódł się — ' + (r.error || 'błąd') + unsureNote(r) : r.data.verified ? 'zapisano w Selly.' : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól — sprawdź kartę.'), !r.ok || !r.data.verified)) return;
       if (!r.ok) { failed(r, false); return; }
@@ -1019,7 +1042,7 @@ export function createNative(cfg) {
       // zostaje w formularzu: to, czego Selly nie potwierdziło, i zmiany spoza tego zapisu (np. przy szybkiej zmianie)
       const left = () => Object.fromEntries(Object.entries(mine()).filter(([n, x]) => bad.includes(n) || x !== changes[n]));
       await reloadKeep(id, { ...orig, ...Object.fromEntries(Object.entries(changes).filter(([n]) => !bad.includes(n))) }, m, left);
-    });
+    }
   }
 
   async function confirmCreate(values, extra) {   // extra: { confirm, done } — zdania planu kopii w oknie potwierdzenia i po dodaniu
@@ -1028,18 +1051,21 @@ export function createNative(cfg) {
     if (!root || my !== seq) return;
     if (!pre.ok) { showMsg(note('nat-err', pre.error || 'Nie udało się przygotować dodawania')); return; }
     const body = el('div', null, extra ? el('p', { class: 'notice warn', id: 'natCopyConfirm' }, extra.confirm) : null, el('p', null, 'Do Selly zostanie wysłane:'), diffTable(pre.data.diff, ['Wartość']), contentDiffs(values, null), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-    return saveOrAsk(pre, go => modal('Dodać w Selly?', body, 'Dodaj w Selly', go), async (opt, close) => {
-      const r = await sellyCall({ op: 'create', screen: cfg.screen, values, ...opt });
+    // numery z listy sprzed dodania — tylko nieprzefiltrowana lista pozwala panelowi samemu stwierdzić, czy wpis powstał (sellySprawdz.js rowLanded)
+    const whole = S.data && !Object.keys(S.q).length ? S.data : null, known = whole && Array.isArray(whole.rows) ? new Set(whole.rows.map(x => String(x.id || x.delId || ''))) : null;
+    return saveOrAsk(pre, go => modal('Dodać w Selly?', body, 'Dodaj w Selly', go), run);
+    async function run(opt, close) {
+      const r = await sellyCall({ op: 'create', screen: cfg.screen, values, ...opt }, { known });
       close();
       if (moved(at, cfg.title + ': ' + (unsureText(r) || (r.ok && !r.data.failed ? 'dodano w Selly.' : 'dodawanie nie powiodło się — ' + (r.error || 'Selly odrzuciło dane') + unsureNote(r))), !r.ok || r.data.failed)) return;
-      if (isUnsure(r)) { showMsg(note('nat-err', unsureBody('create', r))); return; }
+      if (isUnsure(r)) { showMsg(note('nat-err', unsureBody('create', r, () => run(opt, () => {}), sellyList()))); return; }
       if (!r.ok || r.data.failed) {
         const m = r.ok ? ((r.data.notices.find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło dane') : r.error;
         showMsg(note('nat-err', 'Dodawanie nie powiodło się: ' + (m || 'błąd') + (r.ok ? '' : unsureNote(r)))); return;
       }
       const notes = (r.data.notices || []).map(n => n.text).join(' ');
       await toList(note('nat-ok', 'Dodano w Selly.' + (notes ? ' Selly: ' + notes + '.' : '') + (extra && extra.done ? ' ' + extra.done : '') + ' Sprawdź listę (nowa pozycja może być na innej stronie).'));
-    });
+    }
   }
 
   return { id: cfg.id, title: cfg.title, routes: cfg.recordRoute ? ['<id>'] : [], mount, unmount, native: true, cards: true };

@@ -1,11 +1,13 @@
 // Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
 // Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { imageUploadCard } from '../core/imageUpload.js?v=1a727c00';
+import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=8393ab54';
+import { askConfirm } from '../core/confirm.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { imageUploadCard } from '../core/imageUpload.js?v=8393ab54';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
+const variantLabel = v => (Array.isArray(v.features) ? v.features.map(x => (x && x.name ? x.name + ': ' : '') + (x && x.value != null ? x.value : '')).filter(Boolean).join(', ') : '')
+  || (typeof v.name === 'string' && v.name) || 'Wariant ' + (v.variant_id != null ? v.variant_id : v.id);
 const fmtQty = v => (v == null ? '—' : String(Math.round(Number(v) * 1000) / 1000));
 
 /** Logo / obrazek tylko z adresu http(s) — inne wartości (np. javascript:) nie trafiają do src. */
@@ -66,12 +68,38 @@ export function setComponentsCard(id, data, reload) {
   const search = el('input', { type: 'search', id: 'zsCompSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN lub ID', 'aria-label': 'Szukaj produktu do dodania', title: 'Wpisz co najmniej 2 znaki — pokażę pasujące produkty z katalogu' });
   const pick = el('select', { id: 'zsCompPick', 'aria-label': 'Wybierz produkt', title: 'Wybierz produkt do dodania do zestawu', disabled: true }, el('option', { value: '' }, '— najpierw wyszukaj —'));
   const qty = el('input', { type: 'number', id: 'zsCompQty', step: 'any', min: '0', value: '1', 'aria-label': 'Ilość', title: 'Ile sztuk w jednym zestawie', class: 'zs-pos' });
-  const variant = el('input', { type: 'number', id: 'zsCompVar', min: '0', placeholder: '0', 'aria-label': 'ID wariantu', title: 'Numer wariantu produktu (puste lub 0 = produkt bez wariantu)', class: 'zs-pos' });
+  const variant = el('select', { id: 'zsCompVar', 'aria-label': 'Wariant', title: 'Wariant wybranego produktu', disabled: true }, el('option', { value: '0' }, 'bez wariantu'));
   const incAdd = el('input', { type: 'checkbox', id: 'zsCompInc', 'aria-label': 'Klient może zwiększyć ilość', title: 'Klient może zwiększyć ilość tego składnika przy zamawianiu zestawu' });
   const add = el('button', { type: 'button', class: 'primary', write: 'zestawy', id: 'zsCompAdd', disabled: true, title: 'Dodaje wybrany produkt do zestawu w Selly' }, 'Dodaj składnik');
+  const more = el('details', { class: 'zs-comp-more' });
+  const resetVariant = () => { variant.replaceChildren(el('option', { value: '0' }, 'bez wariantu')); variant.disabled = true; };
+  let variantSeq = 0;
+  /** Po wyborze produktu pobiera jego warianty z Selly; „Dodaj” odblokowuje dopiero, gdy je znamy. */
+  async function loadVariants(productId) {
+    const my = ++variantSeq;
+    resetVariant(); add.disabled = true;
+    if (!productId) return;
+    msg.textContent = 'Sprawdzam warianty produktu…';
+    try {
+      const r = await api('products:get', { id: productId });
+      if (my !== variantSeq) return;
+      if (r.variantsError) throw new Error(r.variantsError);
+      const list = r.variants || [];
+      variant.append(...list.map(v => el('option', { value: String(v.variant_id != null ? v.variant_id : v.id) }, variantLabel(v))));
+      variant.disabled = !list.length;
+      if (list.length) more.open = true;
+      msg.textContent = list.length ? 'Ten produkt ma warianty — sprawdź, który wariant dodajesz.' : '';
+      add.disabled = false;
+    } catch (e) {
+      if (my !== variantSeq) return;
+      msg.textContent = 'Nie udało się sprawdzić wariantów produktu — wybierz go ponownie za chwilę. (' + ((e && e.message) || 'błąd') + ')';
+      pick.value = '';
+    }
+  }
   let found = [];
   search.addEventListener('input', debounce(async () => {
     const q = search.value.trim();
+    variantSeq++; resetVariant();
     if (q.length < 2) { pick.replaceChildren(el('option', { value: '' }, '— najpierw wyszukaj —')); pick.disabled = true; add.disabled = true; return; }
     try {
       const r = await api('products:list', { q, page: 1, pageSize: 20 });
@@ -82,7 +110,7 @@ export function setComponentsCard(id, data, reload) {
     } catch (e) { pick.replaceChildren(el('option', { value: '' }, 'Nie udało się wyszukać')); }
     add.disabled = true;
   }, 300));
-  pick.addEventListener('change', () => { add.disabled = !pick.value; });
+  pick.addEventListener('change', () => loadVariants(pick.value));
   add.addEventListener('click', async () => {
     if (!pick.value) return;
     if (!(num(qty.value) > 0)) { msg.textContent = 'Ilość musi być większa od zera.'; return; }
@@ -91,6 +119,9 @@ export function setComponentsCard(id, data, reload) {
     try { await api('res:itemSave', { res: 'zestawy', id, fields: { product_id: Number(pick.value), variant_id: num(variant.value), quantity: num(qty.value), allow_increase: incAdd.checked ? 1 : 0 } }); flash('', 'Dodano składnik'); reload(); }
     catch (e) { add.disabled = false; msg.textContent = 'Błąd: ' + ((e && e.message) || ''); }
   });
+
+  more.append(el('summary', { title: 'Wariant produktu i zwiększanie ilości przez klienta' }, 'Więcej'),
+    el('label', { class: 'field-inline' }, 'Wariant ', variant), el('label', { class: 'field-inline' }, incAdd, ' klient może zwiększyć ilość'));
 
   const th = (label, tip, n) => el('th', { class: n ? 'n' : null }, el('span', { title: tip, class: tip === label ? null : 'tip' }, label));
   host.replaceChildren(
@@ -103,8 +134,7 @@ export function setComponentsCard(id, data, reload) {
       el('tbody', null, items.length ? items.map(rowFor) : el('tr', null, emptyState({ text: 'Brak składników.', tag: 'td', colspan: 8 }))))),
     el('div', { class: 'zs-comp-add' }, el('h3', null, 'Dodaj składnik'),
       el('div', { class: 'zs-comp-row' }, search, pick, el('label', { class: 'field-inline', title: 'Ile sztuk w jednym zestawie' }, 'Ilość ', qty),
-        el('details', { class: 'zs-comp-more' }, el('summary', { title: 'Wariant produktu i zwiększanie ilości przez klienta' }, 'Więcej'),
-          el('label', { class: 'field-inline' }, 'ID wariantu ', variant), el('label', { class: 'field-inline' }, incAdd, ' klient może zwiększyć ilość')), add)),
+        more, add)),
     msg);
   return host;
 }
@@ -130,17 +160,21 @@ export function marginsCard(id, producerId, canEdit) {
   const inp = el('input', { type: 'text', inputmode: 'decimal', id: 'zsMarginMin', 'aria-label': 'Marża minimalna (%)', disabled: !canEdit, class: 'zs-pos', placeholder: 'np. 15',
     title: 'Najniższa dozwolona marża produktów tego producenta (%). Selly nie pozwala odczytać aktualnej wartości — wpisz nową, aby ją ustawić.' });
   const msg = el('div', { role: 'status' });
-  const save = el('button', { type: 'button', write: id, id: 'zsMarginsSave', disabled: !canEdit, title: canEdit ? 'Ustawia marżę minimalną producenta w Selly' : 'Brak uprawnień do edycji' }, 'Ustaw marżę minimalną');
+  const save = el('button', { type: 'button', class: 'secondary', write: id, id: 'zsMarginsSave', disabled: !canEdit, title: canEdit ? 'Ustawia marżę minimalną producenta w Selly' : 'Brak uprawnień do edycji' }, 'Ustaw marżę minimalną');
   save.addEventListener('click', async () => {
     if (!inp.value.trim()) { msg.replaceChildren(el('div', { class: 'notice warn' }, 'Wpisz wartość marży minimalnej.')); return; }
+    const v = Number(inp.value.trim().replace(',', '.'));
+    if (!isFinite(v)) { msg.replaceChildren(el('div', { class: 'notice warn' }, 'Wpisz liczbę, np. 15.')); inp.focus(); return; }
+    // zwykła marża: jeden klik; okno tylko przy wartości, która wyłącza ochronę (0 i mniej) albo jest nie do wiary (100% i więcej)
+    if ((v <= 0 || v >= 100) && !await askConfirm(v <= 0 ? 'Marża ' + inp.value.trim() + '% oznacza, że produkty tego producenta można sprzedawać bez zysku.' : 'Marża ' + inp.value.trim() + '% jest nietypowo wysoka. Sprawdź, czy przecinek jest w dobrym miejscu.', { title: 'Na pewno taka marża?', cancelLabel: 'Wróć i popraw', confirmLabel: 'Ustaw ' + inp.value.trim() + '%', id: 'zsMarginAsk' })) return;
     save.disabled = true;
-    try { await api('res:marginsSave', { res: id, id: producerId, fields: { margin_minimal: inp.value.trim() } }); flash('', 'Zapisano marżę minimalną w Selly'); msg.replaceChildren(); save.disabled = false; }
+    try { await api('res:marginsSave', { res: id, id: producerId, fields: { margin_minimal: inp.value.trim() } }); flash('', 'Zapisano marżę minimalną w Selly: ' + inp.value.trim() + '%'); msg.replaceChildren(); save.disabled = false; }
     catch (e) { save.disabled = false; msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się zapisać: ' + ((e && e.message) || 'błąd'))); }
   });
   return el('div', { class: 'card zs-sec', id: 'zsMargins' },
     el('div', { class: 'card-head' }, el('h2', null, 'Marża minimalna producenta'),
-      el('div', { class: 'sub' }, 'Jak „Marża minimalna” w panelu Selly („Producenci — rabaty”). Funkcja niezweryfikowana na prawdziwym Selly: jeśli zapis zwróci błąd, ustaw ją w panelu Selly.')),
-    el('label', { class: 'field-inline' }, 'Marża minimalna (%)', inp), el('div', { class: 'zs-actions' }, save), msg);
+      el('div', { class: 'sub' }, 'Obecnej wartości Selly nie udostępnia. Zapis zastąpi ją nową; po zapisie sprawdź ją w Selly („Producenci — rabaty”), bo tej funkcji jeszcze nie potwierdziliśmy.')),
+    el('div', { class: 'zs-margin-row' }, el('label', { class: 'field-inline', for: 'zsMarginMin' }, 'Marża minimalna (%)'), inp, save), msg);
 }
 
 /**

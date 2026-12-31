@@ -1,23 +1,23 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=1a727c00';
-import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=1a727c00';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=1a727c00';
-import { gateBox } from './przesylkiKontrola.js?v=1a727c00';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=1a727c00';
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { askConfirm } from '../core/confirm.js?v=8393ab54';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=8393ab54';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=8393ab54';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=8393ab54';
+import { gateBox } from './przesylkiKontrola.js?v=8393ab54';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=8393ab54';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
 
 /** Ponowienie NIEPEWNYCH: nigdy główny przycisk ani część „Ponów nieudane” — dopiero po sprawdzeniu w Selly i potwierdzeniu, czym grozi druga próba. */
 function forceButton({ id, n, text, run, write }) {
-  return el('button', { type: 'button', class: 'ghost small-btn', write, id, title: 'Tylko po sprawdzeniu w Selly, że nic nie powstało. Zapytamy jeszcze o potwierdzenie.', onclick: async ev => {
+  return el('button', { type: 'button', class: 'ghost small-btn', write, id, title: 'Panel nie mógł sam sprawdzić tych pozycji. Pokaże jedno pytanie, bo druga próba może kosztować albo wysłać drugi e-mail.', onclick: async ev => {
     const b = ev.currentTarget || ev.target;
-    if (await askConfirm(text + ' Ponów tylko, jeśli w Selly na pewno nic nie ma.', { id: id + 'Ask', title: 'Sprawdzone w Selly? Ponowić niepewne (' + n + ')?', confirmLabel: 'Sprawdziłem, ponów', danger: true, focus: 'cancel' })) { b.disabled = true; run(); }
-  } }, 'Sprawdziłem — ponów niepewne (' + n + ')…');
+    if (await askConfirm(text + ' Zajrzyj najpierw do Selly: ponów tylko, jeśli nic tam nie ma.', { id: id + 'Ask', title: 'Ponowić niepewne (' + n + ')?', confirmLabel: 'Ponów (' + n + ')', danger: true, focus: 'cancel' })) { b.disabled = true; run(); }
+  } }, 'Ponów niepewne (' + n + ')…');
 }
 
 /** Lista statusów do wyboru z podpowiedzią „Nadane”. */
@@ -48,7 +48,7 @@ export function resultView(box, o) {
       el('span', { class: 'ship-res' + (failed.length ? ' bad' : ''), title: 'Zamówienia odrzucone przez przewoźnika lub Selly — powody poniżej' }, badTxt, el('strong', null, String(failed.length))),
       unc.length ? [' · ', el('span', { class: 'ship-res warn', id: 'shipUncertain', title: 'Nie wiemy, czy list powstał (brak numeru lub etykiety w odczycie z Selly) — „Sprawdź ponownie” tylko odczytuje, nie tworzy drugiego listu' }, 'niepewne: ', el('strong', null, String(unc.length)))] : null),
     unc.length ? el('div', { class: 'notice warn ship-unc', id: 'shipUncList' },
-      el('strong', null, 'Niepewne — sprawdź, zanim ponowisz:'),
+      el('strong', null, o.recheck ? 'Niepewne — panel sprawdził w Selly i jeszcze nie widać kompletu:' : 'Niepewne — zajrzyj do Selly, zanim ponowisz:'),
       el('ul', { class: 'ord-fails' }, unc.slice(0, 30).map(u => el('li', null, orderLink(u.id), el('span', { class: 'ship-why' }, ' — ' + u.why))),
         unc.length > 30 ? el('li', { class: 'muted' }, '… i ' + (unc.length - 30) + ' więcej') : null),
       o.force && uncFail.length ? forceButton({ id: 'shipForce', n: uncFail.length, write: 'przesylki', text: o.forceText || '', run: () => o.force(uncFail.map(f => String(f.id))) }) : null) : null,
@@ -156,6 +156,9 @@ export function startCreate(given) {
     }
     // serwer nie tworzy drugiego listu, gdy zamówienie ma już numer przesyłki (np. poprzednia próba przerwana po utworzeniu listu)
     if (existing) flash('', cnt(existing, 'zamówienie miało', 'zamówienia miały', 'zamówień miało') + ' już list przewozowy — nie utworzono drugiego (pokazujemy istniejący numer).');
+    // bez numeru / potwierdzenia: panel sam czyta zamówienia z Selly (nic nie tworzy), zanim pokaże wynik
+    const open = [...failedAll.values()].filter(f => f.uncertain).map(f => f.id).concat([...doneAll].filter(([, v]) => v.state === 'uncertain').map(([id]) => id));
+    if (open.length) { label.textContent = 'Sprawdzam w Selly listy bez potwierdzenia (' + open.length + ')…'; await new Promise(r => setTimeout(r, 2500)); await recheck(open); return; }
     showResult();
     S.lv.reload();
   }

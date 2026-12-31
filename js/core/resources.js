@@ -9,6 +9,9 @@
 
 const LEVELS = ['cena detal', 'cena hurtowa 1', 'cena hurtowa 2', 'cena hurtowa 3', 'cena ewidencyjna'];
 const YESNO = [[1, 'tak'], [0, 'nie']];
+// Pola zablokowane do sprawdzenia na prawdziwym Selly (docs/verification.md) — w karcie tylko do odczytu, backend też je odrzuca
+const COMMISSION_LOCK = 'Zapis rabatów wg poziomów cen jest zablokowany: nie sprawdziliśmy na prawdziwym Selly, który numer 1–5 to który poziom ceny. Ustaw je w panelu Selly („Producenci — rabaty”).';
+const VAT_LOCK = 'Zapis stawki VAT zestawu jest zablokowany: nie sprawdziliśmy, czy API Selly przyjmuje tu procent (jak w produkcie), czy numer stawki. Stawkę ustaw w panelu Selly.';
 const flag = (key, label, help, extra) => ({ key, label, type: 'bool', help, ...extra });
 const VISIBLE = [['sklep', 'sklep'], ['partner', 'partner'], ['18lat', '18 lat'], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ['s' + n, 'sklep dodatkowy ' + n])];
 
@@ -50,6 +53,10 @@ export const RESOURCES = {
     id: 'producenci', a: 'producenci', idField: 'producer_id', one: 'producent', many: 'Producenci', addLabel: 'Dodaj producenta', newTitle: 'Nowy producent',
     canCreate: true, canEdit: true, canDelete: true, usage: true, margins: true, logo: true, titleField: 'name', defaultSort: { key: 'name', dir: 'asc' },
     searchHint: 'Szukaj producenta po nazwie',
+    locked: Object.fromEntries([1, 2, 3, 4, 5].map(n => ['commission_' + n, COMMISSION_LOCK])),
+    // pieniądze: pod zmienionym polem „było X” (bez okna); jumpCheck: 0 albo zmiana ≥ 5× → jedno okno
+    jumpCheck: ['free_delivery_from'],
+    showWas: ['free_delivery_from', 'commission_1', 'commission_2', 'commission_3', 'commission_4', 'commission_5'],
     editNote: 'Logo wgrasz lub podmienisz w karcie „Logo” poniżej (plik PNG, JPG lub WebP z dysku).',
     deleteWarn: 'Produkty tego producenta stracą przypisanie do producenta.',
     columns: [
@@ -78,7 +85,7 @@ export const RESOURCES = {
         { key: 'show_description_type', label: 'Sposób pokazywania opisu', type: 'select', options: [[0, '0'], [1, '1']], help: 'Wartość „show_description_type” z Selly (0 albo 1); znaczenie zależy od szablonu sklepu' },
       ] },
       { title: 'Marże wg poziomów cen', advanced: true, fields: [1, 2, 3, 4, 5].map(n => ({ key: 'commission_' + n, label: 'Rabat — poziom cen ' + n + ' (' + LEVELS[n - 1] + ')', type: 'number',
-        help: 'Pole „commission_' + n + '” z Selly; w panelu Selly „Producenci — rabaty” odpowiada mu: ' + LEVELS[n - 1] + ' (przypisanie poziomów do numerów 1–5 niezweryfikowane). Wpisz −1, aby wyłączyć.' })) },
+        help: 'Pole „commission_' + n + '” z Selly; w panelu Selly „Producenci — rabaty” odpowiada mu prawdopodobnie: ' + LEVELS[n - 1] + ' (niezweryfikowane).' })) },
       { title: 'SEO', advanced: true, fields: [
         { key: 'html_title', label: 'Tytuł strony', type: 'text', help: 'Tytuł strony producenta w wyszukiwarkach' },
         { key: 'html_title_add_shop_name', label: 'Dodaj nazwę sklepu do tytułu', type: 'text', help: 'Pole „html_title_add_shop_name” z Selly (wartość tekstowa)' },
@@ -150,11 +157,12 @@ export const RESOURCES = {
   zestawy: {
     id: 'zestawy', a: 'zestawy', idField: 'set_id', one: 'zestaw', many: 'Zestawy', addLabel: 'Dodaj zestaw', newTitle: 'Nowy zestaw', canCreate: true, canEdit: true, canDelete: false, titleField: 'name',
     defaultSort: null, searchHint: 'Szukaj zestawu na bieżącej stronie (nazwa, kod)', setCard: true,
+    showWas: ['price_type', 'price', 'discount_type', 'discount_value', 'price_accounting', 'margin_minimal'],
     readOnlyNote: 'Zestaw to produkt złożony z innych produktów. Stan zestawu liczy Selly ze stanów składników. Zestawu nie da się usunąć przez API — usuń go w panelu Selly.',
     createNote: 'Najpierw zapisz zestaw — składniki (produkty, ilości) dodasz na jego karcie, zaraz po zapisaniu.',
     filters: [{ key: 'enable', label: 'Widoczność', type: 'select', options: [[1, 'tylko widoczne w sklepie'], [0, 'tylko ukryte']], tip: 'Pokaż tylko zestawy widoczne albo ukryte w sklepie' },
-      { key: 'category', label: 'Kategoria (ID)', type: 'text', tip: 'Numer kategorii (jeden albo kilka po przecinku) — pokaż tylko zestawy z tych kategorii' },
-      { key: 'producer', label: 'Producent (ID)', type: 'text', tip: 'Numer producenta (jeden albo kilka po przecinku)' }],
+      { key: 'category', label: 'Kategoria', type: 'ref', ref: 'kategorie', tip: 'Pokaż tylko zestawy z wybranej kategorii' },
+      { key: 'producer', label: 'Producent', type: 'ref', ref: 'producenci', tip: 'Pokaż tylko zestawy wybranego producenta' }],
     columns: [
       { key: 'name', label: 'Nazwa', tip: 'Nazwa zestawu' },
       { key: 'product_code', label: 'Kod', tip: 'Kod produktu (zestaw jest w Selly produktem)' },
@@ -174,12 +182,12 @@ export const RESOURCES = {
         { key: 'quantity', label: 'Stan (szt.)', type: 'number', readOnly: true, help: 'Ile zestawów można złożyć — liczy Selly ze stanów składników' },
         { key: 'visible', label: 'Widoczny w sklepie', type: 'bool', help: 'Czy zestaw jest widoczny w sklepie' },
         { key: 'kit', label: 'Zestaw ze składnikami (kit)', type: 'bool', help: 'Pole „kit” z Selly: zestaw jest sprzedawany jako komplet składników' },
-        { key: 'category_id', label: 'Kategoria (ID)', type: 'number', help: 'Numer kategorii, w której jest zestaw' },
-        { key: 'producer_id', label: 'Producent (ID)', type: 'number', help: 'Numer producenta' },
+        { key: 'category_id', label: 'Kategoria', type: 'ref', ref: 'kategorie', indent: true, help: 'Kategoria, w której jest zestaw' },
+        { key: 'producer_id', label: 'Producent', type: 'ref', ref: 'producenci', help: 'Producent zestawu' },
       ] },
       { title: 'Opis i dodatkowe pola', advanced: true, fields: [
         { key: 'product_name_additional', label: 'Dodatek do nazwy', type: 'text', help: 'Tekst doklejany do nazwy zestawu' },
-        { key: 'ean', label: 'EAN', type: 'text' }, { key: 'vat_rate', label: 'Stawka VAT (ID)', type: 'number', help: 'Identyfikator stawki VAT z Selly' },
+        { key: 'ean', label: 'EAN', type: 'text' }, { key: 'vat_rate', label: 'Stawka VAT (wartość z Selly)', type: 'number', help: 'Stawka VAT zestawu, tak jak podaje ją Selly' },
         { key: 'weight', label: 'Waga (kg)', type: 'number' }, { key: 'price_accounting', label: 'Cena księgowa (zł)', type: 'money', help: 'Cena do dokumentów księgowych' },
         { key: 'margin_minimal', label: 'Minimalna marża', type: 'number' }, { key: 'note', label: 'Notatka', type: 'text', help: 'Notatka wewnętrzna (niewidoczna w sklepie)' },
         { key: 'content_html_short', label: 'Krótki opis', type: 'html', wide: true }, { key: 'content_html', label: 'Opis', type: 'html', wide: true },
@@ -187,6 +195,8 @@ export const RESOURCES = {
       ] },
     ],
     items: { title: 'Składniki zestawu', idField: 'id' },
+    locked: { vat_rate: VAT_LOCK },
+    panelLinks: [{ href: item => '#/produkty/' + item.set_id, label: 'Karta produktu', tip: 'Zestaw jest w Selly produktem: tam dodasz zdjęcia i ustawisz poziomy cen' }],
   },
 
   zwroty: {
@@ -276,7 +286,7 @@ export const RESOURCES = {
     id: 'subskrypcje', a: 'subskrypcje', idField: 'subscription_id', one: 'subskrypcja', many: 'Subskrypcje', addLabel: null, canCreate: false, canEdit: true, canDelete: false, titleField: 'number',
     defaultSort: null, memQ: true, searchHint: 'Szukaj na bieżącej stronie (numer, e-mail, nazwisko)',
     readOnlyNote: null,
-    editNote: 'Zmiany zapisują się w Selly bez powiadamiania klienta. Subskrypcji nie można tu dodać ani usunąć (API Selly na to nie pozwala); pozycje subskrypcji są tylko do podglądu.',
+    editNote: 'Zmiany zapisują się w Selly bez powiadamiania klienta. Pozycje (ilość, komentarz, dodawanie i usuwanie) oraz usunięcie całej subskrypcji: „Subskrypcje — pozycje” (karta z Selly). Nowa subskrypcja powstaje z zamówienia produktu-subskrypcji — Selly nie ma formularza dodawania.',
     filters: [{ key: 'status_id', label: 'Status', type: 'ref', ref: 'statusy', tip: 'Pokaż tylko subskrypcje o wybranym statusie zamówienia' },
       { key: 'modified_from', label: 'Zmieniona od', type: 'date', tip: 'Pokaż subskrypcje zmienione w Selly od tego dnia (włącznie)' },
       { key: 'modified_to', label: 'Zmieniona do', type: 'date', tip: 'Pokaż subskrypcje zmienione w Selly do tego dnia (włącznie)' }],

@@ -3,12 +3,14 @@
 //   (sprawyKarta.js, allowlista PREFILL). Zapis dopiero tam: podgląd → potwierdzenie, bez e-maila do klienta.
 // • „Utwórz zwrot…” — okno z formularzem nowego zwrotu z Selly (zamowieniaZwrot.js → Worker returns:create; trasa przycisku „Utwórz zwrot” poznawana podglądem
 //   administratora); gdy panel nie umie (jeszcze) — wyjaśnienie i link ↗. Obok zawsze „Zgłoś zwrot w Selly ↗” (przycisk „Utwórz zwrot” na karcie Selly).
-// • Wydruki (zamówienie, list przewozowy, do magazynu) — adresy wydruków Selly: zamowieniaWydruki.js (znane trasy → link do dokumentu); nieznane (dziś wszystkie) → link ↗ do karty w Selly z wyjaśnieniem.
+// • Wydruki z panelu (bez Selly): „Drukuj zamówienie”, „Drukuj etykietę adresową” (zamowieniaKartaDruk.js, z danych karty, zawsze jasne) — do magazynu: „Lista kompletacyjna”.
+//   Dodatkowo wydruki Selly: zamowieniaWydruki.js (znane trasy → link do dokumentu Selly); nieznane → link ↗ do karty w Selly z wyjaśnieniem.
 // Uprawnienie: zgłoszenia tylko z prawem zmian w sekcji „Zwroty” (decyzja właściciela) — bez prawa pozycja jest wyłączona z wyjaśnieniem.
 // Ukrycie w przeglądarce to nie ochrona: zapis rozstrzyga serwer (native:create / native:save reklamacji i zwrotów wymagają prawa zmian w „Zwrotach” — shared/panelAuth.js).
-import { el } from '../core/ui.js?v=1a727c00';
-import { canWriteSection, api } from '../core/client.js?v=1a727c00';
-import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=1a727c00';
+import { el } from '../core/ui.js?v=8393ab54';
+import { canWriteSection, api } from '../core/client.js?v=8393ab54';
+import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=8393ab54';
+import { DOCS as PANEL_DOCS, printOrderDoc } from './zamowieniaKartaDruk.js?v=8393ab54';
 
 const SECTION = 'zwroty';
 const NO_RIGHT = 'Wyłączone: zgłaszanie zwrotów i reklamacji wymaga prawa zmian w sekcji „Zwroty” (nadaje administrator panelu)';
@@ -39,8 +41,10 @@ export function afterSaleItems(C, item, docs = PRINT_DOCS) {
     : off('ordComplaint', 'Zgłoś reklamację…', 'wymaga prawa zmian w „Zwrotach”'));
   out.push(can
     ? item('button', { type: 'button', id: 'ordReturnCreate', title: 'Otwiera formularz nowego zwrotu z Selly dla tego zamówienia (pozycje, kwota, status). Przed zapisem pokażemy podsumowanie; e-mail, etykieta i formularz zwrotu do klienta nie wychodzą.',
-      onclick: () => import('./zamowieniaZwrot.js?v=1a727c00').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
+      onclick: () => import('./zamowieniaZwrot.js?v=8393ab54').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
     : off('ordReturnCreate', 'Utwórz zwrot…', 'wymaga prawa zmian w „Zwrotach”'));
+  // wydruki z panelu — dostępne dla każdego, kto widzi kartę (tylko odczyt danych zamówienia)
+  for (const [k, d] of Object.entries(PANEL_DOCS)) out.push(item('button', { type: 'button', id: 'ordDocPrint_' + k, title: d.tip, onclick: () => printOrderDoc(C.o, k) }, d.label, d.desc));
   if (safe) {
     out.push(can
       ? item('a', { href: C.sellyUrl, target: '_blank', rel: 'noopener', id: 'ordReturnSelly',
@@ -49,7 +53,7 @@ export function afterSaleItems(C, item, docs = PRINT_DOCS) {
       : off('ordReturnSelly', 'Zgłoś zwrot w Selly ↗', 'wymaga prawa zmian w „Zwrotach”'));
     const base = adminBase(C.sellyUrl), id = String((C.o && (C.o.order_id || C.o.id)) || C.id || '');
     const links = docs.map(d => ({ d, href: printHref(base, d, id) })).filter(x => x.href);
-    for (const { d, href } of links) out.push(item('a', { href, target: '_blank', rel: 'noopener', id: 'ordPrint_' + d.key, title: 'Otwiera w Selly (nowa karta): ' + d.desc + ' tego zamówienia' }, d.label + ' ↗', d.desc));
+    for (const { d, href } of links) out.push(item('a', { href, target: '_blank', rel: 'noopener', id: 'ordPrint_' + d.key, title: 'Otwiera w Selly (nowa karta): ' + d.desc + ' tego zamówienia (wersja Selly)' }, d.label + ' w Selly ↗', d.desc));
     if (links.length < docs.length) out.push(item('a', { href: C.sellyUrl, target: '_blank', rel: 'noopener', id: 'ordPrintSelly',
       title: 'Wydruki Selly: „Drukuj zamówienie”, „Drukuj list przewozowy”, „Drukuj do magazynu” — przyciski na karcie zamówienia w Selly (nowa karta). Bezpośrednie linki pojawią się, gdy Strażnik odkryje adresy wydruków (jeszcze nieznane)' },
     'Wydruki w Selly ↗', 'zamówienie, list przewozowy, do magazynu'));

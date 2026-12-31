@@ -10,8 +10,16 @@ export function uncertainWrite(e) {
   return typeof c === 'number' && c >= 500 && c !== 501 && c !== 503;
 }
 
-/** Zmiana statusu, którą trzeba potwierdzić: na „zatwierdzona / wysłana” (1) albo „skasowana” (-1). before = undefined dla nowej paczki. */
-export const statusNeedsConfirm = (before, after) => after !== undefined && String(after) !== String(before) && (String(after) === '1' || String(after) === '-1');
+/** Zmiana statusu, którą trzeba potwierdzić: na „zatwierdzona / wysłana” (1) = zamówienie u dostawcy. „Skasowana” da się cofnąć zmianą statusu — bez okna. before = undefined dla nowej paczki. */
+export const statusNeedsConfirm = (before, after) => after !== undefined && String(after) !== String(before) && String(after) === '1';
+
+/** Czy świeża karta pokazuje zapisane wartości: dane paczki i wiersze { id: { qty, wh } } → true | false (żadnej) | null (część). */
+export function cardHas(card, { form = {}, rows = {} }) {
+  const pk = (card && card.package) || {}, by = new Map(((card && card.products) || []).map(p => [String(p.id), p]));
+  const val = k => (k === 'sent_date' ? String(pk.sent_date || '').slice(0, 10) : String(pk[k] == null ? '' : pk[k]));
+  const all = Object.entries(form).map(([k, v]) => val(k) === String(v)).concat(Object.entries(rows).map(([id, r]) => { const p = by.get(String(id)); return !!p && Number(p.quantity_ordered) === Number(r.qty) && String(p.warehouse_id || 0) === String(r.wh); }));
+  return !all.length ? null : all.every(Boolean) ? true : all.some(Boolean) ? null : false;
+}
 
 /** Wszystkie strony paczek (szukanie / filtr statusu — API Selly filtruje tylko po dacie): fetchPage(page) → { rows, meta }. */
 export async function allPackages(fetchPage, { limit = 100, maxPages = 10 } = {}) {

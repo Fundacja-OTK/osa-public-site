@@ -2,8 +2,8 @@
 // Dane: products:runway (Worker: stan ÷ średnia dzienna sprzedaż z 7 / 14 dni, kopia D1, bez zapytań do Selly; reguła w worker/modules/productsRunway.js).
 // Adres: ?dni=7|14&prog=<dni zapasu, od których ostrzegamy>&sort=&dir= (tylko wartości różne od domyślnych).
 // Umowa modułu widoku (produkty.js): export function mount(box, { query, listHash, unavailable }) → { stop(), update?(o) }.
-import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=1a727c00';
-import { cachedRead } from '../core/cache.js?v=1a727c00';
+import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=8393ab54';
+import { cachedRead } from '../core/cache.js?v=8393ab54';
 
 const PATH = '/produkty/konczy-sie';
 const WARN_DEFAULT = 5, DAYS = [7, 14];

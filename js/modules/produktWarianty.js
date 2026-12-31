@@ -4,10 +4,17 @@
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { cachedRead } from '../core/cache.js?v=1a727c00';
-import { previewModal } from './produktPodglad.js?v=1a727c00';
+import { el, flash, money, filterSection } from '../core/ui.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { cachedRead } from '../core/cache.js?v=8393ab54';
+import { previewModal } from './produktPodglad.js?v=8393ab54';
+
+/** Pola cen z wpisanym 0 zł: ostrzeżenie w oknie podglądu + zgoda dla serwera (bez drugiego okna). keys: które pola sprawdzić. */
+const ZERO_KEYS = ['price', 'price_discount_group_1', 'price_discount_group_2', 'price_discount_group_3'];
+export function zeroAsk(fields, keys = ZERO_KEYS) {
+  const zero = keys.filter(k => k in fields && String(fields[k]).trim() !== '' && Math.round(Number(String(fields[k]).replace(',', '.')) * 100) === 0);
+  return { ok: zero.length ? { confirmZero: zero } : {}, warn: !zero.length ? null : zero.includes('price') ? 'Cena 0 zł: klienci mogą kupić ten wariant za darmo.' : 'Cena hurtowa 0 zł: klienci z tym poziomem stracą swoją cenę hurtową tego wariantu.' };
+}
 
 const str = v => (v == null ? '' : String(v));
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -71,7 +78,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=1a727c00').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=8393ab54').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   if (!variantsError && vs.length) {   // zdjęcie wariantu: z galerii produktu albo z dysku — moduł i opcje z Selly wczytywane dopiero po rozwinięciu
@@ -81,7 +88,7 @@ export function variantsPanel(host, o) {
     det.addEventListener('toggle', () => {
       if (!det.open) return;
       if (photo) { photo.load(); return; }
-      import('./produktKartaPliki.js?v=1a727c00').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
+      import('./produktKartaPliki.js?v=8393ab54').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
     });
     host.append(det);
   }
@@ -152,11 +159,12 @@ function variantRows(v, o) {
     const bad = Object.keys(f).map(k => (k === 'default' || k === 'is_promotion' ? '' : checkVariantValue(kindOf(k), f[k], LABEL[k]))).find(Boolean);
     err.textContent = bad || ''; err.hidden = !bad;
     if (bad) { if (moreRow.hidden && MORE.some(m => m[1] === bad.split(':')[0])) toggleMore(); return; }
-    previewModal({ id: 'prodVarPreview', title: 'Zapisać wariant „' + name + '”?', write: 'produkty', okLabel: 'Zapisz w Selly',
+    const z = zeroAsk(f);
+    previewModal({ id: 'prodVarPreview', title: 'Zapisać wariant „' + name + '”?', write: 'produkty', okLabel: z.warn ? 'Zapisz z ceną 0 zł' : 'Zapisz w Selly', danger: !!z.warn, warn: z.warn,
       rows: Object.keys(f).map(k => ({ label: LABEL[k] || k, before: showVal(k, orig[k]), after: showVal(k, f[k]) })),
       note: 'default' in f && f.default ? 'Ten wariant stanie się domyślnym — Selly zdejmie oznaczenie z poprzedniego.' : 'Zmiana trafi od razu do sklepu.',
       onOk: async (close, fail) => {
-        try { await api('products:variantUpdate', { id, variantId: vid, fields: f }); close(); flash('', 'Wariant zapisany w Selly'); reload(); }
+        try { await api('products:variantUpdate', { id, variantId: vid, fields: f, ...z.ok }); close(); flash('', 'Wariant zapisany w Selly'); reload(); }
         catch (e) { fail('Nie udało się zapisać wariantu: ' + (e.message || 'błąd')); }
       } });
   } }, 'Zapisz');
@@ -253,10 +261,11 @@ export function addVariantForm(host, o) {
     show('');
     const txt = s => s.options[s.selectedIndex] ? s.options[s.selectedIndex].textContent : '';
     const rows = chosen.map(x => ({ label: txt(x.g), before: '', after: txt(x.v) })).concat(Object.keys(fields).map(k => ({ label: LABEL[k] || k, before: '', after: showVal(k, fields[k]) })));
-    previewModal({ id: 'prodVarNewPreview', title: 'Dodać wariant?', write: 'produkty', okLabel: 'Dodaj w Selly', rows,
+    const z = zeroAsk(fields, ['price']);
+    previewModal({ id: 'prodVarNewPreview', title: 'Dodać wariant?', write: 'produkty', okLabel: z.warn ? 'Dodaj z ceną 0 zł' : 'Dodaj w Selly', danger: !!z.warn, warn: z.warn, rows,
       intro: 'Nowy wariant produktu „' + (product.name || id) + '”:', note: 'Zdjęcie wariantu ustawisz potem w sekcji „Zdjęcie wariantu” pod listą wariantów.',
       onOk: async (close, fail) => {
-        try { await api('products:variantAdd', { id, attributes: attrs, fields }); close(); flash('', 'Wariant dodany w Selly'); reload(); }
+        try { await api('products:variantAdd', { id, attributes: attrs, fields, ...z.ok }); close(); flash('', 'Wariant dodany w Selly'); reload(); }
         catch (e) { fail('Nie udało się dodać wariantu: ' + (e.message || 'błąd')); }
       } });
     return true;

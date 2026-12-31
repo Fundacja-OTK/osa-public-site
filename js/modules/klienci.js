@@ -1,23 +1,23 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=1a727c00';
-import { freshStamp } from '../core/liveRefresh.js?v=1a727c00';
-import { showWhenDirty } from '../core/dirty.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
-import { noteVisit } from '../core/recents.js?v=1a727c00';
-import { listHashOf, backLabel } from '../core/recents.js?v=1a727c00';
-import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
-import { clientForm } from './klienciForm.js?v=1a727c00';
-import { mountBlockToggle } from './klienciBlokada.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=1a727c00';
-import { renderGroups, leaveGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=1a727c00';
-import { noteStatusFold, producerDiscountsFold, blockedProducersFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, leaveNative, READ_VIEW_IDS } from './klienciNatywne.js?v=1a727c00';
-import { renderImport } from './klienciImport.js?v=1a727c00';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=1a727c00';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=8393ab54';
+import { freshStamp } from '../core/liveRefresh.js?v=8393ab54';
+import { showWhenDirty } from '../core/dirty.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { go, addLeaveGuard } from '../core/router.js?v=8393ab54';
+import { noteVisit } from '../core/recents.js?v=8393ab54';
+import { listHashOf, backLabel } from '../core/recents.js?v=8393ab54';
+import { registerListKeys } from '../core/shortcuts.js?v=8393ab54';
+import { clientForm, saveWithMargin } from './klienciForm.js?v=8393ab54';
+import { mountBlockToggle } from './klienciBlokada.js?v=8393ab54';
+import { askConfirm } from '../core/confirm.js?v=8393ab54';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=8393ab54';
+import { renderGroups, leaveGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=8393ab54';
+import { noteStatusFold, producerDiscountsFold, blockedProducersFold, subaccountsFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, leaveNative, READ_VIEW_IDS } from './klienciNatywne.js?v=8393ab54';
+import { renderImport } from './klienciImport.js?v=8393ab54';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=8393ab54';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -454,7 +454,7 @@ async function renderDetail(id) {
         : secFold('cliAccountSec', 'Konto i cennik', 'Poziom cen, rabat, daty, zgody', el('p', { class: 'muted' }, 'Brak zapisanych danych konta (cennik, rabat, zgody) — w kopii panelu nie ma tu nic do pokazania.'), false, 'ord-sec-empty'),
       secFold('cliAddrSec', 'Adresy', 'Dane do faktury i adres wysyłki', dl([['Dane do faktury', addressBlock(c, 'invoice')], ['Adres wysyłki', addressBlock(c, 'ship')]]), true)),
     osaCard, relHost, sellyGroup([addressesFold(id, adminUrl()), pricesFold(id, adminUrl()), producerDiscountsFold(id, adminUrl()), blockedProducersFold(id, adminUrl()),
-      noteStatusFold(id, adminUrl()), limitFold(id, adminUrl()), affiliateFold(id), erpInvoicesFold(id, adminUrl()), sellyOnlyBlock(id, adminUrl())]),
+      noteStatusFold(id, adminUrl()), limitFold(id, adminUrl()), affiliateFold(id), subaccountsFold(id, adminUrl()), erpInvoicesFold(id, adminUrl()), sellyOnlyBlock(id, adminUrl())]),
     dock);
   fillExtra(id, my, relHost);
 }
@@ -502,10 +502,11 @@ async function renderForm(id) {
   }
   if (my !== S.routeSeq) return;
   const name = client ? (fullName(client.first_name, client.last_name) || client.invoice_company || client.email || ('Klient ' + id)) : '';
-  const form = clientForm({ client, groups: (meta && meta.groups) || [], handlers: (meta && meta.handlers) || [], creating });
+  const form = clientForm({ client, groups: (meta && meta.groups) || [], handlers: (meta && meta.handlers) || [], creating, checkDiscount: pct => api('clients:discountCheck', { pct: String(pct) }) });
   const back = creating ? S.listHash : '#/klienci/' + encodeURIComponent(id);
   const msg = el('div', { role: 'alert', id: 'cliFormMsg' });
   let busy = false;
+  const unlock = () => { busy = false; for (const b of box.querySelectorAll('.kf-save')) b.disabled = false; };
   const save = async () => {
     if (busy) return;
     msg.replaceChildren();
@@ -515,16 +516,19 @@ async function renderForm(id) {
     busy = true; for (const b of box.querySelectorAll('.kf-save')) b.disabled = true;
     try {
       if (creating) {
-        const r = await api('clients:create', { fields: form.all(), password: form.password() || undefined });
+        const fields = form.all(), password = form.password() || undefined;
+        const r = await saveWithMargin(discountConfirm => api('clients:create', { fields, password, discountConfirm }), form.discountSeen());
+        if (!r) { unlock(); return; }
         dropGuard(); flash('', r.generatedPassword ? 'Klient dodany. Hasło jest losowe — klient ustawi własne przez „Zapomniałem hasła” w sklepie.' : 'Klient dodany w Selly');
         go(r.id ? '/klienci/' + encodeURIComponent(r.id) : '/klienci');
       } else {
-        await api('clients:save', { id, fields: changes });
+        // rabat zbyt wysoki dla części produktów: serwer odmawia i podaje ostrzeżenie, zapis dopiero po potwierdzeniu (klienciForm.js)
+        if (!await saveWithMargin(discountConfirm => api('clients:save', { id, fields: changes, discountConfirm }), form.discountSeen())) { unlock(); return; }
         dropGuard(); flash('', 'Zmiany zapisane w Selly');
         go('/klienci/' + encodeURIComponent(id));
       }
     } catch (e) {
-      busy = false; for (const b of box.querySelectorAll('.kf-save')) b.disabled = false;
+      unlock();
       const dup = /ID (\d+)/.exec(e.message || '');
       msg.replaceChildren(el('div', { class: 'notice error' }, (e.message || 'Nie udało się zapisać.') + ' ', dup && /już istnieje/.test(e.message) ? el('a', { href: '#/klienci/' + dup[1], class: 'btn-secondary' }, 'Otwórz istniejącego klienta') : null));
     }

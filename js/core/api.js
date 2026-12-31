@@ -46,11 +46,12 @@ export const READ_ACTION = { test: a => READ_RE.test(a) || (!!readList && !!read
 // Akcje wysyłane WYŁĄCZNIE do serwera głównego (Worker): konta administratorów Selly (hasło nowego konta, dane kont) nigdy nie idą do zapasowego
 // Apps Script — także wtedy, gdy serwer główny jest oznaczony jako niedostępny (wtedy błąd połączenia zamiast próby na zapasowym).
 // orszak: karta orszaka liczona tylko w Workerze (Apps Script jej nie ma — w trybie zapasowym karta pokazuje, że jest niedostępna)
-export const WORKER_ONLY = /^(accounts:|orszak$)/;
+// Dokumenty sprzedaży i formularze Selly na sesji użytkownika: zapasowy ich nie zna, a powtórka z tym samym opId ma trafić do serwera, który pamięta pierwszą próbę.
+export const WORKER_ONLY = /^(accounts:|orszak$|invoices:(issue|batchIssue)$|orders:(cardSave|itemDelete|fileAdd)$|subs:itemAdd$)/;
 export const WRITE_RETRY_SAFE = /^(orders:(setStatus|update|updateItem)|products:(update|setStock)|clients:update)$/;
 // Dodania: identyczna powtórka tworzy drugi obiekt (druga pozycja, drugi klient, drugie przyjęcie towaru). Ta sama lista co NO_REPEAT w shared/failover.js (test panelApi).
 export const NO_REPEAT = ['orders:create', 'orders:addItem', 'clients:create', 'clients:affiliateAdd', 'clients:addressSave', 'products:create', 'products:duplicate', 'products:variantAdd', 'products:stockAdd',
-  'products:photoAdd', 'products:fileAdd', 'shipping:create', 'res:save', 'res:itemSave', 'dropshipping:save', 'dropshipping:productsAdd', 'returns:create', 'returns:itemAdd', 'returns:fileAdd', 'offers:itemAdd', 'mag:moves', 'sm:move', 'products:warehouseSave', 'native:create', 'native:send', 'native:bulk'];
+  'products:photoAdd', 'products:fileAdd', 'shipping:create', 'res:save', 'res:itemSave', 'dropshipping:save', 'dropshipping:productsAdd', 'returns:create', 'returns:itemAdd', 'returns:fileAdd', 'offers:itemAdd', 'subs:itemAdd', 'orders:fileAdd', 'mag:moves', 'sm:move', 'products:warehouseSave', 'native:create', 'native:send', 'native:bulk'];
 export const REPEAT_MS = 9 * 60 * 1000;   // krócej niż pamięć opId na serwerze (OP_TTL_S = 10 min): później serwer już nie wie, co się stało
 // Rejestr magazynowy żyje w bazie serwera głównego (MAG_D1): zapis zrobiony tylko w Apps Script nie wróciłby do niej. Zapasowy dostaje te akcje wyłącznie,
 // gdy serwer główny sam odpowie 501 (rejestr przełączony na arkusz) — nie wtedy, gdy milczy albo jest oznaczony jako niedziałający.
@@ -142,7 +143,8 @@ export function createApi(o) {
   };
   const isDry = params => !!params && (params.dryRun === true || params.dry === true);
   /** Błąd zapisu bez pewnego wyniku. code 'timeout' — dotychczasowy znak „nie wiadomo” dla modułów i kolejki zapisu. */
-  const unsureError = msg => Object.assign(new Error(msg || MSG_UNSURE_WRITE), { code: 'timeout', uncertain: true });
+  /** server: który serwer dostał zapis i nie odpowiedział — core/settle.js pyta go o wynik tym samym opId. */
+  const unsureError = (msg, b) => Object.assign(new Error(msg || MSG_UNSURE_WRITE), { code: 'timeout', uncertain: true }, b ? { server: b.url } : {});
   function noteUnsure(action, params, b) {
     if (!NO_REPEAT.includes(action) || isDry(params)) return;
     const k = printOf(action, params), old = unsure.get(k);
@@ -166,8 +168,8 @@ export function createApi(o) {
     return r === 'offline' ? new Error(MSG_NO_INTERNET) : r === 'db' ? Object.assign(new Error(MSG_DB_DOWN), { code: D1_UNAVAILABLE }) : new Error(MSG_NETWORK);
   };
 
-  /** retried: rodzaj backendu, który odrzucił token (401) — tylko jego token jest wymieniany (true = wszystkie). */
-  async function api(action, params, retried) {
+  /** retried: rodzaj backendu, który odrzucił token (401) — tylko jego token jest wymieniany (true = wszystkie). only: adres serwera — pytanie o wynik wysłanego już zapisu (bez przechodzenia na inny). */
+  async function api(action, params, retried, only) {
     if (!backends.length) throw new Error(MSG_NOT_CONFIGURED);
     const isWrite = !READ_ACTION.test(action);
     if (isWrite && !(params && params.opId)) params = Object.assign({}, params, { opId: newOpId() });
@@ -176,10 +178,11 @@ export function createApi(o) {
     const before = isWrite ? unsureBefore(action, params) : null;
     if (before && before.until <= now()) throw unsureError(MSG_UNSURE_WRITE + MSG_AFTER_CHECK);
     if (before) { params = Object.assign({}, params, { opId: before.opId }); list = list.filter(b => b.url === before.url); }
+    if (only) list = backends.filter(b => b.url === only);
     const mainFirst = MAIN_FIRST.test(action) && backends.some(b => b.kind === 'cloudflare');
     if (mainFirst) list = list.filter(b => b.kind === 'cloudflare').concat(list.filter(b => b.kind !== 'cloudflare'));
     /** Zapis wysłany do b, wynik nieznany → wyjątek (nie idziemy dalej); zapis powtarzalny → można próbować następnego serwera. */
-    const unsureAt = b => { if (!isWrite) return; if (!WRITE_RETRY_SAFE.test(action)) { noteUnsure(action, params, b); throw unsureError(); } maybe = true; };
+    const unsureAt = b => { if (!isWrite) return; if (!WRITE_RETRY_SAFE.test(action)) { noteUnsure(action, params, b); throw unsureError('', b); } maybe = true; };
     for (const b of list) {
       if (mainFirst && b.kind !== 'cloudflare' && lastErr.code !== 501) { lastErr = new Error(MSG_MAIN_ONLY); break; }
       if (WORKER_ONLY.test(action) && b.kind !== 'cloudflare') continue;
@@ -199,7 +202,7 @@ export function createApi(o) {
         markDown(b.url);
         if (timedOut) {
           failed(b, action, 'przekroczony czas (' + Math.round(limit / 1000) + ' s)');
-          if (isWrite) { noteUnsure(action, params, b); throw unsureError(MSG_TIMEOUT_WRITE); }
+          if (isWrite) { noteUnsure(action, params, b); throw unsureError(MSG_TIMEOUT_WRITE, b); }
           lastErr = new Error(MSG_NETWORK); continue;
         }
         failed(b, action, 'brak połączenia'); lastErr = new Error(MSG_NETWORK);
@@ -212,7 +215,7 @@ export function createApi(o) {
       if (res.status >= 500) { clearTimeout(timer); markDown(b.url); failed(b, action, 'HTTP ' + res.status, res.status); lastErr = new Error(MSG_BAD_REPLY); unsureAt(b); continue; }
       try { body = await within(res.json()); } catch (e) {
         clearTimeout(timer);
-        if (timedOut) { markDown(b.url); failed(b, action, 'przekroczony czas (' + Math.round(limit / 1000) + ' s)'); if (isWrite) { noteUnsure(action, params, b); throw unsureError(MSG_TIMEOUT_WRITE); } lastErr = new Error(MSG_NETWORK); continue; }
+        if (timedOut) { markDown(b.url); failed(b, action, 'przekroczony czas (' + Math.round(limit / 1000) + ' s)'); if (isWrite) { noteUnsure(action, params, b); throw unsureError(MSG_TIMEOUT_WRITE, b); } lastErr = new Error(MSG_NETWORK); continue; }
         markDown(b.url); failed(b, action, 'odpowiedź nie jest JSON-em'); lastErr = new Error(MSG_BAD_REPLY);
         if (!(res.status >= 400)) unsureAt(b);   // 4xx bez JSON-u = strona odmowy (np. brak dostępu Google, blokada Cloudflare) — program serwera w ogóle nie ruszył
         continue; }
@@ -225,7 +228,7 @@ export function createApi(o) {
         degraded: !!body.ok && (d1Down || !!(body.data && body.data.degraded)) };
       if (!dbDown) listeners.forEach(f => { try { f(info); } catch (e) { /* słuchacz nie psuje zapytania */ } });
       if (!body.ok) {
-        if (body.code === 401 && !retried) return api(action, params, b.kind);
+        if (body.code === 401 && !retried) return api(action, params, b.kind, only);
         // 501 = ten backend nie zna (jeszcze) tej akcji — moduły przenoszone na Cloudflare pojedynczo;
         // próbujemy następnego backendu, bez oznaczania tego jako niezdrowy
         if (body.code === 501) { if (b.kind === 'cloudflare') mainAlive = true; if (!VARYING_501.test(action)) unsupported.add(b.url + '|' + action); lastErr = Object.assign(new Error(body.error), { code: 501 }); continue; }
@@ -235,6 +238,7 @@ export function createApi(o) {
         const err = new Error(body.error + (before && body.uncertain ? MSG_AFTER_CHECK : ''));
         err.code = body.code;
         if (body.uncertain && isWrite) { err.uncertain = true; noteUnsure(action, params, b); }
+        if (body.detail && typeof body.detail === 'object') err.detail = body.detail;   // np. ostrzeżenie do potwierdzenia (kind: 'discountMargin')
         // 503 z Apps Script = „ta funkcja działa tylko przez Cloudflare” (Fallback.gs: akcja odrzucona przed wykonaniem). Trafiamy tu, gdy
         // serwer główny jest chwilowo oznaczony jako niedziałający (np. po jednym przekroczonym czasie innego zapytania — znacznik trzyma
         // 5 min, także po odświeżeniu karty) — próbujemy dalej, łącznie z „niedziałającym” serwerem głównym jako ostatnią deską ratunku.

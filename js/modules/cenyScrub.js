@@ -3,6 +3,8 @@
 // Etykieta przy kursorze pokazuje ustawianą wartość; Esc anuluje. Menu kontekstowe blokujemy tylko, gdy był ruch
 // (zwykłe prawe kliknięcie nadal je otwiera). Moduł nie dotyka window / document przy imporcie.
 
+import { T } from './cenyTeksty.js?v=8393ab54';
+
 const STEP_PX = 3;
 
 // Wykonuje zmianę i trzyma `el` w tym samym miejscu ekranu (komunikaty nad nim nie odsuwają edytowanej wartości).
@@ -74,7 +76,7 @@ export function startScrub(e, handlers) {
   // Przestaje zmieniać wartość (po Esc menu zostaje zablokowane do puszczenia przycisku); onEnd raz.
   const stopTracking = () => {
     window.removeEventListener('mousemove', move);
-    window.removeEventListener('keydown', key);
+    window.removeEventListener('keydown', key, true);
     document.body.classList.remove('cw-scrubbing');
     if (target) target.classList.remove('cw-scrub-target');
     if (tag) tag.remove();
@@ -97,6 +99,7 @@ export function startScrub(e, handlers) {
   const key = ev => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
+    ev.stopPropagation();   // Esc kończy tylko przeciąganie — nie zamyka widoku (np. ustawień) pod spodem
     if (handlers.onCancel) keepInPlace(target, handlers.onCancel);
     moved = true;
     stopTracking();
@@ -104,7 +107,7 @@ export function startScrub(e, handlers) {
   finishActive = finish;
   window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', up);
-  window.addEventListener('keydown', key);
+  window.addEventListener('keydown', key, true);
   window.addEventListener('blur', finish);
   window.addEventListener('contextmenu', blockMenu, { capture: true });
   return true;
@@ -126,4 +129,46 @@ export function scrubStep(value, min = 1n) {
     for (const m of [1n, 2n, 5n]) if (p * m <= target) step = p * m;
   }
   return step < min ? min : step - (step % min);
+}
+
+// Pole tekstowe z liczbą: przeciąganie prawym przyciskiem (port DecimalField z oryginału).
+// o: { parse(text) → bigint | null, format(bigint) → string, min = 0n, max?, unit = 1n, fallback?, onValue?(v), onEnd?(), hint = true, hintText? }
+// group (opcjonalnie): { members() → [{ input, value }], label, onEnd([{ input, value }]) } — Ctrl + prawy przycisk przesuwa wszystkie te pola o tę samą wartość.
+// Domyślnie wartość trafia do pola i zdarzenia 'input' (bąbelkowe); po przeciągnięciu — jedno 'change', jeśli wartość się zmieniła.
+export function scrubField(input, o) {
+  const min = o.min === undefined ? 0n : o.min, unit = o.unit === undefined ? 1n : o.unit;
+  const fire = name => input.dispatchEvent(new Event(name, { bubbles: true }));
+  const put = o.onValue || (v => { input.value = o.format(v); fire('input'); });
+  const hintText = o.hint === false ? '' : (o.hintText || T.scrub.hint);
+  if (hintText) input.title = input.title ? input.title + ' ' + hintText : hintText;
+  input.addEventListener('mousedown', e => {
+    if (e.button !== 2) return;
+    const fromText = input.value, p = o.parse(fromText);
+    const from = p === null || p === undefined ? (o.fallback === undefined ? min : o.fallback) : p;
+    const step = scrubStep(from, unit);
+    const at = steps => { let v = nudged(from, steps, step, min); if (o.max !== undefined && v > o.max) v = o.max; return v; };
+    let last = null;
+    const all = o.group && (e.ctrlKey || e.metaKey) ? o.group.members() : null;
+    if (all) {
+      const shifted = steps => all.map(m => ({ input: m.input, value: nudged(m.value, steps, step, min) })), diffOf = steps => BigInt(steps) * step;
+      let now = null;
+      startScrub(e, {
+        onSteps: steps => { now = shifted(steps); for (const m of now) m.input.value = o.format(m.value); },
+        onCancel: () => { now = null; for (const m of all) m.input.value = o.format(m.value); },
+        label: steps => { const d = diffOf(steps); return (d < 0n ? '−' : '+') + o.format(d < 0n ? -d : d) + ' · ' + o.group.label + ' · ' + T.scrub.esc; },
+        onEnd: () => { if (now) o.group.onEnd(now); },
+      });
+      return;
+    }
+    startScrub(e, {
+      onSteps: steps => { const next = at(steps); if (next !== last) put(last = next); },
+      onCancel: () => { if (last !== null) { last = null; input.value = fromText; if (o.onValue) o.onValue(from); else fire('input'); } },
+      label: steps => {
+        const next = at(steps), diff = next - from;
+        return o.format(next) + ' (' + (diff < 0n ? '−' : '+') + o.format(diff < 0n ? -diff : diff) + ') · ' + T.scrub.esc;
+      },
+      onEnd: () => { if (o.onEnd) o.onEnd(); else if (input.value !== fromText) fire('change'); },
+    });
+  });
+  return input;
 }

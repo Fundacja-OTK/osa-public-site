@@ -130,6 +130,12 @@ if (typeof document !== 'undefined') document.addEventListener('mouseover', ev =
   const t = ev.target.closest && ev.target.closest('.clip, .ellip');
   if (t && !t.title && t.scrollWidth > t.clientWidth + 1) t.title = t.textContent.trim();
 }, true);
+// Etykiety pól formularzy są w jednej linii z wielokropkiem (css: .pk-l, .kf-field > label, .ord-f-l, .cu-labtxt): przycięta dostaje pełny tytuł,
+// chyba że ona albo jej pole ma już własny (opis pola).
+if (typeof document !== 'undefined') document.addEventListener('mouseover', ev => {
+  const t = ev.target.closest && ev.target.closest('.pk-l, .kf-field > label, .ord-f-l, .cu-labtxt');
+  if (t && !t.closest('[title]') && t.scrollWidth > t.clientWidth + 1) t.title = t.textContent.trim();
+}, true);
 
 export function plural(n, one, few, many) {
   const d = n % 10, h = n % 100;
@@ -954,13 +960,15 @@ export function saveBar(o) {
   const msg = el('span', { class: 'muted small', id: o.id + 'Msg', role: 'status' });
   const save = el('button', { type: 'button', class: 'primary', write: o.write, id: o.id + 'Save', title: 'Zapisuje wszystkie zmienione pola naraz (w Selly)', onclick: () => o.onSave() }, 'Zapisz zmiany');
   const undo = el('button', { type: 'button', class: 'secondary', id: o.id + 'Undo', title: 'Odrzuca zmiany: przywraca wszystkie pola do wartości sprzed edycji', onclick: () => o.onUndo() }, 'Odrzuć zmiany');
-  const label = el('span', { id: o.id + 'Label' }, 'Niezapisane zmiany: ', count, o.noun ? ' ' + o.noun : '');
+  const noun = el('span', null, ''), nounOf = n => (Array.isArray(o.noun) ? ' ' + plural(n, ...o.noun) : o.noun ? ' ' + o.noun : '');   // ['pole', 'pola', 'pól'] albo stały tekst
+  const label = el('span', { id: o.id + 'Label' }, 'Niezapisane zmiany: ', count, noun);
   const list = el('ul', { class: 'save-bar-list', id: o.id + 'List' });
   const det = el('details', { class: 'save-bar-det', id: o.id + 'Det', hidden: true }, el('summary', { title: 'Pokazuje, które pola zostały zmienione' }, 'które?'), list);
-  const node = el('div', { class: 'save-bar', id: o.id, hidden: true }, label, det, msg, el('span', { class: 'spacer' }), undo, save);
+  const brief = el('span', { class: 'save-bar-brief', id: o.id + 'Brief', hidden: true }), note = el('div', { class: 'save-bar-note', id: o.id + 'Note', role: 'status', hidden: true });
+  const node = el('div', { class: 'save-bar', id: o.id, hidden: true }, note, label, brief, det, msg, el('span', { class: 'spacer' }), undo, save);
   return {
     node,
-    set(n) { node.hidden = n === 0 && !msg.textContent; count.textContent = String(n); save.textContent = 'Zapisz zmiany (' + n + ')'; save.disabled = n === 0; undo.disabled = n === 0; },
+    set(n) { node.hidden = n === 0 && !msg.textContent; count.textContent = String(n); noun.textContent = nounOf(n); save.textContent = 'Zapisz zmiany (' + n + ')'; save.disabled = n === 0; undo.disabled = n === 0; },
     busy(b) { save.disabled = b; undo.disabled = b; },
     say(t) { msg.textContent = t || ''; },
     /** Nazwy zmienionych pól: dymek na liczniku i rozwijana lista „które?”. */
@@ -972,6 +980,19 @@ export function saveBar(o) {
       det.hidden = !n.length;
       if (!n.length) det.open = false;
     },
+    /** „Było → będzie” w pasku zamiast w oknie: rows = [{ label, before, after }]; pierwsza zmiana w jednej linii, wszystkie po rozwinięciu. */
+    diff(rows) {
+      const val = v => { const s = v == null || v === '' ? 'puste' : String(v); return (s.length > 60 ? s.slice(0, 59) + '…' : s).replace(/ (zł|kg)$/, '\u00a0$1'); };
+      const line = r => [r.label + ': ', el('span', { class: 'save-bar-was' }, val(r.before)), ' → ', el('strong', null, val(r.after))];
+      label.title = ''; label.className = '';
+      brief.hidden = !rows.length; brief.replaceChildren(...(rows.length ? line(rows[0]) : []));
+      list.replaceChildren(...rows.map(r => el('li', null, line(r))));
+      det.hidden = rows.length < 2;
+      det.firstChild.textContent = 'wszystkie zmiany'; det.firstChild.title = 'Pokazuje wszystkie niezapisane zmiany: było → będzie';
+      if (rows.length < 2) det.open = false;
+    },
+    /** Uwaga nad paskiem (węzeł / tekst / null) — informacja przed zapisem, bez okna. */
+    note(x) { note.hidden = !x; note.replaceChildren(...(x ? [x] : [])); },
   };
 }
 
@@ -1016,7 +1037,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=1a727c00';   // pole daty i zakres dat
+export * from './datepicker.js?v=8393ab54';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.

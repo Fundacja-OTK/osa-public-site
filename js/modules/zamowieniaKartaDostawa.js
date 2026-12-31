@@ -1,22 +1,31 @@
 // Karta zamówienia — wspólne pola formularza i podgląd zmian, sekcje kontaktu, adresów, dostawy i płatności, faktury, przesyłka (część zamowieniaKarta.js).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=1a727c00';
-import { sameValue } from '../core/dirty.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=1a727c00';
-import { loadSplit } from './zamowieniaKarta.js?v=1a727c00';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=1a727c00';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=8393ab54';
+import { sameValue } from '../core/dirty.js?v=8393ab54';
+import { askConfirm } from '../core/confirm.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=8393ab54';
+import { loadSplit } from './zamowieniaKarta.js?v=8393ab54';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=8393ab54';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
   const host = el('details', { class: 'card ord-selly-fields', id: 'ordSellyFields' },
-    el('summary', { title: 'Pola karty zamówienia, których API Selly nie zapisuje — panel zmienia je formularzem Selly na Twojej sesji (tylko zmienione pola, po podglądzie i potwierdzeniu)' },
+    el('summary', { title: 'Pola karty zamówienia, których API Selly nie zapisuje — panel zmienia je formularzem Selly na Twojej sesji (tylko zmienione pola). Możesz też upuścić tu plik — trafi do załączników: opiekun, data sprzedaży, paczka i waga, paragon, ceny zakupu pozycji, załączniki, notatka grupowa, zaplanowana zmiana statusu' },
       'Opiekun, data sprzedaży, paczka i inne pola z Selly'), body);
-  let started = false;
+  let started = false, form = null, files = [];
+  // plik upuszczony gdziekolwiek na sekcji (także zwiniętej) od razu trafia do załączników
+  host.addEventListener('dragover', ev => { if ([...((ev.dataTransfer && ev.dataTransfer.types) || [])].includes('Files')) { ev.preventDefault(); host.classList.add('over'); } });
+  host.addEventListener('dragleave', ev => { if (!host.contains(ev.relatedTarget)) host.classList.remove('over'); });
+  host.addEventListener('drop', ev => {
+    host.classList.remove('over');
+    const list = [...((ev.dataTransfer && ev.dataTransfer.files) || [])]; if (!list.length || ev.defaultPrevented) return;
+    ev.preventDefault(); host.open = true;
+    if (form) form.take(list); else files.push(...list);
+  });
   host.addEventListener('toggle', () => {
     if (!host.open || started) return;
     started = true;
-    kartaSelly().then(m => m.mountSellyFields(C, body)).catch(e => { started = false; body.replaceChildren(el('div', { class: 'notice warn' }, 'Nie udało się wczytać: ' + (e.message || 'błąd'))); });
+    kartaSelly().then(m => { form = m.mountSellyFields(C, body); if (files.length) { form.take(files); files = []; } }).catch(e => { started = false; body.replaceChildren(el('div', { class: 'notice warn' }, 'Nie udało się wczytać: ' + (e.message || 'błąd'))); });
   });
   return { host };
 }
@@ -95,7 +104,8 @@ function showVal(c, v) {
 /**
  * Podgląd zmian: lista „co: było → będzie” + „Zatwierdź i zapisz w Selly” / „Wróć do edycji”.
  * rows: [[etykieta, było, będzie]]; onConfirm() — błąd (wyjątek) zostaje w podglądzie, można ponowić albo wrócić.
- * Błąd uncertain (mogło się zapisać): „Zatwierdź” zostaje wyłączone, a „Sprawdź w Selly” woła onCheck() → true = zmiana jest w Selly (widok zamyka się sam), false = nie ma, można zapisać ponownie.
+ * Błąd uncertain (mogło się zapisać): panel sam woła onCheck() (dwa odczyty z Selly) → true = zmiana jest w Selly (widok zamyka się sam), false = nie ma, „Zatwierdź” znowu działa;
+ * dopiero gdy odczyt się nie uda, zostaje przycisk „Sprawdź ponownie”.
  */
 export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
   const err = el('div', { class: 'notice error', role: 'alert', hidden: true });
@@ -107,12 +117,20 @@ export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
     try { await onConfirm(); } catch (e) {
       if (e && e.uncertain) {
         back.disabled = false; ok.textContent = label;
-        const check = onCheck ? el('button', { type: 'button', class: 'secondary', id: 'ordCheck-' + key, title: 'Wczytuje zamówienie z Selly i porównuje je ze zmianami z listy powyżej', onclick: async () => {
-          check.disabled = true;
-          try { if (await onCheck()) return; } catch (x) { check.disabled = false; flash('', 'Nie udało się sprawdzić: ' + (x.message || 'błąd'), 'error'); return; }
-          err.textContent = 'Sprawdzono: w Selly nie ma jeszcze tych zmian. Możesz zapisać ponownie.'; ok.disabled = false;
-        } }, 'Sprawdź w Selly') : null;
-        err.replaceChildren(el('p', null, e.message || 'Zmiana mogła się zapisać.'), check || ''); err.hidden = false;
+        if (!onCheck) { err.textContent = e.message || 'Zmiana mogła się zapisać.'; err.hidden = false; return; }
+        const run = async () => {
+          err.replaceChildren(el('p', { id: 'ordChecking-' + key }, 'Selly nie potwierdziło zapisu — sprawdzam, czy się zapisało…')); err.hidden = false;
+          let failed = null;
+          for (const ms of [1200, 3500]) {   // „nie ma” dopiero po drugim odczycie — zapis może jeszcze trwać
+            await new Promise(r => setTimeout(r, ms));
+            if (!box.isConnected) return;
+            try { failed = null; if (await onCheck()) return; } catch (x) { failed = x; break; }
+          }
+          if (!failed) { err.textContent = 'Nie zapisało się — sprawdziliśmy to w Selly. Wpisane zmiany zostały, zapisz jeszcze raz.'; ok.disabled = false; ok.focus({ preventScroll: true }); return; }
+          err.replaceChildren(el('p', null, 'Nie wiadomo, czy się zapisało, a Selly teraz nie odpowiada (' + (failed.message || 'błąd') + ').'),
+            el('button', { type: 'button', class: 'secondary', id: 'ordCheck-' + key, title: 'Wczytuje zamówienie z Selly i porównuje je ze zmianami z listy powyżej', onclick: run }, 'Sprawdź ponownie'));
+        };
+        await run();
         return;
       }
       err.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + '. Nic nie zostało utracone — spróbuj ponownie albo wróć do edycji.';
@@ -171,7 +189,7 @@ export function section(C, cfg) {
 
   // Po zapisie bez potwierdzenia: świeże zamówienie z Selly porównane z wysłanymi wartościami (wpisany tekst zostaje w formularzu, gdy zmiany nie ma)
   async function checkSaved(changed) {
-    await C.refresh();
+    await C.refresh(true);
     const same = c => { const now = buildControl(C, c.f, C.o); return typeof c.send() === 'string' ? sameValue('text', now.val(), c.val()) : now.send() === c.send(); };
     if (!changed.every(same)) return false;
     flash('', 'Zmiana jest zapisana w Selly: ' + cfg.title.toLowerCase());
@@ -250,7 +268,7 @@ export function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=1a727c00');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=8393ab54');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -320,9 +338,7 @@ export function invoicesCard(C) {
 const SELLY_ONLY = [
   ['Usuwanie pozycji z zamówienia (poza administratorem panelu)', 'API pozwala pozycje dodawać i zmieniać, ale nie usuwać. Administrator panelu usuwa pozycję przyciskiem „Usuń…” przy pozycji (formularzem Selly).'],
   ['Usuwanie faktury (poza administratorem panelu); paragon, korekta i faktura wFirma — dopóki Strażnik Selly ich nie włączy', 'Numerację prowadzi Selly. Fakturę VAT wystawisz w sekcji „Faktury i paragon” (formularzem Selly); paragon, fakturę wFirma i korektę (administrator) — tamże, gdy Strażnik Selly odnajdzie i sprawdzi ich formularze w Selly. Fakturę usuwa administrator: „Wszystkie faktury” → „Więcej ▾” → „Usuń fakturę…”.'],
-  ['Paragon (numer i data)', 'Numerację paragonów prowadzi Selly. Opiekuna, datę sprzedaży, paczkę i wagę, notatkę grupową, zaplanowaną zmianę statusu i komentarz do historii zdarzeń (bez e-maila do klienta) zmienisz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”.'],
-  ['Dodawanie załączników, SMS do klienta', 'Załączniki obejrzysz i pobierzesz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly”; dodasz je w Selly. Panel nie wysyła wiadomości do klienta.'],
-  ['Ceny zakupu pozycji w magazynach', 'Brak zapisu w API zamówień.'],
+  ['Usuwanie załączników, SMS do klienta', 'Załączniki obejrzysz, pobierzesz i dodasz w sekcji „Opiekun, data sprzedaży, paczka i inne pola z Selly” (tam też paragon i ceny zakupu pozycji); usuniesz je w Selly. Panel nie wysyła wiadomości do klienta.'],
   ['Wydruki (zamówienie, list przewozowy, do magazynu)', 'Drukuje Selly — w panelu: „Więcej ▾” → linki do wydruków (otwierają dokument w Selly), gdy Strażnik Selly pozna ich adresy; do tego czasu „Wydruki w Selly ↗” (karta zamówienia w Selly). Zwrot i reklamację utworzysz w panelu: „Więcej ▾” → „Utwórz zwrot…” / „Zgłoś reklamację…”.'],
 ];
 export function sellyOnlyCard(C) {
@@ -410,7 +426,7 @@ export async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=1a727c00'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=8393ab54'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });
@@ -483,7 +499,7 @@ function deadlineNode(c, o) {
   if (!k || clean(o.tracking_code) || ![10, 11, 0].includes(new Date().getMonth())) return '';   // poza listopad–styczeń: bez wiersza i bez ładowania
   const span = el('span', { class: 'ship-dl tip', id: 'ordDeadline' });
   const hide = () => { const dd = span.parentElement; if (dd) { dd.hidden = true; if (dd.previousElementSibling) dd.previousElementSibling.hidden = true; } };
-  import('./przesylkiZegar.js?v=1a727c00').then(async z => {
+  import('./przesylkiZegar.js?v=8393ab54').then(async z => {
     const now = Date.now();
     const m = await api('shipping:meta'), d = m.deadline || {}, cc = (d.carriers && d.carriers[k]) || {};
     const r = z.deadlineMark(now, (m.pickup || {})[k], { target: d.target, min: cc.min, max: cc.max }, c.exact.carrier.name);

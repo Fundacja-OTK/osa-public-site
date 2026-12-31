@@ -1111,7 +1111,7 @@
           { id: 'w1', label: { pl: 'hurt 1', en: 'wholesale 1' }, discountBp: 500 },
           { id: 'w2', label: { pl: 'hurt 2', en: 'wholesale 2' }, discountBp: 800 },
           { id: 'w3', label: { pl: 'hurt 3', en: 'wholesale 3' }, discountBp: 1100 },
-          { id: 'w4', label: { pl: 'hurt 4', en: 'wholesale 4' }, discountBp: 1400 },
+          { id: 'w4', label: { pl: 'klient indywidualny', en: 'individual customer' }, discountBp: 1400 },
       ],
       months: [
           { id: 'peak', label: { pl: 'Szczyt', en: 'Peak' }, discountBp: 0 },
@@ -1390,7 +1390,7 @@
   function checkMapping(raw, config) {
     const errors = [], warnings = [];
     const src = isObj(raw) ? raw : {};
-    for (const k of Object.keys(src)) if (!['customers', 'levelBasis', 'saleDay', 'saleDays'].includes(k)) errors.push('Nieznane pole mapowania: ' + String(k).slice(0, 40));
+    for (const k of Object.keys(src)) if (!['customers', 'levelBasis', 'saleDay', 'saleDays', 'off'].includes(k)) errors.push('Nieznane pole mapowania: ' + String(k).slice(0, 40));
     const cust = isObj(src.customers) ? src.customers : {};
     const ids = (config.customers || []).map(c => c.id);
     for (const k of Object.keys(cust)) if (!ids.includes(k)) errors.push('Mapowanie wskazuje rodzaj klienta, którego nie ma w konfiguracji: ' + String(k).slice(0, 64));
@@ -1423,7 +1423,13 @@
     if (!used.has('price')) warnings.push('Żaden rodzaj klienta nie jest przypisany do ceny sklepowej — cena detaliczna w Selly nie będzie zmieniana.');
     const none = (config.customers || []).filter(c => out[c.id] === '');
     if (none.length) warnings.push('Bez pola w Selly (ceny nie zostaną zapisane): ' + none.map(c => c.label.pl).join(', ') + '.');
-    return { ok: !errors.length, errors, warnings, mapping: { customers: out, levelBasis: levelBasis === 'net' ? 'net' : 'gross', saleDays } };
+    // rodzaje klientów domyślnie WYŁĄCZONE w kalkulacjach tego profilu (produkt może je włączyć: inputs.off); pole tylko, gdy coś jest wyłączone
+    let off = [];
+    if (src.off !== undefined) {
+      if (!Array.isArray(src.off) || src.off.length > 32 || src.off.some(x => typeof x !== 'string')) errors.push('Domyślnie wyłączone rodzaje klientów: nieprawidłowy zapis.');
+      else off = ids.filter(id => src.off.includes(id));
+    }
+    return { ok: !errors.length, errors, warnings, mapping: { customers: out, levelBasis: levelBasis === 'net' ? 'net' : 'gross', saleDays, ...(off.length ? { off } : {}) } };
   }
   /** Domyślne mapowanie dopasowane do konfiguracji: klienci w kolejności → cena sklepowa, poziomy 1–3; kolejni bez pola. */
   function defaultMapping(config) {
@@ -1457,7 +1463,7 @@
    */
   function checkInputs(raw) {
     if (!isObj(raw)) throw fail(400, 'Brak danych kalkulacji.');
-    onlyKeys(raw, ['costGr', 'qty', 'maxPriceGr', 'overrides', 'options', 'packages'], 'Kalkulacja');
+    onlyKeys(raw, ['costGr', 'qty', 'maxPriceGr', 'overrides', 'options', 'packages', 'off', 'skip'], 'Kalkulacja');
     const out = { costGr: intIn(raw.costGr, 1, MAX_GR, 'Koszt zakupu'), qty: intIn(raw.qty, 1, 1e7, 'Liczba') };
     if (raw.maxPriceGr !== undefined && raw.maxPriceGr !== null) out.maxPriceGr = intIn(raw.maxPriceGr, 1, MAX_GR, 'Cena maksymalna');
     const ov = raw.overrides === undefined ? {} : raw.overrides;
@@ -1479,6 +1485,16 @@
         return { qty: intIn(p.qty, 2, Number(P.MAX_QTY), 'Próg pakietu (szt.)'), discountBp: intIn(p.discountBp, 0, 10000, 'Rabat pakietu') };
       });
     }
+    // rodzaje klientów wyłączone DLA TEGO PRODUKTU (identyfikatory z konfiguracji; brak pola = domyślne z profilu, [] = wszystkie włączone)
+    if (raw.off !== undefined && raw.off !== null) {
+      if (!Array.isArray(raw.off) || raw.off.length > 32 || raw.off.some(x => typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(x))) throw fail(400, 'Wyłączone rodzaje klientów: nieprawidłowy zapis.');
+      out.off = [...new Set(raw.off)].sort();
+    }
+    // skip: wyłączone rodzaje pominięte TAKŻE w obliczeniach (opcja zaawansowana — zmienia ceny pozostałych); samo off cen nie zmienia
+    if (raw.skip !== undefined && raw.skip !== null) {
+      if (!Array.isArray(raw.skip) || raw.skip.length > 32 || raw.skip.some(x => typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(x))) throw fail(400, 'Rodzaje klientów pominięte w obliczeniach: nieprawidłowy zapis.');
+      if (raw.skip.length) out.skip = [...new Set(raw.skip)].sort();
+    }
     return out;
   }
   /** Błędy pakietów (reguły rdzenia jak w profilu: progi ≥ 2, bez powtórzeń, rabat nie maleje z ilością) — teksty. */
@@ -1494,15 +1510,17 @@
     for (const k of ['base', 'saleBase', 'flexLow', 'flexSaleLow']) if (o[k] !== undefined) overrides[k] = BigInt(o[k]);
     const options = { flexible: !!(s.options && s.options.flexible) };
     if (s.options && s.options.amounts && Object.keys(s.options.amounts).length) options.amounts = big(s.options.amounts);
-    return { input, overrides, options, packages: Array.isArray(s.packages) ? s.packages.map(p => ({ ...p })) : null };
+    return { input, overrides, options, packages: Array.isArray(s.packages) ? s.packages.map(p => ({ ...p })) : null, off: Array.isArray(s.off) ? s.off.slice() : null, skip: Array.isArray(s.skip) ? s.skip.slice() : [] };
   }
   /** Rdzeń (BigInt) → postać JSON (do wysłania / D1). Wartości poza zakresem liczby całkowitej nie wystąpią (limit 1e9 gr). */
-  function fromCore(input, overrides, options, packages) {
+  function fromCore(input, overrides, options, packages, off, skip) {
     const num = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Number(v)]));
     const out = { costGr: Number(input.costGr), qty: Number(input.qty), overrides: { rows: num(overrides && overrides.rows) }, options: { flexible: !!(options && options.flexible), amounts: num(options && options.amounts) } };
     if (input.maxPriceGr !== undefined) out.maxPriceGr = Number(input.maxPriceGr);
     for (const k of ['base', 'saleBase', 'flexLow', 'flexSaleLow']) if (overrides && overrides[k] !== undefined) out.overrides[k] = Number(overrides[k]);
     if (Array.isArray(packages)) out.packages = packages.map(p => ({ qty: Number(p.qty), discountBp: Number(p.discountBp) }));
+    if (Array.isArray(off)) out.off = [...new Set(off.map(String))].sort();
+    if (Array.isArray(skip) && skip.length) out.skip = [...new Set(skip.map(String))].sort();
     return out;
   }
 
@@ -1510,12 +1528,13 @@
    * Nadpisania, które NAPRAWDĘ zmieniają cennik (postać rdzenia, BigInt; list = wynik P.calculate dla tych nadpisań).
    * Nadpisanie równe wartości wyliczonej nie jest zmianą: cena kombinacji równa wyliczonej, baza równa bazie wyliczonej (albo ≤ 0),
    * dolna granica elastycznego cennika, która niczego nie podnosi (albo przy wyłączonym elastycznym cenniku), wiersz spoza cennika.
+   * keep: identyfikatory rodzajów pominiętych w obliczeniach — ich ręczne ceny zostają (wrócą po ponownym włączeniu).
    * Usunięcie takich wpisów nie zmienia żadnej ceny — znika tylko fałszywe „ręczne zmiany: 1”.
    */
-  function effectiveOverrides(overrides, list) {
+  function effectiveOverrides(overrides, list, keep) {
     const o = overrides || {}, rows = {};
     const calc = new Map((list.rows || []).map(r => [r.key, r.calculatedNet]));
-    for (const k of Object.keys(o.rows || {})) if (calc.has(k) && o.rows[k] !== calc.get(k)) rows[k] = o.rows[k];
+    for (const k of Object.keys(o.rows || {})) if (calc.has(k) ? o.rows[k] !== calc.get(k) : (keep || []).includes(k.split('|')[1])) rows[k] = o.rows[k];
     const out = { rows };
     if (o.base !== undefined && list.baseOverridden) out.base = o.base;
     if (o.saleBase !== undefined && list.sale && list.sale.baseOverridden) out.saleBase = o.saleBase;
@@ -1544,7 +1563,7 @@
   /** Kalkulacja do zapisu (postać JSON z checkInputs) bez nadpisań, które niczego nie zmieniają. */
   function pruneInputs(inputs, list) {
     const c = toCore(inputs);
-    return fromCore(c.input, effectiveOverrides(c.overrides, list), c.options, c.packages);
+    return fromCore(c.input, effectiveOverrides(c.overrides, list, c.skip), c.options, c.packages, c.off, c.skip);
   }
 
   /** Stawka VAT produktu z Selly (procent, liczba całkowita 0–100) → punkty bazowe; null, gdy brak albo nietypowa (np. ułamek). */
@@ -1555,11 +1574,49 @@
     return Number.isInteger(n) && n >= 0 && n <= 100 ? n * 100 : null;
   }
   /** Konfiguracja zespołu ze stawką VAT produktu (brutto w Selly musi być policzone stawką, którą Selly ma przy produkcie). */
-  function effectiveConfig(config, vatBp, packages) {
+  function effectiveConfig(config, vatBp, packages, skip) {
     const c = P.cloneConfig(config);
+    // Wyłączenie rodzaju dla produktu (inputs.off) NIE zmienia obliczeń: cena bazowa liczy się z pełnej listy, a wyłączone znikają dopiero z widoku i zapisu.
+    // Tylko `skip` (skipIds — osobna opcja zaawansowana) usuwa rodzaj z obliczeń; pierwszy (detaliczny) zostaje zawsze.
+    if (Array.isArray(skip) && skip.length) c.customers = c.customers.filter((x, i) => i === 0 || !skip.includes(x.id));
     if (vatBp !== null && vatBp !== undefined) c.vatBp = vatBp;
     if (Array.isArray(packages)) c.packages = packages.map(p => ({ qty: p.qty, discountBp: p.discountBp }));   // pakiety własne produktu zamiast szablonu profilu
     return c;
+  }
+
+  /**
+   * Rodzaje klientów wyłączone w kalkulacji produktu → identyfikatory (w kolejności konfiguracji). off = wybór produktu (inputs.off: tablica, także pusta);
+   * brak (null / undefined) = domyślne z profilu (mapping.off). Nieznane identyfikatory są pomijane (profil mógł się zmienić).
+   */
+  /** Profile zapisane przed 2026-12-22: rodzaj „hurt 4” (id w4) to klient z indywidualnym rabatem w Selly — nowa nazwa tylko, gdy etykieta jest wciąż domyślna. */
+  function tidyLabels(config) {
+    const c = ((config && config.customers) || []).find(x => x.id === 'w4');
+    if (c && c.label && c.label.pl === 'hurt 4') { c.label.pl = 'klient indywidualny'; if (c.label.en === 'wholesale 4') c.label.en = 'individual customer'; }
+    return config;
+  }
+  function offIds(config, mapping, off) {
+    const src = Array.isArray(off) ? off : (mapping && Array.isArray(mapping.off) ? mapping.off : []);
+    return ((config && config.customers) || []).map(c => c.id).filter(id => src.includes(id));
+  }
+  /** Rodzaje pominięte także w obliczeniach: podzbiór wyłączonych (offIds), bez pierwszego (detalicznego). */
+  function skipIds(config, mapping, off, skip) {
+    const first = ((config && config.customers) || [])[0];
+    return Array.isArray(skip) && skip.length ? offIds(config, mapping, off).filter(id => skip.includes(id) && !(first && first.id === id)) : [];
+  }
+  /**
+   * Mapowanie na pola Selly DLA PRODUKTU: rodzaj wyłączony nie ma pola (nic się dla niego nie zapisuje), a pole poziomu cen wyłączonego rodzaju trafia do
+   * `clear` ({ pole: id rodzaju }) — zapis je opróżnia (poziom bez własnej ceny = klient płaci cenę sklepową). Ceny sklepowej zapis nigdy nie opróżnia:
+   * wyłączony rodzaj z polem „Cena sklepowa” = cena sklepowa w Selly zostaje bez zmian. Bez wyłączeń zwraca to samo mapowanie.
+   * canClear (domyślnie NIE): opróżnienie = zapis 0, a to, że 0 znaczy „cena sklepowa”, potwierdza dopiero sprawdzenie na produkcie testowym (bramka trybu
+   * Selly hurtu). Bez zgody pola trafiają do `kept` ({ pole: id rodzaju }) — zapis ich NIE dotyka, poziom w Selly zostaje bez zmian.
+   */
+  // retailOff: rodzaj z polem „Cena sklepowa” wyłączony → grupy rabatowej nie zapisujemy (plan nie miałby kolumny detalu = klient detaliczny straciłby rabat za ilość)
+  function productMapping(config, mapping, off, canClear) {
+    const ids = offIds(config, mapping, off);
+    if (!ids.length) return mapping;
+    const customers = { ...mapping.customers }, levels = {}, retailOff = ids.some(id => mapping.customers[id] === 'price');
+    for (const id of ids) { const f = customers[id]; customers[id] = ''; if (f && f !== 'price') levels[f] = id; }
+    return { ...mapping, customers, clear: canClear === true ? levels : {}, kept: canClear === true ? {} : levels, off: ids, ...(retailOff ? { retailOff } : {}) };
   }
 
   /** Kwota z Selly (liczba albo tekst „12.50” / „12,50”) → grosze; null = brak / nieczytelna; 0 = „bez osobnej ceny”. Bez liczb zmiennoprzecinkowych. */
@@ -1739,23 +1796,59 @@
       const valueGr = field !== 'price' && mapping.levelBasis === 'net' ? netGr : grossGr;
       items.push({ field, customerId: c.id, key, netGr, grossGr, valueGr, below: row.status === 'error', overridden: row.overridden });
     }
+    // poziomy cen rodzajów wyłączonych dla produktu (productMapping → clear): zapis je opróżnia (0 = poziom bez własnej ceny → klient płaci cenę sklepową)
+    for (const [field, customerId] of Object.entries(mapping.clear || {})) if (!items.some(i => i.field === field)) items.push({ field, customerId, key: '', netGr: 0, grossGr: 0, valueGr: 0, below: false, overridden: false, cleared: true });
     items.sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
     return { month, items,
-      unsaved: { customers: config.customers.filter(c => !mapping.customers[c.id]).map(c => c.id), packages: list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)), months: shownMonthIds(config).filter(m => m !== month) } };
+      unsaved: { customers: config.customers.filter(c => !mapping.customers[c.id] && !(mapping.off || []).includes(c.id)).map(c => c.id), packages: list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)), months: shownMonthIds(config).filter(m => m !== month) } };
   }
   /** Migawka do listy „Ustalanie cen”: ceny docelowe każdego typu miesiąca (pole → grosze) i miesiące z ceną poniżej progu. */
   function snapshot(list, config, mapping) {
     const months = {}, below = [];
     for (const m of shownMonthIds(config)) {
       const t = targets(list, config, mapping, m);
-      months[m] = Object.fromEntries(t.items.map(i => [i.field, i.valueGr]));
+      months[m] = Object.fromEntries(t.items.filter(i => !i.cleared).map(i => [i.field, i.valueGr]));   // opróżnione poziomy nie należą do planu okresów (automat ich nie wpisuje)
       if (t.items.some(i => i.below)) below.push(m);
     }
-    return { months, below };
+    const off = Object.keys({ ...mapping.clear, ...mapping.kept }).sort();   // poziomy wyłączonych rodzajów: powinny być puste (listStatus); automat czyta tylko months
+    return { months, below, ...(off.length ? { off } : {}) };
+  }
+  /**
+   * Ceny hurtowe wyższe od ceny sklepowej, którą klient zobaczy w Selly (brutto, 1 szt.) — w podanych okresach. Cena sklepowa: z kalkulacji, a gdy detal nie ma pola
+   * (wyłączony) — obecna w Selly (zostaje we wszystkich okresach). Poziomy: z kalkulacji; wyłączone i nieopróżniane (mapping.kept) — obecna cena w Selly.
+   * prices: ceny produktu w Selly w groszach { pole: grosze }. → [{ month, field, customerId, levelGr, retailGr }]
+   */
+  function levelsAboveRetail(list, config, mapping, months, prices) {
+    const out = [], gross = gr => (mapping.levelBasis === 'net' ? Math.round(gr * (10000 + config.vatBp) / 10000) : gr);
+    for (const month of months) {
+      const items = targets(list, config, mapping, month).items, shop = items.find(i => i.field === 'price');
+      const retailGr = shop ? shop.grossGr : Number(prices && prices.price) || 0;
+      if (!retailGr) continue;
+      const levels = items.filter(i => i.field !== 'price' && !i.cleared).map(i => ({ field: i.field, customerId: i.customerId, levelGr: i.grossGr }))
+        .concat(Object.entries(mapping.kept || {}).filter(([f]) => prices && prices[f]).map(([field, customerId]) => ({ field, customerId, levelGr: gross(prices[field]) })));
+      for (const l of levels) if (l.levelGr > retailGr) out.push({ month, ...l, retailGr });
+    }
+    return out;
+  }
+  /**
+   * Najwyższy rabat od ceny detalicznej (1 szt.), przy którym cena nie spada poniżej ceny minimalnej — w NAJGORSZYM z podanych okresów.
+   * Detal bez pola Selly (wyłączony): liczy się cena, która zostaje w sklepie (shopGr, brutto), taka sama w każdym okresie. → { bp (w dół), month } | null
+   */
+  function safeDiscount(list, config, mapping, months, shopGr) {
+    const first = config.customers[0], linked = Object.values(mapping.customers).includes('price'), floor = P.R.ceil(list.floor);
+    let out = null;
+    for (const month of months) {
+      const row = list.rows.find(r => r.key === P.rowKey(1n, first.id, month));
+      const net = linked || !shopGr ? row && row.netUnit : BigInt(Math.round(Number(shopGr) * 10000 / (10000 + config.vatBp)));
+      if (!net || net <= 0n) continue;
+      const bp = floor >= net ? 0 : Number((net - floor) * 10000n / net);
+      if (!out || bp < out.bp) out = { bp, month };
+    }
+    return out;
   }
   /** Porównanie cen docelowych z produktem z Selly: → [{ field, current (grosze | null), target, changed }]. */
   function compare(items, product) {
-    return items.map(i => { const current = sellyGr(product ? product[i.field] : null); return { field: i.field, current, target: i.valueGr, changed: current !== i.valueGr }; });
+    return items.map(i => { const current = sellyGr(product ? product[i.field] : null); return { field: i.field, current, target: i.valueGr, changed: i.cleared ? !!current : current !== i.valueGr, ...(i.cleared ? { cleared: true } : {}) }; });   // poziom do opróżnienia: brak / 0 w Selly = zgodny
   }
   /** Status na liście: none (brak kalkulacji) | stale (konfiguracja zmieniona po kalkulacji) | below | match | diff. */
   function listStatus(snap, cfgVersion, snapCfgVersion, product, month) {
@@ -1763,6 +1856,7 @@
     if (cfgVersion !== snapCfgVersion || !snap.months || !snap.months[month]) return 'stale';
     if ((snap.below || []).includes(month)) return 'below';
     const t = snap.months[month];
+    if ((Array.isArray(snap.off) ? snap.off : []).some(f => FIELDS.includes(f) && sellyGr(product[f]) > 0)) return 'diff';   // wyłączony rodzaj ma nadal cenę w Selly
     return Object.keys(t).every(f => sellyGr(product[f]) === t[f]) ? 'match' : 'diff';
   }
   /** Procent (punkty bazowe) → tekst „5”, „7,5”, „12,25” (bez zbędnych zer). */
@@ -1781,6 +1875,12 @@
     const want = new Set((Array.isArray(qtys) ? qtys : []).filter(q => Number.isSafeInteger(q) && q > 1).map(Number));
     const columns = config.customers.filter(c => mapping.customers[c.id]).map(c => ({ field: mapping.customers[c.id], customerId: c.id }))
       .sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
+    // poziom opróżniony (rodzaj wyłączony dla produktu): klient z tym poziomem płaci cenę sklepową → dostaje te same rabaty za ilość co detal (od ceny brutto)
+    const retailCol = columns.find(c => c.field === 'price');
+    if (retailCol) for (const f of Object.keys(mapping.clear || {})) if (!columns.some(c => c.field === f)) columns.push({ field: f, customerId: retailCol.customerId, basis: 'price' });
+    // poziom wyłączony, ale zostawiony w Selly (kept): kolumna jak dotąd, z własnych cen rodzaju — wyłączenie nie zmienia jego rabatów za ilość
+    for (const [f, cid] of Object.entries(mapping.kept || {})) if (!columns.some(c => c.field === f)) columns.push(config.customers.some(c => c.id === cid) || !retailCol ? { field: f, customerId: cid } : { field: f, customerId: retailCol.customerId, basis: 'price' });
+    columns.sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
     const rowOf = (qty, cid) => {
       const r = list.rows.find(x => x.key === P.rowKey(BigInt(qty), cid, month));
       if (!r) throw fail(500, 'Brak wiersza cennika dla klienta.');
@@ -1789,7 +1889,7 @@
     const valueOf = (r, field) => BigInt(field !== 'price' && mapping.levelBasis === 'net' ? r.netUnit : r.grossUnit);
     const qs = list.tiers.filter(t => !t.implicit).map(t => Number(t.qty)).filter(q => want.has(q)).sort((a, b) => a - b);
     const rows = qs.map(qty => ({ qty, cells: columns.map(col => {
-      const unit = valueOf(rowOf(1, col.customerId), col.field), pack = valueOf(rowOf(qty, col.customerId), col.field);
+      const unit = valueOf(rowOf(1, col.customerId), col.basis || col.field), pack = valueOf(rowOf(qty, col.customerId), col.basis || col.field);
       let amount = unit - pack, pctBp = 0n;
       if (amount <= 0n || unit <= 0n) amount = 0n;
       else pctBp = divHalfUp(amount * 10000n, unit);
@@ -1876,14 +1976,14 @@
    * pakietów są ze sobą powiązane — zmiana jednego przesuwa ceny poziomów w innych progach). Najpierw „okrągłe” warianty całego zestawu (rabaty
    * zaokrąglone do 1 / 0,5 / 0,25 / 0,1 / 0,05 %), potem poprawki pojedynczych rabatów (±SPAN setnych %, 2 przejścia), dopóki rośnie liczba progów
    * identycznych z grupą (groupPlan / groupTiers w tym samym rodzaju rabatu, tiersEqual). Reguły pakietów (packageIssues) muszą przejść.
-   * ctx: { config, vatBp, mapping, month, input, options } (jak recalc() kalkulatora, bez ręcznych zmian cen). → { packages, matched, total }
+   * ctx: { config, vatBp, mapping, month, input, options, skip } (jak recalc() kalkulatora, bez ręcznych zmian cen). → { packages, matched, total }
    */
   function fitGroupPackages(tiers, start, mode, ctx, SPAN = 15) {
     const n = v => Math.round(Number(String(v == null ? '' : v).replace(',', '.')) * 100) || 0;
     const want = (tiers || []).slice().sort((x, y) => n(x.min) - n(y.min));
     const qtys = start.map(p => p.qty);
     const score = pk => {
-      const cfg = effectiveConfig(ctx.config, ctx.vatBp, pk);
+      const cfg = effectiveConfig(ctx.config, ctx.vatBp, pk, ctx.skip);
       if (packageIssues(cfg).length) return -1;
       let res; try { res = P.calculate(ctx.input, cfg, { rows: {} }, ctx.options || {}); } catch (e) { return -1; }
       if (!res || !res.ok) return -1;
@@ -1920,9 +2020,24 @@
     // prefiks „OSA: ” = grupa utworzona przez panel (cykl życia: modules/priceGroups.js target 'auto' — usuwana, gdy nikt jej nie używa)
     const packs = plan.rows.map(r => r.qty).filter(q => q > 1);
     let name = 'OSA: ' + (mode === 'selly' ? (packs.length ? 'Pakiety ' + packs.join('/') + ' — hurt od detalu (zł)' : 'Hurt od detalu (zł)')
-      : mode === 'procent' ? plan.name : 'Pakiety ' + plan.rows.map(r => r.qty).join('/') + ' (rabat zł)');
+      : mode === 'procent' ? plan.name : kwotaName(plan));
     if (name.length > 60) name = name.slice(0, 59) + '…';
     return name;
+  }
+  /** Nazwa grupy kwotowej z kwotami rabatu detalu (zł na sztuce): „Pakiety 50/100/200 (rabat 0,40/0,80/1,20 zł)” — czytelna na liście grup
+   *  i w „Wczytaj gotową grupę…” (dawniej „Pakiety 50/100 (rabat zł) #2…#12” — nazwy różniły się tylko numerem). Te same znaki co dawna nazwa
+   *  (sprawdzona w Selly); ≤ 60 znaków (pole nazwy grupy): kwoty bez zbędnych zer, potem skrócona lista kwot („…”), na końcu dawna postać. */
+  function kwotaName(plan) {
+    const qtys = plan.rows.map(r => r.qty).join('/'), old = 'Pakiety ' + qtys + ' (rabat zł)';
+    const cols = (plan.rows[0] && plan.rows[0].cells) || [];
+    const ci = Math.max(0, cols.findIndex(c => c.field === 'price'));
+    const gr = plan.rows.map(r => Number((r.cells[ci] || {}).amountGr) || 0);
+    if (!gr.some(v => v > 0)) return old;
+    const full = v => (v / 100).toFixed(2).replace('.', ','), short = v => full(v).replace(/,?0+$/, '') || '0';
+    const fits = s => ('OSA: ' + s).length <= 60;
+    for (const f of [full, short]) { const s = 'Pakiety ' + qtys + ' (rabat ' + gr.map(f).join('/') + ' zł)'; if (fits(s)) return s; }
+    for (let k = gr.length - 1; k >= 1; k--) { const s = 'Pakiety ' + qtys + ' (rabat ' + gr.slice(0, k).map(short).join('/') + '/… zł)'; if (fits(s)) return s; }
+    return old;
   }
   // ─── Tryb Selly hurtu (decyzja właściciela 2026-12-21, wzór: produkt 8928 + grupa rabatowa 14 „Rabaty wg ilości”) ───────────────────────
   // Produkt NIE ma cen poziomów 1–3 (puste), a jego grupa rabatowa „wg ilości” ma RABATY KWOTOWE liczone OD CENY SKLEPOWEJ (detalu): wiersz „od 1 szt.”
@@ -1950,6 +2065,8 @@
     const retail = config.customers.find(c => mapping.customers[c.id] === 'price');
     const columns = config.customers.filter(c => FIELDS.includes(mapping.customers[c.id])).map(c => ({ field: mapping.customers[c.id], customerId: c.id }))
       .sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
+    if (retail) for (const f of Object.keys({ ...mapping.clear, ...mapping.kept })) if (!columns.some(c => c.field === f)) columns.push({ field: f, customerId: retail.id });   // poziom wyłączony dla produktu = jak detal
+    columns.sort((a, b) => FIELDS.indexOf(a.field) - FIELDS.indexOf(b.field));
     if (!retail) issues.push({ code: 'noretail', text: SELLY_HURT_TEXT.noretail });
     if (!columns.some(c => c.field !== 'price')) issues.push({ code: 'nolevels', text: SELLY_HURT_TEXT.nolevels });
     if (cal.includes(P.SALE)) issues.push({ code: 'sale', text: SELLY_HURT_TEXT.sale });
@@ -2119,7 +2236,7 @@
     diff: ['rozjazd', 'Ceny w Selly różnią się od kalkulacji dla bieżącego typu miesiąca'],
   };
 
-  const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, vatBpOf, effectiveConfig, sellyGr, grToSelly,
+  const api = { FIELDS, FIELD_LABEL, DEFAULT_MAPPING, MAX_GR, MAX_ROWS, MAX_PACKS, packageIssues, STATUS, checkMapping, defaultMapping, checkInputs, toCore, fromCore, effectiveOverrides, countOverrides, overrideSummary, pruneInputs, offIds, skipIds, levelsAboveRetail, safeDiscount, productMapping, tidyLabels, vatBpOf, effectiveConfig, sellyGr, grToSelly,
     currentMonth, monthOf, nextChange, saleStarts, saleStartText, saleDayAt, snapSale, DEFAULT_SALE_DAY, nextPlMidnight, plParts, monthLabel, targets, snapshot, compare, listStatus, groupPlan, groupTiers, tiersEqual, groupName, packagesFromGroup, fitGroupPackages,
     COMPAT, compatOurs, compatName, compatTop, compatPct, compatPrice, compatRuns, sellyCompat, compatProduct, compatConfig, sellyHurt, SELLY_DEFAULT_CONFIG, tierSig,
     isRegularSale, saleReplaced, shownMonthIds, periodNameIssues, tidyPeriods, snapTidy };

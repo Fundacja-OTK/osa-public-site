@@ -1,15 +1,72 @@
 // Widok „Ceneo”: produkty widoczne w sklepie — które trafiają do plików dla porównywarek cen (pole „Eksportuj do porównywarek cen”)
 // i którym brakuje danych potrzebnych Ceneo. Dane z kopii w D1 (ceneo:overview, bez zapytań do Selly).
 // Zmiana flagi dla zaznaczonych produktów: ta sama masowa zmiana danych co w „Masowa zmiana danych” (bulk:* — podgląd, potwierdzenie, audyt, cofanie).
-import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
+import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { denyReason } from '../lib/panelAuth.js?v=8393ab54';
+import { batchLabel, runBatch, activeBatch, isActive } from './masowePartia.js?v=8393ab54';
 
 const CAP = 200;   // produktów na jedno wywołanie z tego widoku (większe zmiany: Masowa zmiana danych)
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const VIEWS = [['feed', 'w feedzie Ceneo'], ['notfeed', 'poza feedem'], ['missing', 'w feedzie, z brakami danych']];
 const noun = n => plural(n, 'produkt', 'produkty', 'produktów');
+
+// ─── Partia zapisu: stan prawdziwy także po przerwaniu ───
+// Wstrzymana albo zerwana partia blokuje wszystkie inne masowe zmiany, więc zostaje na ekranie z „Wznów / Zatrzymaj” (także po ponownym otwarciu widoku).
+const B = { batch: null, running: false, err: '' };
+const box = el('div', { id: 'cnBatch' });
+const left = b => (b.pending != null ? b.pending : Math.max(0, (b.total || 0) - (b.ok || 0) - (b.errors || 0)));
+function paintBatch() {
+  const b = B.batch;
+  if (!b || B.running || !(isActive(b) || B.err)) { box.replaceChildren(); return; }
+  const undo = b.mode === 'undo';
+  box.replaceChildren(el('div', { class: 'notice warn', role: 'alert' },
+    el('p', { id: 'cnBatchText' }, el('strong', null, batchLabel(b, false) + ': '), undo ? 'cofnięto ' + (b.undone || 0) + ', zostało ' + left(b) + '.' : 'zapisano ' + b.ok + ' z ' + b.total + (b.errors ? ', błędy: ' + b.errors : '') + ', zostało ' + left(b) + '.',
+      b.label ? el('span', { class: 'muted' }, ' (' + b.label + ')') : null),
+    b.note ? el('p', { id: 'cnBatchNote' }, b.note) : null, B.err ? el('p', { id: 'cnBatchErr' }, B.err) : null,
+    isActive(b) ? el('p', { class: 'muted small' }, 'Dopóki ta partia czeka, nie można zacząć innej masowej zmiany.') : null,
+    el('div', { class: 'bm-row' },
+      isActive(b) ? el('button', { type: 'button', class: 'secondary', write: 'zmiana-danych', id: 'cnResume', title: 'Zapisuj dalej od miejsca, w którym przerwano', onclick: resume }, 'Wznów') : null,
+      isActive(b) ? el('button', { type: 'button', class: 'secondary', write: 'zmiana-danych', id: 'cnStop', title: 'Zakończ partię: niezapisane produkty zostają bez zmian, zapisane możesz cofnąć w „Masowa zmiana danych”', onclick: stop }, 'Zatrzymaj') : null,
+      el('a', { class: 'btn-secondary', href: '#/zmiana-danych', title: 'Szczegóły partii, błędy i cofanie' }, 'Szczegóły i cofanie'))));
+}
+async function runToEnd(id, perMin) {
+  if (B.running) return;
+  B.running = true; B.err = ''; paintBatch();
+  const pt = progressToast('Zapisuję…');
+  const r = await runBatch(id, { n: 4, perMin, alive: () => true, onBatch: (b, res) => { B.batch = b; pt.set(res.busy ? 'Czekam — ta partia zapisuje się w innej karcie…' : b.mode === 'undo' ? 'Cofam… zostało ' + left(b) : 'Zapisuję… ' + (b.ok + b.errors) + ' z ' + b.total); } });
+  B.running = false;
+  if (r.batch) B.batch = r.batch;
+  const b = B.batch;
+  if (r.error && (!b || isActive(b))) B.err = 'Połączenie przerwane: ' + r.error;
+  if (!b || isActive(b)) pt.done('Nie dokończono — ' + (b ? 'zapisano ' + b.ok + ' z ' + b.total : 'nie znamy wyniku') + '.');
+  else if (b.status === 'stopped') pt.done('Zatrzymano — zapisano ' + b.ok + ' z ' + b.total + '.');
+  else if (b.mode === 'undo') pt.done('Zmiany cofnięte.');
+  else pt.done(b.errors ? 'Zakończono: zapisano ' + b.ok + ' z ' + b.total + ', błędy: ' + b.errors + ' (szczegóły w „Masowa zmiana danych”).' : 'Gotowe — zmieniono ' + b.ok + ' ' + noun(b.ok) + '.');
+  paintBatch();
+  lv.reload();
+}
+async function resume() {
+  const b = B.batch;
+  try {
+    const r = b.status === 'paused' ? await api('bulk:resume', { batchId: b.id }) : { batch: b };
+    B.batch = r.batch; runToEnd(b.id);
+  } catch (e) { B.err = e.message || 'Nie udało się wznowić.'; paintBatch(); }
+}
+async function stop() {
+  try { const r = await api('bulk:stop', { batchId: B.batch.id }); B.batch = r.batch; B.err = ''; flash('', 'Zatrzymano — zapisano ' + r.batch.ok + ' z ' + r.batch.total + '.'); paintBatch(); lv.reload(); }
+  catch (e) { B.err = e.message || 'Nie udało się zatrzymać.'; paintBatch(); }
+}
+/** Partia czekająca od wcześniej (zamknięta karta, inny ekran) — tylko gdy użytkownik ma dostęp do masowych zmian. */
+async function findWaiting() {
+  const b = ctx.boot;
+  if (B.running || (b && denyReason({ perms: b.perms || [], write: b.write || [], admin: !!b.isAdmin }, 'bulk:list', {}))) return;
+  const a = await activeBatch();
+  if (B.running) return;
+  if (a || !B.err) { B.batch = a; B.err = ''; }
+  paintBatch();
+}
 
 async function setExport(rows, on, l) {
   const ids = rows.map(r => r.id);
@@ -25,19 +82,17 @@ async function setExport(rows, on, l) {
       el('p', { class: 'muted' }, 'Poprzednie wartości zapamiętamy — zmianę cofniesz w „Masowa zmiana danych” (historia partii).')),
     confirmLabel: (on ? 'Włącz' : 'Wyłącz') + ' dla ' + n + ' ' + noun(n), focus: 'cancel', write: 'zmiana-danych' });
   if (!yes) return;
-  const pt = progressToast('Zapisuję… 0 z ' + n);
-  try {
-    const r = await api('bulk:start', { ids, op, expect: n, label: 'Ceneo: eksport do porównywarek' });
-    let b = r.batch;
-    while (b && b.status === 'running') {
-      const s = await api('bulk:step', { batchId: b.id, n: 4 });
-      b = s.batch; pt.set('Zapisuję… ' + (b.ok + b.errors) + ' z ' + b.total);
-      const pace = s.wait || Math.round((s.processed || 0) * (r.reqPerItem || 2) * 60000 / (r.perMin || 120));
-      if (pace) await sleep(pace);
-    }
-    pt.done(b && b.errors ? 'Gotowe, błędy: ' + b.errors + ' (szczegóły w „Masowa zmiana danych”).' : 'Gotowe — zmieniono ' + (b ? b.ok : 0) + ' ' + noun(b ? b.ok : 0) + '.');
-  } catch (e) { pt.done('Nie zapisano: ' + (e.message || e)); }
-  l.clearSelection(); l.reload();
+  let r;
+  try { r = await api('bulk:start', { ids, op, expect: n, sig: pv.sig, label: 'Ceneo: eksport do porównywarek' }); }
+  catch (e) {
+    // inna partia w toku (409) albo partia powstała, a odpowiedź nie dotarła — pokaż ją, zamiast samego „nie zapisano”
+    flash(null, 'Nie rozpoczęto zapisu: ' + (e.message || e), 'error');
+    await findWaiting();
+    return;
+  }
+  B.batch = r.batch;
+  l.clearSelection();
+  await runToEnd(r.batch.id, r.perMin);
 }
 
 const lv = listView({
@@ -63,7 +118,7 @@ const lv = listView({
     el('button', { type: 'button', class: 'secondary', write: 'zmiana-danych', id: 'cnOff', title: 'Wyłącz eksport do porównywarek dla zaznaczonych (do ' + CAP + ' naraz; najpierw podgląd i potwierdzenie)', onclick: () => setExport(rows, false, l) }, 'Wyłącz eksport')] },
   actions: [el('a', { class: 'btn-secondary', href: '#/zmiana-danych', title: 'Masowa zmiana danych — większe zmiany, filtry i historia' }, 'Masowa zmiana danych'),
     el('a', { class: 'btn-secondary', href: '#/ceneo-opinie', title: 'Ustawienia integracji z Ceneo (ankieta po zakupie)' }, 'Ustawienia Ceneo')],
-  top: [el('div', { id: 'cnTiles', class: 'bm-row' })],
+  top: [el('div', { id: 'cnTiles', class: 'bm-row' }), box],
   empty: 'Brak produktów w tej grupie.', emptyFiltered: 'Żaden produkt nie pasuje do filtra.',
   errorBox: (e, retry) => el('div', { class: 'empty error', id: 'cnError' }, isUnavailable(e) ? 'Widok Ceneo wymaga backendu Cloudflare — chwilowo niedostępny.' : 'Nie udało się wczytać: ' + (e.message || e), ' ',
     el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie')),
@@ -80,6 +135,6 @@ function paintTiles(c) {
 
 export default {
   id: 'ceneo', title: 'Ceneo',
-  mount(host, params) { if (!lv.node.isConnected) host.append(lv.node); lv.mount(params && params.query); },
+  mount(host, params) { if (!lv.node.isConnected) host.append(lv.node); lv.mount(params && params.query); findWaiting(); },
   unmount() { lv.stop(); },
 };

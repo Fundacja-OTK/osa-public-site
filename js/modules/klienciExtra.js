@@ -1,9 +1,9 @@
 // Klienci — sekcje karty ładowane na żądanie (adresy dodatkowe, ceny indywidualne, program partnerski, subkonta, rozwiązania „tylko w Selly”)
 // (ekran „Grupy klientów”, zmiana grupy i limit zamówień: klienciGrupy.js). Sekcje pobierają dane dopiero po rozwinięciu (oszczędność limitu Selly).
-import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { nipError, postcodeError } from './klienciForm.js?v=1a727c00';
+import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=8393ab54';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { nipError, postcodeError } from './klienciForm.js?v=8393ab54';
 
 const errBox = (host, e) => host.replaceChildren(el('div', { class: 'notice error' }, (e && e.message) || 'Nie udało się pobrać danych.'));
 
@@ -70,29 +70,64 @@ export function addressesFold(id, sellyUrl) {
 
 // ─── Ceny indywidualne ──────────────────────────────────────────────────────
 
+// Jedyne miejsce w panelu, które opisuje podstawę kwoty (netto / brutto) ceny klienta zapisywanej przez API. Podstawę podaje serwer (shared/failover.js, CLIENT_PRICE_BASIS).
+const BASIS = { net: 'netto', gross: 'brutto' };
+const basisNote = b => 'Cena klienta to kwota ' + BASIS[b] + '.';
+const LOCK_WHY = 'Zmiana ceny z panelu jest wstrzymana: nie sprawdziliśmy jeszcze, czy Selly przyjmuje tę kwotę jako netto, czy brutto. W Selly widać obie kwoty.';
+/** Kwota z Selly: co najmniej 2 miejsca, bez gubienia 3. i 4. */
+const amt = v => (v == null || v === '' || isNaN(Number(v)) ? '—' : Number(v).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' zł');
+
+/** Zapis ceny klienta: podstawa (netto / brutto) znana → jedno kliknięcie; okno tylko przy zmianie ≥ 5× albo gdy cena w Selly jest inna niż na ekranie. */
+function priceDoubt(pv, shown) {
+  const now = pv.before, out = [];
+  if ((now == null) !== (shown == null) || (now != null && Math.abs(Number(now) - Number(shown)) > 0.00005)) out.push('W Selly jest teraz inna cena tego klienta niż na ekranie: ' + (now == null ? 'brak' : amt(now)) + '.');
+  if (now > 0 && (pv.after / now >= 5 || now / pv.after >= 5)) out.push('Nowa cena jest około ' + Math.round(Math.max(pv.after / now, now / pv.after)) + ' razy ' + (pv.after > now ? 'wyższa' : 'niższa') + '. Sprawdź przecinek.');
+  return out;
+}
+
 export function pricesFold(id, sellyUrl) {
   return lazyFold('cliPriceFold', 'Ceny indywidualne produktów', 'Cena tego klienta zamiast ceny katalogowej', async (body, reload) => {
     const r = await api('clients:prices', { id });
     const rows = (r && r.rows) || [];
     const msg = el('div', { role: 'alert' });
-    const savePrice = async (productId, price, exists) => {
-      try { await api('clients:priceSave', { id, productId, price, exists }); flash('', 'Cena zapisana w Selly'); reload(); }
-      catch (e) { msg.replaceChildren(el('div', { class: 'notice error' }, e.message || 'Nie udało się zapisać.')); }
+    const locked = !BASIS[r && r.basis];   // serwer i tak odmawia (409) — tu wyjaśnienie zamiast nieczynnego formularza
+    const listUrl = sellyUrl + '?a=klienci.produktyCeny&id=' + encodeURIComponent(id);
+    // Zapis: świeża cena i VAT z Selly (dryRun) → bez wątpliwości od razu zapis z oczekiwaną ceną → odczyt kontrolny po stronie serwera.
+    const savePrice = async (productId, price, name) => {
+      msg.replaceChildren();
+      const old = rows.find(x => String(x.productId) === String(productId));
+      try {
+        const pv = await api('clients:priceSave', { id, productId, price, dryRun: true });
+        if (pv.before != null && Number(pv.before) === Number(pv.after)) { flash('', 'Bez zmian: taka cena jest już w Selly'); return; }
+        const doubt = priceDoubt(pv, old ? old.price : null), c = pv.cases[0];
+        if (doubt.length && !await confirmDialog({ id: 'cliPriceConfirm', title: 'Na pewno taka cena?', write: 'klienci', cancelLabel: 'Wróć i popraw', confirmLabel: 'Zapisz ' + amt(pv.after),
+          body: el('div', null, el('p', null, el('strong', null, name), ': ', pv.before == null ? 'brak' : amt(pv.before), ' → ', el('strong', null, amt(pv.after)), ' ' + BASIS[pv.basis]), doubt.map(t => el('p', null, t))) })) return;
+        const r2 = await api('clients:priceSave', { id, productId, price, expect: pv.before });
+        await reload();
+        flash('', r2.verified ? 'Cena zapisana i sprawdzona w Selly: ' + (c.after.gross == null ? amt(pv.after) + ' ' + BASIS[pv.basis] : amt(c.after.gross) + ' brutto (netto ' + amt(c.after.net) + ')')
+          : r2.unread ? 'Selly przyjęło cenę, ale nie udało się jej odczytać — sprawdź w Selly' : 'Selly przyjęło zapis, ale pokazuje inną cenę — sprawdź w Selly');
+      } catch (e) { msg.replaceChildren(el('div', { class: 'notice error' }, e.message || 'Nie udało się zapisać.')); }
     };
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliPriceTable' }, el('thead', null, el('tr', null,
-      el('th', null, el('span', { title: 'Produkt z kopii katalogu panelu' }, 'Produkt')), el('th', { class: 'n' }, el('span', { title: 'Zwykła cena produktu w Selly' }, 'Cena katalogowa')),
-      el('th', { class: 'n' }, el('span', { title: 'Cena, którą widzi i płaci ten klient' }, 'Cena klienta')), el('th', { title: 'Działania' }, 'Działania'))),
+      el('th', null, el('span', { title: 'Produkt z kopii katalogu panelu' }, 'Produkt')), el('th', { class: 'n' }, el('span', { title: 'Zwykła cena brutto produktu w sklepie, bez rabatów' }, 'Cena sklepowa')),
+      el('th', { class: 'n' }, el('span', { class: 'tip', title: locked ? 'Kwota z Selly. Nie wiemy jeszcze, czy to netto, czy brutto — obie kwoty zobaczysz w Selly' : basisNote(r.basis) }, 'Cena klienta' + (BASIS[r && r.basis] ? ' ' + BASIS[r.basis] : ''))), el('th', { title: 'Działania' }, 'Działania'))),
       el('tbody', null, rows.map(p => {
-        const inp = el('input', { type: 'text', class: 'inl', inputmode: 'decimal', value: String(p.price == null ? '' : p.price).replace('.', ','), 'aria-label': 'Cena klienta: ' + (p.name || p.productId), 'data-pid': p.productId });
+        const inp = locked ? null : el('input', { type: 'text', class: 'inl', inputmode: 'decimal', value: String(p.price == null ? '' : p.price).replace('.', ','), 'aria-label': 'Cena klienta: ' + (p.name || p.productId), 'data-pid': p.productId });
         return el('tr', null, el('td', null, p.name || ('Produkt ' + p.productId), el('div', { class: 'cell-sub' }, (p.code ? p.code + ' · ' : '') + 'ID ' + p.productId)),
-          el('td', { class: 'n nw' }, p.catalogPrice == null ? '—' : money(p.catalogPrice)), el('td', { class: 'n nw' }, inp),
-          el('td', { class: 'nw' }, el('button', { type: 'button', class: 'secondary', write: 'klienci', title: 'Zapisz zmienioną cenę w Selly', onclick: () => savePrice(p.productId, inp.value, true) }, 'Zapisz'), ' ',
+          el('td', { class: 'n nw' }, p.catalogPrice == null ? '—' : money(p.catalogPrice) + ' zł'), el('td', { class: 'n nw' }, inp || amt(p.price)),
+          el('td', { class: 'nw' }, locked ? null : el('button', { type: 'button', class: 'secondary', write: 'klienci', title: 'Zapisuje cenę w Selly i sprawdza ją odczytem', onclick: () => savePrice(p.productId, inp.value, p.name || 'Produkt ' + p.productId) }, 'Zapisz'), ' ',
             el('button', { type: 'button', class: 'ghost', write: 'klienci', title: 'Usuń cenę indywidualną — klient wróci do ceny katalogowej', onclick: async () => {
               if (!await askConfirm('Usunąć cenę indywidualną tego produktu?', { title: 'Usunąć cenę indywidualną?', confirmLabel: 'Usuń', danger: true })) return;
-              try { await api('clients:priceDelete', { id, productId: p.productId }); flash('', 'Cena usunięta'); reload(); } catch (e) { flash('', e.message || 'Nie udało się usunąć'); }
+              try { const d = await api('clients:priceDelete', { id, productId: p.productId }); await reload(); flash('', d && d.verified ? 'Cena usunięta z Selly i sprawdzona' : 'Selly przyjęło usunięcie, ale nie potwierdziło go — sprawdź w Selly'); } catch (e) { flash('', e.message || 'Nie udało się usunąć'); }
             } }, 'Usuń')));
       }))))
       : el('div', { class: 'empty' }, 'Klient nie ma cen indywidualnych — płaci ceny katalogowe.');
+    if (locked) {
+      body.replaceChildren(table, msg, el('div', { class: 'opts-box cli-price-lock', id: 'cliPriceLock' },
+        el('a', { class: 'btn-secondary', id: 'cliPriceSelly', href: listUrl, target: '_blank', rel: 'noopener noreferrer', title: 'Otwiera ceny tego klienta w panelu Selly (kolumny netto, VAT i brutto)' }, 'Ustaw cenę klienta w Selly ↗'),
+        el('span', { class: 'muted small' }, LOCK_WHY)));
+      return;
+    }
 
     // dodawanie: wyszukiwarka produktów z kopii katalogu
     const q = el('input', { type: 'search', id: 'cliPriceSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN', 'aria-label': 'Szukaj produktu do ceny indywidualnej', autocomplete: 'off' });
@@ -101,7 +136,7 @@ export function pricesFold(id, sellyUrl) {
     let chosen = null;
     const chosenBox = el('div', { class: 'muted small', id: 'cliPriceChosen' }, 'Wybierz produkt z listy.');
     const add = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliPriceAdd', disabled: true, onclick: async () => {
-      add.disabled = true; await savePrice(chosen.id, price.value, rows.some(x => String(x.productId) === String(chosen.id))); add.disabled = false;
+      add.disabled = true; await savePrice(chosen.id, price.value, chosen.name || 'Produkt ' + chosen.id); add.disabled = false;
     } }, 'Dodaj cenę');
     const search = debounce(async () => {
       const v = q.value.trim();
@@ -109,14 +144,14 @@ export function pricesFold(id, sellyUrl) {
       try {
         const res = await api('products:list', { q: v, pageSize: 10 });
         hits.replaceChildren(...((res && res.rows) || []).map(p => el('button', { type: 'button', class: 'kf-hit', onclick: () => {
-          chosen = p; chosenBox.textContent = 'Wybrano: ' + p.name + ' (' + (p.code || 'ID ' + p.id) + '), cena katalogowa ' + money(p.price); hits.replaceChildren(); add.disabled = false; price.focus();
+          chosen = p; chosenBox.textContent = 'Wybrano: ' + p.name + ' (' + (p.code || 'ID ' + p.id) + '), cena katalogowa ' + money(p.price) + ' zł brutto'; hits.replaceChildren(); add.disabled = false; price.focus();
         } }, p.name, el('span', { class: 'muted small' }, ' ' + (p.code || '') + ' · ' + money(p.price)))));
       } catch (e) { hits.replaceChildren(); }
     }, 300);
     q.addEventListener('input', search);
-    body.replaceChildren(table, msg, el('div', { class: 'opts-box kf-inline' }, el('strong', null, 'Dodaj lub zmień cenę produktu'), el('div', { class: 'kf-grid' }, field('Produkt', q, 'Wpisz co najmniej 2 znaki'), field('Cena klienta', price, 'Kwota w złotych, np. 12,50')),
+    body.replaceChildren(table, msg, el('div', { class: 'opts-box kf-inline' }, el('strong', null, 'Dodaj lub zmień cenę produktu'), el('div', { class: 'kf-grid' }, field('Produkt', q, 'Wpisz co najmniej 2 znaki'), field('Cena klienta (zł)', price, 'Kwota w złotych, np. 12,50. ' + basisNote(r && r.basis))),
       hits, chosenBox, el('div', { class: 'ord-actions' }, add)),
-      el('div', { class: 'muted small' }, 'Kwota ma ten sam charakter (netto/brutto) co cena produktu w Selly. ', sellyLink('Ceny klienta w Selly ↗', sellyUrl + '?a=klienci.produktyCeny&id=' + encodeURIComponent(id), 'Otwiera ceny indywidualne klienta w panelu Selly (z kolumną VAT)')));
+      el('div', { class: 'muted small' }, basisNote(r && r.basis) + ' ', sellyLink('Ceny klienta w Selly ↗', listUrl, 'Otwiera ceny indywidualne klienta w panelu Selly — z osobnymi kolumnami netto, VAT i brutto')));
   });
 }
 
@@ -163,8 +198,8 @@ export function relatedBlock(x, openClient) {
 /** Jedyne, czego panel jeszcze nie robi na karcie klienta: zarządzanie subkontami (formularz Selly nieopisany — docs/verification.md). */
 export function sellyOnlyBlock(id, sellyUrl) {
   const u = a => sellyUrl + '?a=' + a + '&id=' + encodeURIComponent(id);
-  return el('details', { class: 'card fold', id: 'cliSellyOnly' }, el('summary', { title: 'Te funkcje są dostępne tylko w panelu Selly — panel OSA jeszcze ich nie obsługuje' }, el('h2', null, 'Tylko w Selly'), el('span', { class: 'muted small' }, 'Dodawanie i odpinanie subkont')),
+  return el('details', { class: 'card fold', id: 'cliSellyOnly' }, el('summary', { title: 'Te funkcje są dostępne tylko w panelu Selly — panel OSA jeszcze ich nie obsługuje' }, el('h2', null, 'Tylko w Selly'), el('span', { class: 'muted small' }, 'Dodawanie subkont')),
     el('ul', { class: 'kf-list' },
-      el('li', null, sellyLink('Edytuj w Selly ↗ — subkonta', u('klienci.subkonta'), 'Dodawanie i odpinanie subkont klienta w panelu Selly. Listę subkont widać w sekcji „Subkonta”; poziomy uprawnień zmienisz w Klienci → Więcej ▾ → Uprawnienia subkont'))),
+      el('li', null, sellyLink('Edytuj w Selly ↗ — subkonta', u('klienci.subkonta'), 'Dodawanie subkont klienta w panelu Selly (usuwanie: sekcja „Subkonta (z Selly)” na karcie, tylko administrator). Listę subkont widać w sekcji „Subkonta”; poziomy uprawnień zmienisz w Klienci → Więcej ▾ → Uprawnienia subkont'))),
     el('p', { class: 'muted small' }, 'Rabaty wg producentów, producentów zablokowanych, limit zamówień i status notatki zmienisz w sekcjach powyżej; faktury ERP zobaczysz w sekcji „Faktury ERP”.'));
 }

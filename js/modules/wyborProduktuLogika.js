@@ -1,7 +1,7 @@
 // Wybór wariantu i cena właściwa dla klienta — logika bez DOM (testy: tests/unit/productPick.test.js). Używa jej wyborProduktu.js
 // (Nowe zamówienie, „Dodaj produkt” na karcie zamówienia). Ceny są brutto. Kolejność: cena indywidualna klienta → rabat % klienta (od ceny
 // detalicznej) → cena poziomu 1–3 → cena detaliczna. Rabat za ilość (grupa rabatowa) tylko jako propozycja: progi pochodzą z kopii panelu.
-import { num, r2, discounted } from './zamowienieNoweLogika.js?v=1a727c00';
+import { num, r2, discounted } from './zamowienieNoweLogika.js?v=8393ab54';
 
 const price = v => { const n = num(v); return isFinite(n) && n > 0 ? r2(n) : null; };
 const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : Array.isArray(v) ? v.map(text).filter(Boolean).join(', ') : '');

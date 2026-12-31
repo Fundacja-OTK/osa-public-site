@@ -1,14 +1,14 @@
 // „Grupy rabatowe” (#/grupy-rabatowe, Asortyment → Sprzedaż hurtowa): lista grup Selly (core/listView.js, dane z price:groupsList — lista Selly
 // + indeks progów + liczba produktów z kopii panelu), karta grupy #/grupy-rabatowe/<id> (progi, nazwa, produkty w grupie, przenoszenie produktów,
-// usuwanie) i „Porządki” (nieużywane grupy panelu, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
+// usuwanie) i „Porządki” (nieużywane grupy panelu, „Uporządkuj grupy…” — puste grupy panelu ≥ 24 h, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
 // (zmiana grupy ręcznej albo używanej przez > 1 produkt, usuwanie i scalanie — tylko administrator; usunięcie tylko po potwierdzeniu w Selly,
 // że grupy nikt nie używa). Treść z Selly wyłącznie przez el() / textContent.
-import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { go } from '../core/router.js?v=1a727c00';
-import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=1a727c00';
+import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { go } from '../core/router.js?v=8393ab54';
+import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=8393ab54';
 
 const FIELDS = ['price', 'discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'];
 const COL = { price: 'Detal', discount_price_level_1: 'Poziom 1', discount_price_level_2: 'Poziom 2', discount_price_level_3: 'Poziom 3' };
@@ -122,19 +122,48 @@ function renderCleanup() {
       c.filter(x => x !== keep).map(x => el('button', { type: 'button', class: 'secondary small', id: 'grMerge_' + x.id, disabled: why ? true : null,
         title: why || 'Przepina produkty grupy nr ' + x.id + ' do grupy nr ' + keep.id + ' (progi identyczne — ceny bez zmian) i usuwa pustą grupę nr ' + x.id, onclick: () => mergeGroups(keep, x) }, 'Scal nr ' + x.id + ' → nr ' + keep.id)));
   };
+  const tidy = unused.length || held.length ? el('div', { class: 'cw-opts' }, el('button', { type: 'button', class: 'secondary', id: 'grTidy', disabled: why ? true : null,
+    title: why || 'Pokazuje, które puste grupy utworzone przez kalkulator cen (bez produktów od co najmniej 24 h) panel usunie z Selly — usuwa dopiero po potwierdzeniu. Grup ręcznych nie dotyka.',
+    onclick: () => tidyGroups() }, 'Uporządkuj grupy…')) : null;
   S.cleanBox.replaceChildren(el('details', { class: 'fp-sec fold card', id: 'grCleanFold' },
     el('summary', { title: 'Grupy, które można usunąć albo scalić — każda zmiana po podglądzie i potwierdzeniu (administrator)' }, 'Porządki (' + n + ')'),
+    tidy,
     unused.length ? [el('h4', null, 'Nieużywane grupy panelu'), el('p', { class: 'cw-hint' }, 'Grupy „OSA: …”, w których kopia panelu nie widzi produktów. Przed usunięciem panel sprawdza to jeszcze w Selly.'),
       el('ul', { id: 'grUnused' }, unused.map(r => el('li', null, el('a', { href: href(r.id) }, r.name + ' (nr ' + r.id + ')'), ' — ' + tierShort(r.tiers) + ' ', delBtn(r))))] : null,
     clusters.length ? [el('h4', null, 'Grupy o identycznych progach'), el('p', { class: 'cw-hint' }, 'Scalenie przepina produkty do jednej grupy (ceny się nie zmieniają — progi są takie same) i usuwa pustą.'), el('ul', { id: 'grDups' }, clusters.map(cluster))] : null,
     held.length ? [el('h4', null, 'Wstrzymane przy sprzątaniu'), el('ul', { id: 'grHeld' }, held.map(r => el('li', null, el('a', { href: href(r.id) }, r.name + ' (nr ' + r.id + ')'), ' — ' + r.cleanup)))] : null));
 }
+/** „Uporządkuj grupy…”: podgląd z serwera (price:groupsCleanupPlan — co zostanie usunięte, co pominięte i dlaczego), jedno potwierdzenie z listą grup, usunięcie
+ *  (price:groupsCleanup — administrator; serwer liczy podgląd od nowa i usuwa najwyżej `max` grup naraz). */
+async function tidyGroups() {
+  let d;
+  try { d = await api('price:groupsCleanupPlan', {}); } catch (e) { flash('', 'Nie udało się przygotować porządków: ' + (e.message || 'błąd'), 'error'); return; }
+  const take = d.ready.slice(0, d.max), gn = k => plural(k, 'grupę', 'grupy', 'grup');
+  const li = r => el('li', null, el('a', { href: href(r.id) }, r.name || 'Grupa ' + r.id), ' (nr ' + r.id + ')' + (r.why ? ' — ' + r.why : ' — bez produktów od ' + r.hours + ' h'));
+  const body = el('div', null,
+    el('p', null, 'Puste grupy z kalkulatora cen (bez produktów od co najmniej ' + d.ageHours + ' h). Ceny się nie zmienią:'),
+    take.length ? el('ul', { id: 'grTidyReady' }, take.map(li)) : null,
+    d.ready.length > take.length ? el('p', { class: 'cw-hint' }, 'Kolejne ' + (d.ready.length - take.length) + ' — w następnym przebiegu (najwyżej ' + d.max + ' naraz, żeby nie wyczerpać limitu zapytań Selly).') : null,
+    d.skip.length ? el('details', { class: 'fold', id: 'grTidySkip' }, el('summary', { title: 'Grupy utworzone przez panel, których te porządki nie usuwają — z powodem' }, 'Pominięte grupy panelu (' + d.skip.length + ')'),
+      el('ul', null, d.skip.map(li))) : null,
+    d.foreign ? el('p', { class: 'muted small' }, 'Grupy „OSA: …” utworzone poza panelem: ' + d.foreign + ' — panel ich nie usuwa.') : null,
+    el('p', { class: 'muted small' }, 'Grupę, której w Selly używa choć jeden produkt, panel pominie. Usuniętej grupy nie da się przywrócić.'));
+  if (!take.length) { flash('', 'Nie ma pustych grup do usunięcia' + (d.skip.length ? ' (pominięte ' + d.skip.length + ': ' + d.skip[0].why + ')' : '') + '.'); return; }
+  const op = newOp();
+  const ok = await confirmDialog({ id: 'grTidyDlg', title: 'Usunąć ' + take.length + ' ' + gn(take.length) + ' z Selly?', danger: true, write: 'produkty', confirmLabel: 'Usuń ' + take.length + ' ' + gn(take.length), body,
+    onConfirm: async () => {
+      const res = await api('price:groupsCleanup', { ids: take.map(r => r.id), confirm: true, opId: op });
+      const parts = ['usunięto ' + res.removed.length + ' ' + gn(res.removed.length)];
+      if (res.held.length) parts.push('wstrzymane ' + res.held.length + ' (powód w „Porządkach”)');
+      if (res.skipped.length) parts.push('pominięte ' + res.skipped.length + ' (' + res.skipped[0].why + ')');
+      flash('', 'Porządki: ' + parts.join(', ') + '.', res.held.length ? 'error' : undefined);
+    } });
+  if (ok) S.lv.reload();
+}
 async function removeGroup(r) {
   const op = newOp();
-  const ok = await confirmDialog({ id: 'grDelDlg', title: 'Usunąć grupę rabatową nr ' + r.id + '?', danger: true, write: 'produkty', confirmLabel: 'Usuń z Selly',
-    body: el('div', null, el('p', null, '„' + r.name + '” zniknie z Selly. Panel najpierw sprawdzi w Selly, że żaden produkt jej nie używa — jeśli używa albo nie da się tego potwierdzić, nic nie usunie.'),
-      el('p', { class: 'muted small' }, 'Tego nie da się cofnąć z panelu.')),
-    typed: { text: String(r.id), label: 'Wpisz numer grupy (' + r.id + '), aby potwierdzić' },
+  const ok = await confirmDialog({ id: 'grDelDlg', title: 'Usunąć grupę rabatową „' + (r.name || 'nr ' + r.id) + '”?', danger: true, write: 'produkty', confirmLabel: 'Usuń z Selly',
+    body: 'Grupa nr ' + r.id + ' zniknie z Selly razem z progami. Jeśli używa jej choć jeden produkt, panel nic nie usunie. Tego nie da się cofnąć z panelu.',
     onConfirm: async () => {
       const res = await api('price:groupsDelete', { groupId: r.id, confirm: true, opId: op });
       flash('', res.deleted ? 'Usunięto grupę nr ' + r.id + '.' : 'Grupa nr ' + r.id + ' nadal jest w Selly — sprawdź w Selly.', res.deleted ? undefined : 'error');
@@ -283,16 +312,22 @@ async function moveDialog(g, ids) {
     el('option', { value: '' }, 'Wybierz grupę…'), el('option', { value: '0' }, 'Bez grupy rabatowej (bez rabatów za ilość)'),
     list.filter(r => r.id !== g.id).map(r => el('option', { value: r.id }, r.name + ' (nr ' + r.id + ') — ' + (r.kind === 'qty' ? tierShort(r.tiers) : (KIND[r.kind] || KIND[''])[0]))));
   const op = newOp(), belowChk = el('input', { type: 'checkbox', id: 'grBelowOk' });
+  const twiceChk = el('input', { type: 'checkbox', id: 'grDoubleOk' }), twiceBox = el('label', { class: 'cw-chk', id: 'grDoubleBox', hidden: true }, twiceChk, ' Wiem o podwójnym rabacie — przenieś mimo to');
+  target.addEventListener('change', () => { twiceChk.checked = false; twiceBox.hidden = true; });
   const ok = await confirmDialog({ id: 'grMoveDlg', title: 'Przenieść ' + ids.length + ' ' + noun(ids.length) + ' do innej grupy?', write: 'produkty', confirmLabel: 'Przenieś',
     body: el('div', null, el('p', null, 'Produkty dostaną rabaty za ilość z grupy docelowej (zmiana od razu w sklepie). Grupa „' + g.name + '” zostaje bez zmian.'), el('label', { class: 'cw-in-l' }, 'Do grupy ', target),
-      g.admin ? el('label', { class: 'cw-chk' }, belowChk, ' Zatwierdzam, jeśli ceny któregoś produktu spadną poniżej progu minimalnego zysku') : null,
+      g.admin ? el('label', { class: 'cw-chk' }, belowChk, ' Zatwierdzam, jeśli ceny któregoś produktu spadną poniżej progu minimalnego zysku') : null, twiceBox,
       el('p', { class: 'muted small' }, 'Zapis po ' + MOVE_CHUNK + ' produktów naraz (limit zapytań Selly); po każdym zapisie panel odczytuje produkt z Selly.')),
     onConfirm: async ({ fail }) => {
       const to = target.value;
       if (to === '') { fail('Wybierz grupę docelową.'); return; }
       let moved = 0, skipped = 0, failed = [];
       for (let i = 0; i < ids.length; i += MOVE_CHUNK) {
-        const res = await api('price:groupsMove', { from: g.id, to, ids: ids.slice(i, i + MOVE_CHUNK), confirm: true, ...(g.admin && belowChk.checked ? { confirmBelow: true } : {}), opId: op + ':' + i });
+        let res;
+        try { res = await api('price:groupsMove', { from: g.id, to, ids: ids.slice(i, i + MOVE_CHUNK), confirm: true, ...(g.admin && belowChk.checked ? { confirmBelow: true } : {}), ...(twiceChk.checked ? { confirmDouble: true } : {}), opId: op + ':' + i }); } catch (e) {
+          if (!e || !e.detail || e.detail.kind !== 'doubleDiscount') throw e;
+          twiceBox.hidden = false; fail(e.message + ' Wybierz inną grupę albo zaznacz zgodę i kliknij „Przenieś”.'); twiceChk.focus(); return;
+        }
         moved += res.moved.length; skipped += res.skipped.length; failed = failed.concat(res.failed);
         if (res.failed.length) break;
       }

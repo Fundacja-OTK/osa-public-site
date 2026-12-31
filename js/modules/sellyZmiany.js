@@ -1,8 +1,8 @@
 // Moduł „Zmiany w Selly” (tylko administrator): co zmieniło się w strukturze panelu Selly od ostatnich sprawdzeń
 // (menu, strony, kolumny, pola formularzy, przyciski). Źródła: rozszerzenie Chrome, specyfikacja API i serwerowe sprawdzanie panelu; backend: map:latest, map:history, map:retry.
-import { el, loadingBox, isUnavailable, dateStr } from '../core/ui.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { ITEMS } from '../core/nav.js?v=1a727c00';
+import { el, loadingBox, isUnavailable, dateStr } from '../core/ui.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { ITEMS } from '../core/nav.js?v=8393ab54';
 
 const TYPES = {
   'page+': 'Nowa strona', 'page-': 'Zniknęła strona', 'menu+': 'Nowa pozycja menu', 'menu-': 'Zniknęła pozycja menu', 'menu~': 'Zmieniona nazwa w menu',
@@ -31,6 +31,7 @@ const STATUS_TEXT = {
   'no-config': 'Sprawdzanie panelu Selly przez serwer jest wyłączone — brak konta (SELLY_ADMIN_LOGIN / SELLY_ADMIN_PASSWORD w konfiguracji wdrożenia).',
   'login-failed': 'Logowanie do Selly nie powiodło się — sprawdź login i hasło konta administracyjnego (kolejna próba najwcześniej za 24 h).',
   '2fa': 'Konto Selly wymaga kodu 2FA — wyłącz 2FA dla tego konta (serwer nie potrafi go podać). Kolejna próba najwcześniej za 24 h.',
+  down: 'Selly nie odpowiadało przy logowaniu konta technicznego. Kolejna próba automatycznie po godzinie.',
   'login-unknown': 'Logowanie do Selly zakończyło się nieoczekiwaną odpowiedzią — sprawdź konto. Kolejna próba najwcześniej za 24 h.',
   'too-few-pages': 'Konto widzi za mało stron panelu Selly — sprawdź jego uprawnienia (powinno mieć podgląd wszystkich działów).',
 };

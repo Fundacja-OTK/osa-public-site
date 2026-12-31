@@ -5,9 +5,10 @@
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
 // Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Faktura zbiorcza (batchPanel) i usuwanie faktury
 // (deleteInvoice, tylko administrator) — na końcu pliku. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
+import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { sellyUrl } from './_placeholder.js?v=8393ab54';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -20,11 +21,11 @@ const LABELS = {
 // Teksty per rodzaj (kind) — id elementów wspólne (testy e2e)
 export const KINDS = {
   vat: { head: 'Wystaw fakturę VAT', btn: 'Wystaw fakturę…', ask: 'Wystawić fakturę VAT?', ok: 'Wystaw fakturę', acc: 'fakturę', done: 'Wystawiono fakturę',
-    tip: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu' },
+    tip: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić' },
   receipt: { head: 'Wystaw paragon', btn: 'Wystaw paragon…', ask: 'Wystawić paragon?', ok: 'Wystaw paragon', acc: 'paragon', done: 'Wystawiono paragon',
-    tip: 'Pokazuje podgląd paragonu przygotowanego przez Selly (pozycje, kwoty) i pozwala go wystawić po potwierdzeniu' },
+    tip: 'Pokazuje podgląd paragonu przygotowanego przez Selly (pozycje, kwoty) i pozwala go wystawić' },
   wfirma: { head: 'Wystaw fakturę w wFirma', btn: 'Faktura wFirma…', ask: 'Wystawić fakturę w wFirma?', ok: 'Wystaw fakturę wFirma', acc: 'fakturę wFirma', done: 'Wystawiono fakturę wFirma',
-    tip: 'Pokazuje podgląd faktury, którą Selly wystawi przez integrację z wFirma, i pozwala ją wystawić po potwierdzeniu' },
+    tip: 'Pokazuje podgląd faktury, którą Selly wystawi przez integrację z wFirma, i pozwala ją wystawić' },
   correction: { head: 'Korekta faktury', btn: 'Korekta…', ask: 'Wystawić korektę faktury?', ok: 'Wystaw korektę', acc: 'korektę', done: 'Wystawiono korektę',
     tip: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji' },
 };
@@ -32,16 +33,36 @@ const httpsOnly = u => (/^https:\/\//.test(String(u || '')) ? u : null);
 const errText = r => (r && r.error) || 'Selly odrzuciło dokument';
 const RB_TIP = 'Sprawdza w Selly (sam odczyt), czy dokument jest już przy zamówieniu. Nie wystawia drugiego dokumentu.';
 /**
- * Wynik odczytu zwrotnego po wystawieniu (serwer: readback { state: found|missing|error, text }): „jest w Selly” albo „nie widać dokumentu — sprawdź”
- * z „Sprawdź ponownie” (onRecheck) i linkiem do Selly. Treść tylko przez el() / textContent.
+ * Wynik odczytu zwrotnego po wystawieniu (serwer: readback { state: found|missing|error, text }): „jest w Selly” albo „nie widać dokumentu” z linkiem do Selly.
+ * Panel sprawdza sam (watchDoc); „Sprawdź ponownie” (onRecheck) przyspiesza. Treść tylko przez el() / textContent.
  */
 export function readbackBox(rb, url, onRecheck, id) {
-  const ok = rb && rb.state === 'found';
+  const ok = rb && (rb.state === 'found' || rb.state === 'absent');
   const btn = !ok && onRecheck ? el('button', { type: 'button', class: 'secondary small-btn', id: (id || 'invReadback') + 'Again', title: RB_TIP,
     onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { await onRecheck(); } finally { b.disabled = false; } } }, 'Sprawdź ponownie') : null;
   return el('div', { class: 'notice inv-readback ' + (ok ? 'ok' : 'warn'), role: 'status', id: id || 'invReadback', 'data-state': (rb && rb.state) || 'missing' },
-    el('span', null, (rb && rb.text) || ''), btn || url ? el('div', { class: 'ord-actions' }, btn, !ok && url ? sellyLink('Sprawdź w Selly ↗', url, 'Otwiera zamówienie w panelu Selly (nowa karta)') : null) : null);
+    el('span', null, (rb && rb.text) || ''), btn || url ? el('div', { class: 'ord-actions' }, btn, !ok && url ? sellyLink('Sprawdź w Selly ↗', url, 'Otwiera w Selly miejsce, w którym widać dokument (nowa karta)') : null) : null);
 }
+/**
+ * Dokument bez potwierdzenia: panel sam czyta Selly po kilku sekundach, a dla faktur jeszcze raz po 10 min (wtedy serwer zdejmuje blokadę, gdy faktury na pewno nie ma).
+ * read() → { state } (sam odczyt); onSettled(wynik) — gdy jest „found”, „absent” albo trzeba pytać. Kończy się, gdy host zniknie z ekranu. → stop()
+ */
+export const WATCH_MS = [4000, 12000, 40000, 600000];
+export function watchDoc(host, read, onSettled) {
+  let stopped = false, t = 0;
+  const step = i => { if (i < WATCH_MS.length) t = setTimeout(async () => {
+    if (stopped || !host.isConnected) return;
+    let r = null; try { r = await read(); } catch (e) { /* następna próba */ }
+    if (stopped || !host.isConnected) return;
+    const rb = r && r.readback;
+    if (r && (!rb || rb.state === 'found' || rb.state === 'absent' || rb.needCheck)) { onSettled(r); return; }
+    step(i + 1);
+  }, WATCH_MS[i]); };
+  step(0);
+  return () => { stopped = true; clearTimeout(t); };
+}
+/** Gdzie w Selly sprawdzić, czy dokument powstał: wFirma — dziennik zdarzeń wFirma, paragon — karta zamówienia (numer paragonu), inne — formularz dokumentu. */
+const checkUrl = d => (d.kind === 'wfirma' ? sellyUrl('', '?a=wfirma.zdarzenia') : d.kind === 'receipt' ? sellyUrl('', '?a=zamowienia.view&id=' + encodeURIComponent(d.orderId)) : httpsOnly(d.url));
 const noticeText = d => ((d && d.notices) || []).filter(n => n.kind === 'error').map(n => n.text).join(' ') || '';
 const round2 = x => Math.round(x * 100) / 100;
 const numIn = v => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return /^\d{1,9}(\.\d{1,3})?$/.test(s) ? Number(s) : null; };
@@ -53,11 +74,17 @@ async function loadForm(orderId, kind, invoiceId) {
   return { ok: true, d: r.data };
 }
 
+/** Brak odpowiedzi serwera mimo ponownego pytania (core/settle.js) = „nie wiadomo”, a nie błąd: panel czyta Selly dalej (watchDoc), drugi dokument nie wychodzi. */
+const askIssue = (action, params) => api(action, params).catch(e => {
+  if (!(e && e.uncertain)) throw e;
+  return { ok: false, uncertain: true, readback: { state: 'missing', text: 'Serwer nie potwierdził wystawienia. Panel sprawdza w Selly, czy dokument powstał.' } };
+});
 /** Wystawienie jednego dokumentu → wynik serwera (data) albo wyjątek z komunikatem. */
 async function issueOne(orderId, d, opId, values, expect, sendEmail, extra) {
   const kind = d.kind || 'vat';
-  const r = await api('invoices:issue', { orderId: String(orderId), ...(kind !== 'vat' ? { kind } : {}), ...(d.invoiceId ? { invoiceId: String(d.invoiceId) } : {}),
+  const r = await askIssue('invoices:issue', { orderId: String(orderId), ...(kind !== 'vat' ? { kind } : {}), ...(d.invoiceId ? { invoiceId: String(d.invoiceId) } : {}),
     opId, confirm: true, expectGross: d.totals.gross, values, expect, ...(sendEmail ? { sendEmail: true } : {}), ...(extra || {}) });
+  if (r && r.uncertain && r.readback) return { created: false, uncertain: true, unconfirmed: true, readback: r.readback };
   if (!r || r.ok === false) throw new Error(errText(r));
   if (!r.data || !r.data.created) throw new Error(noticeText(r.data) || 'Selly nie przyjęło dokumentu — sprawdź dane w Selly.');
   return r.data;
@@ -162,27 +189,36 @@ function buyerCheckBox(chk, id) {
 }
 
 /**
- * Panel wystawiania (podgląd → potwierdzenie → wystawienie). o: { orderId, kind?: 'vat'|'receipt'|'wfirma'|'correction', invoiceId? (korekta), onDone(result), onClose() } → węzeł.
- * Jeden opId na otwarty panel: powtórka (zerwane połączenie, drugie kliknięcie) nie wystawi drugiego dokumentu.
+ * Panel wystawiania: podgląd, pod nim przycisk z kwotą, który od razu wystawia (korekta: jeszcze okno ze zmianami). o: { orderId, kind?: 'vat'|'receipt'|'wfirma'|'correction', invoiceId? (korekta), onDone(result), onClose() } → węzeł.
+ * Jeden opId na otwarty panel: powtórka (zerwane połączenie, drugie kliknięcie) nie wystawi drugiego dokumentu. Nowy opId dopiero, gdy serwer
+ * sprawdzi w Selly, że poprzednia próba nic nie utworzyła (readback.state 'absent').
  */
 export function issuePanel(o) {
   const kind = KINDS[o.kind] ? o.kind : 'vat', K = KINDS[kind];
   const host = el('div', { class: 'card inv-issue', id: 'invIssue', 'data-kind': kind });
-  const opId = newOpId();
-  const close = el('button', { type: 'button', class: 'ghost small-btn', id: 'invIssueClose', onclick: () => { host.remove(); if (o.onClose) o.onClose(); } }, 'Zamknij');
+  let opId = newOpId(), refusedText = '', carry = {}, stop = () => {};   // refusedText: powód odmowy Selly z ostatniej próby (serwer go nie zapamiętuje); carry: wpisane pola po odmowie
+  const close = el('button', { type: 'button', class: 'ghost small-btn', id: 'invIssueClose', onclick: () => { stop(); host.remove(); if (o.onClose) o.onClose(); } }, 'Zamknij');
   const head = el('div', { class: 'card-head' }, el('h3', null, K.head),
     el('div', { class: 'sub' }, kind === 'correction' ? 'Podgląd korekty przygotowanej przez Selly. Zmniejsz ilość albo kwotę pozycji — numer korekty nadaje Selly.'
-      : 'Podgląd dokumentu przygotowanego przez Selly. Numer i dane sprzedawcy nadaje Selly — sprawdź kwoty przed wystawieniem.'), close);
+      : 'Sprawdź kwoty i nabywcę. Numer i dane sprzedawcy nadaje Selly.'), close);
   host.append(head, loadingBox('Wczytuję formularz z Selly…'));
   // podgląd = także „Sprawdź ponownie” po wystawieniu bez potwierdzenia (serwer tylko czyta Selly; drugiego dokumentu nie wystawia)
   const load = async () => {
     let res;
     try { res = await loadForm(o.orderId, kind, o.invoiceId); } catch (e) { res = { ok: false, error: e.message || 'błąd' }; }
     if (!res.ok) { host.replaceChildren(head, el('div', { class: 'notice warn', role: 'status', id: 'invIssueErr' }, 'Nie udało się otworzyć formularza w Selly: ' + res.error), ...(res.readback ? [readbackBox(res.readback, null, recheck)] : [])); return; }
+    show(res);
+  };
+  const again = () => watchDoc(host, async () => { const r = await loadForm(o.orderId, kind, o.invoiceId); return r.ok ? { ...r, readback: r.d.readback } : null; }, show);
+  function show(res) {
+    stop(); stop = () => {};
+    if (res.d.readback && res.d.readback.state === 'absent') opId = newOpId();
+    if (res.d.readback && res.d.readback.refused && refusedText) res.d.readback.text = refusedText;
     render({ kind, ...res.d });
     if (res.d.readback && res.d.readback.state === 'found' && o.onDone) o.onDone({ invoice: null, readback: res.d.readback, rechecked: true });
-  };
-  const recheck = () => { host.replaceChildren(head, loadingBox('Sprawdzam w Selly…')); return load(); };
+    else if (res.d.readback && !['found', 'absent'].includes(res.d.readback.state) && !res.d.readback.needCheck) stop = again();
+  }
+  const recheck = () => { stop(); host.replaceChildren(head, loadingBox('Sprawdzam w Selly…')); return load(); };
   load();
 
   function render(d) {
@@ -196,13 +232,15 @@ export function issuePanel(o) {
       ['NIP', el('span', { id: 'invIssueNip' }, b.nip || '—')],
     ]);
     const parts = [head, facts, buyerCheckBox(d.check, 'invBuyerCheck')];
-    if (d.readback) parts.push(readbackBox(d.readback, httpsOnly(d.url), recheck));
+    if (d.readback) parts.push(readbackBox(d.readback, checkUrl(d), d.readback.needCheck ? null : recheck));
     if (kind !== 'receipt' && b.docType === 'paragon') parts.push(el('div', { class: 'notice warn', id: 'invIssueDocType' }, 'Klient wybrał w zamówieniu paragon, nie fakturę — upewnij się, że faktura jest potrzebna.'));
     if (kind === 'receipt' && b.docType === 'faktura') parts.push(el('div', { class: 'notice warn', id: 'invIssueDocType' }, 'Klient wybrał w zamówieniu fakturę, nie paragon — upewnij się, że paragon jest właściwy.'));
     if (!corr && d.existing && d.existing.length) parts.push(el('p', { class: 'muted small', id: 'invIssueExisting' }, 'Faktury tego zamówienia w Selly: ' + d.existing.map(x => x.number || '#' + x.invoiceId).join(', ')));
     const lineEd = corr && !d.blocked && d.lineEdit && d.items && d.items.length ? correctionTable(d, () => sync()) : null;
     parts.push(lineEd ? lineEd.node : d.items && d.items.length ? itemsTable(d) : el('div', { class: 'empty' }, 'Brak pozycji w formularzu Selly.'));
     const edits = d.blocked ? [] : (d.fields || []).filter(f => f.editable).map(editField);
+    for (const e of edits) if (Object.hasOwn(carry, e.name)) e.input.value = carry[e.name];
+    carry = {};
     if (edits.length) parts.push(el('div', { class: 'inv-issue-fields' }, edits.map(e => e.node)));
     const other = (d.fields || []).filter(f => !f.editable);
     if (other.length) {
@@ -212,7 +250,8 @@ export function issuePanel(o) {
     }
     const selly = httpsOnly(d.url) ? sellyLink('Otwórz w Selly ↗', d.url, 'Otwiera ten sam formularz w panelu Selly (nowa karta) — tam zmienisz pozycje, kwoty i dane nabywcy') : null;
     if (d.blocked) {
-      parts.push(el('div', { class: 'notice warn', role: 'status', id: 'invIssueBlocked' }, d.blocked), el('div', { class: 'ord-actions' }, selly));
+      if (!(d.readback && d.readback.text === d.blocked)) parts.push(el('div', { class: 'notice warn', role: 'status', id: 'invIssueBlocked' }, d.blocked));
+      parts.push(el('div', { class: 'ord-actions' }, selly));
       host.replaceChildren(...parts);
       return;
     }
@@ -223,21 +262,38 @@ export function issuePanel(o) {
     parts.push(el('div', { class: 'notice muted small', id: 'invIssueWarn' }, d.warn || ''));
     const btn = gateWrite(el('button', { type: 'button', class: corr ? 'danger' : 'primary', id: 'invIssueBtn',
       title: corr ? 'Wystawia korektę w Selly ze zmianami z tabeli (Selly nada numer). Najpierw pokaże podsumowanie zmian do potwierdzenia.'
-        : 'Wystawia dokument w Selly z danymi z podglądu (Selly nada numer). Najpierw pokaże podsumowanie do potwierdzenia.' }, K.btn), 'faktury');
-    btn.addEventListener('click', () => confirmIssue(d, edits, mail, lineEd));
+        : 'Od razu wystawia dokument w Selly dokładnie z danymi powyżej. Selly nada numer.' }, corr ? K.btn : ''), 'faktury');
+    // podgląd powyżej jest jedynym potwierdzeniem: przycisk mówi, co powstanie, na jaką kwotę i czy wyjdzie e-mail
+    const label = () => { if (!corr) btn.textContent = K.ok + ' na ' + money(d.totals.gross) + ' zł' + (mail && mail.input.checked ? ' i wyślij e-mailem' : ''); };
+    if (mail) mail.input.addEventListener('change', label);
+    label();
+    const failed = el('div', { class: 'notice error', id: 'invIssueFail', role: 'alert', hidden: true });
+    // paragon / wFirma po niepewnej próbie: panel nie widzi takich dokumentów w Selly, więc bez świadomego potwierdzenia nie wystawi kolejnego (serwer wymaga checked)
+    const chk = d.readback && d.readback.needCheck ? el('input', { type: 'checkbox', id: 'invIssueChecked', onchange: () => ready() }) : null;
+    // zamówienie z paragonem: faktura byłaby drugim dokumentem sprzedaży — świadome zaznaczenie (serwer wymaga receiptOk)
+    const rcp = d.receipt ? el('input', { type: 'checkbox', id: 'invIssueReceiptOk', onchange: () => ready() }) : null;
+    const ready = () => { btn.disabled = !!(chk && !chk.checked) || !!(rcp && !rcp.checked); };
+    if (chk) { btn.disabled = true; parts.push(el('label', { class: 'nat-check', title: 'Zaznacz dopiero po sprawdzeniu zamówienia w Selly (i w wFirma) — inaczej może powstać drugi dokument' }, chk, ' Sprawdziłem w Selly, dokumentu nie ma')); }
+    if (rcp) { btn.disabled = true; parts.push(el('div', { class: 'notice warn', role: 'status', id: 'invIssueReceipt' }, d.receipt, el('label', { class: 'nat-check', title: 'Zaznacz tylko, gdy faktura ma powstać mimo paragonu (np. klient oddał paragon i prosi o fakturę)' }, rcp, ' Wiem, że jest paragon — wystaw fakturę mimo to'))); }
+    btn.addEventListener('click', () => confirmIssue(d, edits, mail, lineEd, { ...(chk && chk.checked ? { checked: true } : {}), ...(rcp && rcp.checked ? { receiptOk: true } : {}) }, async run => {   // bez okna: ten sam przycisk, błąd pod podglądem
+      btn.disabled = true; failed.hidden = true; btn.textContent = 'Wystawiam…';
+      const bad = await run();
+      if (bad) { failed.textContent = bad; failed.hidden = false; btn.disabled = false; label(); }
+      return !bad;
+    }));
     function sync() {
       if (!lineEd) return;
       const st = lineEd.state();
       err.hidden = !st.error; err.textContent = st.error;
       btn.disabled = !!st.error;
     }
-    // główna akcja ostatnia (docs/ui-system.md); krótka informacja, że kliknięcie jeszcze niczego nie wystawia
-    parts.push(el('p', { class: 'muted small inv-issue-step', id: 'invIssueStep' }, 'Przycisk pokaże najpierw podsumowanie — dokument powstanie w Selly dopiero po jego potwierdzeniu.'), el('div', { class: 'ord-actions' }, selly, btn));
+    // główna akcja ostatnia (docs/ui-system.md)
+    parts.push(failed, el('p', { class: 'muted small inv-issue-step', id: 'invIssueStep' }, corr ? 'Przycisk pokaże podsumowanie zmian do potwierdzenia.' : 'Dokument dostanie numer w Selly i z panelu nie da się go cofnąć' + (kind === 'vat' ? ' (korekta: administrator).' : '.')), el('div', { class: 'ord-actions' }, selly, btn));
     host.replaceChildren(...parts);
     sync();
   }
 
-  async function confirmIssue(d, edits, mail, lineEd) {
+  async function confirmIssue(d, edits, mail, lineEd, consent, direct) {
     const sendEmail = !!(mail && mail.input.checked);
     const values = {}, expect = {};
     for (const e of edits) {
@@ -251,7 +307,11 @@ export function issuePanel(o) {
     if (st) Object.assign(values, st.values);
     const b = d.buyer || {};
     let result = null;
-    const items = [
+    const send = async fail => {
+      try { result = await issueOne(d.orderId, d, opId, values, expect, sendEmail, { ...(st ? { expectAfterGross: st.after } : {}), ...consent }); return ''; }
+      catch (e) { const m = e.message || 'Błąd wystawiania.'; if (fail) fail(m); return m; }
+    };
+    const items = () => [
       'Zamówienie: ' + (d.orderNumber || d.orderId),
       ...(corr && d.original ? ['Faktura korygowana: ' + (d.original.number || '#' + d.original.invoiceId)] : []),
       'Nabywca: ' + (b.name || '—'),
@@ -264,27 +324,26 @@ export function issuePanel(o) {
       ...(sendEmail ? ['+ e-mail do klienta (Selly wyśle ' + K.acc + ')'] : []),
       ...Object.keys(values).filter(k => !/^produkt_/.test(k)).map(k => ((LABELS[k] || [k])[0]) + ': ' + (expect[k] || '(puste)') + ' → ' + (values[k] || '(puste)')),
     ];
-    const ok = await confirmDialog({ id: 'invIssueConfirm', title: K.ask, danger: true, write: true, confirmLabel: K.ok,
-      body: kind === 'vat' ? 'Faktura to dokument księgowy: Selly nada jej kolejny numer i z panelu nie da się jej cofnąć (korekta: administrator). ' + (sendEmail ? 'Selly wyśle ją też klientowi e-mailem.' : 'Faktura nie zostanie wysłana klientowi e-mailem.')
-        : (corr ? 'Korekta to dokument księgowy: Selly nada jej numer i z panelu nie da się jej cofnąć. '
-          : 'To dokument sprzedaży: Selly nada mu kolejny numer i z panelu nie da się go cofnąć. ') + (sendEmail ? 'Selly wyśle go też klientowi e-mailem.' : 'Dokument nie zostanie wysłany klientowi e-mailem.'),
-      items,
-      onConfirm: async ({ fail }) => {
-        try { result = await issueOne(d.orderId, d, opId, values, expect, sendEmail, st ? { expectAfterGross: st.after } : null); } catch (e) { fail(e.message || 'Błąd wystawiania.'); }
-      } });
+    // okno tylko przy korekcie (zmiany kwot na dokumencie); faktura i paragon mają podgląd na ekranie
+    const ok = !corr ? await direct(() => send()) : await confirmDialog({ id: 'invIssueConfirm', title: K.ask, danger: true, write: true, confirmLabel: K.ok,
+      body: 'Korekta to dokument księgowy: Selly nada jej numer i z panelu nie da się jej cofnąć. ' + (sendEmail ? 'Selly wyśle ją też klientowi e-mailem.' : 'Korekta nie zostanie wysłana klientowi e-mailem.'),
+      items: items(), onConfirm: ({ fail }) => send(fail) });
     if (!ok || !result) return;
-    const no = result.invoice && result.invoice.number, sure = !result.unconfirmed;
-    flash('ordToast', sure ? K.done + (no ? ' nr ' + no : '') + ' — jest w Selly.' : 'Selly przyjęło dokument, ale nie widać go jeszcze w Selly — sprawdź.');
-    host.replaceChildren(head, el('div', { class: 'notice ' + (sure ? 'ok' : 'warn'), role: 'status', id: 'invIssueDone' },
-      sure ? K.done + (no ? ' nr ' + no : '') + ' (' + money(st ? st.after : d.totals.gross) + ' zł brutto) — jest w Selly.' : K.done.replace('Wystawiono', 'Wysłano') + ' do Selly.'),
-    sure ? null : readbackBox(result.readback || { state: 'missing', text: 'Nie widać dokumentu w Selly — sprawdź, zanim spróbujesz ponownie.' }, httpsOnly(d.url), recheck));
+    const no = result.invoice && result.invoice.number, sure = !result.unconfirmed, refused = !!(result.readback && result.readback.refused);
+    refusedText = refused ? result.readback.text : '';
+    flash('ordToast', sure ? K.done + (no ? ' nr ' + no : '') + ' — jest w Selly.' : refused ? 'Selly nie przyjęło dokumentu.' : result.uncertain ? 'Selly nie potwierdziło dokumentu — panel sprawdza, czy powstał.' : 'Selly przyjęło dokument — panel sprawdza, czy już go widać.');
+    if (refused && result.readback.needCheck) { carry = Object.fromEntries(edits.map(e => [e.name, e.input.value])); if (o.onDone) o.onDone(result); await recheck(); return; }   // od razu formularz z powodem odmowy i wpisanymi danymi
+    host.replaceChildren(head, el('div', { class: sure ? 'notice ok' : 'inv-sent', role: 'status', id: 'invIssueDone' },
+      sure ? K.done + (no ? ' nr ' + no : '') + ' (' + money(st ? st.after : d.totals.gross) + ' zł brutto) — jest w Selly.' : refused ? 'Selly nie przyjęło dokumentu.' : result.uncertain ? 'Wysłano do Selly, ale bez potwierdzenia.' : K.done.replace('Wystawiono', 'Wysłano') + ' do Selly.'),
+    sure ? null : readbackBox(result.readback || { state: 'missing', text: 'Nie widać dokumentu w Selly — sprawdź, zanim spróbujesz ponownie.' }, checkUrl(d), recheck));
+    if (!sure) stop = again();
     if (o.onDone) o.onDone(result);
   }
   return host;
 }
 
 /**
- * Partia (lista „Do wystawienia”): najpierw podgląd każdej faktury (bez wysyłania), potem JEDNO potwierdzenie z listą i wpisaniem liczby faktur,
+ * Partia (lista „Do wystawienia”): najpierw podgląd każdej faktury (bez wysyłania), potem JEDNO potwierdzenie z listą faktur i kwotami,
  * potem wystawianie po kolei (osobny opId na zamówienie). rows: [{ orderId, orderNumber }] ≤ BATCH_MAX. onProgress(text). → { done, failed, skipped }
  */
 export async function issueBatch(rows, onProgress, opts) {
@@ -295,27 +354,29 @@ export async function issueBatch(rows, onProgress, opts) {
     if (onProgress) onProgress('Sprawdzam fakturę ' + (i + 1) + ' z ' + rows.length + ' w Selly…');
     let res;
     try { res = await loadForm(r.orderId); } catch (e) { res = { ok: false, error: e.message || 'błąd' }; }
-    if (!res.ok || res.d.blocked || !res.d.canSubmit) skipped.push({ ...r, why: res.ok ? res.d.blocked || 'niedostępna' : res.error });
+    const need = res.ok && ((res.d.readback && res.d.readback.needCheck && res.d.readback.text) || (res.d.receipt && 'jest już paragon — fakturę wystaw osobno, przyciskiem w wierszu'));
+    if (!res.ok || res.d.blocked || !res.d.canSubmit || need) skipped.push({ ...r, why: res.ok ? res.d.blocked || need || 'niedostępna' : res.error });
     else ready.push({ ...r, d: res.d, opId: newOpId() });
   }
   if (onProgress) onProgress('');
   if (!ready.length) return { done: [], failed: [], skipped };
   const sum = ready.reduce((a, x) => a + x.d.totals.gross, 0);
-  const n = String(ready.length);
   const mailed = opts && opts.sendEmail ? ready.filter(x => x.d.canEmail) : [];
-  const ok = await confirmDialog({ id: 'invBatchConfirm', title: 'Wystawić ' + cnt(ready.length, 'fakturę', 'faktury', 'faktur') + '?', danger: true, write: true,
-    confirmLabel: 'Wystaw ' + cnt(ready.length, 'fakturę', 'faktury', 'faktur'),
+  const ok = await confirmDialog({ id: 'invBatchConfirm', title: 'Wystawić ' + cnt(ready.length, 'fakturę', 'faktury', 'faktur') + '?', write: true,
+    confirmLabel: 'Wystaw ' + cnt(ready.length, 'fakturę', 'faktury', 'faktur') + ' na ' + money(sum) + ' zł',
     body: 'Każda faktura dostanie w Selly kolejny numer — z panelu nie da się ich cofnąć. Łącznie brutto: ' + money(sum) + ' zł.' +
       (mailed.length ? '\n\n+ e-mail do klienta: Selly wyśle faktury klientom (' + mailed.length + ' z ' + ready.length + (mailed.length < ready.length ? '; pozostałe bez adresu e-mail w Selly — bez wysyłki' : '') + ').' : '') +
       (ready.filter(x => x.d.check && x.d.check.items.length).length ? '\n\nUwaga: dane nabywcy budzą zastrzeżenia (NIP / adres / odbiorca) w ' + ready.filter(x => x.d.check && x.d.check.items.length).length + ' z ' + ready.length + ' faktur — szczegóły w podglądzie każdej.' : '') +
       (skipped.length ? '\n\nPominięte (' + skipped.length + '): faktura już jest albo formularz Selly jest niedostępny.' : ''),
-    items: ready.map(x => (x.orderNumber || x.orderId) + ' — ' + ((x.d.buyer || {}).name || '—') + ((x.d.buyer || {}).nip ? ', NIP ' + x.d.buyer.nip : '') + ' — ' + money(x.d.totals.gross) + ' zł brutto (VAT ' + money(x.d.totals.vat) + ' zł)'),
-    typed: { text: n, label: 'Wpisz liczbę faktur (' + n + '), aby potwierdzić' } });
+    items: ready.map(x => (x.orderNumber || x.orderId) + ' — ' + ((x.d.buyer || {}).name || '—') + ((x.d.buyer || {}).nip ? ', NIP ' + x.d.buyer.nip : '') + ' — ' + money(x.d.totals.gross) + ' zł brutto (VAT ' + money(x.d.totals.vat) + ' zł)') });
   if (!ok) return { done: [], failed: [], skipped, cancelled: true };
   const done = [], failed = [];
   for (const [i, x] of ready.entries()) {
     if (onProgress) onProgress('Wystawiam ' + (i + 1) + ' z ' + ready.length + '…');
-    try { done.push({ ...x, result: await issueOne(x.orderId, x.d, x.opId, {}, undefined, mailed.includes(x)) }); }
+    try {
+      const result = await issueOne(x.orderId, x.d, x.opId, {}, undefined, mailed.includes(x));
+      if (result.uncertain && result.unconfirmed) failed.push({ ...x, why: result.readback.text }); else done.push({ ...x, result });
+    }
     catch (e) { failed.push({ ...x, why: e.message || 'błąd' }); if (e.code === 429) break; }
   }
   if (onProgress) onProgress('');
@@ -323,25 +384,27 @@ export async function issueBatch(rows, onProgress, opts) {
 }
 
 // ─── Faktura zbiorcza (kilka zamówień jednego nabywcy) ─────────────────────────────────────────────────────────
-// Podgląd z serwera (invoices:batchForm: ten sam nabywca, bez faktur, formularz Selly odkryty przez Strażnika) → JEDNO potwierdzenie → invoices:batchIssue
+// Podgląd z serwera (invoices:batchForm: ten sam nabywca, bez faktur, formularz Selly odkryty przez Strażnika) → przycisk z kwotą → invoices:batchIssue
 // (opId na otwarty panel, kwota i liczba zamówień z podglądu; serwer blokuje wszystkie zamówienia i sprawdza wynik w API Selly).
 export const ZB_KIND = { head: 'Faktura zbiorcza', btn: 'Wystaw fakturę zbiorczą…', ok: 'Wystaw fakturę zbiorczą',
-  tip: 'Jedna faktura dla kilku zamówień tego samego nabywcy — formularz Selly „Faktura zbiorcza”. Najpierw podgląd, potem jedno potwierdzenie.' };
+  tip: 'Jedna faktura dla kilku zamówień tego samego nabywcy — formularz Selly „Faktura zbiorcza”. Najpierw podgląd, wystawia przycisk pod nim.' };
 
-const zbGross = d => (d.linesFromSelly ? d.totals.gross : d.copyGross);
+/** Kwota faktury: z formularza Selly albo ze świeżych zamówień; null = panel nie zna jej na pewno (wtedy bez kwoty na przycisku i z pytaniem). */
+const zbGross = d => { const v = d.linesFromSelly ? d.totals.gross : d.copyGross; return Number(v) > 0 ? Number(v) : null; };
+const zl = v => (v == null ? '—' : money(v));
 function zbOrdersTable(d) {
   return el('div', { class: 'table-wrap' }, el('table', { id: 'invZbOrders', class: 'inv-issue-items' },
     el('thead', null, el('tr', null, th('Zamówienie', 'Numer zamówienia objętego fakturą zbiorczą'), th('Data', 'Data zamówienia'),
-      th('Brutto (zł)', 'Wartość zamówienia brutto wg kopii zamówień w panelu (produkty + dostawa)', true))),
+      th('Brutto (zł)', 'Kwota do zapłaty za zamówienie, odczytana teraz z Selly: produkty + dostawa + dopłata za płatność − rabat. „—” = panel nie zna jej na pewno', true))),
     el('tbody', null, (d.orders || []).map(o => el('tr', { 'data-order': o.orderId }, el('td', { class: 'nw' }, o.number), el('td', { class: 'nw' }, o.date || '—'),
-      el('td', { class: 'n nw' }, money(o.gross))))),
-    el('tfoot', null, el('tr', null, el('th', { scope: 'row' }, el('span', { title: 'Suma wszystkich wierszy tabeli' }, 'Razem')), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invZbGross' }, money(zbGross(d))))))));
+      el('td', { class: 'n nw' }, zl(o.gross))))),
+    el('tfoot', null, el('tr', null, el('th', { scope: 'row' }, el('span', { title: 'Suma wszystkich wierszy tabeli' }, 'Razem')), el('td'), el('td', { class: 'n nw' }, el('strong', { id: 'invZbGross' }, zl(zbGross(d))))))));
 }
 function zbItems(d) {
   const fromSelly = !!d.linesFromSelly, rows = d.items || [];
-  const tip = fromSelly ? 'Pozycje z formularza faktury zbiorczej w Selly' : 'Pozycje z kopii zamówień w panelu — ostateczne pozycje i VAT wylicza Selly przy wystawieniu';
+  const tip = fromSelly ? 'Pozycje z formularza faktury zbiorczej w Selly' : 'Pozycje z zamówień — ostateczne pozycje i VAT wylicza Selly przy wystawieniu';
   return el('details', { class: 'inv-issue-more', id: 'invZbItems' },
-    el('summary', { title: tip }, el('span', { class: 'tip', title: tip }, 'Pozycje (' + rows.length + ')' + (fromSelly ? '' : ' — wg kopii zamówień'))),
+    el('summary', { title: tip }, el('span', { class: 'tip', title: tip }, 'Pozycje (' + rows.length + ')' + (fromSelly ? '' : ' — wg zamówień'))),
     el('div', { class: 'table-wrap' }, el('table', { class: 'inv-issue-items' },
       el('thead', null, el('tr', null, fromSelly ? null : th('Zamówienie', 'Zamówienie, z którego pochodzi pozycja'), th('Pozycja', 'Nazwa towaru albo usługi'),
         th('Ilość', 'Ilość', true), th('Brutto (zł)', 'Wartość brutto pozycji', true))),
@@ -352,8 +415,8 @@ function zbItems(d) {
 /** Panel faktury zbiorczej. o: { orderIds: [≥ 2], onDone(result), onClose() } → węzeł. */
 export function batchPanel(o) {
   const host = el('div', { class: 'card inv-issue', id: 'invZb', 'data-kind': 'batch' });
-  const opId = newOpId();
-  const close = el('button', { type: 'button', class: 'ghost small-btn', id: 'invZbClose', onclick: () => { host.remove(); if (o.onClose) o.onClose(); } }, 'Zamknij');
+  let opId = newOpId(), stop = () => {};
+  const close = el('button', { type: 'button', class: 'ghost small-btn', id: 'invZbClose', onclick: () => { stop(); host.remove(); if (o.onClose) o.onClose(); } }, 'Zamknij');
   const head = el('div', { class: 'card-head' }, el('h3', null, ZB_KIND.head),
     el('div', { class: 'sub' }, 'Jedna faktura dla ' + cnt(o.orderIds.length, 'zamówienia', 'zamówień', 'zamówień') + ' tego samego nabywcy. Numer i pozycje nadaje Selly — sprawdź kwotę przed wystawieniem.'), close);
   host.append(head, loadingBox('Wczytuję formularz faktury zbiorczej z Selly…'));
@@ -361,9 +424,16 @@ export function batchPanel(o) {
     let r;
     try { r = await api('invoices:batchForm', { orderIds: o.orderIds.map(String) }); } catch (e) { r = { ok: false, error: e.message || 'błąd' }; }
     if (!r || r.ok === false) { host.replaceChildren(head, el('div', { class: 'notice warn', role: 'status', id: 'invZbErr' }, 'Nie można wystawić faktury zbiorczej: ' + errText(r))); return; }
-    render(r.data);
+    show(r.data);
   };
-  const recheck = () => { host.replaceChildren(head, loadingBox('Sprawdzam w Selly…')); return load(); };
+  const again = () => watchDoc(host, async () => { const r = await api('invoices:batchForm', { orderIds: o.orderIds.map(String) }); return r && r.ok !== false ? r.data : null; }, show);
+  function show(d) {
+    stop(); stop = () => {};
+    if (d.readback && d.readback.state === 'absent') opId = newOpId();
+    render(d);
+    if (d.readback && !['found', 'absent'].includes(d.readback.state) && !d.readback.needCheck) stop = again();
+  }
+  const recheck = () => { stop(); host.replaceChildren(head, loadingBox('Sprawdzam w Selly…')); return load(); };
   load();
 
   function render(d) {
@@ -377,52 +447,56 @@ export function batchPanel(o) {
     if (edits.length) parts.push(el('div', { class: 'inv-issue-fields' }, edits.map(e => e.node)));
     const selly = httpsOnly(d.url) ? sellyLink('Otwórz w Selly ↗', d.url, 'Otwiera formularz faktury zbiorczej w panelu Selly (nowa karta)') : null;
     if (d.blocked) {
-      parts.push(el('div', { class: 'notice warn', role: 'status', id: 'invZbBlocked' }, d.blocked), el('div', { class: 'ord-actions' }, selly));
+      if (!(d.readback && d.readback.text === d.blocked)) parts.push(el('div', { class: 'notice warn', role: 'status', id: 'invZbBlocked' }, d.blocked));
+      parts.push(el('div', { class: 'ord-actions' }, selly));
       host.replaceChildren(...parts);
       return;
     }
     const mail = emailBox(d.canEmail, 'invZbEmail', 'fakturę');
     if (mail) parts.push(mail.node);
     parts.push(el('div', { class: 'notice muted small', id: 'invZbWarn' }, d.warn || ''));
-    const btn = gateWrite(el('button', { type: 'button', class: 'primary', id: 'invZbBtn', title: 'Wystawia w Selly jedną fakturę dla wszystkich zamówień z tabeli (Selly nada numer). Najpierw pokaże podsumowanie do potwierdzenia.' }, ZB_KIND.btn), 'faktury');
-    btn.addEventListener('click', () => confirmZb(d, edits, mail));
-    parts.push(el('p', { class: 'muted small inv-issue-step', id: 'invZbStep' }, 'Przycisk pokaże najpierw podsumowanie — dokument powstanie w Selly dopiero po jego potwierdzeniu.'), el('div', { class: 'ord-actions' }, selly, btn));
+    const btn = gateWrite(el('button', { type: 'button', class: 'primary', id: 'invZbBtn', title: 'Od razu wystawia w Selly jedną fakturę dla wszystkich zamówień z tabeli (Selly nada numer)' }), 'faktury');
+    const label = () => { btn.textContent = ZB_KIND.ok + (zbGross(d) == null ? '…' : ' na ' + money(zbGross(d)) + ' zł') + (mail && mail.input.checked ? ' i wyślij e-mailem' : ''); };
+    if (mail) mail.input.addEventListener('change', label);
+    label();
+    const failed = el('div', { class: 'notice error', id: 'invZbFail', role: 'alert', hidden: true });
+    btn.addEventListener('click', async () => {
+      if (zbGross(d) == null && !(await confirmDialog({ id: 'invZbConfirm', title: 'Wystawić fakturę zbiorczą bez znanej kwoty?', confirmLabel: 'Wystaw fakturę', focus: 'cancel', write: 'faktury',
+        body: 'Panel nie zna na pewno kwoty tej faktury — policzy ją Selly. Z panelu nie da się jej cofnąć. Kwotę możesz wcześniej sprawdzić w Selly (przycisk „Otwórz w Selly ↗”).' }))) return;
+      btn.disabled = true; failed.hidden = true; btn.textContent = 'Wystawiam…';
+      const bad = await sendZb(d, edits, mail);
+      if (bad) { failed.textContent = bad; failed.hidden = false; btn.disabled = false; label(); }
+    });
+    parts.push(failed, el('p', { class: 'muted small inv-issue-step', id: 'invZbStep' }, 'Faktura dostanie numer w Selly i z panelu nie da się jej cofnąć' + (d.linesFromSelly ? '.' : '; VAT wyliczy Selly.')), el('div', { class: 'ord-actions' }, selly, btn));
     host.replaceChildren(...parts);
   }
 
-  async function confirmZb(d, edits, mail) {
+  /** Wystawienie (podgląd na ekranie = potwierdzenie). → '' albo powód błędu. */
+  async function sendZb(d, edits, mail) {
     const sendEmail = !!(mail && mail.input.checked);
     const values = {}, expect = {};
     for (const e of edits) { expect[e.name] = e.before; if (e.input.value !== e.before) values[e.name] = e.input.value; }
-    const b = d.buyer || {}, gross = zbGross(d);
+    const gross = zbGross(d);
     let result = null;
-    const ok = await confirmDialog({ id: 'invZbConfirm', title: 'Wystawić fakturę zbiorczą?', danger: true, write: true, confirmLabel: ZB_KIND.ok,
-      body: 'Jedna faktura (dokument księgowy) dla ' + cnt(d.orders.length, 'zamówienia', 'zamówień', 'zamówień') + ': Selly nada jej kolejny numer i z panelu nie da się jej cofnąć. ' +
-        (sendEmail ? 'Selly wyśle ją też klientowi e-mailem.' : 'Faktura nie zostanie wysłana klientowi e-mailem.'),
-      items: [
-        'Nabywca: ' + (b.name || '—') + (b.nip ? ', NIP ' + b.nip : ''),
-        'Zamówienia: ' + d.orders.map(x => x.number).join(', '),
-        'Wartość brutto: ' + money(gross) + ' zł' + (d.linesFromSelly ? ' (wg formularza Selly)' : ' (wg kopii zamówień; VAT wyliczy Selly)'),
-        ...(sendEmail ? ['+ e-mail do klienta'] : []),
-        ...Object.keys(values).map(k => ((LABELS[k] || [k])[0]) + ': ' + (expect[k] || '(puste)') + ' → ' + (values[k] || '(puste)')),
-      ],
-      onConfirm: async ({ fail }) => {
-        try {
-          const r = await api('invoices:batchIssue', { orderIds: d.orders.map(x => String(x.orderId)), opId, confirm: true, expectGross: gross, expectCount: d.orders.length,
-            values, expect, ...(sendEmail ? { sendEmail: true } : {}) });
-          if (!r || r.ok === false) throw new Error(errText(r));
-          if (!r.data || !r.data.created) throw new Error(noticeText(r.data) || 'Selly nie przyjęło faktury zbiorczej — sprawdź w Selly.');
-          result = r.data;
-        } catch (e) { fail(e.message || 'Błąd wystawiania.'); }
-      } });
-    if (!ok || !result) return;
+    try {
+      const r = await askIssue('invoices:batchIssue', { orderIds: d.orders.map(x => String(x.orderId)), opId, confirm: true, ...(gross == null ? { amountUnknown: true } : { expectGross: gross }), expectCount: d.orders.length,
+        values, expect, ...(sendEmail ? { sendEmail: true } : {}) });
+      if (r && r.uncertain && r.readback) result = { uncertain: true, unconfirmed: true, readback: r.readback };
+      else {
+        if (!r || r.ok === false) throw new Error(errText(r));
+        if (!r.data || !r.data.created) throw new Error(noticeText(r.data) || 'Selly nie przyjęło faktury zbiorczej — sprawdź w Selly.');
+        result = r.data;
+      }
+    } catch (e) { return e.message || 'Błąd wystawiania.'; }
     const no = result.invoice && result.invoice.number;
-    flash('ordToast', no ? 'Wystawiono fakturę zbiorczą nr ' + no + '.' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.');
-    host.replaceChildren(head, el('div', { class: 'notice ' + (result.unconfirmed ? 'warn' : 'ok'), role: 'status', id: 'invZbDone' },
-      no && !result.unconfirmed ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + money(gross) + ' zł brutto, ' + cnt(d.orders.length, 'zamówienie', 'zamówienia', 'zamówień') + ').'
-        : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'),
+    flash('ordToast', no ? 'Wystawiono fakturę zbiorczą nr ' + no + '.' : result.uncertain ? 'Selly nie potwierdziło faktury zbiorczej — panel sprawdza, czy powstała.' : 'Selly przyjęło fakturę zbiorczą — numer pojawi się po odświeżeniu.');
+    host.replaceChildren(head, el('div', { class: result.unconfirmed ? 'inv-sent' : 'notice ok', role: 'status', id: 'invZbDone' },
+      no && !result.unconfirmed ? 'Wystawiono fakturę zbiorczą nr ' + no + ' (' + (gross == null ? '' : money(gross) + ' zł brutto, ') + cnt(d.orders.length, 'zamówienie', 'zamówienia', 'zamówień') + ').'
+        : result.uncertain ? 'Wysłano fakturę zbiorczą do Selly, ale bez potwierdzenia.' : 'Selly przyjęło fakturę zbiorczą, ale nie widać jej jeszcze przy wszystkich zamówieniach (' + (result.confirmed || 0) + ' z ' + d.orders.length + ') — sprawdź w Selly albo odśwież za chwilę.'),
     result.unconfirmed ? readbackBox(result.readback || { state: 'missing', text: '' }, null, recheck, 'invZbReadback') : null);
+    if (result.unconfirmed) stop = again();
     if (o.onDone) o.onDone(result);
+    return '';
   }
   return host;
 }

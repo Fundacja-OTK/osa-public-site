@@ -1,11 +1,11 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=1a727c00';
-import { allowRepeat, api, ctx } from '../core/client.js?v=1a727c00';
-import { orderLink } from './zamowieniaKarta.js?v=1a727c00';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=1a727c00';
-import { importRetry } from '../core/preload.js?v=1a727c00';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=8393ab54';
+import { allowRepeat, api, ctx } from '../core/client.js?v=8393ab54';
+import { orderLink } from './zamowieniaKarta.js?v=8393ab54';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=8393ab54';
+import { importRetry } from '../core/preload.js?v=8393ab54';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=1a727c00');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=8393ab54');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -166,16 +166,27 @@ export function itemsCard(C) {
   }
 
   async function runSave(todo) {
-    const fails = []; let done = 0, unsure = 0;
+    let fails = [], done = 0, unsure = [];
     for (const r of todo) {
-      try { await api('orders:updateItem', { id: C.id, productOrderId: String(r.p.product_order_id), fields: r.fields() }); done++; } catch (e) { if (e && e.uncertain) unsure++; fails.push((r.p.name || r.p.product_order_id) + ' — ' + (e.message || 'błąd')); }
+      const id = String(r.p.product_order_id), fields = r.fields(), nm = r.p.name || id;
+      try { await api('orders:updateItem', { id: C.id, productOrderId: id, fields }); done++; } catch (e) { if (e && e.uncertain) unsure.push({ id, fields, nm }); else fails.push(nm + ' — ' + (e.message || 'błąd')); }
     }
-    if (!done && !unsure) throw new Error(fails.join('; '));   // nic się nie zapisało → błąd zostaje w podglądzie
+    if (unsure.length) {   // bez potwierdzenia: panel sam porównuje pozycje ze świeżym zamówieniem z Selly
+      try {
+        const r = await api('orders:get', { id: C.id, events: false, fresh: true });
+        if (r.liveError || !r.order) throw new Error('');
+        const now = new Map((r.order.products || []).map(p => [String(p.product_order_id), p]));
+        const is = u => { const p = now.get(u.id); return !!p && Object.entries(u.fields).every(([k, v]) => (isFinite(num(v)) && str(v) !== '' ? r2(num(p[k])) === r2(num(v)) : str(p[k]) === str(v))); };
+        for (const u of unsure) { if (is(u)) done++; else fails.push(u.nm + ' — nie zapisało się (sprawdziliśmy to w Selly)'); }
+        unsure = [];
+      } catch (e) { for (const u of unsure) fails.push(u.nm + ' — bez potwierdzenia z Selly'); }
+    }
+    if (!done && !unsure.length) throw new Error(fails.join('; '));   // nic się nie zapisało → błąd zostaje w podglądzie
     flash('', 'Pozycje: zapisano ' + done + ' z ' + todo.length + (fails.length ? ', błędy: ' + fails.length : ''));
     let fresh = true;
     try { await C.refresh(); } catch (e) { fresh = false; /* karta zostaje; dane odświeży ponowne otwarcie */ }
     editing = C.editDefault; render();
-    if (fails.length) { const b = host.querySelector('#ordItemsMsg'); if (b) { b.hidden = false; b.replaceChildren(el('strong', null, unsure ? 'Bez potwierdzenia zapisu: ' + fails.length + ' z ' + todo.length + ' pozycji. ' + (fresh ? 'Tabela poniżej pokazuje aktualne wartości z Selly — porównaj je, zanim zapiszesz ponownie:' : 'Otwórz zamówienie ponownie i sprawdź wartości, zanim zapiszesz jeszcze raz:')
+    if (fails.length) { const b = host.querySelector('#ordItemsMsg'); if (b) { b.hidden = false; b.replaceChildren(el('strong', null, unsure.length ? 'Bez potwierdzenia zapisu: ' + fails.length + ' z ' + todo.length + ' pozycji. ' + (fresh ? 'Tabela poniżej pokazuje aktualne wartości z Selly — porównaj je, zanim zapiszesz ponownie:' : 'Otwórz zamówienie ponownie i sprawdź wartości, zanim zapiszesz jeszcze raz:')
       : 'Nie zapisano ' + fails.length + ' z ' + todo.length + ' pozycji:'), el('ul', null, fails.map(f => el('li', null, f)))); } }
   }
 
@@ -207,7 +218,7 @@ export function itemsCard(C) {
     const cid = C.row && C.row.clientId;
     // wybór wariantu i ceny (wyborProduktu.js + logika) wczytuje się dopiero z tym panelem — karta i lista zamówień go nie potrzebują (budżet plików: tests/e2e/perf.e2e.js)
     let lib = null, libJob = null, terms = null, choice = 0;
-    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=1a727c00'), import.meta.url).then(m => {
+    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=8393ab54'), import.meta.url).then(m => {
       lib = m; terms = !cid && Number(C.o.user_id) > 0 ? m.UNKNOWN_TERMS : null;
       if (cid) m.loadClientTerms(cid).catch(() => m.UNKNOWN_TERMS).then(t => { terms = t; if (pick) pick.refresh(); });
     }, e => { libJob = null; throw e; }));
@@ -225,7 +236,7 @@ export function itemsCard(C) {
       }
       wait.hidden = true; showForm(p);
     }
-    let prod = null, toCheck = false;   // toCheck: poprzednie dodanie bez potwierdzenia — najpierw sprawdzenie pozycji
+    let prod = null;
     const picker = productPicker({ id: 'ordAddSearch', onPick: p => { choose(p); } });
     function showForm(p) {
       prod = p; picked.hidden = false;
@@ -233,7 +244,7 @@ export function itemsCard(C) {
       title.textContent = p.name + (p.code ? ' (' + p.code + ')' : '');
       pick = lib.itemPick({ product: p, prefs: C.meta.prefs, netOnly: true, client: () => terms, qty: () => parseInt(qty.value, 10) || 0, read: () => ({ price: price.value, disc: '' }), write: v => { price.value = v.price; }, onChange: () => {} });
       pick.setId('ordAddVariant'); pickHost.replaceChildren(pick.node);
-      err.hidden = !toCheck; qty.focus();
+      err.hidden = true; qty.focus();
     }
     const title = el('strong', { id: 'ordAddName' });
     const pickHost = el('div');
@@ -255,23 +266,37 @@ export function itemsCard(C) {
       if (cmt.value.trim()) fields.personel_comment = cmt.value.trim();
       submit.disabled = true; err.hidden = true;
       try { await api('orders:addItem', { id: C.id, fields }); } catch (e) {
-        if (e && e.uncertain) { askCheck(e); return; }   // przycisk zostaje wyłączony: drugi klik dodałby pozycję drugi raz
+        if (e && e.uncertain) { await checkAdded(fields, e); return; }   // przycisk zostaje wyłączony, dopóki panel nie sprawdzi: drugi klik dodałby pozycję drugi raz
         err.textContent = 'Nie udało się dodać produktu: ' + (e.message || 'błąd'); err.hidden = false; submit.disabled = false; return;
       }
       flash('', 'Dodano produkt do zamówienia'); addOpen = false;
       try { await C.refresh(); } catch (e) { flash('', 'Produkt jest dodany, ale nie udało się odświeżyć karty — otwórz zamówienie ponownie. Nie dodawaj go drugi raz.', 'error'); }
       render();
     } }, 'Dodaj do zamówienia'));
-    // Niepewny wynik dodania: jedyny dalszy krok to odświeżenie zamówienia — po nim użytkownik widzi, czy pozycja jest, i może dodać ją od nowa
-    function askCheck(e) {
-      toCheck = true;
-      const check = el('button', { type: 'button', class: 'secondary', id: 'ordAddCheck', title: 'Wczytuje zamówienie z Selly, żeby sprawdzić, czy produkt jest już na liście pozycji', onclick: async () => {
-        check.disabled = true;
-        try { await C.refresh(); } catch (x) { check.disabled = false; flash('', 'Nie udało się odświeżyć zamówienia: ' + (x.message || 'błąd'), 'error'); return; }
-        allowRepeat('orders:addItem'); addOpen = false; render();
-        flash('', 'Pozycje odświeżone — sprawdź, czy produkt jest na liście, zanim dodasz go ponownie');
-      } }, 'Odśwież i sprawdź pozycje');
-      err.replaceChildren(el('p', null, e.message || 'Produkt mógł się dodać do zamówienia.'), check); err.hidden = false;
+    /** Dodanie bez potwierdzenia: panel sam czyta zamówienie z Selly — jest nowa pozycja = gotowe, nie ma (dwa odczyty) = „Dodaj” znowu działa.
+     *  Produkt był w zamówieniu już wcześniej = nie da się rozstrzygnąć (Selly mogło powiększyć ilość): pokazujemy, ile go teraz jest, a decyduje człowiek. */
+    async function checkAdded(f, e) {
+      err.replaceChildren('Selly nie potwierdziło dodania — sprawdzam pozycje zamówienia…'); err.hidden = false;
+      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=8393ab54');
+      let now = null;
+      const s = await lookTwice(async () => {
+        const r = await api('orders:get', { id: C.id, events: false, fresh: true });
+        now = r.liveError || !r.order ? null : r.order.products || [];
+        const is = now && rowsAdded(C.o.products, now, [f], { id: 'product_order_id', qty: 'quantity' });
+        return is === false && slowWrite(e) ? null : is;
+      });
+      if (!box.isConnected) return;
+      if (s === 'saved') {
+        flash('', 'Produkt jest w zamówieniu — sprawdziliśmy to w Selly'); addOpen = false;
+        try { await C.refresh(); } catch (e) { /* karta odświeży się przy ponownym otwarciu */ }
+        render(); return;
+      }
+      const again = text => { allowRepeat('orders:addItem'); err.textContent = text; submit.disabled = false; submit.focus(); };
+      if (s === 'missing') { again('Nie dodało się — sprawdziliśmy to w Selly. Kliknij „Dodaj do zamówienia” jeszcze raz.'); return; }
+      const count = rows => (rows || []).filter(p => String(p.product_id) === String(f.product_id)).reduce((n, p) => n + (Number(p.quantity) || 0), 0);
+      err.replaceChildren(el('p', null, now ? 'Nie wiadomo, czy produkt się dodał. Przed dodaniem było go w zamówieniu: ' + count(C.o.products) + ' szt., teraz w Selly jest: ' + count(now) + ' szt.' : 'Nie wiadomo, czy produkt się dodał, a Selly teraz nie odpowiada.'),
+        now ? el('button', { type: 'button', class: 'secondary', id: 'ordAddAgain', title: 'Użyj, gdy ilość się nie zmieniła. Odblokuje przycisk „Dodaj do zamówienia”', onclick: () => again('Kliknij „Dodaj do zamówienia” jeszcze raz.') }, 'Nie dodał się — odblokuj') : null, ' ',
+        el('button', { type: 'button', class: 'secondary', id: 'ordAddCheck', title: 'Wczytuje zamówienie z Selly i sprawdza, czy produkt jest już na liście pozycji', onclick: () => checkAdded(f, e) }, 'Sprawdź ponownie'));
     }
     picked.append(title, pickHost, el('div', { class: 'ord-add-row' },
       el('label', { class: 'ord-f' }, el('span', { class: 'ord-f-l' }, 'Ilość'), qty), el('label', { class: 'ord-f' }, el('span', { class: 'ord-f-l tip', title: 'Domyślnie cena produktu z katalogu; cenę dla klienta wpiszesz przyciskiem „Zastosuj”' }, 'Cena brutto (zł)'), price),

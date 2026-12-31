@@ -2,15 +2,15 @@
 // przypisanie do grupy na karcie klienta i masowo z listy (podgląd → zapis po kolei z przerwami → wynik dla każdego klienta → ponów nieudane),
 // limit zamówień klienta (natywny ekran `klient-limit`: formularz klienta w Selly, tylko 4 pola limitu).
 // Przypisanie: Selly REST API (PUT /api/clients/{id}, pole group_id) przez clients:save. Tworzenie / nazwy / limity grup: API ich nie ma —
-// natywny ekran na sesji Selly użytkownika; edycja istniejącej grupy (nazwa, limit) — karta z linku wiersza listy Selly (parametr numeru niesprawdzony, docs/verification.md); usuwanie grupy → „↗ Selly”.
-import { el, flash, sellyLink, cnt } from '../core/ui.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { sellyCall, createNative } from './sellyNative.js?v=1a727c00';
-import { lazyFold } from './klienciExtra.js?v=1a727c00';
-import { nativeEditor } from './klienciNatywne.js?v=1a727c00';
-import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=1a727c00';
+// natywny ekran na sesji Selly użytkownika; edycja istniejącej grupy (nazwa, limit) — karta z linku wiersza listy Selly (parametr numeru niesprawdzony, docs/verification.md); usuwanie grupy: tylko administrator, po potwierdzeniu (silnik: native:delete, del.auto).
+import { el, flash, sellyLink, cnt } from '../core/ui.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { sellyCall, createNative } from './sellyNative.js?v=8393ab54';
+import { lazyFold } from './klienciExtra.js?v=8393ab54';
+import { nativeEditor } from './klienciNatywne.js?v=8393ab54';
+import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=8393ab54';
 
 const SCREEN = 'klienci-grupy';
 let sellyCache = null;   // { ms, groups } — nazwy grup z Selly (5 min), wspólne dla listy, karty i importu
@@ -197,6 +197,10 @@ function groupsList() {
   G.native = createNative({ listHash: () => G.listHash, id: SCREEN, title: 'Grupy klientów w Selly (na żywo)', screen: SCREEN, a: 'klienci.klienciGrupy', recordRoute: 'klienci.klienciGrupa', noun: 'grupy', recordTitle: id => 'grupa nr ' + id,
     headerTips: { Id: 'Numer grupy w Selly', 'Nazwa grupy': 'Nazwa grupy w Selly', 'Liczba klientów': 'Liczba klientów w grupie według Selly', 'Działania': 'Działania' },
     labels: { klienci_grupa: 'Nazwa grupy', ...LIMIT_LABELS }, fieldTips: { klienci_grupa: 'Nazwa nowej grupy w Selly (wymagana)', ...LIMIT_TIPS },
+    remove: { title: 'Usunąć grupę klientów?', tip: 'Usuwa grupę z Selly (tylko administrator, po potwierdzeniu). Panel usuwa tylko grupy bez klientów (najpierw przenieś klientów do innej grupy).', effect: true,
+      body: id => 'Grupa nr ' + id + ' jest pusta i zniknie z Selly razem ze swoim limitem zamówień. Usunięcia nie da się cofnąć.',
+      blocked: (r, heads) => { const i = (heads || []).findIndex(h => /liczba/i.test(h || '')), n = i >= 0 ? Number(String((r.cells[i] || {}).text || '').trim()) : 0; return n > 0 ? 'Grupa ma klientów (' + n + '). Najpierw przenieś ich do innej grupy: lista klientów → zaznacz → „Przypisz do grupy”.' : ''; },
+      onDone: () => { sellyCache = null; G.sellyState = 'idle'; if (G.lv) G.lv.reload(); } },
     create: { label: '+ Nowa grupa', title: 'Nowa grupa klientów', tip: 'Tworzy grupę w Selly (z opcjonalnym limitem zamówień). Przed wysłaniem pokażemy podsumowanie.' } });
   const showFold = () => { fold.open = true; openNative(); if (fold.scrollIntoView) fold.scrollIntoView({ block: 'start' }); };
 
@@ -208,7 +212,7 @@ function groupsList() {
   };
   G.lv = listView({
     id: 'grp', route: '/klienci/grupy', title: 'Grupy klientów', titleId: 'grpTitle', noun: ['grupa', 'grupy', 'grup'], keys: false, more: false, resize: false, fresh: false,
-    headActions: [back, sellyLink('Grupy w Selly ↗', G.sellyUrl + '?a=klienci.klienciGrupy', 'Usuwanie grupy i pozostałe ustawienia — w panelu Selly (nazwę i limit zmienisz tutaj, w sekcji „Grupy w Selly”)'),
+    headActions: [back, sellyLink('Grupy w Selly ↗', G.sellyUrl + '?a=klienci.klienciGrupy', 'Pozostałe ustawienia grup — w panelu Selly (nazwę i limit zmienisz tutaj, w sekcji „Grupy w Selly”)'),
       el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'grpNew', title: 'Utwórz nową grupę w Selly (nazwa i opcjonalny limit zamówień)', onclick: showFold }, '+ Nowa grupa')],
     intro: [el('div', { class: 'sub' }, 'Nazwy z Selly, liczba klientów z kopii panelu. Przypisanie: na liście klientów zaznacz klientów → „Przypisz do grupy”, albo na karcie klienta → „Zmień”.')],
     search: { placeholder: 'Szukaj grupy: nazwa lub numer', label: 'Szukaj grupy', tip: 'Szuka w numerze, nazwie z Selly i nazwie w panelu' },

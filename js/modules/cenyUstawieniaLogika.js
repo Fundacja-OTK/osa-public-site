@@ -1,6 +1,6 @@
 // Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
 // Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=1a727c00';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=8393ab54';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -65,6 +65,8 @@ export function editState(config, mapping) {
       const p = path.split('.');
       if (p[1] === 'levelBasis') st.mapping.levelBasis = value === 'net' ? 'net' : 'gross';
       else if (p[1] === 'customers' && p[2]) st.mapping.customers[p[2]] = String(value || '');
+      // mapping.off.<id>: rodzaj klienta domyślnie WYŁĄCZONY w kalkulacjach (true) — produkt może go włączyć przełącznikiem przy cenniku
+      else if (p[1] === 'off' && p[2]) { const cur = (st.mapping.off || []).filter(x => x !== p[2]); if (value) cur.push(p[2]); if (cur.length) st.mapping.off = cur; else delete st.mapping.off; }
       else if (p[1] === 'saleDays' && /^(?:[0-9]|1[01])$/.test(p[2] || '') && Number.isInteger(value) && value >= 1 && value <= 31) { st.mapping.saleDays[p[2]] = value; delete st.bad[path]; }
       return;
     }
@@ -112,7 +114,7 @@ export function editState(config, mapping) {
   };
   st.removeCustomer = i => {
     const [gone] = st.config.customers.splice(i, 1);
-    if (gone) delete st.mapping.customers[gone.id];
+    if (gone) { delete st.mapping.customers[gone.id]; if (st.mapping.off) { st.mapping.off = st.mapping.off.filter(x => x !== gone.id); if (!st.mapping.off.length) delete st.mapping.off; } }
     dropBad('customers');
   };
   st.moveCustomer = (i, dir) => swap(st.config.customers, i, i + dir);
@@ -154,7 +156,7 @@ export function editState(config, mapping) {
     const old = st.mapping.customers, customers = {};
     for (const c of r.config.customers) customers[c.id] = own(old, c.id) ? old[c.id] : '';
     st.config = r.config;
-    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDays: st.mapping.saleDays };   // plik = sama konfiguracja (format otk-price-helper); ustawienia Selly zostają
+    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDays: st.mapping.saleDays, ...(st.mapping.off ? { off: st.mapping.off.filter(x => own(customers, x)) } : {}) };   // plik = sama konfiguracja (format otk-price-helper); ustawienia Selly zostają
     st.bad = {};
     return { ok: true, migratedFrom: r.migratedFrom };
   };
@@ -164,7 +166,7 @@ export function editState(config, mapping) {
     const c = st.config, b = base, out = [];
     if (['handling', 'minProfit', 'vatBp', 'fees'].some(k => !same(c[k], b[k]))) out.push(SECTION.costs);
     if (!same(c.packages, b.packages)) out.push(SECTION.packages);
-    if (!same(c.customers, b.customers) || !same(st.mapping.customers, baseMap.customers)) out.push(SECTION.customers);
+    if (!same(c.customers, b.customers) || !same(st.mapping.customers, baseMap.customers) || !same((st.mapping.off || []).slice().sort(), (baseMap.off || []).slice().sort())) out.push(SECTION.customers);
     if (!same(c.months, b.months) || !same(c.sale, b.sale) || !same(saleMap(st.mapping.saleDays, st.config.calendar), saleMap(baseMap.saleDays, base.calendar))) out.push(SECTION.months);
     if (!same(c.calendar, b.calendar) || c.discountMode !== b.discountMode || !same(c.ui, b.ui) || st.mapping.levelBasis !== baseMap.levelBasis) out.push(SECTION.advanced);
     return out;

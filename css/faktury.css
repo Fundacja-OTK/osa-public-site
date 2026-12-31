@@ -115,6 +115,8 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-todo .ord-actions { align-items: center; }
 #invTodoMsg:empty, #invIssueWarn:empty, #invZbWarn:empty { display: none; }
 .inv-issue-step { margin: var(--s3) 0 var(--s1); }
+/* telefon: „Wystaw … na kwotę” zawsze w zasięgu kciuka; przyklejony „Następny krok” karty jest wtedy schowany (.ord-dock) */
+@media (max-width: 640px) { .inv-issue > .ord-actions { position: sticky; bottom: 0; z-index: 2; padding: var(--s2) 0; background: var(--surface); border-top: 1px solid var(--border); } }
 #invTodoMsg { flex-basis: 100%; }
 .inv-issue > .card-head { position: relative; padding-right: 96px; }
 .inv-issue > .card-head > #invIssueClose, .inv-issue > .card-head > #invZbClose { position: absolute; top: 0; right: 0; }

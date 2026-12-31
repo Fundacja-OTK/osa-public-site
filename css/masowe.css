@@ -20,7 +20,10 @@
 .bm-skip td, .bm-same td { color: var(--muted); }
 .bm-skip-t { color: var(--no); }
 .bm-chips { margin-top: var(--s3); }
-.bm-apply { align-items: center; margin-top: var(--s4); }
+.bm-radio { display: flex; align-items: center; gap: var(--s2); min-height: 30px; color: var(--text); }
+.bm-radio input { flex: none; margin: 0; }
+@media (max-width: 640px) { .bm-radio { min-height: 44px; } }
+.bm-apply { align-items: center; margin-top: var(--s4); position: sticky; bottom: 0; z-index: 5; padding: var(--s2) 0; background: var(--surface); }   /* „Zapisz zmiany” widoczne bez przewijania długiego podglądu */
 .bm-progress { display: flex; align-items: center; gap: var(--s3); }
 .bm-progress progress { flex: 1; height: 14px; accent-color: var(--accent); }
 .bm-pctn { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2em; text-align: right; }
@@ -51,3 +54,4 @@
   .bm-chg { gap: 2px var(--s2); } .bm-k { min-width: 0; flex: 1 1 100%; }
   .bm-row > button:not(.chip) { flex: 1 1 100%; }
 }
+.bm-apply > .muted { font-size: var(--fs-sm); flex: 1 1 200px; }

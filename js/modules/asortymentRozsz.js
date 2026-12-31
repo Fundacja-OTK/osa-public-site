@@ -1,12 +1,12 @@
 // Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
 // Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
 // Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { go } from '../core/router.js?v=1a727c00';
-import { guardForm } from '../core/dirty.js?v=1a727c00';
-import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=1a727c00';
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { go } from '../core/router.js?v=8393ab54';
+import { guardForm } from '../core/dirty.js?v=8393ab54';
+import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=8393ab54';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -40,12 +40,13 @@ export const screens = {
   'statusy-dostepnosci': createNative({
     id: 'statusy-dostepnosci', title: 'Statusy dostępności', screen: 'statusy-dostepnosci', a: 'configuration.productsAvailability', recordRoute: 'configuration.productsAvailabilityEdit', noun: 'statusu',
     recordTitle: id => 'Status dostępności nr ' + id,
+    remove: { title: 'Usunąć status dostępności?', tip: 'Usuwa status z Selly (tylko administrator, po potwierdzeniu). Produkty z tym statusem stracą go.', effect: true, body: id => 'Status nr ' + id + ' zniknie z Selly, a produkty, które go mają, zostaną bez statusu dostępności. Tego nie da się cofnąć z panelu.' },
     create: { title: 'Nowy status dostępności', label: 'Dodaj status', tip: 'Dodaje status dostępności (np. „Wysyłka w 3 dni”) — przed wysłaniem pokażemy podsumowanie' },
     labels: { dostepnosc: 'Nazwa statusu', liczba_dni: 'Liczba dni (czas wysyłki)', ilosc_min: 'Od ilości (status automatyczny)', filtr: 'Widoczny w filtrze sklepu' },
     fieldTips: { dostepnosc: 'Tekst widoczny dla klienta przy produkcie', liczba_dni: 'Ile dni zajmuje wysyłka produktu z tym statusem (liczba całkowita)',
       ilosc_min: 'Od jakiej ilości w magazynie Selly sam nadaje ten status (statusy automatyczne)', filtr: 'Czy klient może filtrować produkty po tym statusie' },
     headerTips: { 'Status dostępności': 'Nazwa statusu widoczna dla klienta', 'Liczba dni': 'Czas wysyłki w dniach', 'Automatyczny': 'Czy Selly nadaje status sam wg ilości w magazynie',
-      'Ilość': 'Od jakiej ilości status jest nadawany automatycznie', 'Filtr': 'Czy status jest w filtrze sklepu', 'Działanie': 'Edycja w panelu; usuwanie statusu — w Selly',
+      'Ilość': 'Od jakiej ilości status jest nadawany automatycznie', 'Filtr': 'Czy status jest w filtrze sklepu', 'Działanie': 'Edycja i usuwanie (administrator) w panelu',
       'Sklep': 'Sklep', 'Sposób wyświetlania filtra': 'Jak filtr dostępności wygląda w sklepie' },
     links: [{ href: '#/dostepnosc', label: 'Filtr dostępności', tip: 'Które statusy są w filtrze sklepu i jak filtr się wyświetla' }],
   }),

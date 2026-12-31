@@ -2,14 +2,15 @@
 // typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
 // settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
 // (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=1a727c00';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=1a727c00';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=1a727c00';
-import { showWhenDirty } from '../core/dirty.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { writeCheckSection } from './cenySprawdzenie.js?v=1a727c00';
-import { compatBox } from './cenyZgodnosc.js?v=1a727c00';
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=8393ab54';
+import { scrubField } from './cenyScrub.js?v=8393ab54';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=8393ab54';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=8393ab54';
+import { showWhenDirty } from '../core/dirty.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { writeCheckSection } from './cenySprawdzenie.js?v=8393ab54';
+import { compatBox } from './cenyZgodnosc.js?v=8393ab54';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -182,13 +183,21 @@ export function settingsPanel(o) {
   const errBox = () => el('div', { class: 'cu-err', role: 'alert' });
 
   /** Pole liczbowe: format(config) → tekst; parsowanie przy każdym wpisaniu (przecinek i kropka). */
-  function numField({ path, kind, get, to, unit, label, tipText, width }) {
+  const SCRUB = {   // jak w oryginale (DecimalField w SettingsTab): od 0; dni wyprzedaży 1–31, progi pakietów od 2 sztuk
+    percent: { parse: PRICE.parsePercentBp, format: v => PRICE.formatBpInput(v) },
+    money: { parse: PRICE.parseMoney, format: v => PRICE.formatMoneyInput(v) },
+    int: { parse: PRICE.parseInteger, format: v => v.toString() },
+    multiplier: { parse: PRICE.parseMultiplierBp, format: v => PRICE.formatMultiplierInput(v) },
+  };
+  function numField({ path, kind, get, to, unit, label, tipText, width, min, max }) {
     const s = cur;
     const bad = s.bad[path];
     const input = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'cu-in' + (width ? ' ' + width : ''),
       value: bad ? bad.text : get(), 'aria-label': label, title: tipText || null, 'data-path': path,
       onkeydown: ev => { if (ev.key === 'Enter') ev.preventDefault(); } });
     input.addEventListener('input', () => { s.setField(path, kind, input.value, to); refresh(); });
+    const sc = SCRUB[kind];
+    scrubField(input, { parse: t => { const r = sc.parse(t); return r.ok ? r.value : null; }, format: sc.format, min: min === undefined ? 0n : min, max });
     input.addEventListener('blur', () => { if (!s.bad[path]) input.value = get(); });
     const err = errBox();
     register(path, input, err);
@@ -244,7 +253,7 @@ export function settingsPanel(o) {
 
   function sectionPackages() {
     const s = cur, rows = s.config.packages.map((p, i) => el('tr', null,
-      el('td', null, numField({ path: `packages.${i}.qty`, kind: 'int', label: 'Od liczby sztuk, pakiet ' + (i + 1), width: 'n', get: () => String(s.config.packages[i].qty) })),
+      el('td', null, numField({ path: `packages.${i}.qty`, kind: 'int', label: 'Od liczby sztuk, pakiet ' + (i + 1), width: 'n', min: 2n, get: () => String(s.config.packages[i].qty) })),
       el('td', null, discountField(`packages.${i}.discountBp`, () => s.config.packages[i].discountBp, 'Rabat, pakiet ' + (i + 1))),
       el('td', { class: 'cu-act' }, rowBtn('✕', 'Usuń pakiet', mutate(() => s.removePackage(i))))));
     return el('section', { class: 'cu-sec card', id: 'cuSecPackages' },
@@ -263,7 +272,7 @@ export function settingsPanel(o) {
         el('td', null, textField(`${kind}.${i}.label`, 'Nazwa (PL)', () => s.config[kind][i].label.pl, v => s.set(`${kind}.${i}.label`, v))),
         el('td', null, discountField(`${kind}.${i}.discountBp`, () => s.config[kind][i].discountBp, 'Rabat, ' + it.label.pl)),
       ];
-      if (withMapping) cells.push(el('td', null, mappingSelect(it.id, it.label.pl)));
+      if (withMapping) cells.push(el('td', null, mappingSelect(it.id, it.label.pl)), el('td', null, defaultOnBox(it.id, it.label.pl, i === 0)));
       cells.push(el('td', { class: 'cu-act' },
         rowBtn('↑', 'Przesuń w górę', mutate(() => move(i, -1)), i === 0),
         rowBtn('↓', 'Przesuń w dół', mutate(() => move(i, 1)), i === items.length - 1),
@@ -272,11 +281,19 @@ export function settingsPanel(o) {
     });
     const heads = [th('Nazwa', 'Nazwa wyświetlana w kalkulatorze.'), th(discountHead(), 'Rabat liczony od ceny podstawowej.')];
     if (withMapping) heads.push(th('Pole ceny w Selly', 'W które pole produktu w Selly zapisać cenę tego rodzaju klienta. „— nie zapisuj —” = cena jest liczona, ale nie trafia do Selly.'));
+    if (withMapping) heads.push(th('Domyślnie włączony', 'Czy ten rodzaj klienta jest domyślnie widoczny w kalkulacji produktu i zapisywany. Wyłączenie nie zmienia cen pozostałych (rodzaj zostaje w obliczeniach). W kalkulatorze każdy produkt może to zmienić przełącznikiem „Rodzaje klientów” przy cenniku.'));
     heads.push(th('', 'Akcje'));
     return [el('h3', null, title), el('p', { class: 'muted small' }, hint), listTable(kind, heads, rows),
       el('button', { type: 'button', class: 'secondary', id: addId, onclick: mutate(() => (kind === 'customers' ? s.addCustomer() : s.addMonth())) }, addText)];
   }
 
+  /** „Domyślnie włączony”: pole wyboru rodzaju klienta (mapping.off = wyłączone domyślnie; produkt zmienia to przełącznikiem przy cenniku). */
+  function defaultOnBox(id, name, first) {
+    const s = cur, box = el('input', { type: 'checkbox', id: 'cuOn_' + id, 'aria-label': 'Domyślnie włączony: ' + name, checked: !(s.mapping.off || []).includes(id) ? true : null,
+      title: first ? 'Pierwszy rodzaj (detaliczny) jest podstawą rabatów pozostałych — wyłączony nadal jest liczony, ale kalkulator nie zapisuje ceny sklepowej w Selly.' : 'Odznacz, żeby nowe kalkulacje domyślnie nie pokazywały i nie zapisywały tego rodzaju klienta. Ceny pozostałych się nie zmienią.' });
+    box.addEventListener('change', () => { s.set('mapping.off.' + id, !box.checked); refresh(); });
+    return box;
+  }
   function mappingSelect(id, name) {
     const s = cur, sel = el('select', { class: 'cu-sel', 'aria-label': 'Pole ceny w Selly: ' + name, 'data-cust': id },
       el('option', { value: '' }, '— nie zapisuj —'),
@@ -318,7 +335,7 @@ export function settingsPanel(o) {
         + (x.m === 0 ? ' — np. 7: szczyt do 6 stycznia (Orszak Trzech Króli), wyprzedaż od 7 stycznia' : '') + '. 1 = od pierwszego dnia miesiąca. '
         + 'Według tej daty panel planuje zmiany cen w Selly i sprawdza, który okres obowiązuje.',
         el('span', { class: 'cu-salerow' },
-          numField({ path, kind: 'int', label: 'Dzień startu wyprzedaży w miesiącu: ' + MONTH_NOM[x.m], width: 'n', get: () => String(s.saleDay(x.m)),
+          numField({ path, kind: 'int', label: 'Dzień startu wyprzedaży w miesiącu: ' + MONTH_NOM[x.m], width: 'n', min: 1n, max: 31n, get: () => String(s.saleDay(x.m)),
             to: v => (v < 1 || v > 31 ? 'Podaj dzień miesiąca od 1 do 31.' : v) }),
           el('span', { class: 'muted' }, ' ' + MONTH_GEN[x.m])));
     });

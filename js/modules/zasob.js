@@ -1,19 +1,27 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=1a727c00';
-import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
-import { guardForm } from '../core/dirty.js?v=1a727c00';
-import { RESOURCES } from '../core/resources.js?v=1a727c00';
-import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=1a727c00';
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=8393ab54';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=8393ab54';
+import { go, addLeaveGuard } from '../core/router.js?v=8393ab54';
+import { guardForm } from '../core/dirty.js?v=8393ab54';
+import { RESOURCES } from '../core/resources.js?v=8393ab54';
+import { registerListKeys } from '../core/shortcuts.js?v=8393ab54';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=8393ab54';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 const PAGE = 50, PAGE_TREE = 200;
+const NAMES_EVENT = 'osa:names-changed';
+/** Po zapisie / usunięciu rekordu: czyści pamięć list wyboru; dla kategorii i producentów także słowniki innych ekranów (lista i karta produktu, formularze). */
+function dictChanged(res) {
+  invalidate(cacheKey('res:options', { res }));
+  if (res !== 'kategorie' && res !== 'producenci') return;
+  invalidate('products:facets|'); invalidate('products:dicts|');
+  window.dispatchEvent(new CustomEvent(NAMES_EVENT, { detail: res }));
+}
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 const allFields = def => def.sections.flatMap(s => s.fields);
@@ -31,6 +39,11 @@ export function createResource(id) {
     const f = String((S.lv && S.lv.state && S.lv.state.filters.product_ids) || '').trim();
     return /^\d{1,12}$/.test(f) ? f : null;
   };
+
+  window.addEventListener(NAMES_EVENT, e => {   // inny ekran zmienił słownik — listy wyboru pobierzemy od nowa
+    S.opts.delete(e.detail);
+    for (const f of def.filters || []) if (f.ref === e.detail && S.lv) options(f.ref).then(o => S.lv.setOptions(f.key, o.map(x => [x.value, x.label]))).catch(() => {});
+  });
 
   const listHref = () => (S.lv && S.lv.state ? S.lv.hrefOf() : '#/' + id);
   const sellyUrl = () => adminUrl() + '?a=' + def.a;
@@ -185,7 +198,7 @@ export function createResource(id) {
         fill([]);
         options(f.ref).then(o => {
           const banned = f.tree && ctl.itemId != null ? descendants(o, ctl.itemId) : new Set();
-          fill(o.filter(x => !banned.has(String(x.value))).map(x => [x.value, (f.tree ? '  '.repeat(x.depth || 0) : '') + x.label]));
+          fill(o.filter(x => !banned.has(String(x.value))).map(x => [x.value, (f.tree || f.indent ? '  '.repeat(x.depth || 0) : '') + x.label]));
         }).catch(() => { ctl.refreshed(); });
       } else fill(f.options || []);
       sel.addEventListener('change', ctl.changed);
@@ -222,11 +235,18 @@ export function createResource(id) {
     const ctls = new Map(), orig = new Map();
     const msg = el('div', { id: 'zsMsg', role: 'status' });
     const save = el('button', { type: 'button', class: 'primary', write: id, id: 'zsSave', title: create ? 'Dodaje rekord w Selly' : 'Zapisuje zmiany w Selly', disabled: true }, create ? 'Dodaj' : 'Zapisz zmiany');
+    const wasBox = new Map();
+    const showVal = (f, v) => (v == null || v === '' ? 'puste' : f.type === 'money' ? money(v) + ' zł' : f.type === 'select' ? labelOf(f.options, v) : String(v));
     const markDirty = () => {
       let any = false;
       for (const f of fields) {
         const c = ctls.get(f.key); if (!c || f.readOnly || f.type === 'rows' || f.type === 'image') continue;
         if (String(c.get()) !== String(c.norm(orig.get(f.key)))) { any = true; break; }
+      }
+      for (const k of create ? [] : def.showWas || []) {   // „było X” pod zmienioną kwotą — podgląd w miejscu edycji zamiast okna
+        const n = wasBox.get(k), f = fields.find(x => x.key === k), c = ctls.get(k);
+        if (!n || !c) continue;
+        n.hidden = String(c.get()) === String(c.norm(orig.get(k))); n.textContent = n.hidden ? '' : 'było ' + showVal(f, orig.get(k));
       }
       setDirty(any);
       save.disabled = !(def.canEdit && (create ? true : any));
@@ -243,7 +263,8 @@ export function createResource(id) {
     const secs = def.sections.map(s => {
       const grid = el('div', { class: 'zs-grid' });
       for (const f0 of s.fields) {
-        const f = editable ? f0 : { ...f0, readOnly: true };
+        const lock = def.locked && def.locked[f0.key];
+        const f = lock ? { ...f0, readOnly: true, help: lock } : (editable ? f0 : { ...f0, readOnly: true });
         const raw = create ? (f.type === 'bool' && (f.key === 'display' || f.key === 'visible') ? 1 : (f.key === 'parent_id' && S.newParent ? S.newParent : null)) : item[f.key];
         const t = f.readOnly ? null : typed.get(f.key), c = fieldControl(f, t ? t.value : raw, ctl);
         if (t && String(c.norm(raw)) !== String(c.norm(t.was))) moved.push('„' + f.label + '”');
@@ -255,11 +276,13 @@ export function createResource(id) {
         grid.append(el('div', { class: 'zs-field' + (f.wide || f.type === 'rows' || f.type === 'html' || f.type === 'textarea' ? ' wide' : '') + (f.readOnly ? ' ro' : '') },
           el('label', { for: 'zsF-' + f.key, class: 'zs-label' + (f.help ? ' tip' : ''), title: f.help ? f.help + (f.readOnly && f.type !== 'rows' ? ' (tylko do odczytu)' : '') : (f.readOnly ? 'Tylko do odczytu' : null) },
             f.label, f.required ? el('span', { class: 'req', title: 'Pole wymagane', 'aria-hidden': 'true' }, ' *') : null), c.node,
-          f.help && !f.readOnly ? el('div', { class: 'zs-help muted' }, f.help) : null));
+          !create && !f.readOnly && (def.showWas || []).includes(f.key) ? el('div', { class: 'zs-was', id: 'zsWas-' + f.key, hidden: true }) : null,
+          f.help && (!f.readOnly || lock) ? el('div', { class: 'zs-help muted' }, f.help) : null));
       }
       if (s.advanced) return el('details', { class: 'card zs-sec', 'data-sec': s.title }, el('summary', { title: 'Rzadziej potrzebne ustawienia — kliknij, aby rozwinąć' }, s.title + ' (zaawansowane)'), grid);
       return el('div', { class: 'card zs-sec', 'data-sec': s.title }, el('div', { class: 'card-head' }, el('h2', null, s.title)), grid);
     });
+    for (const k of def.showWas || []) { const n = secs.map(x => x.querySelector('#zsWas-' + k)).find(Boolean); if (n) wasBox.set(k, n); }
     markDirty();
     if (moved.length) msg.replaceChildren(el('div', { class: 'notice warn', role: 'alert', id: 'zsMoved' }, 'W Selly zmieniły się w międzyczasie: ' + moved.join(', ') + '. W formularzu została Twoja wartość — sprawdź ją przed zapisem.'));
 
@@ -272,7 +295,11 @@ export function createResource(id) {
         const v = c.get();
         if (!create && String(v) === String(c.norm(orig.get(f.key)))) continue;
         if (v === '' && create) continue;
-        if (v === '' && ['number', 'money', 'date', 'select', 'ref'].includes(f.type)) { fail('Pole „' + f.label + '” nie może być puste.'); return; }
+        // puste ≠ 0: nie wiemy, jak Selly API czyści liczbę / datę / wybór (docs/verification.md), więc nie zgadujemy
+        if (v === '' && ['number', 'money', 'date', 'select', 'ref'].includes(f.type)) {
+          fail('Pola „' + f.label + '” nie da się wyczyścić z panelu (puste to dla Selly może być co innego niż 0 — tego nie sprawdziliśmy). Wpisz nową wartość albo wyczyść pole w panelu Selly.');
+          ctls.get(f.key).node.focus(); return;
+        }
         if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) { fail('Pole „' + f.label + '”: wpisz datę jako RRRR-MM-DD.'); return; }
         changed[f.key] = v;
       }
@@ -283,11 +310,18 @@ export function createResource(id) {
       }
       if (!Object.keys(changed).length) { msg.replaceChildren(el('div', { class: 'notice info', role: 'status' }, 'Brak zmian do zapisania.')); return; }
       save.disabled = true;
+      if (!create && !(await jumpOk(changed) && form.isConnected)) { save.disabled = false; return; }
       try {
-        const r = await api('res:save', { res: id, id: create ? undefined : item[def.idField], fields: changed, productId: pid || undefined });
+        const send = ok => api('res:save', { res: id, id: create ? undefined : item[def.idField], fields: changed, productId: pid || undefined, ...ok });
+        let r;
+        try { r = await send({}); } catch (e) {   // cena zestawu: 0 zł, poniżej minimum albo zmiana ≥ 5× — serwer odmawia i podaje powody
+          if (!e || !e.detail || e.detail.kind !== 'priceRisk') throw e;
+          const { askRisk, riskParams } = await import('./produktPodglad.js?v=8393ab54');
+          if (!await askRisk([{ items: e.detail.items, was: { price: item.price } }], { write: id }) || !form.isConnected) { save.disabled = false; return; }
+          r = await send(riskParams(e.detail.items));
+        }
         setDirty(false);
-        if (def.tree || id === 'kategorie') { S.opts.delete('kategorie'); invalidate(cacheKey('res:options', { res: 'kategorie' })); }
-        invalidate(cacheKey('res:options', { res: id }));
+        dictChanged(id);
         flash('', create ? 'Dodano w Selly: ' + def.one : 'Zapisano w Selly');
         if (create) go(r.id ? '/' + id + '/' + encodeURIComponent(r.id) : '/' + id);
         else renderCard(String(item[def.idField]), null, { form: new Map(), rows: rowsTyped() });
@@ -296,6 +330,13 @@ export function createResource(id) {
         msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się zapisać: ' + ((e && e.message) || 'błąd')));
       }
     });
+
+    /** Kwoty z def.jumpCheck: 0 albo zmiana ≥ 5× (najczęściej zły przecinek) → jedno pytanie; zwykła zmiana bez okna. */
+    async function jumpOk(changed) {
+      const odd = fields.filter(f => (def.jumpCheck || []).includes(f.key) && f.key in changed).filter(f => { const was = Number(orig.get(f.key)) || 0, now = Number(changed[f.key]) || 0; return was > 0 && (now <= 0 || now >= was * 5 || was >= now * 5); });
+      return !odd.length || confirmDialog({ id: 'zsJump', write: id, title: 'Na pewno taka kwota?', cancelLabel: 'Wróć i popraw', confirmLabel: 'Zapisz mimo to',
+        body: 'Nowa wartość bardzo różni się od obecnej. Sprawdź, czy przecinek jest w dobrym miejscu.', items: odd.map(f => f.label + ': ' + showVal(f, orig.get(f.key)) + ' → ' + showVal(f, changed[f.key])) });
+    }
 
     const cancel = el('a', { href: listHref(), id: 'zsCancel', class: 'btn-link zs-cancel', title: 'Wraca do listy bez zapisywania' }, 'Anuluj');
     let del = null;
@@ -308,7 +349,7 @@ export function createResource(id) {
           const usedTxt = used ? 'UWAGA: ' + (u.products ? 'przypisanych produktów: ' + u.products + (u.productsExact ? '' : ' lub więcej') + '. ' : '') + (u.children ? 'Ma podkategorie. ' : '') + '\n\n' : '';
           if (!await askConfirm('Usunąć „' + name + '” z Selly?\n\n' + usedTxt + (def.deleteWarn ? def.deleteWarn + '\n\n' : '') + 'Tego nie można cofnąć.', { title: 'Usunąć z Selly?', confirmLabel: 'Usuń', danger: true })) return;
           del.disabled = true;
-          try { await api('res:delete', { res: id, id: item[def.idField], force: used ? true : undefined, productId: pid || undefined }); setDirty(false); S.opts.delete(id); invalidate(cacheKey('res:options', { res: id })); flash('', 'Usunięto z Selly'); go('/' + id); }
+          try { await api('res:delete', { res: id, id: item[def.idField], force: used ? true : undefined, productId: pid || undefined }); setDirty(false); dictChanged(id); flash('', 'Usunięto z Selly'); go('/' + id); }
           catch (e) { del.disabled = false; msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się usunąć: ' + ((e && e.message) || 'błąd'))); }
         } }, 'Usuń');
     }

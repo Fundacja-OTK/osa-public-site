@@ -5,11 +5,12 @@
 // Pola: EAN, waga, wymiary (domyślnie) + tytuł i opis SEO („Kolumny ▾”). Ceny, VAT i nazwa celowo poza siatką (ryzyko pomyłki przy wklejaniu).
 // Siatka to edytor, nie lista — świadome odstępstwo od core/listView.js (docs/list-view.md). Ładowana tylko na tej trasie (produkty.js → SUB).
 // Treść z komórek i schowka trafia do DOM wyłącznie przez value / textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkGrid.test.js).
-import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { addLeaveGuard } from '../core/router.js?v=1a727c00';
-import * as G from '../lib/gridPaste.js?v=1a727c00';
+import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { addLeaveGuard } from '../core/router.js?v=8393ab54';
+import { batchLabel } from './masowePartia.js?v=8393ab54';
+import * as G from '../lib/gridPaste.js?v=8393ab54';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;
@@ -373,7 +374,6 @@ async function afterDone(st) {
   paint(st);
 }
 
-const STATUS_TXT = { running: 'Trwa zapisywanie…', undoing: 'Trwa cofanie…', paused: 'Wstrzymano', stopped: 'Zatrzymano', done: 'Gotowe' };
 function paintBatch(st) {
   const box = st.batchBox, b = st.batch;
   if (!box) return;
@@ -385,23 +385,23 @@ function paintBatch(st) {
   const ctl = async action => { try { const r = await api(action, { batchId: b.id }); st.batch = r.batch; paintBatch(st); if (action === 'bulk:resume') run(st, b.id); } catch (e) { st.err = e.message; paintBatch(st); } };
   box.replaceChildren(
     el('div', { class: 'sg-prog' }, el('progress', { id: 'sgProgress', max: '100', value: String(pct), 'aria-label': 'Postęp zapisu' }), el('span', null, pct + '%')),
-    el('p', { id: 'sgStatus', role: 'status' }, el('strong', null, STATUS_TXT[b.status] || b.status), ' · ' + (undo ? 'cofnięto ' + b.undone + ' z ' + total : 'zapisano ' + b.ok + ' z ' + b.total),
+    el('p', { id: 'sgStatus', role: 'status' }, el('strong', null, batchLabel(b, st.busy)), ' · ' + (undo ? 'cofnięto ' + b.undone + ' z ' + total : 'zapisano ' + b.ok + ' z ' + b.total),
       b.errors ? el('span', { class: 'sg-errn' }, ' · problemy: ' + b.errors) : ''),
     b.note ? el('p', { class: 'notice warn' }, b.note) : null,
     st.err ? el('p', { class: 'notice error', id: 'sgErr' }, st.err) : null,
     finished && st.problems && st.problems.length ? el('ul', { id: 'sgProblems', class: 'sg-problems' }, st.problems.slice(0, 50).map(p => el('li', { 'data-id': p.id }, (p.name || p.id) + ' — ' +
-      ({ skipped: 'niezapisany (zatrzymano)', error: 'błąd: ' + p.error, undo_error: 'nie cofnięto: ' + p.error, conflict: 'pominięty: ' + p.error })[p.status] || p.status))) : null,
+      ({ skipped: 'niezapisany (zatrzymano)', unknown: 'nie wiadomo, czy się zapisał — „Cofnij” sprawdzi to w Selly', error: 'błąd: ' + p.error, undo_error: 'nie cofnięto: ' + p.error, conflict: 'pominięty: ' + p.error })[p.status] || p.status))) : null,
     el('div', { class: 'sg-row' },
       active && st.busy ? el('button', { type: 'button', class: 'secondary', id: 'sgPause', write: WRITE, onclick: () => ctl('bulk:pause'), title: 'Wstrzymaj — zapisane zmiany zostają, możesz wznowić' }, 'Wstrzymaj') : null,
       b.status === 'paused' || (active && !st.busy) ? el('button', { type: 'button', class: 'secondary', id: 'sgResume', write: WRITE, onclick: () => (active ? run(st, b.id) : ctl('bulk:resume')), title: 'Kontynuuj od miejsca przerwania' }, 'Wznów') : null,
       active || b.status === 'paused' ? el('button', { type: 'button', class: 'secondary', id: 'sgStop', write: WRITE, onclick: () => ctl('bulk:stop'), title: 'Przerwij — niezapisane produkty zostają bez zmian, zapisane możesz cofnąć' }, 'Zatrzymaj') : null,
-      finished && b.ok > 0 && b.mode === 'apply' ? el('button', { type: 'button', class: 'secondary', id: 'sgUndoBatch', write: WRITE, onclick: () => confirmUndo(st, b),
+      finished && (b.ok > 0 || b.unknown > 0) && b.mode === 'apply' ? el('button', { type: 'button', class: 'secondary', id: 'sgUndoBatch', write: WRITE, onclick: () => confirmUndo(st, b),
         title: 'Przywróć wartości sprzed tej partii (przez 7 dni). Produkty zmienione potem przez kogoś innego zostaną pominięte.' }, 'Cofnij tę partię') : null));
 }
 
 function confirmUndo(st, b) {
-  confirmDialog({ id: 'sgUndoDlg', title: 'Cofnąć zmiany w ' + b.ok + ' ' + plural(b.ok, 'produkcie', 'produktach', 'produktach') + '?', write: WRITE, focus: 'cancel',
-    body: 'Przywrócimy wartości sprzed zapisu. Produkty, które w międzyczasie ktoś jeszcze zmienił, zostaną pominięte — nie nadpiszemy nowszych zmian.', confirmLabel: 'Cofnij zmiany (' + b.ok + ')' }).then(async yes => {
+  confirmDialog({ id: 'sgUndoDlg', title: 'Cofnąć zmiany w ' + (b.ok + (b.unknown || 0)) + ' ' + plural(b.ok + (b.unknown || 0), 'produkcie', 'produktach', 'produktach') + '?', write: WRITE, focus: 'cancel',
+    body: 'Przywrócimy wartości sprzed zapisu. Produkty, które w międzyczasie ktoś jeszcze zmienił, zostaną pominięte — nie nadpiszemy nowszych zmian.', confirmLabel: 'Cofnij zmiany (' + (b.ok + (b.unknown || 0)) + ')' }).then(async yes => {
     if (!yes || S !== st) return;
     try { const r = await api('bulk:undo', { batchId: b.id }); st.batch = r.batch; st.problems = null; paintBatch(st); run(st, b.id); } catch (e) { st.err = e.message; paintBatch(st); }
   });

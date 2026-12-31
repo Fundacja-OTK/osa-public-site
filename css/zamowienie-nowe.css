@@ -170,3 +170,40 @@ button.fx-chip-t:hover { color: var(--accent-strong); text-decoration: underline
   .ord-files { min-width: 0; }
   .ord-files a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
 }
+
+/* Karta zamówienia: ceny zakupu pozycji (zamowieniaKartaSelly.js) */
+.ord-zakup { width: 100%; max-width: 640px; }
+.ord-zakup .ord-in { width: 110px; text-align: right; }
+.ord-zakup td { vertical-align: middle; }
+@media (max-width: 640px) { .ord-zakup th, .ord-zakup td { padding-inline: 8px; white-space: normal; } .ord-zakup .ord-in { width: 92px; min-width: 0; } }
+
+/* Wydruki karty zamówienia z panelu (zamowieniaKartaDruk.js): tylko w druku; zawsze czarno na białym — kolory stałe, nie ze zmiennych motywu */
+#ordPrint { display: none; --op-ink: black; --op-paper: white; --op-muted: color-mix(in srgb, black 70%, white); --op-line: color-mix(in srgb, black 45%, white); --op-fill: color-mix(in srgb, black 7%, white); }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.ord-printing > *:not(#ordPrint) { display: none !important; }
+  body.ord-printing { background: white !important; color-scheme: light; }
+  body.ord-printing #ordPrint { display: block; color: var(--op-ink); background: var(--op-paper); font: 10.5pt/1.4 var(--font, sans-serif); }
+  body.ord-printing #ordPrint * { color: var(--op-ink) !important; background: transparent !important; box-shadow: none !important; border-color: var(--op-line) !important; }
+  #ordPrint h1 { font-size: 17pt; margin: 0 0 4pt; }
+  #ordPrint h2 { font-size: 9pt; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 3pt; }
+  #ordPrint .op-head { display: flex; justify-content: space-between; gap: 16pt; margin-bottom: 12pt; }
+  #ordPrint .op-meta { text-align: right; font-size: 9.5pt; }
+  #ordPrint .op-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; margin-bottom: 12pt; }
+  #ordPrint table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
+  #ordPrint .op-items th, #ordPrint .op-items td { border: 1px solid var(--op-line); padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  #ordPrint .op-items th { background: var(--op-fill) !important; font-size: 9pt; }
+  #ordPrint .op-items tr { break-inside: avoid; }
+  #ordPrint .n { text-align: right; white-space: nowrap; }
+  #ordPrint .op-sum { width: auto; margin-left: auto; }
+  #ordPrint .op-sum td { padding: 1pt 0 1pt 18pt; }
+  #ordPrint .op-total td { font-weight: 700; }
+  #ordPrint .op-small { font-size: 9pt; color: var(--op-muted) !important; }
+  #ordPrint .op-note { margin-top: 8pt; white-space: pre-wrap; }
+  #ordPrint .op-foot { margin-top: 16pt; font-size: 8pt; color: var(--op-muted) !important; }
+  /* etykieta adresowa: ~A6 w górnym lewym rogu, ramka do wycięcia */
+  #ordPrint .op-label { width: 140mm; min-height: 90mm; border: 1.5px dashed var(--op-line); padding: 8mm; box-sizing: border-box; }
+  #ordPrint .op-to { font-size: 18pt; line-height: 1.3; font-weight: 700; margin: 3mm 0; }
+  #ordPrint .op-phone, #ordPrint .op-point { font-size: 13pt; margin-top: 2mm; }
+  #ordPrint .op-label-foot { display: flex; gap: 8mm; margin-top: 6mm; font-size: 10pt; border-top: 1px solid var(--op-line); padding-top: 2mm; }
+}

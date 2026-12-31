@@ -5,7 +5,7 @@
 
 /** Ponowienia przełączenia — te same liczby co Worker (HURT_RETRY_STEPS, HURT_MAX_TRIES, HURT_VERIFY_MAX, HURT_WINDOW_MS); zgodności pilnuje test. */
 export const RETRY = { stepsMin: [10, 10, 15, 30, 60], maxTries: 30, verifyMax: 3, windowH: 36 };
-const RETRY_TEXT = 'Panel ponawia sam: najpierw co ' + RETRY.stepsMin[0] + '–' + RETRY.stepsMin[3] + ' minut, potem co godzinę (najwyżej ' + RETRY.maxTries + ' prób, do ' + RETRY.windowH + ' godzin od początku okresu)';
+const RETRY_TEXT = 'Panel ponawia sam: najpierw co ' + RETRY.stepsMin[0] + '–' + RETRY.stepsMin[3] + ' minut, potem co godzinę (najwyżej ' + RETRY.maxTries + ' prób, ok. doby)';
 const RETRY_VERIFY = 'Selly przyjęło zapis, ale pokazuje inne ceny. Panel ponawia co godzinę, najwyżej ' + RETRY.verifyMax + ' próby';
 const BY_HAND = '„Przełącz teraz” w kalkulatorze pokaże różnice i wpisze ceny okresu';
 
@@ -43,7 +43,7 @@ export const AUTO_STATE = {
   off: ['wyłączony', 'Automat tego produktu jest wyłączony — gdy zacznie się kolejny okres, ceny w Selly nie zmienią się same', 'neutral'],
   on: ['włączony', 'Panel sam wpisze do Selly ceny kolejnego okresu (cenę sklepową i hurt) w dniu jego rozpoczęcia, z planu zatwierdzonego przy „Zapisz ceny w Selly”', 'ok'],
   manual: ['wstrzymany: zmiana ręczna w Selly', 'Ktoś zmienił cenę tego produktu poza kalkulatorem, więc panel jej nie nadpisał — ceny bieżącego okresu nie są wpisane. ' + BY_HAND + '; możesz też zapisać ceny ponownie', 'warn'],
-  error: ['błąd przełączenia', 'Panel nie wpisał cen bieżącego okresu i przestał ponawiać — w Selly mogą być ceny poprzedniego okresu. ' + BY_HAND + '. Sam spróbuje dopiero na początku następnego okresu', 'bad'],
+  error: ['błąd przełączenia', 'Panel nie wpisał cen bieżącego okresu mimo ponowień — w Selly mogą być ceny poprzedniego okresu. Próbuje dalej raz dziennie, do końca okresu. ' + BY_HAND + ' od razu', 'bad'],
   hold: ['wstrzymany', 'Panel nie wpisał cen bieżącego okresu, bo wymagają decyzji. Otwórz produkt w kalkulatorze i zapisz ceny w Selly', 'warn'],
   wait: ['ponawia przełączenie', RETRY_TEXT + '. Do tego czasu w Selly mogą być ceny poprzedniego okresu', 'warn'],
   review: ['do zatwierdzenia', 'Ustawienia (profil) kalkulatora zmieniły się po zapisie cen — plan okresów jest z poprzedniego zapisu. Otwórz produkt i zapisz ceny w Selly, żeby zatwierdzić nowe', 'warn'],
@@ -94,5 +94,5 @@ export function alertParts(d) {
 }
 /** Plakietka ostatniego przełączenia w kalkulatorze (hurtNote): h.state wait / error / hold → wyjaśnienie. */
 export const hurtTip = (h, what = 'cen') => (h.state === 'wait' ? (h.code === 'verify' ? RETRY_VERIFY : RETRY_TEXT) + '.'
-  : h.state === 'error' ? 'Panel przestał ponawiać (wysłano e-mail) i sam spróbuje dopiero na początku następnego okresu. Użyj „Przełącz teraz” albo zapisz ceny z kalkulatora.'
+  : h.state === 'error' ? 'Szybkie ponowienia się wyczerpały — panel próbuje dalej raz dziennie, do końca okresu. Możesz też użyć „Przełącz teraz” albo zapisać ceny z kalkulatora.'
     : 'Panel nie zmienił ' + what + ' w tym okresie — przyczyna obok.');

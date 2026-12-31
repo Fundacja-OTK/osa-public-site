@@ -20,3 +20,6 @@
 .zs-pos { width: 6em; }
 #zsItemsTable input[type=text] { width: 100%; min-width: 8em; }
 @media (max-width: 720px) { .zs-grid { grid-template-columns: 1fr; } }
+.zs-was { font-size: var(--fs-xs); font-weight: 600; color: var(--warn); }
+.zs-margin-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) 0; }
+.zs-margin-row input { width: 110px; }

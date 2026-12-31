@@ -1,8 +1,8 @@
 // Kupony rabatowe (Selly ?a=rabaty.kuponyRabatowe) — natywny ekran: lista z filtrami, karta kuponu, dodawanie i edycja (rabat, ważność, limity).
 // Kopiowanie = dodanie nowego kuponu z wartościami z karty (przez zwykłe dodawanie, bez trasy kopiowania Selly). Usuwanie (tylko administrator, po potwierdzeniu) jest w panelu; raport wykorzystania i zapis „automatycznych” zostają w Selly (osobne formularze).
-import { createNative } from './sellyNative.js?v=1a727c00';
-import { yesterdayLike } from './kuponyLogika.js?v=1a727c00';
-import { limitsCard, couponCopy } from './kuponyOgraniczenia.js?v=1a727c00';
+import { createNative } from './sellyNative.js?v=8393ab54';
+import { yesterdayLike } from './kuponyLogika.js?v=8393ab54';
+import { limitsCard, couponCopy } from './kuponyOgraniczenia.js?v=8393ab54';
 
 /** Pola przenoszone do kopii (te same panel pozwala edytować). */
 const FIELDS = ['opis', 'rabat_typ', 'rabat', 'rabat_przecenione', 'cena_stala', 'kupon_od', 'kupon_do', 'kupon_tekst', 'liczba_kuponow', 'klient_max_uzycie',

@@ -1,16 +1,16 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=1a727c00';
-import { dirtyTracker } from '../core/dirty.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { api, ctx } from '../core/client.js?v=1a727c00';
-import { cachedRead } from '../core/cache.js?v=1a727c00';
-import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
-import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=1a727c00';
-import { warehousesScreen } from './produktMagazyny.js?v=1a727c00';
-import { WIDOKI_PRESETS, SELLY_FACETS, sellyFilters, sellyParams, liveFilterNotice } from './produktyFiltry.js?v=1a727c00';
-import { registerListKeys } from '../core/shortcuts.js?v=1a727c00';
-import { listHashOf } from '../core/recents.js?v=1a727c00';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=8393ab54';
+import { dirtyTracker } from '../core/dirty.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { api, ctx } from '../core/client.js?v=8393ab54';
+import { cachedRead } from '../core/cache.js?v=8393ab54';
+import { go, addLeaveGuard } from '../core/router.js?v=8393ab54';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=8393ab54';
+import { warehousesScreen } from './produktMagazyny.js?v=8393ab54';
+import { WIDOKI_PRESETS, SELLY_FACETS, sellyFilters, sellyParams, liveFilterNotice } from './produktyFiltry.js?v=8393ab54';
+import { registerListKeys } from '../core/shortcuts.js?v=8393ab54';
+import { listHashOf } from '../core/recents.js?v=8393ab54';
 
 // Wskaźnik kompletności produktu (0–100%; dawniej produktKompletnosc.js): pasek + liczba. Wynik liczy Worker wg shared/productCheck.js (score) — tu tylko wygląd.
 /** Poziom do koloru: 100 = ok, od 80 = uwaga, poniżej = słabo. */
@@ -42,12 +42,12 @@ const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits:
 // (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
 const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=1a727c00').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=8393ab54').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
     render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
     clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
     dirty: productCardDirty,
-    confirmLeave: () => import('../core/confirm.js?v=1a727c00').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    confirmLeave: () => import('../core/confirm.js?v=8393ab54').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 /** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
@@ -131,7 +131,11 @@ const dirtyCount = () => dirtyRows().length;
 function refreshDirty() {
   const rows = dirtyRows();
   for (const e of S.edits.values()) { const tr = e.el.closest('tr'); if (tr) tr.classList.toggle('dirty-row', e.t.isDirty()); e.paint(); }
-  if (S.ui.bar) S.ui.bar.set(rows.length);
+  if (!S.ui.bar) return;
+  S.ui.bar.set(rows.length);
+  S.ui.bar.diff(rows.flatMap(e => Object.entries(e.t.values()).map(([k, v]) => ({ label: e.label + ', ' + (EDIT_LABEL[k] || k), before: showEdit(k, e.t.base(k)), after: showEdit(k, v) }))));
+  const auto = rows.filter(e => e.priceAuto && 'price' in e.t.values()).length;
+  if (auto !== S.autoNote) { S.autoNote = auto; if (!auto) S.ui.bar.note(null); else import('./produktPodglad.js?v=8393ab54').then(m => { if (S.autoNote === auto) S.ui.bar.note(m.autoPriceHint(auto)); }); }
 }
 // Niezapisane zmiany w tabeli: przejście gdziekolwiek indziej (zmiana filtra, strony, karta produktu) wymaga potwierdzenia
 addLeaveGuard(() => (dirtyCount() ? 'Masz niezapisane zmiany w tabeli produktów. Odrzucić je i przejść dalej?' : null));
@@ -149,23 +153,47 @@ async function saveAll() {
     if ('name' in f && !String(f.name).trim()) bad.push(e.label + ': nazwa nie może być pusta');
   }
   if (bad.length) { S.ui.bar.say(bad[0]); return; }
+  // „Było → będzie” widać pod polem i w pasku. Ryzykowne ceny (0 zł, poniżej minimum, zmiana ≥ 5×) serwer odsyła: reszta wierszy zapisuje się od razu, a o nie pytamy raz, w jednym oknie
   S.ui.bar.busy(true); S.ui.bar.say('Zapisuję…');
-  let ok = 0; const fail = [];
-  for (const e of rows) {
-    try {
-      const v = e.t.values();
+  let ok = 0, skipped = 0; const fail = [];
+  const send = async (list, consent) => {
+    const risky = [];
+    for (const e of list) {
+      const v = e.t.values(), sent = { ...v };
       for (const k of Object.keys(NUM_FIELDS)) if (k in v) v[k] = numOf(v[k]) || 0;
       if ('warehouse_localisation' in v) v.warehouse_localisation = String(v.warehouse_localisation).trim();
-      await api('products:update', { id: e.id, fields: v }); ok++;
-    } catch (err) { fail.push(e.label + ': ' + (err.message || 'błąd')); }
+      try {
+        await api('products:update', { id: e.id, fields: v, ...(consent ? consent.get(e) : {}) }); ok++;
+        const now = e.t.values();
+        e.t.rebase(Object.keys(sent).filter(k => now[k] === sent[k]));   // zapisane = nowy punkt odniesienia (wartość zmieniona w trakcie zapisu zostaje „niezapisana”)
+      } catch (err) {
+        const items = !consent && err && err.detail && err.detail.kind === 'priceRisk' ? err.detail.items : null;
+        if (items) risky.push({ e, items }); else fail.push(e.label + ': ' + (err.message || 'błąd'));
+      }
+    }
+    return risky;
+  };
+  const risky = await send(rows);
+  if (risky.length) {
+    const { askRisk, riskParams } = await import('./produktPodglad.js?v=8393ab54');
+    if (await askRisk(risky.map(x => ({ name: x.e.label, items: x.items, was: { price: x.e.t.base('price') } })))) await send(risky.map(x => x.e), new Map(risky.map(x => [x.e, riskParams(x.items)])));
+    else skipped = risky.length;
   }
   S.ui.bar.busy(false);
-  flash('', 'Zapisano w Selly: ' + cnt(ok, 'produkt', 'produkty', 'produktów') + (fail.length ? ' · błędy: ' + fail.length : ''));
-  S.ui.bar.say(fail.length ? 'Nie zapisano: ' + fail.join('; ') : '');
+  if (ok || fail.length) flash('', 'Zapisano w Selly: ' + cnt(ok, 'produkt', 'produkty', 'produktów') + (skipped ? ' · do poprawienia: ' + skipped : '') + (fail.length ? ' · błędy: ' + fail.length : ''));
+  if (skipped && !fail.length) { S.ui.bar.say('Nie zapisano ceny: ' + risky.map(x => x.e.label).slice(0, 3).join(', ') + (skipped > 3 ? ' i ' + (skipped - 3) + ' więcej' : '') + '. Popraw ją i zapisz ponownie.'); refreshDirty(); risky[0].e.el.closest('tr').querySelector('input[data-f=price]').focus(); return; }
+  if (fail.length) {
+    // Nieudane wiersze zostają w tabeli z wpisanymi wartościami (bez przeładowania listy) — popraw albo kliknij „Zapisz zmiany” jeszcze raz
+    S.ui.bar.say('Nie zapisano: ' + fail.join('; ') + '. Wpisane wartości zostały w tabeli — popraw je albo zapisz ponownie.');
+    refreshDirty();
+    return;
+  }
+  S.ui.bar.say('');
   S.edits.clear();
   await reloadList();
-  if (fail.length) S.ui.bar.say('Nie zapisano: ' + fail.join('; '));
 }
+const EDIT_LABEL = { name: 'nazwa', price: 'cena', warehouse_localisation: 'lokalizacja', weight: 'waga', visible: 'widoczny' };
+const showEdit = (k, v) => (k === 'visible' ? (v ? 'tak' : 'nie') : k === 'price' && numOf(v) !== null ? money(numOf(v)) + ' zł' : k === 'weight' && String(v).trim() !== '' ? v + ' kg' : v);
 
 // ─── Lista ──────────────────────────────────────────────────────────────────
 
@@ -179,6 +207,12 @@ function facetsOf(key) {
   }
   return S.facetsP.then(F => facetOpts(F, FACET_KEYS[key][0], FACET_KEYS[key][1]));
 }
+
+// nowa / zmieniona kategoria lub producent (modules/zasob.js): filtry listy dostają świeży słownik
+window.addEventListener('osa:names-changed', () => {
+  S.facetsP = null;
+  if (S.lv) for (const k of Object.keys(FACET_KEYS)) facetsOf(k).then(o => S.lv.setOptions(k, o));
+});
 
 function segChips() {
   const st = S.lv && S.lv.state;
@@ -202,7 +236,7 @@ function buildList() {
   u.info = el('div', { class: 'muted small ord-info' });
   u.low = el('input', { type: 'number', id: 'prodLow', min: '1', step: '1', 'aria-label': 'Próg niskiego stanu', value: String(LOW_DEFAULT),
     onchange: () => S.lv.set({ low: Math.max(1, parseInt(u.low.value, 10) || LOW_DEFAULT) }) });
-  u.bar = saveBar({ id: 'prodBar', write: 'produkty', noun: 'produktów', onSave: saveAll, onUndo: undoAll });
+  u.bar = saveBar({ id: 'prodBar', write: 'produkty', noun: ['produkt', 'produkty', 'produktów'], onSave: saveAll, onUndo: undoAll });
   const exportBtn = menuButton({ id: 'prodExport', label: 'Eksport', cls: 'secondary', title: 'Pobierz cały wynik filtra do pliku Excel lub CSV', items: () => {
     const tot = Math.min(S.lv.data ? S.lv.data.total : 0, EXPORT_MAX);
     const tip = 'Wszystkie produkty pasujące do bieżących filtrów, nie tylko ta strona';
@@ -212,6 +246,8 @@ function buildList() {
   const gridLink = el('a', { class: 'btn-secondary', id: 'prodGrid', href: '#/produkty/siatka',
     title: 'Edycja EAN, wagi, wymiarów i pól SEO wielu produktów naraz, jak w arkuszu — z wklejaniem z Excela, podglądem zmian i cofaniem. Bierze do 200 produktów z bieżących filtrów.' }, 'Edytuj w tabeli');
   for (const ev of ['pointerdown', 'focus', 'mouseenter']) gridLink.addEventListener(ev, () => { if (S.lv) gridLink.href = gridHref(listParams(S.lv.state)); });
+  const importLink = el('a', { class: 'btn-secondary', id: 'prodImport', href: '#/produkty/import',
+    title: 'Zmień wiele produktów z pliku CSV lub Excel (np. eksport z tej listy po poprawkach w arkuszu): ceny, nazwy, widoczność, EAN, wagi, grupy rabatowe — z podglądem zmian i cofaniem' }, 'Import z pliku');
   // „Widok: lista / lista + podgląd” — widoczny tylko na szerokim ekranie i tablecie poziomo (CSS .split-btn); tekst i podpowiedź ustawia core/splitView.js
   SPLIT.btn = el('button', { type: 'button', class: 'secondary split-btn', id: 'prodSplitBtn', 'aria-pressed': store(SPLIT.key) ? 'true' : 'false',
     title: 'Przełącz widok: sama lista albo lista i obok podgląd wybranego produktu (szeroki ekran, tablet poziomo). Wybór jest zapamiętywany.',
@@ -227,7 +263,7 @@ function buildList() {
         title: 'Otwiera formularz nowego produktu (powstaje jako ukryty, dopóki go nie włączysz). Pełny formularz Selly jest dostępny z jego poziomu.' }, '+ Dodaj produkt')],
     search: { fields: PROD_SEARCH_IN, placeholder: 'Szukaj: nazwa, kod, symbol, EAN, ID', label: 'Szukaj produktów', tip: 'Szuka w nazwie, kodzie producenta, symbolu, kodzie EAN i numerze ID produktu' },
     filtersTip: 'Pokaż lub ukryj panel filtrów (kategoria, producent, magazyn, lokalizacja, waga, stan, braki, porównanie z odpowiednikiem). Wybór jest zapamiętywany.',
-    views: VIEWS, actions: [gridLink, exportBtn, SPLIT.btn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
+    views: VIEWS, actions: [gridLink, importLink, exportBtn, SPLIT.btn], info: u.info, top: [u.segs], storeKey: 'produkty', columnsStore: 'osa-prod-cols2',
     sizes: SIZES, defaultSize: 50, sizeStore: 'osa-prod-size', extra: EXTRA,
     defaultSort: { key: 'name', dir: 'asc' },
     columns: [
@@ -324,9 +360,13 @@ function buildCtx(r) {
   const inVis = el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Widoczny w sklepie: produkt ' + r.id, checked: visOrig, 'data-f': 'visible', onchange: refreshDirty });
   const visNode = el('label', { class: 'switch pl-vis' }, inVis, el('span', { class: 'sw-track', 'aria-hidden': 'true' }), visText);
   t.add('visible', { read: () => inVis.checked, write: v => { inVis.checked = !!v; }, kind: 'check', label: 'Widoczność' });
+  // pod ceną: cena przed obniżką, a przy niezapisanej zmianie — cena sprzed edycji
+  const prev = Number(r.prevPrice) ? 'było ' + money(r.prevPrice) : '', wasPrice = el('div', { class: 'cell-sub pl-prev', title: 'Cena przed obniżką (zmienisz ją w karcie produktu → Ceny); w trakcie edycji: cena przed zmianą' }, prev);
   const paint = () => {
     inName.title = (inName.value ? inName.value + ' — ' : '') + 'nazwa produktu w sklepie; popraw i zapisz paskiem na dole';
     for (const i of [inName, inPrice, inLoc, inWeight]) i.classList.toggle('dirty', i.isDirty());
+    wasPrice.textContent = t.isChanged('price') ? 'było ' + (numOf(t.base('price')) === null ? '—' : money(numOf(t.base('price')))) : prev;
+    wasPrice.hidden = !wasPrice.textContent;
     visText.textContent = inVis.checked ? 'widoczny' : 'ukryty';
     visNode.classList.toggle('off', !inVis.checked); visNode.classList.toggle('dirty', t.isChanged('visible'));
     visNode.title = (inVis.checked ? 'Klienci widzą produkt w sklepie.' : 'Produkt jest ukryty — klienci go nie widzą.') + (t.isChanged('visible') ? ' Zmiana niezapisana — zapisz paskiem na dole.' : ' Przełącz, aby zmienić (zapis paskiem na dole).');
@@ -344,8 +384,7 @@ function buildCtx(r) {
           codes.map(([k, v, tip]) => el('span', { title: tip }, k + ': ' + v)),
           r.hasVariants ? el('span', { class: 'tag', title: 'Produkt ma warianty (np. rozmiary) — stany są w szczegółach' }, 'warianty') : null,
           r.isKit ? el('span', { class: 'tag', title: 'Zestaw złożony z kilku produktów' }, 'zestaw') : null)))),
-    el('td', { class: 'n' }, inPrice,
-      Number(r.prevPrice) ? el('div', { class: 'cell-sub pl-prev', title: 'Cena przed obniżką (zmienisz ją w karcie produktu → Ceny)' }, 'było ' + money(r.prevPrice)) : null),
+    el('td', { class: 'n' }, inPrice, wasPrice),
     el('td', { class: 'n' }, el('span', { class: 'pl-qtyw' }, el('span', { class: 'pl-qty tip ' + stCls, title: stockTip(r) }, num(r.qty)), el('span', { class: 'cell-sub' }, ' szt.'))),
     el('td', null, inLoc),
     el('td', null, el('div', { class: 'pl-ship' }, el('label', { class: 'pl-wl', title: 'Waga w kilogramach' }, inWeight, el('span', { class: 'cell-sub' }, 'kg')),
@@ -358,7 +397,7 @@ function buildCtx(r) {
       { label: ['zamówienia produktu ', el('span', { class: 'muted' }, '(' + (r.ordersCount || 0) + ')')], href: '#/zamowienia?product=' + encodeURIComponent(r.id) + '&pname=' + encodeURIComponent(r.name || ''), icon: '🧾', tip: 'Zamówienia zawierające ten produkt: ' + (r.ordersCount || 0) },
       { label: 'w panelu Selly', href: sellyProductUrl(r.id), icon: '↗', ext: true, tip: 'Otwiera produkt w panelu Selly (np. Allegro, wysyłanie plików)' }])));
   paint();
-  S.edits.set(r.id, { id: r.id, el: inName, label, t, paint });
+  S.edits.set(r.id, { id: r.id, el: inName, label, t, paint, priceAuto: !!r.priceAuto });
   const k = tr.cells; return { prod: k[0], price: k[1], qty: k[2], loc: k[3], ship: k[4], vis: k[5], act: k[6] };
 }
 /** Komórka „Działanie”: pierwszy skrót (szczegóły) jako ikona-link, reszta w menu „⋯” — same linki (środkowy przycisk, Ctrl+klik działają). */
@@ -420,10 +459,11 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=1a727c00'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=1a727c00'),
-  'konczy-sie': () => import('./produktyWidoki.js?v=1a727c00'),
-  siatka: () => import('./produktySiatka.js?v=1a727c00'),   // „Edytuj w tabeli” (#/produkty/siatka?<parametry products:list>)
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=8393ab54'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=8393ab54'),
+  'konczy-sie': () => import('./produktyWidoki.js?v=8393ab54'),
+  siatka: () => import('./produktySiatka.js?v=8393ab54'),   // „Edytuj w tabeli” (#/produkty/siatka?<parametry products:list>)
+  import: () => import('./produktyImport.js?v=8393ab54'),   // „Import z pliku” (#/produkty/import): zmiany wielu produktów z CSV / Excela
 };
 // Parametry products:list przenoszone do siatki (ta sama allowlista czyta produktySiatka.js → Q)
 const GRID_Q = ['q', 'searchIn', 'stock', 'lowBelow', 'visible', 'photo', 'categoryId', 'producerId', 'whId', 'location', 'weightFrom', 'weightTo', 'qtyFrom', 'qtyTo', 'priceFrom', 'priceTo', 'promo', 'availabilityId', 'compare', 'stockWhId', 'issue', 'compl', 'missing', 'sort', 'dir'];

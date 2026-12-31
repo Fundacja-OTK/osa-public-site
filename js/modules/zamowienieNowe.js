@@ -3,13 +3,13 @@
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
 // ?oferta=<nr> — pozycje i ceny z oferty (ofertaZamowienie.js); reszta formularza i potwierdzenie bez zmian.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=1a727c00';
-import { askConfirm } from '../core/confirm.js?v=1a727c00';
-import { allowRepeat, api } from '../core/client.js?v=1a727c00';
-import { go, addLeaveGuard } from '../core/router.js?v=1a727c00';
-import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=1a727c00';
-import { priceLevelName } from '../lib/orderCells.js?v=1a727c00';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=1a727c00';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=8393ab54';
+import { askConfirm } from '../core/confirm.js?v=8393ab54';
+import { allowRepeat, api } from '../core/client.js?v=8393ab54';
+import { go, addLeaveGuard } from '../core/router.js?v=8393ab54';
+import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=8393ab54';
+import { priceLevelName } from '../lib/orderCells.js?v=8393ab54';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=8393ab54';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 
@@ -38,7 +38,7 @@ async function openOffer(id) {
   if (!V.visible) return;
   V.root = null; V.dirty = false; V.offer = id;
   await start(async meta => {
-    const m = await import('./ofertaZamowienie.js?v=1a727c00');
+    const m = await import('./ofertaZamowienie.js?v=8393ab54');
     try {
       const o = await m.loadOffer(id, meta);
       return { note: m.offerNote(o), fill: () => V.fill(o.lines.filter(l => l.product)) };
@@ -348,7 +348,8 @@ function buildForm(meta) {
         for (const k of Object.keys(cf)) if (!String(cf[k] || '').trim()) delete cf[k];
         try { await api('clients:create', { fields: cf }); S.accountDone = true; }
         catch (e) {
-          if (e && e.uncertain) { S.accountDone = true; throw Object.assign(new Error('Konto klienta mogło powstać (brak potwierdzenia z Selly), a zamówienie NIE zostało utworzone. Kliknij „Utwórz zamówienie” jeszcze raz — konto nie będzie zakładane ponownie.'), { keep: true }); }
+          if (e && e.uncertain) { S.accountDone = true; flash('', 'Selly nie potwierdziło konta klienta — zamówienie powstaje dalej, a konto sprawdź potem na liście klientów.', 'error'); }   // zamówienie nie czeka na konto
+          else
           if (e.code !== 409 && !/już istnieje/i.test(e.message || '')) throw Object.assign(new Error('Nie udało się założyć konta klienta (zamówienie NIE zostało utworzone): ' + (e.message || 'błąd')), { keep: true }); S.accountDone = true; }
       }
       const date = String(f.date || '').trim();
@@ -363,11 +364,11 @@ function buildForm(meta) {
       S.busy = false; S.confirm = false;
       errBox.hidden = false;
       // Niepewny wynik: ten sam klucz operacji przy kolejnym kliknięciu (serwer odda utworzone zamówienie albo odmówi); nowy dopiero po sprawdzeniu listy
-      const again = e.uncertain ? el('button', { type: 'button', class: 'secondary', id: 'onCheckedRetry', title: 'Użyj dopiero po sprawdzeniu listy zamówień — inaczej może powstać drugie zamówienie', onclick: () => {
-        allowRepeat('orders:create'); S.opId = newOpId(); S.confirm = true; errBox.hidden = true; renderSummary();
-      } }, 'Sprawdziłem — zamówienia nie ma, utwórz ponownie') : null;
+      const again = e.uncertain ? el('button', { type: 'button', class: 'secondary', id: 'onCheckedRetry', title: 'Od razu tworzy zamówienie jeszcze raz. Najpierw zajrzyj na listę zamówień — inaczej może powstać drugie', onclick: () => {
+        allowRepeat('orders:create'); S.opId = newOpId(); S.confirm = true; errBox.hidden = true; submit();
+      } }, 'Nie ma go na liście — utwórz jeszcze raz') : null;
       errBox.replaceChildren(el('strong', null, e.keep || e.uncertain ? e.message : 'Nie utworzono zamówienia: ' + (e.message || 'błąd')),
-        e.code === 409 || e.code === 'timeout' ? el('p', { class: 'small' }, 'Zanim spróbujesz ponownie, sprawdź na ', el('a', { href: '#/zamowienia', target: '_blank', rel: 'noopener' }, 'liście zamówień ↗'), ', czy zamówienie nie powstało.') : null, again || '');
+        e.code === 409 || e.code === 'timeout' ? el('p', { class: 'small' }, 'Selly teraz nie odpowiada, więc panel nie mógł sam sprawdzić. Zajrzyj na ', el('a', { href: '#/zamowienia', target: '_blank', rel: 'noopener' }, 'listę zamówień ↗'), '.') : null, again || '');
       renderSummary();
       errBox.scrollIntoView({ block: 'nearest' });
     }

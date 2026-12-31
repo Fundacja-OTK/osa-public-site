@@ -3,12 +3,13 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=1a727c00';
-import { confirmDialog } from '../core/confirm.js?v=1a727c00';
-import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=1a727c00';
-import { guardForm } from '../core/dirty.js?v=1a727c00';
-import { ctx, api } from '../core/client.js?v=1a727c00';
-import { lazyFold } from './klienciExtra.js?v=1a727c00';
+import { el, flash, sellyLink } from '../core/ui.js?v=8393ab54';
+import { confirmDialog } from '../core/confirm.js?v=8393ab54';
+import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=8393ab54';
+import { guardForm } from '../core/dirty.js?v=8393ab54';
+import { ctx, api } from '../core/client.js?v=8393ab54';
+import { lazyFold } from './klienciExtra.js?v=8393ab54';
+import { nativeMargin } from './klienciForm.js?v=8393ab54';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -64,10 +65,11 @@ export function nativeEditor(fields, opts, again) {
     if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
     const table = el('table', { id: prefix + 'Diff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
       el('tbody', null, pre.data.diff.map(d => el('tr', null, el('td', null, labels[d.name] || d.label || d.name), el('td', { class: 'nat-before' }, d.beforeText || '—'), el('td', null, el('strong', null, d.afterText || '—'))))));
+    const margin = nativeMargin(pre.data);   // rabat wg producenta: ostrzeżenie o marży z serwera (ekran zawsze pyta — nie ma go w QUICK)
     save.disabled = true;
-    try { await saveOrAsk(pre, go => { confirmDialog({ id: prefix + 'Confirm', title, body: el('div', null, table, (pre.data.warn || warn) ? el('p', { class: 'muted' }, pre.data.warn || warn) : null),
+    try { await saveOrAsk(pre, go => { confirmDialog({ id: prefix + 'Confirm', title, body: el('div', null, table, margin.node, (pre.data.warn || warn) ? el('p', { class: 'muted' }, pre.data.warn || warn) : null),
       confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: ({ close }) => go(close) }); }, async (extra, close) => {
-        const res = await sellyCall({ op: 'save', screen, id, changes, expect, ...extra });
+        const res = await sellyCall({ op: 'save', screen, id, changes, expect, ...extra, ...margin.param });
         close();
         if (!res.ok && res.code === 'conflict') { await redo(collect(form, orig), AGAIN_CONFLICT); return; }
         if (!res.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Zapis nie powiódł się: ' + (res.error || 'błąd') + unsureNote(res))); return; }
@@ -132,14 +134,16 @@ export function producerDiscountsFold(id, sellyUrl) {
         if (!pre.ok) { msg.replaceChildren(el('div', { class: 'notice error' }, pre.error || 'Nie udało się przygotować zapisu')); return; }
         const table = el('table', { id: 'cliProdDiscNewDiff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość, która trafi do Selly' }, 'Wartość'))),
           el('tbody', null, pre.data.diff.map(x => el('tr', null, el('td', null, x.name === 'producent_id' ? 'Producent' : 'Rabat (%)'), el('td', null, el('strong', null, x.afterText || '—'))))));
-        confirmDialog({ id: 'cliProdDiscNewConfirm', title: 'Dodać rabat w Selly?', body: el('div', null, table, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), confirmLabel: 'Dodaj w Selly', focus: 'cancel',
-          onConfirm: async ({ close }) => {
-            const res = await sellyCall({ op: 'create', screen: 'klient-rabaty-prod', values, query: { id: String(id) } });
-            close();
-            if (isUnsure(res)) { msg.replaceChildren(el('div', { class: 'notice error' }, unsureBody('create', res))); return; }
+        const margin = nativeMargin(pre.data);
+        confirmDialog({ id: 'cliProdDiscNewConfirm', title: 'Dodać rabat w Selly?', body: el('div', null, table, margin.node, pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null), confirmLabel: 'Dodaj w Selly', focus: 'cancel',
+          onConfirm: ({ close }) => run(close) });
+        async function run(close) {
+            const res = await sellyCall({ op: 'create', screen: 'klient-rabaty-prod', values, query: { id: String(id) }, ...margin.param }, { known: new Set((d.rows || []).map(x => String(x.id || x.delId || ''))) });
+            if (close) close();
+            if (isUnsure(res)) { msg.replaceChildren(el('div', { class: 'notice error' }, unsureBody('create', res, () => run(), sellyUrl + '?a=klienci.discounts&id=' + encodeURIComponent(id)))); return; }
             if (!res.ok || (res.data && res.data.failed)) { msg.replaceChildren(el('div', { class: 'notice error' }, 'Dodawanie nie powiodło się: ' + ((res && res.error) || 'Selly zgłosiło błąd — sprawdź w Selly'))); return; }
             flash('', 'Rabat dodany w Selly'); reload();
-          } });
+        }
       });
       edit.replaceChildren(el('div', { class: 'opts-box kf-inline' }, el('strong', null, 'Nowy rabat wg producenta'),
         el('div', { class: 'kf-grid' }, el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, 'Producent'), prod), el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, 'Rabat (%)'), pct)), msg,
@@ -180,6 +184,40 @@ export function producerDiscountsFold(id, sellyUrl) {
       : el('div', { class: 'empty', id: 'cliProdDiscEmpty' }, 'Klient nie ma rabatów wg producentów.');
     body.replaceChildren(table, edit, el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', write: 'klienci', id: 'cliProdDiscAdd', title: 'Dodaje rabat dla kolejnego producenta (przed zapisem pokażemy podsumowanie)', onclick: addNew }, 'Dodaj rabat'), link), d.warn ? el('p', { class: 'muted small' }, d.warn) : null);
+  });
+}
+
+// ─── Subkonta klienta (odczyt listy z Selly + usuwanie: tylko administrator) ─
+
+export function subaccountsFold(id, sellyUrl) {
+  return lazyFold('cliSubFold', 'Subkonta (z Selly)', 'Lista subkont tego klienta w Selly; usuwanie — tylko administrator, po potwierdzeniu', async (body, reload) => {
+    const link = sellyLink('Subkonta w Selly ↗', sellyUrl + '?a=klienci.subkonta&id=' + encodeURIComponent(id), 'Dodawanie subkont i pozostałe ustawienia — w panelu Selly');
+    const admin = !!(ctx.boot && ctx.boot.isAdmin);
+    const r = await sellyCall({ op: 'read', screen: 'klient-subkonta', view: 'list', query: { id: String(id) } });
+    if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliSubErr' }, r.error || 'Nie udało się odczytać subkont z Selly'), link); return; }
+    const d = r.data, rows = d.rows || [];
+    /** Usunięcie subkonta (tylko administrator): podgląd (czy Selly pokazuje przycisk) → okno „Usuń” → native:delete z numerem klienta → odczyt kontrolny po stronie silnika. */
+    const removeRow = async row => {
+      const pre = await sellyCall({ op: 'delete', screen: 'klient-subkonta', id: row.delId, parent: String(id), dryRun: true });
+      if (!pre.ok) { flash('', pre.error || 'Nie udało się przygotować usunięcia'); return; }
+      confirmDialog({ id: 'cliSubDelConfirm', title: 'Usunąć subkonto „' + ((row.cells.find(c => c && c.text && c.text !== row.delId) || {}).text || 'nr ' + row.delId) + '”?', danger: true, confirmLabel: 'Usuń', focus: 'cancel',
+        body: (pre.data.warn || 'Ta osoba nie zaloguje się już na to subkonto; konto klienta i jego zamówienia zostają.') + (/cofnąć/.test(pre.data.warn || '') ? '' : ' Tego nie można cofnąć z panelu.'),
+        onConfirm: async ({ close }) => {
+          const res = await sellyCall({ op: 'delete', screen: 'klient-subkonta', id: row.delId, parent: String(id) });
+          close();
+          if (!res.ok) { flash('', 'Usuwanie nie powiodło się: ' + (res.error || 'błąd'), 'error'); return; }
+          flash('', res.data && res.data.verified ? 'Subkonto usunięte w Selly' : 'Selly przyjęło usunięcie, ale nie potwierdziło — sprawdź w Selly'); reload();
+        } });
+    };
+    const keep = (d.headers || []).map((h, i) => i).filter(i => !/^dzia[łl]ani/i.test(String(d.headers[i]))), heads = keep.map(i => d.headers[i]);   // kolumny po indeksie (nagłówek działań może być w środku)
+    const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliSubTable', class: 'lv-table lv-cards' },
+      el('thead', null, el('tr', null, heads.map(h => el('th', { title: h }, h)), admin ? el('th', { title: 'Działania' }, 'Działania') : null)),
+      el('tbody', null, rows.map(row => el('tr', { 'data-id': row.delId || null }, keep.map((i, k) => el('td', { 'data-label': heads[k] }, (row.cells[i] || {}).text || '')),
+        admin ? el('td', { class: 'nw', 'data-label': 'Działania' }, row.delId ? el('button', { type: 'button', class: 'ghost danger', 'data-del': row.delId, title: 'Usuwa to subkonto z Selly (tylko administrator, po potwierdzeniu)', onclick: () => removeRow(row) }, 'Usuń')
+          : el('span', { class: 'muted small tip', title: 'Selly nie pokazało przycisku usuwania dla tego subkonta' }, '—')) : null)))))
+      : el('div', { class: 'empty', id: 'cliSubEmpty' }, 'Klient nie ma subkont w Selly.');
+    body.replaceChildren(table, d.del && d.del.available === false && admin && rows.length ? el('p', { class: 'muted small', id: 'cliSubDelNone' }, d.del.none || 'Usuwanie subkont będzie dostępne po sprawdzeniu strony przez strażnika — do tego czasu usuń w Selly.') : null,
+      el('div', { class: 'ord-actions' }, link));
   });
 }
 

@@ -3,7 +3,7 @@
 .kf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s2) var(--s3); align-items: start; }
 .kf-field { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .kf-field.wide { grid-column: 1 / -1; }
-.kf-field > label { font-size: 13px; color: var(--muted); }
+.kf-field > label { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kf-field input, .kf-field select, .kf-field textarea { width: 100%; box-sizing: border-box; }
 .kf-field input.bad, .kf-field select.bad, .kf-field textarea.bad { border-color: var(--no); }
 .kf-err { color: var(--no); font-size: 12px; }
@@ -166,3 +166,5 @@
 /* Grupa „Więcej z Selly”: sekcje w środku bez własnej ramki karty (jedna ramka grupy) */
 .cli-selly-body { display: grid; gap: var(--s2); }
 .cli-selly-group details.card.fold { border: 0; box-shadow: none; background: transparent; padding-left: 0; padding-right: 0; margin: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.cli-price-lock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.cli-price-lock > .muted { flex: 1 1 260px; }

@@ -2,11 +2,11 @@
 // do Selly i przewoźników; spec .plan/spec/wysylka.md §1). Dane: shipping:watch (dziennik ship_log + status zamówienia z kopii
 // + doręczenie z „Statusów przesyłek FedEx”, gdy jest), ręczny stan paczki: shipping:watchMark, ustawienia: shipping:watchSet.
 // Wiadomość dla klienta składa przeglądarka (numer zamówienia, przewoźnik, link śledzenia) — bez danych osobowych z serwera.
-import { el, flash, cnt, isUnavailable, copyToClipboard } from '../core/ui.js?v=1a727c00';
-import { listView } from '../core/listView.js?v=1a727c00';
-import { api } from '../core/client.js?v=1a727c00';
-import { S, MSG_UNAVAILABLE, TRACK_URL, courierName, couriers, manuals, statuses, statusName } from './przesylkiStan.js?v=1a727c00';
-import { rowMenu } from './przesylkiKolejka.js?v=1a727c00';
+import { el, flash, cnt, isUnavailable, copyToClipboard } from '../core/ui.js?v=8393ab54';
+import { listView } from '../core/listView.js?v=8393ab54';
+import { api } from '../core/client.js?v=8393ab54';
+import { S, MSG_UNAVAILABLE, TRACK_URL, courierName, couriers, manuals, statuses, statusName } from './przesylkiStan.js?v=8393ab54';
+import { rowMenu } from './przesylkiKolejka.js?v=8393ab54';
 
 export const RULE_TIP = 'Liczone od utworzenia listu w panelu, w dniach roboczych (pon–pt, bez świąt); paczki nadane poza panelem nie są tu widoczne.';
 const STATE = {
