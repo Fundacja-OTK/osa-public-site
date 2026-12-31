@@ -144,6 +144,7 @@ async function editable(host, id, screen, o, again, upl) {
   for (const f of fields) {
     const li = lab(f), c = control(f, can);
     info.set(f.name, li); ctl.set(f.name, c); orig[f.name] = valueOf(c);
+    if (f.reason && !f.editable) c.title = f.reason;
     const lbl = el('label', { class: 'field' + (f.type === 'checkbox' ? ' check' : '') }, el('span', { class: li.tip ? 'tip' : null, title: li.tip || null }, li.label), c);
     if (!groups.has(li.group)) groups.set(li.group, []);
     groups.get(li.group).push(lbl);
@@ -493,4 +494,4 @@ export function mountSellySection(host, id, key) {
     confirmTitle: 'Zapisać sposób wyświetlania wariantów?', saveLabel: 'Zapisz sposób wyświetlania', intro: 'Jak klient wybiera wariant na stronie produktu.', tip: 'Ustawienie Selly dla tego produktu' } }[key];
   return editable(host, id, S.screen, S);
 }
-//osa:h51ee1a8f9174
+//osa:ha569bcf8ab01

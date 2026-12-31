@@ -7,7 +7,7 @@ import { showWhenDirty } from '../core/dirty.js?v=h41ed22072945';
 import { listView } from '../core/listView.js?v=h9dc92c63c152';
 import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
 import { go, addLeaveGuard, placeMark } from '../core/router.js?v=h33e912fb8931';
-import { importRetry, part } from '../core/preload.js?v=h8209b9a76af5';
+import { importRetry, part } from '../core/preload.js?v=ha4b14720bd97';
 import { mergeGroups, groupName } from './klienciValid.js?v=ha32319391e15';
 import { noteVisit } from '../core/recents.js?v=ha827f72bb4cb';
 import { listHashOf, backLabel } from '../core/recents.js?v=ha827f72bb4cb';
@@ -623,4 +623,4 @@ export default {
   },
   unmount() { leaveNative(); leaveGroups(); if (S.lv) S.lv.stop(); S.routeSeq++; dropGuard(); S.note = null; },
 };
-//osa:h10d1783a1b67
+//osa:h914e9a722725

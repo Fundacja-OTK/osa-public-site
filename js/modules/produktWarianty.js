@@ -80,7 +80,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=h51ee1a8f9174').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=ha569bcf8ab01').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   if (!variantsError && vs.length) {
@@ -309,4 +309,4 @@ export function addVariantForm(host, o) {
     return true;
   }
 }
-//osa:hf61b07c90b33
+//osa:h039f217e1221

@@ -12,14 +12,14 @@ import { initErrorReporting } from './errors.js?v=ha4e0606f926a';
 import { initSellyExits, perf, perfRoute, hideTextId } from './sellyExits.js?v=had35af1fa311';
 import { setReporter } from './errorHook.js?v=h2753f8d2ae14';
 import { initFeedback } from './feedback.js?v=hccd8fd202716';
-import { watchVersion, showNewVersion } from './update.js?v=h9a6c31636808';
+import { watchVersion, showNewVersion, reloadBrings } from './update.js?v=h4cce20580924';
 import { createPlaceholder, SELLY_ADMIN } from '../modules/_placeholder.js?v=h29166fd5948e';
 import { ITEMS, itemById, icon, menuModel, groupOf, groupById } from './nav.js?v=h3a9e32041be8';
 import { initPalette, openPalette, openHelp } from './palette.js?v=hc041ece836c7';
 import { installShortcuts, shortcuts, scanIcon, wedge } from './shortcuts.js?v=h7d66b8be4ab6';
 import { loadRecents, noteVisit, hashOf, TYPES, RECENT_MAX, RECENT_DAYS, bindRecents, recordTitle, tabTitle } from './recents.js?v=ha827f72bb4cb';
 import { listHashOf, pendingTitle } from './recents.js?v=ha827f72bb4cb';
-import { warmModule, moduleUrlOf, prefetchOnIntent, importRetry, keepFiles } from './preload.js?v=h8209b9a76af5';
+import { warmModule, moduleUrlOf, prefetchOnIntent, importRetry, keepFiles } from './preload.js?v=ha4b14720bd97';
 
 const ROUTE_KEY = 'osa-route';
 const RECORD_MODS = new Set(['zamowienia', 'klienci', 'produkty']);
@@ -37,15 +37,15 @@ export const sellyHref = a => adminUrl() + (a ? '?a=' + a : '');
 
 const LAZY = {
   pulpit: () => import('../modules/pulpit.js?v=h6cc6648cb29b'),
-  zamowienia: () => import('../modules/zamowienia.js?v=h2785d45199d9'), produkty: () => import('../modules/produkty.js?v=h410d03920f7b'), klienci: () => import('../modules/klienci.js?v=h10d1783a1b67'),
+  zamowienia: () => import('../modules/zamowienia.js?v=hbf0def32136f'), produkty: () => import('../modules/produkty.js?v=hd03bcc901bc0'), klienci: () => import('../modules/klienci.js?v=h914e9a722725'),
   magazyny: () => import('../modules/magazyny.js?v=h4ecce0ad6c70'), licencje: () => import('../modules/licencje.js?v=h25251c77f072'), uzytkownicy: () => import('../modules/uzytkownicy.js?v=h5906c4b4c0ba'),
-  speedmail: () => import('../modules/speedmail.js?v=h99b04615dcc7'),
+  speedmail: () => import('../modules/speedmail.js?v=h38bc0b7ca225'),
   przesylki: () => import('../modules/przesylki.js?v=h8e8b49036aad'),
   'statusy-przesylek': () => import('../modules/statusyPrzesylek.js?v=hd8f350947fd4'),
   dropshipping: () => import('../modules/dropshipping.js?v=hb90fc4418e3b'),
   wplaty: () => import('../modules/wplaty.js?v=h89062217b053'),
   'zamkniecie-dnia': () => import('../modules/zamkniecieDnia.js?v=h664bbe6f7b23'),
-  'zgloszenia-osa': () => import('../modules/zgloszeniaOsa.js?v=h1b1592b9b3ce'),
+  'zgloszenia-osa': () => import('../modules/zgloszeniaOsa.js?v=heb12068b2312'),
   sezon: () => import('../modules/sezon.js?v=h814f1f533c48'),
   dziennik: () => import('../modules/dziennik.js?v=h5b617bc2f24f'),
 
@@ -69,7 +69,7 @@ const LAZY = {
   'integracje-przeglad': () => import('../modules/integracje.js?v=hbe3c4e0b79cc'), hurt: [() => import('../modules/integracje.js?v=hbe3c4e0b79cc'), m => m.hurt], tlumaczenia: [() => import('../modules/integracje.js?v=hbe3c4e0b79cc'), m => m.tlumaczenia],
   ...Object.fromEntries(['apaczka', 'furgonetka', 'inpost', 'orlen', 'dpd', 'ups', 'dhl', 'schenker', 'suus', 'gls', 'wfirma', 'ifirma', 'fakturownia', 'pcmarket', 'subiekt', 'wfmag', 'apilo', 'baselinker', 'head', 'google', 'facebook', 'edrone', 'salesmanago', 'webepartners', 'pragmago', 'subskrypcje', 'raty', 'opineo', 'okazjeinfo', 'trustisto', 'trustmate', 'eopisy', 'easyprotect']
     .map(s => ['int-' + s, [() => import('../modules/integracje.js?v=hbe3c4e0b79cc'), m => m.previews['int-' + s]]])),
-  ceneo: () => import('../modules/ceneo.js?v=hdc365f8ee97a'), reklamacje: () => import('../modules/reklamacje.js?v=h19931d09d987'), oferty: () => import('../modules/oferty.js?v=h535eb45e9292'), 'subskrypcje-pozycje': () => import('../modules/subskrypcje.js?v=hb46591d0372e'),
+  ceneo: () => import('../modules/ceneo.js?v=hdc365f8ee97a'), reklamacje: () => import('../modules/reklamacje.js?v=h19931d09d987'), oferty: () => import('../modules/oferty.js?v=h7c512f911c92'), 'subskrypcje-pozycje': () => import('../modules/subskrypcje.js?v=haacc7970e3c9'),
   'reklamacje-zdarzenia': [() => import('../modules/reklamacje.js?v=h19931d09d987'), m => m.zdarzenia], 'reklamacje-statusy': [() => import('../modules/reklamacje.js?v=h19931d09d987'), m => m.statusy],
   'zwroty-obsluga': () => import('../modules/zwroty.js?v=h96268909421c'), 'zwroty-zdarzenia': [() => import('../modules/zwroty.js?v=h96268909421c'), m => m.zdarzenia],
   'zwroty-statusy': [() => import('../modules/zwroty.js?v=h96268909421c'), m => m.statusy],
@@ -613,7 +613,8 @@ function setupReporting() {
   initSellyExits({ config: ENV, getToken: freshToken, hasToken, getAdminUrl: adminUrl });
   initFeedback({ button: $('tbFeedback'), config: ENV, getToken: freshToken, getRoute: route,
     getBackend: () => { const i = apiInfo(); return i ? i.label + (i.fallback ? ' (zapasowy)' : '') : ''; }, getErrors: () => reporter.recent() });
-  watchVersion({ current: ENV.version || '', onNew: offerReload });
+  versions = watchVersion({ current: ENV.version || '', onNew: offerReload, canLoad: reloadBrings });
+  if (skewed) versions.suspect();
   setupAccountExtras();
 }
 
@@ -632,7 +633,8 @@ function setupAccountExtras() {
 }
 const offerReload = () => showNewVersion({ canLeave: () => { const m = leaveMessage(); return !m || askConfirm(m, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' }); }, reload: () => location.reload() });
 
-window.addEventListener('osa:skew', () => offerReload());
+let versions = null, skewed = false;
+window.addEventListener('osa:skew', () => { skewed = true; if (versions) versions.suspect(); });
 
 export function startShell(modules = []) {
   setupErrors();
@@ -780,4 +782,4 @@ function startWithBoot() {
 }
 
 export { go, parseHash };
-//osa:h7587e777ded5
+//osa:h1ccdcefe55ec

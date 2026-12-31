@@ -11,7 +11,7 @@ import { sanitizeHtml } from '../lib/htmlSanitize.js?v=h1f9f3bc53b39';
 import { noteVisit } from '../core/recents.js?v=ha827f72bb4cb';
 import { isTyping, addKeyTip } from '../core/shortcuts.js?v=h7d66b8be4ab6';
 import { shownValue, autoPriceHint, saveWithRisk } from './produktPodglad.js?v=hd251aa952b65';
-import { variantsPanel } from './produktWarianty.js?v=hf61b07c90b33';
+import { variantsPanel } from './produktWarianty.js?v=h039f217e1221';
 import { sameValue, formsDirty } from '../core/dirty.js?v=h41ed22072945';
 import { stockPanel, deleteProductDialog } from './produktMagazyny.js?v=hd8cf2c04ec8d';
 import { cardHead, counterpartStatus, UNITS } from './produktKartaNaglowek.js?v=hbffad669ab9e';
@@ -715,7 +715,7 @@ export async function renderProductCard(box, id, o) {
           el('button', { type: 'button', class: 'secondary small', onclick: () => reload(true) }, 'Odśwież kartę')));
       } })).catch(() => { priceLoaded = false; priceHost.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się wczytać widoku cen — przejdź na inną zakładkę i wróć, żeby spróbować ponownie.')); });
     }
-    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=h51ee1a8f9174').then(m => m.mountProductTab(panels[t], id, t)); }
+    if (SELLY_TABS.has(t) && !sellyTabLoaded.has(t)) { sellyTabLoaded.add(t); import('./produktZakladki.js?v=ha569bcf8ab01').then(m => m.mountProductTab(panels[t], id, t)); }
     if (t === 'gpsr' && !gpsrLoaded) { gpsrLoaded = true; import('./gpsr.js?v=hc47bc9d7b0b1').then(m => m.mountProductGpsr(panels.gpsr, id)); }
   };
   for (const g of groups) for (const k of g.list) {
@@ -830,4 +830,4 @@ export async function renderProductCard(box, id, o) {
   if (creating) import('../lib/productCheck.js?v=hd2b02f87d6c5').then(m => { RS.PC = m.PC; }, () => {}); else afterPaint(() => { lookupRef(); loadAuto(); });
   if (!creating && !dirtyKeys().length) bar.node.hidden = true;
 }
-//osa:h049f4429e0a9
+//osa:h23b2c9c4ca37

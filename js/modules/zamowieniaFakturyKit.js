@@ -4,7 +4,7 @@
 import { gateWrite, el, flash, money, htmlEsc } from '../core/ui.js?v=hcbe944f0c1e4';
 import { dateInput } from '../core/datepicker.js?v=hd76c3ab167c0';
 import { api } from '../core/client.js?v=h05b4f10cf3f5';
-import { previewBox } from './zamowieniaKarta.js?v=h77664662bc60';
+import { previewBox } from './zamowieniaKarta.js?v=h4465b3cc630d';
 
  
 export const INV_STATUS = {
@@ -192,4 +192,4 @@ export function printButton(id, getInv, opts) {
   });
   return b;
 }
-//osa:h07ce40b8edec
+//osa:hff6a56d54a6e

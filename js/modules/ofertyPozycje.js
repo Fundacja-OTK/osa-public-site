@@ -4,7 +4,7 @@
 
 import { el, flash } from '../core/ui.js?v=hcbe944f0c1e4';
 import { sendDirect, unsureLine } from './przyciskSelly.js?v=hddbb18d8c11d';
-import { productPicker } from './zamowieniaKartaPozycje.js?v=h69e4521b258e';
+import { productPicker } from './zamowieniaKartaPozycje.js?v=hff761e28583c';
 
 const str = v => (v == null ? '' : String(v));
 
@@ -42,4 +42,4 @@ export function offerAddBox({ id, admin, reload }, kind = 'offer') {
     el('summary', { class: 'tip', title: 'Dopisuje ' + K.acc + ' kolejny produkt tak, jak przycisk „Dodaj” w wyszukiwarce karty ' + K.gen + ' w Selly' }, 'Dodaj pozycję'),
     el('div', { class: 'pk-upload' }, picker.node, chosen, qty, relearn, btn), msg);
 }
-//osa:h447de73ad894
+//osa:hb9e498966520

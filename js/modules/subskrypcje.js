@@ -56,7 +56,7 @@ export default createNative({
     effect: true, body: id => 'Subskrypcja nr ' + id + ' zniknie z Selly i nie utworzy już zamówień; zamówienia, które utworzyła, zostają. Żeby ją tylko zatrzymać, wystarczy status „Anulowane”. Tego nie da się cofnąć z panelu.' },
   recordExtra: o => {
     const host = el('div', { id: 'subExtra' }, positionsDelete(o));
-    import('./ofertyPozycje.js?v=h447de73ad894').then(m => host.append(m.offerAddBox(o, 'sub'))).catch(() => {});
+    import('./ofertyPozycje.js?v=hb9e498966520').then(m => host.append(m.offerAddBox(o, 'sub'))).catch(() => {});
     return host;
   },
   labelOf: f => { const m = ITEM.exec(f.name); return m ? (m[1] === 'ilosc' ? 'Ilość' : 'Komentarz') + ' — pozycja ' + m[2] + (f.label ? ' (' + String(f.label).slice(0, 50) + ')' : '') : /^notatki_grupy\[/.test(f.name) ? 'Widzi grupa: ' + (f.label && f.label !== f.name ? f.label : f.name.replace(/\D/g, '')) : null; },
@@ -70,4 +70,4 @@ export default createNative({
     'Informacje dodatkowe': 'Okres, następna data i inne dane subskrypcji wg Selly',
   },
 });
-//osa:hb46591d0372e
+//osa:haacc7970e3c9

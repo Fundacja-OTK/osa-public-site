@@ -159,11 +159,14 @@ function renderBackup(b) {
       'O poważnych problemach powiadomią w tym czasie zgłoszenia w GitHubie. Panel sam sprawdza co 10 minut, czy serwer zapasowy wrócił.'));
 }
 
-function renderHealth(h, events, backup) {
+
+const renderNotes = notes => (notes || []).map(n => el('div', { class: 'notice', 'data-note': n.key }, el('strong', null, n.title), ' — ' + n.detail));
+
+function renderHealth(h, events, backup, notes) {
   if (!h) return el('div', { class: 'small muted' }, 'Stan Workera jeszcze nie został oceniony (ocena co 10 minut).');
   const lines = (h.issues || []).filter(i => !backup || (i.id !== 'gas-exec' && i.id !== 'notify-failed')).map(i => el('div', { class: 'notice ' + (i.level === 'broken' ? 'error' : 'warn'), 'data-issue': i.id }, el('strong', null, i.title), ' — ' + i.detail, renderTodo(i)));
   return el('div', { class: 'fbk-health' }, renderBackup(backup), ...(lines.length ? lines : [el('div', { class: 'notice ok' }, (backup ? 'Pozostałe sprawdzenia: w porządku' : 'Worker: wszystko działa') + ' (sprawdzono ' + ms(h.checkedMs) + ').')]),
-    renderEvents(events));
+    ...renderNotes(notes), renderEvents(events));
 }
 
 
@@ -233,7 +236,7 @@ async function load() {
   const [e, h] = await Promise.all([api('client:errors:list', {}).catch(() => ({ items: [] })), api('health:get', {}).catch(() => ({ health: null, events: [] }))]);
   if (my !== S.seq) return;
   u.errors.replaceChildren(renderErrors(e.items || []));
-  u.health.replaceChildren(...[renderHealth(h.health, h.events, h.backup), renderJobs(h.jobs), renderGone(h.gone)].filter(Boolean));
+  u.health.replaceChildren(...[renderHealth(h.health, h.events, h.backup, h.notes), renderJobs(h.jobs), renderGone(h.gone)].filter(Boolean));
 }
 
 function build() {
@@ -261,4 +264,4 @@ export default {
   },
   unmount() { S.seq++; lv.stop(); },
 };
-//osa:h1b1592b9b3ce
+//osa:heb12068b2312

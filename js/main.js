@@ -1,6 +1,6 @@
 
 
-import { startShell } from './core/shell.js?v=h7587e777ded5';
+import { startShell } from './core/shell.js?v=h1ccdcefe55ec';
 
 startShell();
-//osa:ha4771277c365
+//osa:h16f4ef000a46

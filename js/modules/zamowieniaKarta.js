@@ -9,8 +9,8 @@ import { PN } from '../lib/paymentNote.js?v=h50b876f9036e';
 import { deliveryTag, paymentTag } from '../lib/orderCells.js?v=hb149c7cfe0d3';
 import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
 import { api, ctx, canWriteSection } from '../core/client.js?v=h05b4f10cf3f5';
-import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=h69e4521b258e';
-import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=h79bc05419a6b';
+import { orderTotals, itemsCard, totalsCard } from './zamowieniaKartaPozycje.js?v=hff761e28583c';
+import { sellyFieldsCard, gw, EDIT_KEY, num, dayOf, previewBox, section, invoicesCard, sellyOnlyCard, clean, addrParts, copyBtn, shipQueueHref, TWO_STEP, openShipDrawer, carrierKnown, contactSection, shipSection, invoiceSection, deliverySection } from './zamowieniaKartaDostawa.js?v=h806671574a20';
 
  
 function orderMetaCard(C) {
@@ -32,8 +32,8 @@ function orderMetaCard(C) {
   return d;
 }
 
-export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=h69e4521b258e';
-export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=h79bc05419a6b';
+export { productPicker, orderTotals } from './zamowieniaKartaPozycje.js?v=hff761e28583c';
+export { previewBox, addrParts, invoiceSameAsShip, addrText, shipQueueHref, carrierKnown } from './zamowieniaKartaDostawa.js?v=h806671574a20';
 
 
 
@@ -540,4 +540,4 @@ export function arrangeDetail(card) {
   container.addEventListener('keydown', e => { if (e.key === 'Escape' && container.classList.contains('layout-on') && e.target.closest('.ord-tile-bar')) { e.preventDefault(); setMode(false); } });
   header.append(layoutBar);
 }
-//osa:h77664662bc60
+//osa:h4465b3cc630d

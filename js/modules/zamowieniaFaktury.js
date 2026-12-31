@@ -8,7 +8,7 @@
 import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, menuButton, sellyLink, syncedLabel, flash, sortTh } from '../core/ui.js?v=hcbe944f0c1e4';
 import { listView } from '../core/listView.js?v=h9dc92c63c152';
 import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=h07ce40b8edec';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=hff6a56d54a6e';
 const BATCH_MAX = 10;
 const wystaw = () => import('./fakturaWystaw.js?v=h5b4cf25259d3');
 
@@ -369,4 +369,4 @@ async function prepareExport(btn) {
     btn.click();
   } catch (e) { flash('ordToast', 'Nie udało się przygotować eksportu: ' + (e.message || 'błąd')); btn.disabled = false; }
 }
-//osa:hbf1927d2f806
+//osa:hc7ac573c7af2

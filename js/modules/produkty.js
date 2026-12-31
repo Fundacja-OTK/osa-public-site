@@ -6,7 +6,7 @@ import { listView } from '../core/listView.js?v=h9dc92c63c152';
 import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
 import { cachedRead } from '../core/cache.js?v=hc09e746af806';
 import { go, addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
-import { part } from '../core/preload.js?v=h8209b9a76af5';
+import { part } from '../core/preload.js?v=ha4b14720bd97';
 import { WIDOKI_PRESETS, SELLY_FACETS, sellyFilters, sellyParams, liveFilterNotice } from './produktyFiltry.js?v=hf227f1b82932';
 import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
 import { listHashOf } from '../core/recents.js?v=ha827f72bb4cb';
@@ -50,7 +50,7 @@ function splitLoad() {
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 
-const CARD = part(() => import('./produktKarta.js?v=h049f4429e0a9'), import.meta.url);
+const CARD = part(() => import('./produktKarta.js?v=h23b2c9c4ca37'), import.meta.url);
 let cardSeq = 0;
 const closeProductCard = () => { cardSeq++; if (CARD.now) CARD.now.closeProductCard(); };
 const productCardDirty = () => !!CARD.now && CARD.now.productCardDirty();
@@ -549,4 +549,4 @@ export default {
   },
   unmount() { if (SPLIT.ctl) SPLIT.ctl.leave(); if (S.lv) S.lv.stop(); S.routeSeq++; stopSub(); closeProductCard(); },
 };
-//osa:h410d03920f7b
+//osa:hd03bcc901bc0

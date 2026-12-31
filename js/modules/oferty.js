@@ -21,7 +21,7 @@ export default createNative({
   id: 'oferty', title: 'Oferty', screen: 'oferty', a: 'offersAdm', recordRoute: 'offersAdm.view', noun: 'oferty',
   recordTitle: id => 'Oferta nr ' + id,
 
-  recordExtra: o => { const host = el('div', { id: 'ofAddHost' }); import('./ofertyPozycje.js?v=h447de73ad894').then(m => host.replaceChildren(m.offerAddBox(o))).catch(() => {}); return host; },
+  recordExtra: o => { const host = el('div', { id: 'ofAddHost' }); import('./ofertyPozycje.js?v=hb9e498966520').then(m => host.replaceChildren(m.offerAddBox(o))).catch(() => {}); return host; },
 
   create: { label: '+ Utwórz ofertę', title: 'Nowa oferta', tip: 'Wybierz klienta, a potem utwórz ofertę w Selly', open: ({ host, back }) => import('./ofertyNowa.js?v=h81ed46cc72d4').then(m => host.replaceChildren(m.newOffer({ back }))) },
   recordInfo: ({ d }) => el('div', { class: 'nat-actions', id: 'ofOrder' }, clientLine(d), !d.fields.some(f => /^ilosc\d+$/.test(f.name)) ? null
@@ -55,4 +55,4 @@ export default createNative({
     'Wartość': 'Wartość oferty (brutto) wg Selly',
   },
 });
-//osa:h535eb45e9292
+//osa:h7c512f911c92

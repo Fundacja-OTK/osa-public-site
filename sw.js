@@ -9,7 +9,7 @@
 // (przeglądarka zostawia wtedy ostatnią działającą wersję; stara strona działa z nią normalnie, bo jej adresy nie mają ?v=h…).
 const OFF = false;
 const CACHE = 'osa-files-1', KEEP_VERSIONS = 2;   // dwie wersje pliku: otwarta karta sprzed wdrożenia może jeszcze potrzebować starej
-const CACHE_WAIT_MS = 2000, AGAIN_WAIT_MS = 5000;
+const CACHE_WAIT_MS = 2000, FILE_WAIT_MS = 5000;   // FILE_WAIT_MS: sprawdzenie treści i ponowne pobranie, razem z treścią; potem plik idzie prosto z sieci
 
 const verOf = url => {
   try {
@@ -42,10 +42,10 @@ async function answer(event) {
   } catch (e) { cache = null; }
   let res = await fetch(event.request), good = false;
   try {
-    good = await matches(url, res);
+    good = await inTime(matches(url, res), FILE_WAIT_MS);
     if (!good && res.ok) {
-      const again = await inTime(fetch(url, { cache: 'reload' }), AGAIN_WAIT_MS);
-      if (await matches(url, again)) { res = again; good = true; }
+      const again = await inTime((async () => { const r = await fetch(url, { cache: 'reload' }); return (await matches(url, r)) && r; })(), FILE_WAIT_MS);
+      if (again) { res = again; good = true; }
     }
   } catch (e) { /* zostaje pierwsza odpowiedź */ }
   if (cache && good) event.waitUntil(remember(cache, url, res.clone()).catch(() => {}));
@@ -68,8 +68,8 @@ self.addEventListener('message', event => {
     for (const u of list) {
       try {
         if (await cache.match(u)) continue;
-        const res = await fetch(u, { cache: 'force-cache' });
-        if (await matches(u, res)) await remember(cache, u, res);
+        const res = await inTime((async () => { const r = await fetch(u, { cache: 'force-cache' }); return (await matches(u, r)) && r; })(), FILE_WAIT_MS);
+        if (res) await remember(cache, u, res);
       } catch (e) { /* następnym razem */ }
     }
   })());

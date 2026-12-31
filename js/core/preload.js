@@ -77,7 +77,8 @@ export function keepFiles() {
     const g = graph(), sw = navigator.serviceWorker;
     if (!g || !sw || !window.isSecureContext) return;
     if (!g.sw) {
-      sw.getRegistration().then(r => r && r.unregister()).then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith('osa-files-')).map(k => caches.delete(k)))).catch(() => {  });
+      const home = new URL('./', document.baseURI).href;
+      sw.getRegistration().then(r => r && r.scope === home && r.unregister()).then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith('osa-files-')).map(k => caches.delete(k)))).catch(() => {  });
       return;
     }
     sw.register('sw.js', { updateViaCache: 'none' }).then(r => r.update().catch(() => {})).then(() => sw.ready).then(r => {
@@ -121,7 +122,10 @@ export function part(loader, base) {
   return o;
 }
 
- 
+
+
+
+
 function checkSkew() {
   try {
     if (!graph()) return;
@@ -143,4 +147,4 @@ export async function importRetry(loader, base, delayMs = RETRY_DELAY_MS) {
     return import(url + (url.includes('?') ? '&' : '?') + 'retry=' + Date.now());
   }
 }
-//osa:h8209b9a76af5
+//osa:ha4b14720bd97

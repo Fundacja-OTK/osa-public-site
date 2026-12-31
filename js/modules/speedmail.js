@@ -7,7 +7,7 @@ import { $, el } from '../core/ui.js?v=hcbe944f0c1e4';
 import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
 import { go, addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
 import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS, zapas, timeOf, save, reload } from './speedmailKit.js?v=h0739fece8fbc';
-import { importRetry } from '../core/preload.js?v=h8209b9a76af5';
+import { importRetry } from '../core/preload.js?v=ha4b14720bd97';
 import { viewOrders } from './speedmailZam.js?v=he627cd26f641';
 
 
@@ -164,4 +164,4 @@ export default {
   },
   unmount() { S.mounted = false; liveStop();  },
 };
-//osa:h99b04615dcc7
+//osa:h38bc0b7ca225

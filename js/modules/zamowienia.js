@@ -19,7 +19,7 @@ import { cachedRead, invalidate } from '../core/cache.js?v=hc09e746af806';
 import { listView } from '../core/listView.js?v=h9dc92c63c152';
 import { parseOrderQuery, yearNote } from '../core/recents.js?v=ha827f72bb4cb';
 import * as LL from '../core/listLogic.js?v=hb3f26b9b76c8';
-import { part } from '../core/preload.js?v=h8209b9a76af5';
+import { part } from '../core/preload.js?v=ha4b14720bd97';
 import { loadPrintDocs, printBatch } from './zamowieniaWydruki.js?v=h943c1dc4bebf';
 import { createFilterUi, productFilter } from './zamowieniaFiltry.js?v=ha627fdb23037';
 import { FKEYS, EMPTY_F, EMPTY_P, readFilters, writeFilters, readProducts, writeProducts, productParams, filterParams, effectiveDateTo, clausesOf, anyFilter } from './zamFiltry.js?v=hcacebe728d49';
@@ -71,7 +71,7 @@ addLeaveGuard(() => (S.guard && S.guard() ? 'W karcie zamówienia są niezapisan
 
 const SPLIT = { key: 'osa-split-zamowienia', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 
-const CARD = part(() => import('./zamowieniaKarta.js?v=h77664662bc60'), import.meta.url);
+const CARD = part(() => import('./zamowieniaKarta.js?v=h4465b3cc630d'), import.meta.url);
 const splitActive = () => !!(SPLIT.ctl && SPLIT.ctl.active());
 function splitLoad() {
   return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=h397e11e5324b').then(m => (SPLIT.ctl = m.splitView({
@@ -752,7 +752,7 @@ async function mountRoute() {
 
 const SUBS = {
   kompletacja: { load: () => import('./zamowieniaKompletacja.js?v=h55e61ede9147'), show: (m, host, on, q) => m.showPick(host, on, q) },
-  faktury: { load: () => import('./zamowieniaFaktury.js?v=hbf1927d2f806'), show: (m, host, on) => m.showInvoices(host, on) },
+  faktury: { load: () => import('./zamowieniaFaktury.js?v=hc7ac573c7af2'), show: (m, host, on) => m.showInvoices(host, on) },
   nowe: { load: () => import('./zamowienieNowe.js?v=ha99887bf5797'), show: (m, host, on, q) => m.showNewOrder(host, on, q) },
 };
 const SUB_MODS = {};
@@ -783,4 +783,4 @@ export default {
   },
   unmount() { if (SUB_MODS.nowe) SUBS.nowe.show(SUB_MODS.nowe, S.root, false); S.routeSeq++; S.subSeq++; S.guard = null; if (SPLIT.ctl) SPLIT.ctl.leave(); if (S.lv) S.lv.stop(); },
 };
-//osa:h2785d45199d9
+//osa:hbf0def32136f

@@ -1,9 +1,9 @@
 
 import { el, flash, money, dl, sellyLink, thumb } from '../core/ui.js?v=hcbe944f0c1e4';
 import { allowRepeat, api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
-import { orderLink } from './zamowieniaKarta.js?v=h77664662bc60';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=h79bc05419a6b';
-import { importRetry } from '../core/preload.js?v=h8209b9a76af5';
+import { orderLink } from './zamowieniaKarta.js?v=h4465b3cc630d';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=h806671574a20';
+import { importRetry } from '../core/preload.js?v=ha4b14720bd97';
 import { productPicker } from './wyszukiwarkaProduktu.js?v=had538efa7e24';
 import { orderDue } from '../lib/payState.js?v=h7b888ba00e3f';
 
@@ -370,4 +370,4 @@ function parentTotalsRow(C) {
   return [el('span', { class: 'tip', title: 'Zamówienie wydzielono z ' + p.number + '. Klient zwykle płaci za całe pierwotne zamówienie — tu jego wartość i kwota zapłacona (z kopii panelu).' }, 'Całe pierwotne zamówienie'),
     el('span', { id: 'ordParentSum' }, money(p.total) + ' zł, zapłacono ' + (p.paid == null ? '—' : money(p.paid) + ' zł') + (paidAll ? ' (opłacone w całości)' : '') + ' · ', orderLink(p))];
 }
-//osa:h69e4521b258e
+//osa:hff761e28583c

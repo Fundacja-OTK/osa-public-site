@@ -3,9 +3,9 @@ import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInpu
 import { sameValue } from '../core/dirty.js?v=h41ed22072945';
 import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
 import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=h07ce40b8edec';
-import { loadSplit } from './zamowieniaKarta.js?v=h77664662bc60';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=h69e4521b258e';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=hff6a56d54a6e';
+import { loadSplit } from './zamowieniaKarta.js?v=h4465b3cc630d';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=hff761e28583c';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
@@ -579,4 +579,4 @@ export const deliverySection = c => {
   });
   return s;
 };
-//osa:h79bc05419a6b
+//osa:h806671574a20
