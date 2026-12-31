@@ -1,9 +1,9 @@
-// Produkty → „Kończy się” (#/produkty/konczy-sie).
-// Dane: products:runway (Worker: stan ÷ średnia dzienna sprzedaż z 7 / 14 dni, kopia D1, bez zapytań do Selly; reguła w worker/modules/productsRunway.js).
-// Adres: ?dni=7|14&prog=<dni zapasu, od których ostrzegamy>&sort=&dir= (tylko wartości różne od domyślnych).
-// Umowa modułu widoku (produkty.js): export function mount(box, { query, listHash, unavailable }) → { stop(), update?(o) }.
-import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=56c844f7';
-import { cachedRead } from '../core/cache.js?v=56c844f7';
+
+
+
+
+import { el, pageToolbar, loadingBox, emptyState, downloadMenuButton, isUnavailable, syncedLabel, cnt } from '../core/ui.js?v=hcbe944f0c1e4';
+import { cachedRead } from '../core/cache.js?v=hc09e746af806';
 
 const PATH = '/produkty/konczy-sie';
 const WARN_DEFAULT = 5, DAYS = [7, 14];
@@ -30,7 +30,7 @@ function href(st) {
   const q = p.toString();
   return PATH + (q ? '?' + q : '');
 }
-/** Sortowanie po stronie przeglądarki (≤ 500 wierszy z Workera): tekst rosnąco, liczby malejąco; puste i bez sprzedaży na końcu. */
+ 
 export function sortRows(rows, sort, dir) {
   const val = r => (sort === 'name' ? String(r.name || '') : Number(r[sort]));
   const mul = dir === 'desc' ? -1 : 1;
@@ -98,3 +98,4 @@ export function mount(box, o) {
   load();
   return { stop() { stopped = true; }, update(n) { o = n; const next = parse(n.query); if (next.days !== st.days) { st = next; load(); } else { st = next; paint(); } } };
 }
+//osa:hb5cad7ffbebb

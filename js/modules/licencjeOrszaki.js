@@ -1,19 +1,19 @@
-// Raport licencji — widok „Orszaki wg województw” (#/licencje/orszaki), wczytywany leniwie: warunki („Kogo liczymy”), tabela województw,
-// lista orszaków (licencjeOrszakiLista.js) i „Dane do poprawienia w Selly” (licencjePoprawki.js).
-// Serwer zwraca fakty o każdym orszaku (lata licencji, sezony z zamówieniem, notatka, tagi); kryteria liczymy tutaj, więc przełączanie
-// opcji działa od razu. Każdy orszak liczy się w zestawieniu raz — także gdy spełnia kilka kryteriów naraz (nie sumujemy kryteriów).
-import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=56c844f7';
-import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=56c844f7';
-import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=56c844f7';
-import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=56c844f7';
-import { cycleInfo, todayIso } from './licencjeWspolne.js?v=56c844f7';
-import { renderAnomalies } from './licencjePoprawki.js?v=56c844f7';
 
-/**
- * Warunki zestawienia = kolumny tabeli województw: każdy rok licencji z zakresu osobno, potem
- * (opcjonalnie) zamówienie w sezonie. Orszak „liczony” (lista, kolumna unikatowych) spełnia
- * którykolwiek albo wszystkie warunki — ors.mode.
- */
+
+
+
+import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=hcbe944f0c1e4';
+import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=he8a737822620';
+import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=hb11a280dc07e';
+import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=hd16fe4690220';
+import { cycleInfo, todayIso } from './licencjeWspolne.js?v=he8a737822620';
+import { renderAnomalies } from './licencjePoprawki.js?v=h6afbeb561a02';
+
+
+
+
+
+
 function units(Y) {
   const ex = new Set(ors.stEx);
   const out = [];
@@ -39,17 +39,17 @@ const PRESETS = Y => [
 function presetMatches(set) {
   const n = (ors.lic ? ors.span + 1 : 0) + (ors.ord ? 1 : 0);
   for (const k in set) {
-    if (k === 'mode' && n < 2) continue; // przy jednym warunku łączenie nie ma znaczenia
+    if (k === 'mode' && n < 2) continue;
     if (k === 'span' && !ors.lic) continue;
     if (ors[k] !== set[k]) return false;
   }
   return true;
 }
 
-/**
- * Nazwa grupy orszaków „liczonych” (dawniej „aktywne”) zależna od konfiguracji — żeby w każdym
- * ustawieniu było jasne, kto to jest. { yes: „z licencją 2025–2027”, no: „bez licencji 2025–2027” }.
- */
+
+
+
+
 function countedName(C) {
   const ys = C.ys, all = ors.mode === 'all' && C.U.length > 1;
   if (!C.U.length) return { yes: 'wszystkie znane orszaki', no: 'pozostałe' };
@@ -63,7 +63,7 @@ function countedName(C) {
   if (ord && !lic) return { yes: 'z ' + ord, no: 'bez ' + ord.replace('zamówieniem', 'zamówienia') };
   return { yes: 'z ' + lic + (all ? ' i ' : ' lub ') + ord, no: 'pozostałe' };
 }
-// Kolumna unikatowych: tylko gdy jest co scalać (kilka kolumn); bez warunków to jedyna kolumna liczb
+
 const uShown = C => !C.U.length || (C.U.length > 1 && !!ors.cols.u);
 const uTitle = C => !C.U.length ? 'Wszystkie znane orszaki w wierszu (bez warunków)'
   : ors.mode === 'any'
@@ -73,7 +73,7 @@ const uTitle = C => !C.U.length ? 'Wszystkie znane orszaki w wierszu (bez warunk
 const KNOWN_TITLE = 'Wszystkie znane orszaki w wierszu — niezależnie od wybranych lat i warunków: klienci z miejscowością lub województwem w notatce ' +
   'oraz kupujący licencję z dowolnego roku (bez pominiętych tagami). Zmienia się tylko po zmianie tagów lub danych w sklepie.';
 
-/** Liczy zestawienie dla bieżących opcji. */
+ 
 function computeOrszaki() {
   const Y = year();
   const ys = rangeYears(Y);
@@ -85,13 +85,13 @@ function computeOrszaki() {
     return groups.get(key);
   };
   const stats = { pop: 0, u: 0, multi: 0, known: 0, tc: U.map(() => 0), licAny: 0, fromPostcode: 0,
-    status: new Map() }; // liczniki statusów licencji — także odznaczonych, żeby było widać, ile odpada
+    status: new Map() };
   const tagCounts = new Map();
   const activeSet = new Set();
   const unlinked = [];
 
   for (const e of state.orszaki.orszaki) {
-    // Wpisy tylko z zamówieniami licencji w nieliczonych statusach (licOrders) służą wyłącznie do „Do sprawdzenia”
+
     if (!e.reg && !(e.lic && e.lic.length) && !(e.ord && e.ord.length)) continue;
     if (isOrszak(e)) for (const t of e.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
     if ((e.tags || []).some(t => excl.has(t))) continue;
@@ -99,7 +99,7 @@ function computeOrszaki() {
     const n = hits.filter(Boolean).length;
     const active = U.length === 0 ? true : ors.mode === 'any' ? n > 0 : n === U.length;
     if (ors.reg && !isOrszak(e)) {
-      // Spełnia warunki, ale nie wiemy, z którego jest województwa — pokazujemy osobno, nie gubimy po cichu
+
       if (U.length && active) unlinked.push(e);
       continue;
     }
@@ -130,7 +130,7 @@ function computeOrszaki() {
   return { Y, ys, U, groups: [...groups.values()], stats, tags, activeSet, unlinked };
 }
 
-/** Zdanie: kogo liczymy na liście „liczone” i w kolumnie unikatowych. */
+ 
 function definitionText(C) {
   const excl = ors.excl.length ? ' (bez oznaczonych ' + ors.excl.map(t => '#' + t).join(', ') + ')' : '';
   if (!C.U.length) return 'Liczymy każdy ' + (ors.reg ? 'znany orszak' : 'klient sklepu') + excl + ' — bez warunków.';
@@ -155,15 +155,15 @@ export function renderOrszaki() {
     return;
   }
   const C = computeOrszaki();
-  C.names = countedName(C); C.defText = definitionText(C);   // dla listy orszaków (licencjeOrszakiLista.js)
-  // Stan w cyklu odnowienia: orszaki (bez pominiętych tagami), wspólny stan dla kont jednego orszaku (ok); zależy od „dziś”
+  C.names = countedName(C); C.defText = definitionText(C);
+
   const exclTags = new Set(ors.excl);
   C.late = cleanLateDays(ors.late); C.today = todayIso();
   C.cycle = licCycle(state.orszaki.orszaki.filter(e => isOrszak(e) && !(e.tags || []).some(t => exclTags.has(t))), C.Y, C.today, C.late);
   if (ors.stan && CYCLE_KEYS.indexOf(ors.stan) < 0) ors.stan = null;
   const { Y, U } = C;
   const set = patch => { Object.assign(ors, patch); saveOrs(); hooks.updateTexts(); renderOrszaki(); };
-  advancedPanel(C, set); // treść w panelu „Ustawienia zaawansowane” u góry strony
+  advancedPanel(C, set);
 
   if (!U.length && !ors.reg) {
     wrap.replaceChildren(el('div', { class: 'empty' },
@@ -186,20 +186,20 @@ export function renderOrszaki() {
       } }, 'Pokaż listę'));
   }
   const what = ors.lic ? 'z licencją ' + (packsActive(C.ys) ? 'lub pakietem ' : '') + yearsLabel(C.ys) : ors.ord ? 'z zamówieniem w sezonie ' + seasonLabel(Y) : '';
-  // replaceChildren zamienia null na tekst „null” — puste sekcje odfiltrowujemy
+
   const result = sectionCard(1, 'Orszaki ' + (what ? what + ' ' : '') + 'wg województw',
     'Każda kolumna liczona osobno. Kliknij wiersz, żeby w sekcji 2 zobaczyć listę orszaków z tego województwa.', '',
     ...[summaryTiles(C), sumNote(C), cycleTiles(C), missing, renderWojTable(C)].filter(Boolean));
   wrap.replaceChildren(result, renderDetail(C), renderAnomalies(Y));
-  mountDetail();   // lista orszaków (core/listView.js): stan z adresu, wczytanie po wstawieniu karty
+  mountDetail();
   afterRender();
 }
 
-// Menu z polami wyboru było otwarte przed przeliczeniem — DOM jest budowany od nowa, więc otwieramy je ponownie
+
 function afterRender() {
   const r = ors.reopen;
   ors.reopen = null;
-  // Wejście z kafla stanu odnowień — przewiń do listy (po ustawieniu przewinięcia przez router)
+
   if (ors.scrollDetail && ors.stan) {
     ors.scrollDetail = false;
     setTimeout(() => { const d = $('detail'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0);
@@ -207,7 +207,7 @@ function afterRender() {
   if (r && $(r.id) && $(r.id).menuOpen) $(r.id).menuOpen(r.idx);
 }
 
-/** Kafelki nad tabelą: liczba orszaków w każdej kolumnie (rok licencji, zamówienie), unikatowe, w bazie. */
+ 
 function summaryTiles(C) {
   const { U, stats } = C;
   const tile = (n, label, title) => el('div', { class: 'tab static', title }, el('b', null, String(n)), el('span', null, label));
@@ -217,7 +217,7 @@ function summaryTiles(C) {
   return el('div', { id: 'orsSummary' }, el('div', { class: 'tabs' }, tiles));
 }
 
-/** Pod kafelkami: orszaki z licencją roku i dopiski jak w „Przedłużeniach” (powtórne zamówienia, statusy nieliczone). */
+ 
 function sumNote(C) {
   const { U, Y, stats } = C, j = U.findIndex(t => t.head === String(Y));
   if (!ors.lic || j < 0) return null;
@@ -233,10 +233,10 @@ function sumNote(C) {
   return notes.length ? el('p', { class: 'muted small', id: 'orsSum' }, 'Z licencją ' + Y + ': ', el('b', null, orszakow(stats.tc[j])), notes) : null;
 }
 
-/**
- * Kafle „Stan odnowień na sezon …”: liczba orszaków w każdym stanie (lib/licCycle.js). Każdy kafel to link filtrujący listę
- * (#/licencje/orszaki?stan=…); ponowny klik w wybrany kafel zdejmuje filtr. Tooltip = dokładna reguła dla bieżącego roku i progu.
- */
+
+
+
+
 function cycleTiles(C) {
   const { Y, cycle } = C, info = cycleInfo(Y, C.late);
   if (!cycle.groups) return null;
@@ -261,7 +261,7 @@ function cycleTiles(C) {
 }
 const orszakowN = n => n + ' ' + plural(n, 'orszak', 'orszaki', 'orszaków');
 
-/** „Kogo liczymy” w panelu „Ustawienia zaawansowane” (widok orszaków): szybkie wybory, warunki, łączenie, zawężenie. */
+ 
 function advancedPanel(C, set) {
   const { Y, ys, U, stats } = C;
 
@@ -273,7 +273,7 @@ function advancedPanel(C, set) {
     const cb = el('input', { type: 'checkbox', 'aria-describedby': 'crit-' + c.key + '-d', 'aria-labelledby': 'crit-' + c.key + '-t' });
     cb.checked = c.on;
     cb.addEventListener('change', () => set({ [c.key]: cb.checked }));
-    // Cała karta przełącza warunek — poza kontrolkami w środku (statusy)
+
     return el('div', { class: 'crit' + (c.on ? ' on' : ''),
       onclick: ev => { if (!ev.target.closest('input, button, a, details')) cb.click(); } },
       el('span', { class: 'count', title: 'Ile orszaków spełnia ten warunek' }, c.on ? String(c.count) : ''),
@@ -305,7 +305,7 @@ function advancedPanel(C, set) {
     el('span', { class: 'small muted' }, U.length < 2 ? 'dotyczy kilku lat lub licencji z zamówieniem'
       : 'wpływa na kolumnę „(unikatowe)” i podział listy orszaków'));
 
-  // Zawężenie: notatka orszaku + tagi
+
   const regCb = el('input', { type: 'checkbox' });
   regCb.checked = ors.reg;
   regCb.addEventListener('change', () => set({ reg: regCb.checked }));
@@ -317,7 +317,7 @@ function advancedPanel(C, set) {
         title: n + ' ' + plural(n, 'orszak', 'orszaki', 'orszaków') + ' z tagiem #' + t,
         onclick: () => set({ excl: ors.excl.indexOf(t) >= 0 ? ors.excl.filter(x => x !== t) : ors.excl.concat(t) }) }, '#' + t))) : null);
 
-  // Próg „spóźnione odnowienie” (stan w cyklu odnowienia) — zapamiętywany w przeglądarce
+
   const lateIn = el('input', { type: 'number', min: '0', max: String(LATE_DAYS_MAX), step: '1', value: String(C.late), id: 'orsLate', style: 'width:5.5em',
     title: 'Ile dni po dniu zakupu sprzed roku orszak może kupić licencję ' + Y + ', zanim uznamy go za spóźnionego (0–' + LATE_DAYS_MAX + ')' });
   lateIn.addEventListener('change', () => set({ late: cleanLateDays(lateIn.value) }));
@@ -336,10 +336,10 @@ function advancedPanel(C, set) {
     el('span', { class: 'label' }, 'Stan odnowień'), lateRow));
 }
 
-/**
- * Zwijany wybór statusów licencji w karcie warunku. Liczby = orszaki z licencją z lat zakresu
- * wg statusu najnowszego zamówienia licencji (także odznaczone statusy — widać, ile odpada).
- */
+
+
+
+
 function statusFilter(counts, set) {
   const ex = ors.stEx;
   const ids = [...counts.keys()].concat(ex.filter(s => !counts.has(s)));
@@ -365,7 +365,7 @@ function statusFilter(counts, set) {
   return det;
 }
 
-/** Karta sekcji widoku orszaków: numer kroku, tytuł, jednozdaniowe wyjaśnienie. */
+ 
 function sectionCard(step, title, sub, extraClass, ...body) {
   return el('section', { class: 'card' + (extraClass ? ' ' + extraClass : '') },
     el('div', { class: 'card-head' },
@@ -374,29 +374,29 @@ function sectionCard(step, title, sub, extraClass, ...body) {
     ...body);
 }
 
-// Licencję na rok L kupuje się zwykle od lipca L−1; zamówienia sezonu Y — od 1 lipca Y−1
+
 function coverageWarning(first, dataFrom, what) {
   if (!dataFrom) return '';
   return dataFrom > (first - 1) + '-07-01' ? 'Dane ze sklepu są od ' + dataFrom + ' — wynik dla ' + what + ' może być niepełny.' : '';
 }
 
-/**
- * Tabela: 16 województw + zagranica, „Razem w województwach”, potem wiersze spoza województw
- * (nierozpoznane, bez województwa) i „Razem” = suma WSZYSTKICH wierszy powyżej — każdy orszak
- * jest w dokładnie jednym wierszu, więc sumy się zgadzają. Kolumny: każdy rok licencji z zakresu,
- * zamówienie w sezonie, opcjonalnie unikatowe i „w bazie” (menu „Kolumny”).
- */
+
+
+
+
+
+
 function renderWojTable(C) {
   const { stats, U } = C;
   const cols = U.map((t, j) => ({ key: 'c' + j, grp: t.grp, head: t.head, title: t.title, val: g => g.tc[j] }));
   if (uShown(C)) cols.push({ key: 'u', head: U.length ? cap(countedName(C).yes) + ' (unikatowe)' : 'Orszaki', title: uTitle(C), val: g => g.u });
   if (ors.cols.known) cols.push({ key: 'known', head: 'W bazie', title: KNOWN_TITLE, val: g => g.known });
-  // Kolumna z paskiem: unikatowe, a bez nich — najnowszy rok (ostatnia kolumna warunków)
+
   const mainKey = uShown(C) ? 'u' : 'c' + (U.length - 1);
   if (ors.sort !== 'name' && ors.sort !== 'main' && !cols.some(c => c.key === ors.sort)) { ors.sort = 'main'; ors.sortDir = 0; }
   const sortKey = ors.sort === 'main' ? mainKey : ors.sort;
   const sortCol = cols.find(c => c.key === sortKey);
-  // Kierunek: domyślnie nazwy rosnąco, liczby malejąco; ponowny klik w ten sam nagłówek odwraca
+
   const sortDir = ors.sortDir || (sortKey === 'name' ? 1 : -1);
   const mainCol = cols.find(c => c.key === mainKey);
 
@@ -411,7 +411,7 @@ function renderWojTable(C) {
   const cls = (c, j) => (c.key === mainKey ? 'bar-cell' : 'n') + ' tc' + (sepAt(j) ? ' sep' : '');
 
   const ariaSort = key => (sortKey === key ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
-  // Tooltip z wyjaśnieniem kolumny musi być na przycisku — jego własny „Sortuj” przykrywał tooltip nagłówka
+
   const sortBtn = (key, label, tip) => el('button', { type: 'button', class: tip ? 'tip' : null, title: (tip ? tip + '\n\n' : '') + (sortKey === key ? 'Kliknij, aby odwrócić kolejność' : 'Kliknij, aby posortować'),
     onclick: () => { if (sortKey === key) ors.sortDir = -sortDir; else { ors.sort = key; ors.sortDir = 0; } renderOrszaki(); } },
     label, sortMark(sortKey === key, sortDir > 0));
@@ -422,7 +422,7 @@ function renderWojTable(C) {
   for (let j = 0; j < cols.length;) {
     const c = cols[j];
     if (c.grp) {
-      // Wspólny nagłówek nad kolejnymi kolumnami z tej samej grupy (Licencja / Zamówienie)
+
       let k = j; while (k < cols.length && cols[k].grp === c.grp) k++;
       const grpTip = (c.grp === 'Licencja' ? 'Liczba orszaków z licencją członkowską z danego roku.' : 'Liczba orszaków z dowolnym zamówieniem w sezonie.') +
         (k - j > 1 ? ' Każda kolumna liczona osobno — orszak może być w kilku.' : '');
@@ -506,7 +506,7 @@ function renderWojTable(C) {
       onChange: v => { ors.cols = Object.assign({}, ors.cols, { known: v }); } },
   ] });
 
-  // Telefon: przy 1–2 kolumnach liczb zwykła, zwarta tabela (17 województw na jednym ekranie, łatwe porównanie); od 3 kolumn — karty
+
   const wojTbl = asCards(el('table', { class: 'woj' + (cols.length >= 4 ? ' many' : '') }, parts), ['Województwo'].concat(cols.map(c => (c.grp ? c.grp + ' ' : '') + c.head)));
   if (cols.length <= 2) { wojTbl.classList.remove('lv-cards', 'lic-cards'); wojTbl.classList.add('woj-plain'); }
   return el('div', null,
@@ -536,3 +536,4 @@ function wojTable(C, cols, main, extra) {
 }
 
 hooks.renderOrszaki = renderOrszaki;
+//osa:hf25eaa6ab21c

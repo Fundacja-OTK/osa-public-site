@@ -1,28 +1,28 @@
-// Moduł „Magazyny”. Źródłem prawdy o stanach jest Selly: „Stany” pokazują stany Selly w każdym magazynie (kopia Workera odświeżana w tle —
-// oglądanie nie odpytuje Selly), „Zmień stan” zapisuje w Selly (products:setStock / products:stockAdd — ta sama ścieżka co karta produktu,
-// z podglądem „było → będzie” na stanie odczytanym na żywo: mag:sellyLive). Magazyn SpeedMail prowadzi moduł „Wysyłka SpeedMail” (#/speedmail).
-// Ewidencja fizyczna panelu (mag:init / mag:moves: porównanie z Selly, inwentaryzacja, do rozliczenia, ruchy, historia) jest OPCJONALNA
-// — osobna sekcja #/magazyny/ewidencja; nie zmienia stanów w Selly.
-// Trasy: #/magazyny/stany, #/magazyny/zmiana[?p=<id>], #/magazyny/ewidencja, #/magazyny/spis[?d=RRRR-MM-DD] (spis z natury — administrator), #/magazyny/{porownanie,inwentaryzacja,rozliczenie,ruch,historia,start};
-// dawne #/magazyny/speedmail → #/speedmail.
-import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
+
+
+
+
+
+
+
+import { $, el, loadingBox, plural, store, flash, norm, dateInput, filterSection } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { go } from '../core/router.js?v=h33e912fb8931';
 
 export const TEMPLATE = `<div id="modMag"><nav class="viewnav wh-views" aria-label="Widok magazynów" id="magnav"></nav><div id="magBody"></div></div>`;
 
 export const mag = {
   data: null, loading: false, view: 'stany', err: '',
-  hideEmpty: false, query: null, lvs: {},   // lvs: listy widoków Stany / Porównanie / Historia (core/listView.js); query: parametry adresu bieżącej trasy
-  sel: new Map(),                      // „Do rozliczenia”: klucz pozycji → { on, wh }
+  hideEmpty: false, query: null, lvs: {},
+  sel: new Map(),
   form: { type: 'przyjecie', product: '', qty: '', from: '', to: '', note: '' },
   inv: { wh: '', counts: {}, paste: '', unmatched: [], startDate: '' },
-  ss: null, ssErr: '',                 // stany wg Selly per magazyn (mag:sellyStock; null = niedostępne)
-  showSellyWh: false,                  // porównanie: pokaż pod stanem z ewidencji stan wg Selly
-  pv: null, pvErr: '', pvLoading: false, pvConfirm: false, pvOp: '',   // ewidencja: wszystkie magazyny wg Selly (#/magazyny/start)
-  rf: null,                            // uzupełnianie stanów z Selly: { running, stop, checked, remaining, msg }
-  chg: { type: 'przyjecie', product: '', qty: '', from: '', to: '', plan: null, err: '', busy: false, result: null },   // „Zmień stan” (zapis w Selly)
+  ss: null, ssErr: '',
+  showSellyWh: false,
+  pv: null, pvErr: '', pvLoading: false, pvConfirm: false, pvOp: '',
+  rf: null,
+  chg: { type: 'przyjecie', product: '', qty: '', from: '', to: '', plan: null, err: '', busy: false, result: null },
 };
 export const MAG_VIEWS = [
   ['stany', 'Stany', 'Ile sztuk każdego produktu jest w każdym magazynie wg Selly'],
@@ -30,10 +30,10 @@ export const MAG_VIEWS = [
   ['ewidencja', 'Ewidencja fizyczna (opcjonalnie)', 'Dla chętnych: własne liczenie towaru w panelu i porównanie z Selly. Nie zmienia stanów w Selly'],
   ['spis', 'Spis z natury', 'Stan na wybrany dzień (np. 31 grudnia) z ewidencji panelu, wyceniony kosztem zakupu — CSV i arkusz do podpisu komisji. Tylko administrator'],
 ];
-const ADMIN_VIEWS = new Set(['spis']);   // zakładki tylko dla administratora (serwer i tak odmawia: mag:stocktake → ADMIN)
+const ADMIN_VIEWS = new Set(['spis']);
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
-// Wspólny pasek zakładek Magazynów i Wysyłki SpeedMail (nav.viewnav.wh-views — CSS: speedmail.css). Link do innego ekranu nie udaje zakładki:
-// stoi osobno, na końcu paska (.wh-aside).
+
+
 export const SM_LINK = ['#/speedmail', 'Wysyłka SpeedMail →', 'Osobny ekran: przekazywanie zamówień do SpeedMail i stan towaru w SpeedMail'];
 export const LEDGER_VIEWS = [
   ['porownanie', 'Porównanie z Selly', 'Stan z ewidencji panelu (policzony i zapisany w panelu) obok stanu w Selly, z różnicą'],
@@ -63,7 +63,7 @@ export const SM_TIP = 'Stan magazynu SpeedMail w Selly nie mówi, co faktycznie 
 export const STALE_TIP = 'Stan z wcześniejszego sprawdzenia — produkt zmienił się albo był zamówiony później. Odświeży się sam w tle (albo „Uzupełnij z Selly”).';
 export const UNKNOWN_TIP = 'Selly jeszcze nie sprawdzone dla tego produktu — panel uzupełnia stany magazynów w tle, kilka produktów na minutę.';
 
-/** Stany wg Selly produktu: undefined = funkcja niedostępna (np. serwer zapasowy), null = jeszcze nie sprawdzony, { wh, ms, stale }. */
+ 
 export const sellyOf = p => (mag.ss && mag.ss.stock ? mag.ss.stock[p.id] || null : undefined);
 export const sellyWhQty = (s, wid) => (s && s.wh && s.wh[wid] != null ? Number(s.wh[wid]) : 0);
 
@@ -81,8 +81,8 @@ export async function magLoad(extra) {
     const ids = store('osa-mag-shipped');
     const p = Object.assign({}, extra);
     if (Array.isArray(ids)) p.shippedStatusIds = ids;
-    const sel = magLoadSelly();   // równolegle; błąd nie blokuje widoku
-    mag.data = Object.assign({ warehouses: [], products: [], pending: [], moves: [], statuses: [] }, await api('mag:init', p));   // brakujące listy = puste
+    const sel = magLoadSelly();
+    mag.data = Object.assign({ warehouses: [], products: [], pending: [], moves: [], statuses: [] }, await api('mag:init', p));
     await sel;
     const keys = new Set(mag.data.pending.map(magKey));
     for (const k of [...mag.sel.keys()]) if (!keys.has(k)) mag.sel.delete(k);
@@ -92,7 +92,7 @@ export async function magLoad(extra) {
   magRender();
 }
 
-/** Zapis ruchów ewidencji → toast, odświeżenie danych. Zwraca true przy sukcesie; błąd (np. walidacji backendu) pokazuje w msgBox. */
+ 
 export async function magSave(moves, msgBox, btn, startMs) {
   msgBox.replaceChildren();
   if (btn) btn.disabled = true;
@@ -112,9 +112,9 @@ export async function magSave(moves, msgBox, btn, startMs) {
 
 export const prodCell = p => [el('div', { class: 'cell-name' }, p.name), p.code ? el('div', { class: 'muted small' }, p.code) : null];
 
-// ── Stany (wg Selly) ─────────────────────────────────────────
+
 export const unknownCell = () => el('span', { class: 'muted tip', title: UNKNOWN_TIP }, '?');
-/** Komórka stanu wg Selly w magazynie: ? = nieznany, ≈ = starsze dane, ujemny wyróżniony. */
+ 
 export function sellyCell(s, wid) {
   if (s === undefined) return el('span', { class: 'muted' }, '—');
   if (!s) return unknownCell();
@@ -123,7 +123,7 @@ export function sellyCell(s, wid) {
   return s.stale ? el('span', { class: 'tip', title: STALE_TIP }, '≈ ' + nf(x)) : nf(x);
 }
 
-/** Lista widoku (Stany / Porównanie / Historia) przeżywa przerysowania widoku: nowa dopiero po nowych danych (mag.data / mag.ss). */
+ 
 export function magLv(view, make) {
   const c = mag.lvs[view];
   if (c && c.data === mag.data && c.ss === mag.ss) return c.lv;
@@ -151,7 +151,7 @@ export function magCoverage() {
     left + ss.stale ? magRefreshBox(left + ss.stale, async () => { await magLoadSelly(); magRender(); }) : null);
 }
 
-/** „Uzupełnij z Selly”: porcje mag:sellyRefresh po kolei (z przerwami, gdy minuta Selly jest zajęta); można przerwać i wznowić. */
+ 
 export function magRefreshBox(needed, onDone) {
   const status = el('span', { class: 'muted small', id: 'magRefreshStatus', role: 'status' });
   const btn = el('button', { type: 'button', class: 'secondary', id: 'magRefreshGo',
@@ -192,15 +192,15 @@ export async function magRunRefresh(onDone) {
   paint();
 }
 
-// ── Do rozliczenia ─────────────────────────────────────────────────────────
-/** Magazyny wg Selly przeliczone na id naszych magazynów (backend może podać id albo nazwę). */
+
+ 
 
 
-// Drugorzędne widoki (zmiana stanu, ewidencja) ładowane leniwie — jak w Raporcie licencji.
+
 const VIEW_MOD = { spis: 'Spis', zmiana: 'Zmiana', porownanie: 'Ewidencja', rozliczenie: 'Ewidencja', ruch: 'Ewidencja', inwentaryzacja: 'Inwent', start: 'Inwent', historia: 'Inwent' };
 const VIEW_FN = { spis: 'magSpis', zmiana: 'magZmiana', porownanie: 'magPorownanie', rozliczenie: 'magRozliczenie', ruch: 'magRuch', inwentaryzacja: 'magInwent', start: 'magStart', historia: 'magHistoria' };
 const mods = {}, modPs = {};
-const LOADERS = { Spis: () => import('./magazynySpis.js?v=56c844f7'), Zmiana: () => import('./magazynyZmiana.js?v=56c844f7'), Ewidencja: () => import('./magazynyEwidencja.js?v=56c844f7'), Inwent: () => import('./magazynyInwent.js?v=56c844f7') };
+const LOADERS = { Spis: () => import('./magazynySpis.js?v=h45966e94c974'), Zmiana: () => import('./magazynyZmiana.js?v=h80db83187a8d'), Ewidencja: () => import('./magazynyEwidencja.js?v=h05c1e85ca4b1'), Inwent: () => import('./magazynyInwent.js?v=haa99fcc95279') };
 const loadMod = name => modPs[name] || (modPs[name] = LOADERS[name]().then(m => (mods[name] = m)).catch(e => { modPs[name] = null; throw e; }));
 
 export function findProduct(text) {
@@ -222,7 +222,7 @@ export function magRender() {
     return;
   }
   const need = VIEW_MOD[mag.view];
-  if (need && !mods[need]) {   // moduł widoku jeszcze nie załadowany: ładuj i przerysuj (raz)
+  if (need && !mods[need]) {
     root.replaceChildren(el('div', { class: 'card' }, loadingBox('Ładuję widok…', { variant: 'table' })));
     loadMod(need).then(() => magRender(), e => root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się załadować widoku: ' + (e.message || 'błąd')))));
     return;
@@ -236,7 +236,7 @@ export function magRender() {
   root.replaceChildren(...parts);
 }
 
-/** Podnawigacja ewidencji fizycznej (linki). */
+ 
 function magLedgerNav() {
   return el('nav', { class: 'viewnav wh-views wh-sub', id: 'magLedgerNav', 'aria-label': 'Ewidencja fizyczna' }, LEDGER_VIEWS.map(([k, label, tip]) => {
     const cnt = k === 'rozliczenie' && !isPartial() ? ' (' + mag.data.pending.length + ')' : '';
@@ -244,7 +244,7 @@ function magLedgerNav() {
   }));
 }
 
-/** Ewidencja fizyczna nie jest prowadzona — jak ją zacząć (opcjonalnie). */
+ 
 function magLedgerOff() {
   return el('div', { class: 'card', id: 'magLedgerOff' }, el('div', { class: 'empty' },
     el('p', null, el('strong', null, 'Ewidencja fizyczna nie jest prowadzona')),
@@ -295,7 +295,7 @@ function magStany() {
   }));
   hide.checked = mag.hideEmpty;
   lv.mount(mag.query);
-  // Objaśnienie znaków w komórkach — widoczne bez najeżdżania (telefon, osoby nietechniczne); szczegóły zostają w podpowiedziach
+
   const legend = el('p', { class: 'muted small mg-legend', id: 'magLegend' }, el('span', null, 'Znaki w tabeli:'),
     el('span', { class: 'tip', title: UNKNOWN_TIP }, el('b', null, '?'), ' — stan jeszcze niesprawdzony w Selly'),
     el('span', { class: 'tip', title: STALE_TIP }, el('b', null, '≈'), ' — starsze dane, odświeżą się same'),
@@ -304,10 +304,10 @@ function magStany() {
     sm ? el('p', { class: 'muted small', id: 'magSmNote' }, '* ' + sm.name + ': stan w Selly nie mówi, co faktycznie leży w SpeedMail — to śledzi ', el('a', { href: '#/speedmail' }, 'Wysyłka SpeedMail'), '.') : null);
 }
 
-// ── Porównanie ewidencji fizycznej z Selly ───────────────────────────────
+
 
 let root = null;
-const VIEW_KEYS = new Set([...MAG_VIEWS.map(v => v[0]).filter(k => k !== 'wysylka'), ...LEDGER_KEYS]);   // start = ewidencja: wszystkie magazyny wg Selly (bez zakładki)
+const VIEW_KEYS = new Set([...MAG_VIEWS.map(v => v[0]).filter(k => k !== 'wysylka'), ...LEDGER_KEYS]);
 
 
 export default {
@@ -317,16 +317,17 @@ export default {
   mount(el, params) {
     if (!root) { root = el; el.innerHTML = TEMPLATE; }
     const v = params && params.view;
-    if (v === 'speedmail' || v === 'wysylka') { go('/speedmail', { replace: true }); return; }   // dawny adres wysyłki SpeedMail
-    if (!VIEW_KEYS.has(v)) { go('/magazyny/' + mag.view, { replace: true }); return; } // brak/nieznany podwidok → ostatni
-    if (v === 'start' && mag.view !== 'start') { mag.pv = null; mag.pvErr = ''; mag.pvConfirm = false; }   // świeży podgląd przy każdym wejściu
-    if (v === 'zmiana' && params.query && params.query.get('p')) { mag.chgPid = params.query.get('p'); mag.chg.plan = null; mag.chg.result = null; mag.chg.err = ''; }   // „Zmień” przy produkcie
+    if (v === 'speedmail' || v === 'wysylka') { go('/speedmail', { replace: true }); return; }
+    if (!VIEW_KEYS.has(v)) { go('/magazyny/' + mag.view, { replace: true }); return; }
+    if (v === 'start' && mag.view !== 'start') { mag.pv = null; mag.pvErr = ''; mag.pvConfirm = false; }
+    if (v === 'zmiana' && params.query && params.query.get('p')) { mag.chgPid = params.query.get('p'); mag.chg.plan = null; mag.chg.result = null; mag.chg.err = ''; }
     mag.view = v; mag.query = (params && params.query) || null;
     if (!mag.data && !mag.loading) magLoad(); else magRender();
-    // Zapisy „Zmień stan” czekające w kolejce (np. po zamknięciu strony bez zasięgu): wznowienie przy każdym wejściu do Magazynów.
-    // Plik widoku ładowany tylko wtedy, gdy kolejka coś zawiera — zwykłe otwarcie ekranu nie dokłada żądań.
-    if (!mods.Zmiana) { let raw = ''; try { raw = localStorage.getItem('osa-mag-queue') || ''; } catch (e) { /* bez magazynu */ }
+
+
+    if (!mods.Zmiana) { let raw = ''; try { raw = localStorage.getItem('osa-mag-queue') || ''; } catch (e) {  }
       if (raw.length > 2) loadMod('Zmiana').then(m => m.magQueue(), () => {}); }
   },
-  unmount() { /* stan i DOM zostają — kontener jest tylko ukrywany */ },
+  unmount() {  },
 };
+//osa:h4ecce0ad6c70

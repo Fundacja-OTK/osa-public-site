@@ -1,41 +1,41 @@
-// Pamięć odczytów API (słowniki, liczniki, listy) — szybszy start ekranów bez zmiany gwarancji świeżości.
-//
-//   cachedRead(action, params, { ttl, personal, fresh, onUpdate })  → Promise<dane>
-//     • ten sam odczyt w toku = jedno zapytanie (wspólny Promise);
-//     • wynik pobrany w tej karcie i młodszy niż ttl (ms, domyślnie 60 s) — od razu z pamięci, bez zapytania;
-//     • starszy albo z sessionStorage (poprzednie wczytanie strony — przeładowanie ma dawać świeże dane): z onUpdate — od razu stary wynik
-//       (stale-while-revalidate) + odświeżenie w tle, onUpdate(świeże) tylko, gdy dane się zmieniły; bez onUpdate — czeka na świeże dane;
-//     • stamp — znacznik wersji danych (np. orders:stamp / pole `stamp` z orders:list; core/liveRefresh.js): wpis z innym znacznikiem
-//       jest nieaktualny niezależnie od ttl (serwer trzyma własne pamięci pod tym samym znacznikiem — Worker lib/cache.js stampedValue);
-//     • fresh: true — zawsze świeże dane z serwera (np. przed zapisem albo decyzją: stan magazynu, status) — wynik też trafia do pamięci;
-//     • personal (domyślnie TRUE) — dane tylko w pamięci karty (znikają po przeładowaniu). Do sessionStorage trafia wyłącznie
-//       personal: false ORAZ akcja z listy PERSIST (słowniki bez danych osobowych); inne akcje są trzymane tylko w pamięci.
-//   peekCached(action, params, { ttl, personal }) → { data, at, stale } | null — do natychmiastowego pokazania (np. lista z poprzedniej wizyty) przed odświeżeniem
-//   invalidate(prefix)  — po zapisie: usuwa wpisy akcji zaczynających się od prefix (np. 'products:')
-//   clearReadCache()    — wszystko (wylogowanie)
-//
-// Zamówienia: widoczne odświeżanie i wykrywanie zmian robi core/liveRefresh.js — tu najwyżej pamięć w karcie (personal) ze znacznikiem `stamp`.
-// Zasady: dane z pamięci pokazuj z widocznym odświeżaniem (np. „odświeżam…” / czas danych), a do zapisów i decyzji bierz fresh: true.
-// Klucze w sessionStorage: „osa-c:<akcja>|<parametry JSON>” = { v: wersja panelu, u: login, at, data } (inna wersja/login → pomijane).
 
-import { api, ENV } from './client.js?v=56c844f7';
-import { sessionLogin } from './auth.js?v=56c844f7';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import { api, ENV } from './client.js?v=h05b4f10cf3f5';
+import { sessionLogin } from './auth.js?v=h9cc419d32742';
 
 export const DEFAULT_TTL = 60 * 1000;
 export const KEY_PREFIX = 'osa-c:';
-const MAX_STORED = 256 * 1024;   // większych odpowiedzi nie zapisujemy w sessionStorage (limit ~5 MB na stronę)
+const MAX_STORED = 256 * 1024;
 
-/** Akcje, które wolno zapisać w sessionStorage (personal: false): słowniki bez danych osobowych. Funkcja = warunek na parametrach. */
+ 
 const SAFE_RES = new Set(['kategorie', 'statusy', 'dostawy', 'atrybuty', 'producenci', 'platnosci-formy']);
 export const PERSIST = {
-  'products:facets': () => true,     // kategorie, producenci, magazyny (z licznikami)
-  'products:dicts': () => true,      // pełne ścieżki kategorii, producenci
-  'res:options': p => SAFE_RES.has(p && p.res),   // słowniki z Selly (każde odświeżenie = zapytania do Selly)
-  'shipping:meta': () => true,       // kurierzy i mapowanie dostaw
+  'products:facets': () => true,
+  'products:dicts': () => true,
+  'res:options': p => SAFE_RES.has(p && p.res),
+  'shipping:meta': () => true,
 };
 
-const mem = new Map();        // klucz → { at, data }
-const inflight = new Map();   // klucz → Promise
+const mem = new Map();
+const inflight = new Map();
 
 const stable = v => (v && typeof v === 'object' ? (Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
   : '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}') : JSON.stringify(v === undefined ? null : v));
@@ -55,7 +55,7 @@ function writeStored(key, entry) {
   try {
     const raw = JSON.stringify({ v: ENV.version || '', u: login(), at: entry.at, data: entry.data });
     if (raw.length <= MAX_STORED) sessionStorage.setItem(KEY_PREFIX + key, raw);
-  } catch (e) { /* pełny lub zablokowany magazyn — zostaje pamięć */ }
+  } catch (e) {  }
 }
 
 function entryOf(action, params, personal) {
@@ -88,7 +88,7 @@ export function cachedRead(action, params, opts) {
   if (e && !e.stored && sameStamp && Date.now() - e.at < ttl) return Promise.resolve(e.data);
   if (e && typeof o.onUpdate === 'function') {
     const before = JSON.stringify(e.data);
-    fetchFresh(action, params, personal).then(d => { if (JSON.stringify(d) !== before) o.onUpdate(d); }).catch(() => { /* zostają stare dane; błąd pokaże następne odświeżenie */ });
+    fetchFresh(action, params, personal).then(d => { if (JSON.stringify(d) !== before) o.onUpdate(d); }).catch(() => {  });
     return Promise.resolve(e.data);
   }
   return fetchFresh(action, params, personal);
@@ -103,7 +103,8 @@ export function peekCached(action, params, opts) {
 export function invalidate(prefix) {
   const p = String(prefix || '');
   for (const k of [...mem.keys()]) if (k.startsWith(p)) mem.delete(k);
-  try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (k && k.startsWith(KEY_PREFIX + p)) sessionStorage.removeItem(k); } } catch (e) { /* bez magazynu */ }
+  try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (k && k.startsWith(KEY_PREFIX + p)) sessionStorage.removeItem(k); } } catch (e) {  }
 }
 
 export function clearReadCache() { invalidate(''); }
+//osa:hc09e746af806

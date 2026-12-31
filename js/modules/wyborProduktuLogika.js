@@ -1,30 +1,30 @@
-// Wybór wariantu i cena właściwa dla klienta — logika bez DOM (testy: tests/unit/productPick.test.js). Używa jej wyborProduktu.js
-// (Nowe zamówienie, „Dodaj produkt” na karcie zamówienia). Ceny są brutto. Kolejność: cena indywidualna klienta → rabat % klienta (od ceny
-// detalicznej) → cena poziomu 1–3 → cena detaliczna. Rabat za ilość (grupa rabatowa) tylko jako propozycja: progi pochodzą z kopii panelu.
-import { num, r2, discounted } from './zamowienieNoweLogika.js?v=56c844f7';
+
+
+
+import { num, r2, discounted } from './zamowienieNoweLogika.js?v=h83581641635c';
 
 const price = v => { const n = num(v); return isFinite(n) && n > 0 ? r2(n) : null; };
 const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : Array.isArray(v) ? v.map(text).filter(Boolean).join(', ') : '');
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 
-/** Poziom cen z karty klienta: 0–3 albo null (brak danych lub nieznana wartość). */
+ 
 export function levelOf(v) {
   const s = v == null ? '' : String(v).trim();
   return /^[0-3]$/.test(s) ? Number(s) : null;
 }
-/** Dane klienta potrzebne do ceny (clients:get → client). prices: wiersze clients:prices, null = jeszcze nie sprawdzono. */
+ 
 export function clientTerms(c, prices = null) {
   const d = num(c && c.discount);
   return { level: levelOf(c && c.price_level), discount: d > 0 && d <= 100 ? d : 0, individual: prices ? new Map(prices.map(x => [String(x.productId), price(x.price)])) : null };
 }
 
-/** Produkt (rekord Selly) → { price, levels: [p1, p2, p3], groupId }; puste i zerowe poziomy = null (brak osobnej ceny). */
+ 
 export function productTerms(p) {
   const n = num(p && p.price);
   return { price: isFinite(n) && n >= 0 ? r2(n) : null, levels: [1, 2, 3].map(i => price(p && p['discount_price_level_' + i])), groupId: Number(p && p.discount_group_id) || 0 };
 }
 
-/** Warianty Selly → lista w kolejności sklepu: [{ id, name, code, price, levels, stock, isDefault }] (stock null = nieznany). */
+ 
 export function variantList(rows) {
   const pos = v => { const n = num(v.position); return isFinite(n) ? n : Infinity; };
   const idOf = v => String(v.variant_id != null ? v.variant_id : v.id != null ? v.id : '');
@@ -36,10 +36,10 @@ export function variantList(rows) {
   });
 }
 
-/** Wariant z własną ceną, inną niż cena produktu — trzeba świadomie wybrać, która obowiązuje (znaczenie ceny wariantu w Selly: docs/verification.md). */
+ 
 export const ownPrice = (variant, product) => !!(variant && variant.price != null && variant.price !== product.price);
 
-/** Najwyższy osiągnięty próg grupy „wg ilości” z rabatem w kolumnie poziomu → { min, price } albo null. */
+ 
 export function tierOffer(tiers, level, base, qty) {
   if (base == null || !(qty > 0)) return null;
   const col = level > 0 ? 'discount_price_level_' + level : 'price';
@@ -53,13 +53,13 @@ export function tierOffer(tiers, level, base, qty) {
   return best;
 }
 
-/**
- * Cena właściwa dla klienta. product: productTerms(); variant: element variantList() | null; client: clientTerms() | null (bez konta);
- * tiers: progi grupy rabatowej | null; qty: liczba sztuk.
- * → { price, disc, net, kind: 'retail'|'level'|'discount'|'individual', level, warn: ''|'noLevel'|'noLevelPrice', offer: null|{ kind: 'qty'|'individual', price, min? } }
- */
+
+
+
+
+
 export function suggest({ product, variant = null, client = null, tiers = null, qty = 1, productId = '' }) {
-  const own = ownPrice(variant, product);   // wariant z własną ceną: ceny poziomów i indywidualna produktu go nie dotyczą na pewno
+  const own = ownPrice(variant, product);
   const retail = variant && variant.price != null ? variant.price : product.price;
   const level = client ? client.level : 0;
   const indiv = (client && client.individual && client.individual.get(String(productId))) || null;
@@ -72,7 +72,7 @@ export function suggest({ product, variant = null, client = null, tiers = null, 
   return out(lp != null ? 'level' : 'retail', base, 0, { warn: client && level == null ? 'noLevel' : level > 0 && lp == null ? 'noLevelPrice' : '', offer: offerI || (t ? { kind: 'qty', ...t } : null) });
 }
 
-/** Co jest teraz w polach ceny: 'match' (cena właściwa dla klienta), 'offer' (rabat za ilość / cena indywidualna), 'start' (cena z katalogu, bez zmian), 'other'. */
+ 
 export function priceState(cur, s, start = null) {
   const p = num(cur.price), d = num(cur.disc) || 0;
   if (!isFinite(p)) return s.price == null ? 'match' : 'other';
@@ -81,3 +81,4 @@ export function priceState(cur, s, start = null) {
   if (s.offer && net === s.offer.price) return 'offer';
   return start && num(start.price) === p && (num(start.disc) || 0) === d ? 'start' : 'other';
 }
+//osa:he1c955ca20d5

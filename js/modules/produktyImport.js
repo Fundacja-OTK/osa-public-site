@@ -1,22 +1,22 @@
-// Produkty → „Import z pliku” (#/produkty/import): zmiana wielu produktów z pliku CSV albo Excel (np. eksport z panelu po poprawkach w arkuszu).
-// Przepływ (codzienny: wybór pliku + „Zapisz zmiany”): plik (czytany tylko w przeglądarce) → rozpoznanie kolumn (klucz: ID / kod / symbol / EAN; zaawansowane: przypisanie kolumn, separator,
-// czyszczenie pustymi) → sprawdzenie, od razu gdy kolumny są pewne, inaczej „Sprawdź plik” (bulk:select csv = dopasowanie do kopii panelu, bez Selly;
-// bulk:preview = ostrzeżenia serwera) → JEDEN podgląd na ekranie: przed → po, błędy, braki, uwagi, automat cen → „Zapisz zmiany” (bulk:start; okno tylko przy
-// podejrzanych wartościach albo dużej partii) + bulk:step ( tempo ≤ limit, budżet Selly, opId, audyt,
-// kontrola „przed” przy zapisie) → raport z „Ponów nieudane” i „Cofnij tę partię” (7 dni). Logika bez DOM: produktyImportLogic.js.
-// Prawa: „Masowa zmiana danych” (zmiana-danych), kolumny cen dodatkowo „Masowa zmiana cen” — rozstrzyga serwer (modules/bulk.js).
-// Treść z pliku trafia do DOM wyłącznie przez textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkCsv.test.js).
-import { el, flash, plural, canWrite, downloadCsv } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { batchLabel, autoChoice, askBatch } from './masowePartia.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=56c844f7';
-import * as L from './produktyImportLogic.js?v=56c844f7';
+
+
+
+
+
+
+
+
+import { el, flash, plural, canWrite, downloadCsv } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { batchLabel, autoChoice, askBatch } from './masowePartia.js?v=h862aba14f289';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=he27db1cbfe6d';
+import * as L from './produktyImportLogic.js?v=h1cb036a9335d';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;
-const SHOW = 300;   // wierszy podglądu na ekranie (reszta: filtr albo plik)
+const SHOW = 300;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STATUS = { change: 'do zmiany', same: 'bez zmian', error: 'błąd w pliku', missing: 'nie znaleziono', ambiguous: 'niejednoznaczny' };
 const STATUS_TIP = { change: 'Te produkty zmienimy po kliknięciu „Zapisz zmiany”', same: 'Wartości w pliku są takie same jak w sklepie — nic do zapisania',
@@ -48,7 +48,7 @@ function paint(st) {
     el('div', { id: 'piMapHost' }), el('div', { id: 'piCheckHost' }), el('div', { id: 'piBatch', class: 'pi-batch', hidden: true }));
 }
 
-// ─── Krok 1: plik ───────────────────────────────────────────────────────────
+
 function fileStep(st) {
   const input = el('input', { type: 'file', id: 'piFile', accept: '.csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'aria-label': 'Plik z produktami',
     title: 'Plik CSV albo Excel (.xlsx) z wierszem nagłówków', onchange: () => { if (input.files[0]) loadFile(st, input.files[0]); } });
@@ -83,22 +83,22 @@ async function parse(st) {
   if (S !== st) return;
   if (!p.headers.length || !p.rows.length) { $(st, 'piFileInfo').replaceChildren(el('p', { class: 'notice error' }, 'W pliku nie ma wierszy z danymi (pierwszy wiersz to nazwy kolumn).')); return; }
   st.m = L.autoMap(p.headers);
-  st.root.classList.add('pi-loaded');   // po wczytaniu pliku objaśnienia znikają: podgląd i „Zapisz zmiany” mieszczą się na pierwszym ekranie
+  st.root.classList.add('pi-loaded');
   $(st, 'piFileInfo').replaceChildren(el('p', { id: 'piDetected', title: p.encoding === 'Excel' ? 'Plik Excel' : 'Kodowanie ' + p.encoding + ', separator „' + (p.separator === '\t' ? 'tabulator' : p.separator) + '”' }, el('b', null, st.file.name), ' — ' + p.total + ' ' + plural(p.total, 'wiersz', 'wiersze', 'wierszy') + ' z danymi.'),
     p.truncated ? el('p', { class: 'notice warn', id: 'piTruncated' }, 'Plik ma ' + p.total + ' wierszy — wczytaliśmy pierwsze ' + L.MAX_ROWS + '. Resztę zaimportuj osobnym plikiem.') : null);
   paintMap(st);
-  // kolumny rozpoznane bez wątpliwości → od razu podgląd (bez klikania „Sprawdź plik”); jednostki / odrzucone kolumny → najpierw decyzja człowieka
+
   const m = st.m, mapped = Object.entries(m.map).filter(([, k]) => k);
   if (m.by && m.keyCol >= 0 && mapped.length && !(m.rejected || []).length && !mapped.some(([i, k]) => L.unitProblem(p.headers[i], L.COL[k]))) await check(st);
 }
 
-// ─── Krok 2: kolumny ────────────────────────────────────────────────────────
+
 function paintMap(st) {
   const p = st.parsed, m = st.m, host = $(st, 'piMapHost');
   const mapped = Object.entries(m.map).filter(([, k]) => k);
   const rejected = new Map((m.rejected || []).map(r => [r.i, r]));
   const ignored = p.headers.map((h, i) => [h, i]).filter(([, i]) => i !== m.keyCol && !m.map[i] && !rejected.has(i));
-  // kolumna przypisana ręcznie mimo jednostki w nagłówku (np. „Cena (netto)”) — widoczne ostrzeżenie
+
   const unitWarn = mapped.map(([i, k]) => [i, L.unitProblem(p.headers[i], L.COL[k])]).filter(([, w]) => w);
   const keySel = el('select', { id: 'piKeyBy', 'aria-label': 'Po czym rozpoznać produkty', title: 'Kolumna, po której dopasujemy wiersz pliku do produktu w sklepie. Najpewniejsze jest ID (z eksportu panelu).',
     onchange: () => { const by = keySel.value; m.by = by; if (m.keyCol < 0) m.keyCol = 0; delete m.map[m.keyCol]; st.rows = null; paintMap(st); } },
@@ -120,7 +120,7 @@ function paintMap(st) {
     onchange: () => { st.opts.separator = sep.value; parse(st); } },
   [['', 'rozpoznaj sam'], [';', 'średnik ;'], [',', 'przecinek ,'], ['\t', 'tabulator'], ['|', 'kreska |']].map(([v, t]) => el('option', { value: v, selected: st.opts.separator === v }, t)));
   const clear = el('input', { type: 'checkbox', id: 'piClear', checked: st.opts.clearEmpty, onchange: () => { st.opts.clearEmpty = clear.checked; if (st.rows) check(st); } });
-  // klucz rozpoznany z nagłówków → wybór klucza schowany w „Zmień przypisanie kolumn”
+
   const sureKey = !!m.by && m.keyCol >= 0, keyBox = el('div', { class: 'pi-key' }, el('label', { for: 'piKeyBy' }, 'Rozpoznaj produkty po: '), keySel, ' ', el('label', { for: 'piKeyCol', class: 'muted' }, 'kolumna w pliku: '), colSel);
   host.replaceChildren(el('section', { class: 'pi-step', id: 'piMap' },
     el('h3', null, '1. Kolumny'),
@@ -146,10 +146,10 @@ function paintMap(st) {
   if (!st.rows) $(st, 'piCheckHost').replaceChildren();
 }
 
-// ─── Krok 3: sprawdzenie i podgląd ─────────────────────────────────────────
+
 async function check(st) {
   const host = $(st, 'piCheckHost');
-  const { records, issues } = L.buildRecords(st.parsed, st.m, { ...st.opts, decimal: st.parsed.encoding === 'Excel' ? 'dot' : '' });   // Excel: liczby zawsze z kropką
+  const { records, issues } = L.buildRecords(st.parsed, st.m, { ...st.opts, decimal: st.parsed.encoding === 'Excel' ? 'dot' : '' });
   st.issues = issues;
   if (!records.length) { host.replaceChildren(el('p', { class: 'notice error', id: 'piNoRecords' }, issues.length ? issues[0].text : 'Brak wierszy do sprawdzenia.')); return; }
   host.replaceChildren(el('p', { class: 'muted', role: 'status' }, 'Sprawdzam ' + records.length + ' ' + plural(records.length, 'wiersz', 'wiersze', 'wierszy') + '…'));
@@ -160,13 +160,13 @@ async function check(st) {
     await serverPreview(st);
     if (S !== st) return;
     if (st.only) st.filter = 'change';
-    const btn = $(st, 'piCheck'); if (btn) { btn.className = 'secondary'; btn.parentNode.hidden = true; }   // sprawdzone — wraca po zmianie kolumn (paintMap); jeden główny przycisk naraz: teraz „Zapisz zmiany”
+    const btn = $(st, 'piCheck'); if (btn) { btn.className = 'secondary'; btn.parentNode.hidden = true; }
     paintCheck(st);
     const sv = $(st, 'piSave'); if (sv && sv.getBoundingClientRect().bottom > innerHeight) sv.parentNode.scrollIntoView({ block: 'center' });
   } catch (e) { if (S === st) host.replaceChildren(el('p', { class: 'notice error', role: 'alert' }, 'Nie udało się sprawdzić pliku: ' + (e.message || 'błąd'))); }
 }
 
-/** Uwagi serwera do wierszy „do zmiany” (pominięcia, podejrzane wartości, automat cen) — ten sam podgląd na ekranie; odcisk (sig) trafia do bulk:start. */
+ 
 async function serverPreview(st) {
   st.pv = null; st.auto = 'keep';
   const rows = L.opRows(st.rows, st.only);
@@ -208,7 +208,7 @@ function paintCheck(st) {
       el('ul', null, st.issues.slice(0, 50).map(i => el('li', null, 'Wiersz ' + i.line + ': ' + i.text)))) : null,
     left.length ? el('p', { class: 'notice warn', id: 'piPvSkipped' }, el('strong', null, 'Nie zapiszemy (' + left.length + '): '), left.slice(0, 10).map(x => (x.name || x.id) + ' — ' + x.skip).join('; ') + (left.length > 10 ? '…' : '')) : null,
     pv && pv.autoN ? autoChoice({ id: 'piPvAuto', canOff: canWrite('produkty'), n: pv.autoN, value: st.auto, onChange: v => { st.auto = v; } }) : null,
-    // przycisk nad tabelą: widoczny bez przewijania także przy setkach wierszy
+
     el('div', { class: 'pi-actions' },
       el('button', { type: 'button', class: 'primary', id: 'piSave', write: WRITE, disabled: !canSave || st.busy,
         title: !ready ? 'Nic do zapisania' : !canSave ? 'Plik zmienia ceny — potrzebne prawo „Masowa zmiana cen”' : 'Zapisuje w Selly zmiany z tabeli poniżej; przez 7 dni możesz je cofnąć',
@@ -220,7 +220,7 @@ function paintCheck(st) {
         el('th', { title: 'Wartość teraz (przekreślona) → wartość z pliku' }, 'Zmiany'), el('th', { title: 'Co zrobimy z tym wierszem' }, 'Stan'))),
       el('tbody', null, body))) : el('p', { class: 'muted', id: 'piEmpty' }, st.filter === 'change' ? 'Nic do zmiany — wartości w pliku są takie same jak w sklepie.' : 'Brak wierszy.')));
 }
-/** Uwaga serwera pod zmianami wiersza: powód pominięcia albo podejrzana wartość (o wariantach i automacie mówią osobne zdania). */
+ 
 function noteOf(x) {
   if (!x) return null;
   const t = x.skip ? 'Nie zapiszemy: ' + x.skip : oddText(x);
@@ -228,7 +228,7 @@ function noteOf(x) {
 }
 const oddText = x => String(x.warn || '').split('; ').filter(t => !/wariant|automatyczne ceny okresów/.test(t)).join('; ');
 
-// ─── Krok 4: zapis partią ──────────────────────────────────────────────────
+
 async function save(st) {
   const rows = L.opRows(st.rows, st.only);
   if (!rows.length) return;
@@ -240,7 +240,7 @@ async function save(st) {
     const r = await api('bulk:start', { op, expect: ch.length, sig: pv.sig, ...(pv.counts.risky ? { riskOk: pv.counts.risky } : {}), ...(pv.autoN ? { auto: st.auto } : {}), label: (st.only ? 'Import z pliku — ponowienie: ' : 'Import z pliku: ') + String(st.file ? st.file.name : '').slice(0, 80) });
     st.batch = r.batch; st.perMin = r.perMin || 120; st.reqPer = r.reqPerItem || 2; st.problems = null; st.err = '';
     paintBatch(st); run(st, r.batch.id);
-  } catch (e) { flash('', e.message, 'error'); if (e.code === 409 && S === st) check(st); }   // dane zmieniły się od podglądu → świeży podgląd na ekranie
+  } catch (e) { flash('', e.message, 'error'); if (e.code === 409 && S === st) check(st); }
 }
 
 async function run(st, id) {
@@ -310,3 +310,4 @@ function confirmUndo(st, b) {
     try { const r = await api('bulk:undo', { batchId: b.id }); st.batch = r.batch; st.problems = null; paintBatch(st); run(st, b.id); } catch (e) { st.err = e.message; paintBatch(st); }
   });
 }
+//osa:hbe1b1dadc280

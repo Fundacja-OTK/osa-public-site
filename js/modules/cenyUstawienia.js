@@ -1,21 +1,21 @@
-// „Ceny” → Ustawienia kalkulatora cen: edycja wybranej konfiguracji (profilu; zespół może mieć kilka nazwanych, np. „Domyślna”, „Śpiewniki”) — koszty, pakiety, rodzaje klientów z polami cen w Selly,
-// typy miesięcy, wyprzedaż, kalendarz, import / eksport pliku). Cała logika zmian jest w editState (bez DOM — testy jednostkowe);
-// settingsPanel to tylko widok. Walidacja na żywo: PRICE.validateConfig + PRICE_SELLY.checkMapping; serwer sprawdza to samo przy zapisie
-// (price:configSave z wersją i opId — dwie osoby nie nadpiszą sobie zmian).
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=56c844f7';
-import { scrubField } from './cenyScrub.js?v=56c844f7';
-import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=56c844f7';
-import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=56c844f7';
-import { showWhenDirty } from '../core/dirty.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { writeCheckSection } from './cenySprawdzenie.js?v=56c844f7';
-import { compatBox } from './cenyZgodnosc.js?v=56c844f7';
+
+
+
+
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=h10dc10ad1137';
+import { scrubField } from './cenyScrub.js?v=h9b99b9b38146';
+import { editState, MAX_FILE, SECTION, profileNameError, exportFileName, PROFILE_NAME_MAX } from './cenyUstawieniaLogika.js?v=h545346e13faa';
+import { el, flash, saveBlob, syncedLabel } from '../core/ui.js?v=hcbe944f0c1e4';
+import { showWhenDirty } from '../core/dirty.js?v=h41ed22072945';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { writeCheckSection } from './cenySprawdzenie.js?v=h25786aaf8016';
+import { compatBox } from './cenyZgodnosc.js?v=he0df1acea205';
 
 export { editState };
 const clone = x => JSON.parse(JSON.stringify(x));
 
-// ───────────────────────────── widok ─────────────────────────────
+
 
 const tip = (text, title) => el('span', { class: 'tip', title }, text);
 const th = (text, title) => el('th', { scope: 'col', title: title || text }, text && title && title !== text ? el('span', { class: 'tip', title }, text) : text);
@@ -26,13 +26,13 @@ const BUILTIN_NAME = 'Domyślny';
 const BUILTIN_TIP = 'Wbudowane ustawienia fabryczne kalkulatora — nie można ich zmienić ani usunąć. Gdy coś zmienisz i klikniesz „Zapisz”, zapytamy o nazwę i utworzymy z tego nową konfigurację; „Domyślny” zostanie bez zmian.';
 const ADMIN_ONLY = 'Konfiguracjami może zarządzać tylko administrator panelu — Ty możesz je tylko oglądać.';
 
-/** o = { config, mapping, version, isDefault, profileId, profiles: [{ id, name, isDefault, version, updatedMs, products }] | null, onSaved({ config, mapping, version }),
- *  onProfiles(idDoEdycji) — rodzic przeładuje widok na wskazanej konfiguracji } → div.cu-root. Bez profiles (stary backend) — jak dotąd, bez sekcji konfiguracji. */
+
+
 export function settingsPanel(o) {
   let cur = editState(o.config, o.mapping);
   const root = el('div', { class: 'cu-root' });
-  let fields = [];   // { path, input, err, warn?: true } — odświeżane przy każdej zmianie
-  let currentOp = null;   // { key, id } — to samo opId przy ponowieniu tego samego zapisu
+  let fields = [];
+  let currentOp = null;
 
   const body = el('div', { class: 'cu-body' });
   const summary = el('div', { class: 'cu-summary', 'aria-live': 'polite' });
@@ -42,11 +42,11 @@ export function settingsPanel(o) {
   const fileMsg = el('div', { class: 'cu-filemsg', 'aria-live': 'polite' });
   const profBox = el('div', { class: 'cu-profiles', id: 'cuProfiles' });
   const builtinNote = el('div', { class: 'notice info', id: 'cuBuiltinNote' });
-  // kto przełącza okresy cen: Selly czy automat panelu (cenyZgodnosc.js) — status liczony na żywo z formularza + stan z serwera
+
   const compat = compatBox({ getConfig: () => cur.config, getMapping: () => cur.mapping, profileId: o.profileId, isAdmin: !!(ctx.boot && ctx.boot.isAdmin),
     onApply: config => { cur.applyCompat(config); build(); refresh(); },
-    // kreator „Przełącz okresy na Selly” (krok 2): wstawia konfigurację zgodną i od razu ją zapisuje (okno kreatora było potwierdzeniem);
-    // „Domyślny” (tylko do odczytu) → zwykłe „Zapisz jako nową konfigurację…”. → true, gdy zapisano
+
+
     isDirty: () => cur.dirty(),
     applyAndSave: async config => {
       cur.applyCompat(config); build(); refresh();
@@ -59,15 +59,15 @@ export function settingsPanel(o) {
   root.append(
     profBox,
     builtinNote, bar, summary, compat.node, body,
-    writeCheckSection({ gate: o.gate || {} }));   // tylko administrator: „Sprawdzenie zapisu w Selly” (cenySprawdzenie.js)
+    writeCheckSection({ gate: o.gate || {} }));
 
-  function fresh() {   // odrzucenie: wracamy do wartości z serwera
+  function fresh() {
     cur = editState(o.config, o.mapping);
     fileMsg.replaceChildren();
     build(); refresh();
   }
 
-  // ---- konfiguracje (profile) ----
+
   const profList = () => (Array.isArray(o.profiles) ? o.profiles : null);
   const curProfile = () => { const l = profList(); return l ? l.find(p => String(p.id) === String(o.profileId)) || null : null; };
   const isBuiltin = () => { const p = curProfile(); return !!(p && p.builtin); };
@@ -75,7 +75,7 @@ export function settingsPanel(o) {
   const prodText = n => n + ' ' + plProducts(n);
   const failText = (e, what) => new Error((e && e.message ? e.message : what) + ' — spróbuj ponownie albo odśwież stronę.');
 
-  /** Przełączenie edytowanej konfiguracji; niezapisane zmiany → najpierw pytanie o ich odrzucenie. */
+ 
   async function switchTo(id) {
     if (String(id) === String(o.profileId)) return;
     if (cur.dirty() && !(await confirmDialog({ id: 'cuSwitchDlg', title: 'Odrzucić niezapisane zmiany?', confirmLabel: 'Odrzuć i przełącz', danger: true,
@@ -84,7 +84,7 @@ export function settingsPanel(o) {
   }
   const done = (text, id) => { flash('', text); if (typeof o.onProfiles === 'function') o.onProfiles(String(id)); };
 
-  /** Okno z polem nazwy (+ dodatkowe kontrolki); run(name) wykonuje akcję na serwerze, błędy pokazuje okno. */
+ 
   function nameDialog({ id, title, confirmLabel, initial, selfId, extra, hint, run }) {
     const input = el('input', { type: 'text', id: 'cuProfName', class: 'cu-in cu-name', maxlength: String(PROFILE_NAME_MAX), autocomplete: 'off', value: initial || '', 'aria-label': 'Nazwa konfiguracji' });
     const body = el('div', null, hint ? el('p', { class: 'muted small' }, hint) : null,
@@ -178,12 +178,12 @@ export function settingsPanel(o) {
         el('button', { type: 'button', class: 'secondary', id: 'cuProfNew', write: 'produkty', title: admin ? 'Tworzy nową konfigurację, domyślnie jako kopię bieżącej.' : ADMIN_ONLY, disabled: admin ? null : true, onclick: () => createProfile() }, '+ Nowa konfiguracja')));
   }
 
-  // ---- kontrolki ----
+
   const register = (path, input, err) => { fields.push({ path, input, err }); };
   const errBox = () => el('div', { class: 'cu-err', role: 'alert' });
 
-  /** Pole liczbowe: format(config) → tekst; parsowanie przy każdym wpisaniu (przecinek i kropka). */
-  const SCRUB = {   // jak w oryginale (DecimalField w SettingsTab): od 0; dni wyprzedaży 1–31, progi pakietów od 2 sztuk
+ 
+  const SCRUB = {
     percent: { parse: PRICE.parsePercentBp, format: v => PRICE.formatBpInput(v) },
     money: { parse: PRICE.parseMoney, format: v => PRICE.formatMoneyInput(v) },
     int: { parse: PRICE.parseInteger, format: v => v.toString() },
@@ -234,7 +234,7 @@ export function settingsPanel(o) {
       el('thead', null, el('tr', null, headers)), el('tbody', null, rows)));
   }
 
-  // ---- sekcje ----
+
   function sectionCosts() {
     const c = () => cur.config;
     return el('section', { class: 'cu-sec card', id: 'cuSecCosts' },
@@ -287,7 +287,7 @@ export function settingsPanel(o) {
       el('button', { type: 'button', class: 'secondary', id: addId, onclick: mutate(() => (kind === 'customers' ? s.addCustomer() : s.addMonth())) }, addText)];
   }
 
-  /** „Domyślnie włączony”: pole wyboru rodzaju klienta (mapping.off = wyłączone domyślnie; produkt zmienia to przełącznikiem przy cenniku). */
+ 
   function defaultOnBox(id, name, first) {
     const s = cur, box = el('input', { type: 'checkbox', id: 'cuOn_' + id, 'aria-label': 'Domyślnie włączony: ' + name, checked: !(s.mapping.off || []).includes(id) ? true : null,
       title: first ? 'Pierwszy rodzaj (detaliczny) jest podstawą rabatów pozostałych — wyłączony nadal jest liczony, ale kalkulator nie zapisuje ceny sklepowej w Selly.' : 'Odznacz, żeby nowe kalkulacje domyślnie nie pokazywały i nie zapisywały tego rodzaju klienta. Ceny pozostałych się nie zmienią.' });
@@ -324,7 +324,7 @@ export function settingsPanel(o) {
   }
   const MONTH_NOM = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
   const MONTH_GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
-  /** Jeden wiersz na każde przejście na wyprzedaż w kalendarzu: dzień startu w miesiącu, w którym wyprzedaż się zaczyna. */
+ 
   function saleRows() {
     const s = cur, cal = s.config.calendar;
     return PRICE_SELLY.saleStarts(cal, {}).map(x => {
@@ -352,7 +352,7 @@ export function settingsPanel(o) {
     const names = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
     const calendar = names.map((n, i) => {
       const sel = el('select', { class: 'cu-sel', 'aria-label': 'Rodzaj miesiąca: ' + n, 'data-path': 'calendar.' + i },
-        c.months.map(m => el('option', { value: m.id }, m.label.pl)), el('option', { value: PRICE.SALE }, c.months.some(PRICE_SELLY.isRegularSale) ? 'Wyprzedaż od kosztu' : 'Wyprzedaż'));   // obok zwykłego „Wyprzedaż” — rozróżnialne
+        c.months.map(m => el('option', { value: m.id }, m.label.pl)), el('option', { value: PRICE.SALE }, c.months.some(PRICE_SELLY.isRegularSale) ? 'Wyprzedaż od kosztu' : 'Wyprzedaż'));
       sel.value = c.calendar[i];
       if (sel.value !== c.calendar[i]) sel.value = '';
       sel.addEventListener('change', () => { s.set('calendar.' + i, sel.value); rebuildSaleRows(); refresh(); });
@@ -419,7 +419,7 @@ export function settingsPanel(o) {
     }, () => show('error', 'Nie udało się odczytać pliku — nic nie zostało zmienione.'));
   }
 
-  // ---- budowa i odświeżanie ----
+
   function build() {
     fields = [];
     const keepOpen = body.querySelector('#cuSecAdvanced');
@@ -442,7 +442,7 @@ export function settingsPanel(o) {
       iss.warnings.length ? el('div', { class: 'notice warn', id: 'cuWarns' }, el('strong', null, 'Uwaga:'), el('ul', null, iss.warnings.map(t => el('li', null, t)))) : null);
     bar.querySelector('#cuDirty').textContent = dirty ? 'Masz niezapisane zmiany: ' + s.sections().join(', ') + '.' : 'Brak zmian.';
     undoBtn.disabled = !dirty;
-    const sf = body.querySelector('#cuSaleFrom');   // „Wyprzedaż od 7.01” nadąża za polem dnia i kalendarzem
+    const sf = body.querySelector('#cuSaleFrom');
     if (sf) sf.textContent = PRICE_SELLY.saleStartText(s.config.calendar, s.mapping.saleDays) || 'W kalendarzu (Zaawansowane) nie ma miesiąca, w którym zaczyna się wyprzedaż.';
     showWhenDirty(bar, dirty, undefined);
     compat.refresh();
@@ -451,7 +451,7 @@ export function settingsPanel(o) {
     saveBtn.title = !dirty ? 'Nie ma zmian do zapisania.' : iss.errors.length ? 'Najpierw popraw błędy wymienione powyżej.' : isBuiltin() ? 'Tworzy nową konfigurację z Twoich zmian (zapytamy o nazwę). „Domyślny” zostaje bez zmian.' : curProfile() ? 'Zapisuje ustawienia konfiguracji „' + curProfile().name + '”.' : 'Zapisuje ustawienia wspólne dla całego zespołu.';
   }
 
-  // ---- zapis ----
+
   async function save() {
     const s = cur;
     if (!s.dirty() || s.blocked()) return;
@@ -459,7 +459,7 @@ export function settingsPanel(o) {
     const key = JSON.stringify([config, mapping, o.version]);
     if (!currentOp || currentOp.key !== key) currentOp = { key, id: opId() };
     const op = currentOp;
-    if (isBuiltin()) {   // „Domyślny” nie jest nadpisywany — zmiany trafiają do nowej konfiguracji, która od razu staje się edytowaną / wybraną
+    if (isBuiltin()) {
       nameDialog({ id: 'cuSaveAsDlg', title: 'Zapisz jako nową konfigurację', confirmLabel: 'Zapisz', initial: 'Moje ustawienia',
         hint: 'Konfiguracja „Domyślny” jest tylko do odczytu. Twoje zmiany zapiszemy jako nową konfigurację — podaj jej nazwę.',
         run: async name => {
@@ -478,7 +478,7 @@ export function settingsPanel(o) {
       onConfirm: async () => { await persist(config, mapping, op.id); currentOp = null; },
     });
   }
-  /** Zapis na serwerze i odświeżenie formularza (po potwierdzeniu: okno „Zapisać ustawienia…” albo kreator „Przełącz okresy na Selly”). */
+ 
   async function persist(config, mapping, op) {
     const res = await api('price:configSave', { ...(o.profileId != null ? { profileId: String(o.profileId) } : {}), config, mapping, version: o.version, opId: op });
     flash('', 'Zapisano ustawienia kalkulatora');
@@ -486,7 +486,7 @@ export function settingsPanel(o) {
     o.config = config; o.mapping = mapping; o.version = res && res.version != null ? res.version : o.version; o.isDefault = false;
     const ns = editState(config, mapping);
     cur = ns; build(); refresh();
-    Promise.resolve(compat.sync()).catch(() => {});   // tryb Selly włączony → uzgodnienie automatyzacji po zmianie ustawień (w tle; stan pokaże sekcja)
+    Promise.resolve(compat.sync()).catch(() => {});
     if (warns.length) summary.append(el('div', { class: 'notice warn', id: 'cuSaveWarns' }, el('strong', null, 'Ostrzeżenia po zapisie:'), el('ul', null, warns.map(t => el('li', null, t)))));
     if (typeof o.onSaved === 'function') o.onSaved({ config, mapping, version: o.version });
   }
@@ -494,3 +494,4 @@ export function settingsPanel(o) {
   renderProfiles(); build(); refresh();
   return root;
 }
+//osa:h843b808a9565

@@ -1,16 +1,16 @@
-// „Zamknięcie dnia” (#/zamkniecie-dnia): wieczorne „czy coś zostało w połowie?” — jedna strona liczników z kopii panelu (0 zapytań do Selly).
-// Każdy licznik to <a href> do listy z tym samym filtrem (liczba = lista), z podpowiedzią, co liczy. Do tego kontrola numeracji faktur
-// w wybranym okresie (luki, duplikaty, daty nie po kolei — same numery). Wydruk i CSV podsumowania: same liczby i numery, bez nabywców.
-// Serwer: dayclose:summary (odczyt zamówień) i dayclose:numbering (odczyt faktur) — panel/worker/src/modules/dayClose.js.
-import { el, pageToolbar, loadingBox, emptyState, isUnavailable, store, downloadCsv } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { UNITS, nf, plDate, qs, isoOk, form, dayTiles, numberTiles, csvRows } from './zamkniecieDniaLogika.js?v=56c844f7';
 
-const GROUPS_KEY = 'osa-ord-sgroups';   // własne przypisania statusów do grup (lista Zamówień → Zaawansowane → Grupy statusów)
+
+
+
+import { el, pageToolbar, loadingBox, emptyState, isUnavailable, store, downloadCsv } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { UNITS, nf, plDate, qs, isoOk, form, dayTiles, numberTiles, csvRows } from './zamkniecieDniaLogika.js?v=h3e4cf1a54e59';
+
+const GROUPS_KEY = 'osa-ord-sgroups';
 const MSG_UNAVAILABLE = 'Zamknięcie dnia wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const overridesNow = () => { const o = store(GROUPS_KEY); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
 
-// ─── Widok ──────────────────────────────────────────────────────────────────
+
 
 const S = { root: null, seq: 0, nseq: 0, day: null, num: null, from: '', to: '', dayBox: null, numBox: null };
 
@@ -95,7 +95,7 @@ function paintSub() {
   if (sub && S.day) sub.textContent = 'Dziś ' + plDate(S.day.today) + ' — liczby z kopii panelu (bez zapytań do Selly). Kliknij licznik, by otworzyć listę z tym filtrem.';
 }
 
-/** Wydruk w tej samej karcie: kopia podsumowania w <body>, reszta ukryta (css/pulpit.css → body.dc-printing). */
+ 
 function printSummary() {
   const rows = csvRows(S.day, S.num, overridesNow());
   const host = el('div', { id: 'dcPrint' }, el('h2', null, 'Zamknięcie dnia ' + (S.day ? plDate(S.day.today) : '')),
@@ -140,3 +140,4 @@ export default {
   mount(host, params) { S.root = host; S.day = null; S.num = null; build(params && params.query); },
   unmount() { S.seq++; S.nseq++; S.root = null; },
 };
+//osa:h664bbe6f7b23

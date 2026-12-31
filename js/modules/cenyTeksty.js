@@ -1,5 +1,5 @@
-// Teksty kalkulatora cen — słownictwo 1:1 z src/i18n/pl.json oryginału (https://github.com/Virtover/otk-price-helper, commit 066bb32): T = interfejs,
-// BREAKDOWN = kroki „Skąd ta cena?” (PRICE.explainRow). Wygenerowane jednorazowo; {{nazwa}} = parametr. Teksty własne panelu (Selly) są w widokach.
+
+
 export const BREAKDOWN = {
   title: "Skąd ta cena?",
   subtitle: "{{qty}} · {{customer}} · {{month}}",
@@ -263,3 +263,4 @@ export const T = {
   "confirmErrors": "Ceny poniżej minimum: {{count}}. Eksportować mimo to?"
  }
 };
+//osa:h89ddbd718c59

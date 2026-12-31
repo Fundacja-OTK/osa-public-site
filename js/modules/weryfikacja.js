@@ -1,17 +1,17 @@
-// Moduł „Centrum weryfikacji” (#/weryfikacja, tylko administrator): które zapisy panelu sprawdzono na prawdziwym Selly, a które nie.
-// Na górze „Sezon — sprawdź najpierw” (wpisy season + pasek postępu wysokiego ryzyka) i numery rekordów testowych (klient, zamówienie, kupon).
-// Lista z rejestru shared/verifyRegistry.js (verify:list) pogrupowana wg modułu, stan z D1: niesprawdzone / sprawdzone (kto, kiedy) / niezgodne.
-// Karta wpisu (#/weryfikacja/<id>): sprawdzenie automatyczne na rekordzie testowym (verify:preview → potwierdzenie → verify:run: zapis próbny,
-// odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
-// „Samosprawdzenie codzienne”: wyniki sond odczytu z crona (05:30, ≤ 15 zapytań do Selly) i wyłącznik (verify:config { autoDaily }).
-// Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=56c844f7';
-import { sortRows } from '../core/listLogic.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { nextSteps, sortLearn, learnHint, LEARN_STATE } from './weryfikacjaLogic.js?v=56c844f7';
+
+
+
+
+
+
+
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=hcbe944f0c1e4';
+import { sortRows } from '../core/listLogic.js?v=hb3f26b9b76c8';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { nextSteps, sortLearn, learnHint, LEARN_STATE } from './weryfikacjaLogic.js?v=hd9e508d023c3';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],
@@ -19,8 +19,8 @@ const STATUS = {
   bad: ['niezgodne', 'bad', 'Sprawdzenie pokazało, że Selly zapisuje inaczej, niż zakłada panel — do poprawki.'],
 };
 const RISK_RANK = { wysokie: 3, 'średnie': 2, niskie: 1 };
-const S = { data: null, lv: null, root: null, head: null, box: null, all: null, seq: 0, open: {} };   // open: sekcje rozwinięte przez użytkownika (do końca wizyty)
-/** Telefon (≤ 640 px): tabela jako karty „etykieta – wartość” (wspólny wygląd .lv-cards); na większym ekranie zwykła tabela. */
+const S = { data: null, lv: null, root: null, head: null, box: null, all: null, seq: 0, open: {} };
+ 
 function cards(table, labels) {
   table.classList.add('lv-table', 'lv-cards');
   for (const tr of table.querySelectorAll('tbody > tr')) if (tr.children.length === labels.length) [...tr.children].forEach((td, i) => { if (i) td.dataset.label = labels[i]; });
@@ -68,8 +68,8 @@ function list() {
   });
 }
 
-// ─── Góra ekranu: następne kroki; reszta zwinięta ──────────────────────────
-/** Zwijana sekcja pamiętająca wybór użytkownika (przerysowanie nagłówka jej nie zamyka). */
+
+ 
 function fold(id, attrs, summary, ...body) {
   const det = el('details', { ...attrs, id, open: S.open[id] ? true : null }, summary, ...body);
   det.addEventListener('toggle', () => { S.open[id] = det.open; });
@@ -108,7 +108,7 @@ function learnCard(d) {
     el('div', { class: 'table-wrap' }, table));
 }
 
-// ─── Sezon — sprawdź najpierw ──────────────────────────────────────────────
+
 function seasonCard(d) {
   const items = d.items || [], season = items.filter(x => x.season);
   const high = items.filter(x => x.risk === 'wysokie'), highOk = high.filter(x => x.status === 'ok').length;
@@ -129,7 +129,7 @@ function seasonList(items) {
     ' ', pill(it), ' ', el('span', { class: 'muted' }, it.auto ? 'automatycznie' : 'ręcznie'))));
 }
 
-// ─── Rekordy testowe (nagłówek listy) ──────────────────────────────────────
+
 const REC = {
   clientId: { id: 'verClient', label: 'Klient testowy (Test Test)', tip: 'Klient „Test Test” — panel znajduje go sam po nazwie; możesz też wpisać jego numer albo nazwę. Serwer sprawdza nazwę klienta przed każdym zapisem', done: ['Zapisano klienta testowego', 'Usunięto klienta testowego'] },
   orderId: { id: 'verOrder', label: 'Zamówienie testowe (261/2022)', tip: 'Zamówienie testowe — panel znajduje je sam po numerze 261/2022 w kopii zamówień; możesz wpisać numer w tej formie. Serwer sprawdza numer zamówienia przed każdym zapisem', done: ['Zapisano zamówienie testowe', 'Panel znów szuka zamówienia testowego sam'] },
@@ -141,7 +141,7 @@ function recField(key, value, extra) {
   const save = el('button', { type: 'button', class: 'secondary', id: r.id + 'Save', title: 'Zapisuje rekord (serwer odrzuci taki, który nie jest testowy)' }, 'Zapisz');
   save.onclick = async () => {
     save.disabled = true;
-    try { await api('verify:config', { [key]: input.value.trim(), opId: opId() }); flash('', r.done[input.value.trim() ? 0 : 1]); await load(true); renderHead(); const nb = document.getElementById(r.id + 'Save'); if (nb) nb.focus(); }   // karta rysuje się od nowa — fokus wraca do „Zapisz”
+    try { await api('verify:config', { [key]: input.value.trim(), opId: opId() }); flash('', r.done[input.value.trim() ? 0 : 1]); await load(true); renderHead(); const nb = document.getElementById(r.id + 'Save'); if (nb) nb.focus(); }
     catch (e) { flash('', 'Nie zapisano: ' + ((e && e.message) || 'błąd')); }
     finally { save.disabled = false; }
   };
@@ -149,7 +149,7 @@ function recField(key, value, extra) {
 }
 function testCard(d) {
   const t = d.test || {}, c = d.counts || {};
-  // „Znaleziono: opis (nr X) — Użyj”: wpisuje numer w pole i zapisuje (serwer i tak sprawdza rekord)
+
   const found = (id, label, idAttr, key) => input => (id ? el('span', { class: 'small muted', id: idAttr }, ' Znaleziono: ' + label + ' (nr ' + id + ') — ',
     el('button', { type: 'button', class: 'ghost', 'aria-label': 'Użyj: ' + label + ' (nr ' + id + ')', title: 'Użyj tego rekordu (serwer sprawdzi go jeszcze raz)', onclick: () => { input.value = id; document.getElementById(REC[key].id + 'Save').click(); } }, 'Użyj')) : null);
   const cand = (t.candidates || []).length === 1 && !t.clientId ? found(t.candidates[0], 'klient Test Test', 'verCand', 'clientId')
@@ -166,7 +166,7 @@ function testCard(d) {
     recField('clientId', t.clientId, cand), recField('orderId', t.orderSet ? t.orderId : '', orderHint), recField('couponId', t.couponId, couponHint));
 }
 
-// ─── Samosprawdzenie codzienne (sondy odczytu z crona, lib/verifyProbes.js) ─
+
 function autoCard(d) {
   const a = d.auto;
   if (!a) return null;
@@ -192,7 +192,7 @@ function autoCard(d) {
         ' ', x.title, x.ms ? el('span', { class: 'muted' }, ' · ' + when(x.ms)) : null, x.note ? el('span', { class: 'muted' }, ' · ' + x.note) : null)))) : null);
 }
 
-// ─── Czasy ekranów u użytkowników (perf:summary — próbka sesji, same liczby) ──
+
 const PERF = { days: '7', sort: 'n', dir: 'desc', data: null, box: null };
 const msTxt = v => (v == null ? '' : v >= 15000 ? '> 15 s' : v < 1000 ? v + ' ms' : (v / 1000).toFixed(1).replace('.', ',') + ' s');
 const pair = (a, b) => (a == null ? '' : msTxt(a) + ' / ' + msTxt(b));
@@ -234,14 +234,14 @@ function perfCard() {
     el('summary', { title: 'Jak szybko ekrany panelu otwierają się u prawdziwych użytkowników (co piąta sesja, bez danych osobowych: trasa bez numerów, czasy, liczba wywołań API)' },
       el('strong', null, 'Czasy ekranów u użytkowników')),
     el('p', { class: 'small' }, el('label', { class: 'field-inline', for: 'verPerfDays' }, 'Okres: ', days)), PERF.box);
-  det.ontoggle = () => { if (det.open && !PERF.data) loadPerf(); };   // wczytanie dopiero po rozwinięciu (bez żądania przy otwarciu ekranu)
+  det.ontoggle = () => { if (det.open && !PERF.data) loadPerf(); };
   if (PERF.data) renderPerf();
   return det;
 }
 
 function renderHead() { if (S.head && S.data) S.head.replaceChildren(...[nextCard(S.data), learnCard(S.data), seasonCard(S.data), autoCard(S.data), testCard(S.data), perfCard()].filter(Boolean)); }
 
-// ─── Karta wpisu ────────────────────────────────────────────────────────────
+
 function resultTable(fields, run) {
   const head = run ? ['Pole', 'Przed', 'Wartość próbna', 'Odczyt po zapisie', 'Po przywróceniu'] : ['Pole', 'Teraz', 'Wartość próbna'];
   const tips = run ? ['Zapisywane pole', 'Wartość przed sprawdzeniem', 'Co panel zapisał', 'Co Selly zwróciło po zapisie', 'Co Selly zwraca po przywróceniu']
@@ -269,7 +269,7 @@ async function showItem(root, id) {
 
   const noteIn = el('input', { type: 'text', id: 'verNote', maxlength: '200', placeholder: 'Uwaga (opcjonalnie), np. zapis OK, Selly zaokrągla do 1 cm', 'aria-label': 'Uwaga (opcjonalnie)',
     title: 'Krótki wynik — bez danych klientów (e-maili, telefonów, numerów kont). Zapisze się razem z oznaczeniem, Twoim loginem i datą.' });
-  let marking = false;   // oznaczenie w drodze — drugi klik nic nie wysyła
+  let marking = false;
   const mark = async status => {
     if (marking) return; marking = true;
     try {
@@ -316,7 +316,7 @@ async function showItem(root, id) {
       it.note ? el('p', { class: 'small muted' }, 'Wynik: ' + it.note) : null),
     autoBox,
     el('div', { class: 'card', id: 'verManual' }, el('h3', null, it.auto ? 'Albo ręcznie' : 'Jak sprawdzić'), el('p', null, it.how), noteIn,
-      // wpis ręczny: „Oznacz jako sprawdzone” jest jedyną akcją główną (ostatnia); przy wpisie automatycznym główną jest „Sprawdź”
+
       el('div', { class: 'ord-actions' },
         it.status !== 'todo' ? el('button', { type: 'button', class: 'ghost', id: 'verMarkTodo', title: 'Wraca do „niesprawdzone”' }, 'Cofnij oznaczenie') : null,
         el('button', { type: 'button', class: 'secondary', id: 'verMarkBad', title: 'Selly zapisuje inaczej, niż zakłada panel — do poprawki' }, 'Oznacz jako niezgodne'),
@@ -346,3 +346,4 @@ export default {
   },
   unmount() { S.seq++; if (S.lv) S.lv.stop(); },
 };
+//osa:h4b5b2fe4dd4b

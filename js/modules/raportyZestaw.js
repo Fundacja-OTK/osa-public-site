@@ -1,20 +1,20 @@
-// Widok „Zestaw” raportów sprzedaży: dowolny zestaw produktów (albo całych rodzin, kategorii, producentów) obok siebie w okresach (lata / sezony / te same dni), jak w widoku „Lata”.
-// Wybór: wyszukiwarka + chipy; zestaw siedzi w adresie (set=p11,p12,c5,r3), więc link można wysłać; nazwane zestawy zapamiętuje przeglądarka (localStorage).
-import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=56c844f7';
-import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=56c844f7';
-import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=56c844f7';
-import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=56c844f7';
+
+
+import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=hcbe944f0c1e4';
+import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=h5db16d10bcc0';
+import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=h59ddddc7d56b';
+import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=hf0dc5d1d4a4a';
 export { MAX_SET, parseSet, setKeys, axisLabels };
 
 const SETS_KEY = 'osa.raporty.zestawy';
 const KIND = { p: 'Produkt', c: 'Kategoria', r: 'Producent' };
 const MEAS = { value: ['Wartość', zl0, 'Suma wartości pozycji po rabatach i kuponach (bez dostawy, brutto)'], qty: ['Sztuki', qty, 'Suma sprzedanych sztuk'], orders: ['Zamówienia', int, 'W ilu zamówieniach wystąpił produkt (zamówienie z kilkoma elementami zestawu liczy się przy każdym, a w „Razem” raz)'] };
-const NAMES = new Map();   // klucz elementu (p11) → nazwa, z wyszukiwarki i odpowiedzi serwera
+const NAMES = new Map();
 
 export function loadSaved() { const v = store(SETS_KEY); return Array.isArray(v) ? v.filter(x => x && typeof x.name === 'string' && typeof x.set === 'string') : []; }
 export function saveSaved(list) { store(SETS_KEY, list.slice(0, 50)); }
 
-/** Pobranie: okresy z filtrów czasu (lataRequest(E)) wysyłane partiami; pusty zestaw → { mode: 'empty' }, brak okresów → { mode: 'noperiods' }. */
+ 
 export async function zestawFetch(api, E, Q, lataRequest, onProgress) {
   const items = parseSet(Q.set);
   if (!items.length) return { mode: 'empty' };
@@ -38,7 +38,7 @@ function picker(c) {
       const q = input.value.trim(), my = ++findSeq;
       if (q.length < 2) { found.hidden = true; return; }
       const r = await api('reports:productSearch', { q });
-      if (my !== findSeq) return;   // nowsze szukanie już trwa albo wybrano element
+      if (my !== findSeq) return;
       const row = (label, tip, fn) => el('button', { type: 'button', class: 'rp-foundrow', title: tip, onclick: () => { findSeq++; fn(); found.hidden = true; input.value = ''; } }, label);
       const parts = [
         ...r.families.map(f => row('Cała rodzina: ' + f.name + ' (' + f.members.length + ')', 'Dodaje wszystkie produkty rodziny: ' + f.members.map(m => m.name).join(', '), () => add(f.members.map(m => ({ k: 'p', id: m.id, key: 'p' + m.id, name: m.name }))))),
@@ -48,7 +48,7 @@ function picker(c) {
       found.replaceChildren(...(parts.length ? parts : [el('div', { class: 'muted small rp-foundrow' }, 'Nic nie znaleziono dla „' + q + '”.')]));
       found.hidden = false;
     }, 300) });
-  // zapisane zestawy (localStorage, per użytkownik/przeglądarka)
+
   const saved = loadSaved(), nameIn = el('input', { type: 'text', id: 'zsName', placeholder: 'Nazwa zestawu', maxlength: 60, 'aria-label': 'Nazwa zestawu do zapisania', title: 'Nazwa, pod którą zestaw zapamięta ta przeglądarka' });
   const savedSel = el('select', { id: 'zsSaved', 'aria-label': 'Zapisane zestawy', title: 'Zapisane zestawy (tylko w tej przeglądarce). Wybór wczytuje zestaw.', onchange: ev => { const s = saved.find(x => x.name === ev.target.value); if (s) { for (const k of parseSet(s.set)) if (s.names && s.names[k.key]) NAMES.set(k.key, s.names[k.key]); setQ({ set: s.set }, true); } } },
     el('option', { value: '' }, saved.length ? '— zapisane zestawy (' + saved.length + ') —' : '— brak zapisanych zestawów —'), saved.map(s => el('option', { value: s.name }, s.name)));
@@ -74,7 +74,7 @@ export function zestawRender(c) {
   const roleTxt = i => P[i].label + ' (' + roleOf(i, n) + ')';
   const pi = pickPeriod(Q.zp, n), gword = { day: 'dniami', week: 'tygodniami', month: 'miesiącami' }[d.group];
   const M = zestawMatrix(d, m);
-  // ── wykres
+
   const msel = el('select', { id: 'zsMeas', 'aria-label': 'Miara', title: 'Co pokazać na wykresie i w tabeli', onchange: ev => setQ({ fm: ev.target.value }, true) }, Object.entries(MEAS).map(([k, v]) => el('option', { value: k, selected: k === m, title: v[2] + (k === 'qty' && c.pcs ? PCS_TIP : '') }, k === 'qty' ? pcsLabel(c.pcs) : v[0])));
   const psel = n > 1 && !sum ? el('label', { class: 'field-inline', title: 'Który okres pokazać na wykresie elementów zestawu. Porównanie okresów włączysz przełącznikiem „Razem”.' }, 'Okres na wykresie', el('select', { id: 'zsPeriod', 'aria-label': 'Okres na wykresie', onchange: ev => setQ({ zp: Number(ev.target.value) === last ? '' : ev.target.value }, true) }, P.map((p, i) => el('option', { value: String(i), selected: i === pi }, roleTxt(i))))) : null;
   const sumBox = el('input', { type: 'checkbox', id: 'zsSum', checked: sum, onchange: ev => setQ({ sum: ev.target.checked ? '1' : '' }, true) });
@@ -98,7 +98,7 @@ export function zestawRender(c) {
     zoomButton(() => document.getElementById('zsLine'), title, () => document.getElementById('zsLegend'))),
     el('div', { class: 'rp-legend', id: 'zsLegend' }, ...legend),
     lineChart({ labels: Array.from({ length: nb }, (_, k) => SL.short(k)), series, fmt, id: 'zsLine', aria: 'Wykres liniowy: ' + title, titleOf: SL.full, partial }));
-  // ── tabela
+
   const st = sortState(Q, 'zs', { sort: 'p' + last, dir: 'desc' });
   const sorted = sortRows(M.rows, st, sortValue);
   const th = (key, label, tip, num, fd) => sortTh({ label, sort: key, num, tip, tipHeader: tip !== label, firstDir: fd }, st, (k, dd) => setQ({ so: 'zs_' + k + ':' + dd }, true));
@@ -125,3 +125,4 @@ export function zestawRender(c) {
     el('div', { class: 'table-wrap' }, tbl));
   return [...nodes, chartCard, tableCard];
 }
+//osa:h5a33f90e0517

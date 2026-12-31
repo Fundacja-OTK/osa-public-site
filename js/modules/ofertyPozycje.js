@@ -1,10 +1,10 @@
-// Karta oferty — „Dodaj pozycję” (Worker offers:itemAdd, modules/learnedAdds.js): produkt z wyszukiwarki panelu i ilość → „Dodaj” (serwer szuka go wyszukiwarką karty
-// oferty w Selly i używa przycisku dodania TEGO produktu; potem czyta kartę). Bez okna: pozycję widać na karcie, a usunąć ją można. Funkcję „uczy” pierwszy podgląd administratora panelu; do tego czasu
-// i po zmianie w Selly serwer odmawia z wyjaśnieniem (wtedy: Selly ↗). Klient nie dostaje e-maila. Treść z Selly i od użytkownika wyłącznie przez el().
-// Ten sam blok dla karty subskrypcji (subskrypcje.js: Worker subs:itemAdd) — parametr `kind` (KINDS).
-import { el, flash } from '../core/ui.js?v=56c844f7';
-import { sendDirect, unsureLine } from './przyciskSelly.js?v=56c844f7';
-import { productPicker } from './zamowieniaKartaPozycje.js?v=56c844f7';
+
+
+
+
+import { el, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { sendDirect, unsureLine } from './przyciskSelly.js?v=hddbb18d8c11d';
+import { productPicker } from './zamowieniaKartaPozycje.js?v=h69e4521b258e';
 
 const str = v => (v == null ? '' : String(v));
 
@@ -13,7 +13,7 @@ const KINDS = {
   sub: { action: 'subs:itemAdd', screen: 'subskrypcje-pozycje', p: 'subAdd', gen: 'subskrypcji', acc: 'do subskrypcji', where: 'w pozycjach subskrypcji', search: 'Szukaj produktu do subskrypcji: nazwa, kod, EAN…' },
 };
 
-/** Blok „Dodaj pozycję” pod kartą oferty / subskrypcji (cfg.recordExtra w sellyNative.js). kind: 'offer' | 'sub'. */
+ 
 export function offerAddBox({ id, admin, reload }, kind = 'offer') {
   const K = KINDS[kind] || KINDS.offer, P = K.p;
   let picked = null;
@@ -42,3 +42,4 @@ export function offerAddBox({ id, admin, reload }, kind = 'offer') {
     el('summary', { class: 'tip', title: 'Dopisuje ' + K.acc + ' kolejny produkt tak, jak przycisk „Dodaj” w wyszukiwarce karty ' + K.gen + ' w Selly' }, 'Dodaj pozycję'),
     el('div', { class: 'pk-upload' }, picker.node, chosen, qty, relearn, btn), msg);
 }
+//osa:h447de73ad894

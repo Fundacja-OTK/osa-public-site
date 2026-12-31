@@ -1,12 +1,12 @@
-// Asortyment — rozszerzenia: grupy cech, słowniki cech (natywne listy), widok „Kategoria: dodatki” (promowani producenci, tagi, cechy produktów w kategorii).
-// Natywne ekrany Selly: shared/native/asortyment.js. Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja; uprawnienia rozstrzyga serwer.
-// Kolejność kategorii (przeciąganie) i wgranie logo producenta zostają w Selly (API: brak pozycji; wysyłka plików niedostępna w bezpiecznym silniku).
-import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { guardForm } from '../core/dirty.js?v=56c844f7';
-import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=56c844f7';
+
+
+
+import { el, sellyLink, flash, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { guardForm } from '../core/dirty.js?v=h41ed22072945';
+import { createNative, sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=h7b70cb5d1e50';
 
 const str = v => (v == null ? '' : String(v));
 const sUrl = (route, kid) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + '&kid=' + encodeURIComponent(kid);
@@ -72,9 +72,9 @@ export const screens = {
   }),
 };
 
-// ── Kategoria: dodatki ──────────────────────────────────────────────────────────────────────────────────────────────
+
 const LOOK = 'Wygląd listy produktów', HOME = 'Menu i strona główna', SEO = 'Wyszukiwarki i wiek', PAY = 'Płatności', SHIP = 'Dostawa';
-// pole → [sekcja, podpowiedź]; płatności i dostawy: po nazwie pola
+
 const CAT_INFO = {
   produkty_sortowanie: [LOOK, 'W jakiej kolejności klient widzi produkty, zanim sam wybierze sortowanie'], lista_tpl: [LOOK, 'Liczba kolumn i wielkość zdjęć na liście produktów'],
   lista_tpl_podkategorie: [LOOK, 'Jednorazowo nadpisze układ listy we wszystkich podkategoriach tej kategorii'], podkategorie_wyswietlanie: [LOOK, 'Czy na stronie kategorii pokazać jej podkategorie'],
@@ -100,7 +100,7 @@ const PARTS = [
 const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', null, el('span', { title: h }, h))))),
   el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
 
-async function mountPart(host, kid, P, again) {   // again: niezapisane zaznaczenia po konflikcie (restoreForm)
+async function mountPart(host, kid, P, again) {
   if (!again) host.replaceChildren(loadingBox('Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: P.screen, view: 'record', id: kid });
   if (again && !(r && r.ok && r.data && r.data.canSave)) { flash('', 'Formularz zostaje bez zmian: ' + ((r && r.error) || 'nie udało się pobrać aktualnych danych z Selly') + ' — spróbuj ponownie za chwilę'); return; }
@@ -114,11 +114,11 @@ async function mountPart(host, kid, P, again) {   // again: niezapisane zaznacze
       el('p', { class: 'muted small' }, 'Tylko podgląd — cechy kategorii zmienisz w Selly.'), open);
     return;
   }
-  const can = !!d.canSave, ctl = new Map(), orig = {}, raw = {};   // raw: wartość dokładnie z Selly (przeglądarka zmienia np. końce linii)
+  const can = !!d.canSave, ctl = new Map(), orig = {}, raw = {};
   const val = c => (c.type === 'checkbox' ? (c.checked ? c.dataset.on : '') : c.value);
   const input = (f, id, dis) => {
     if (f.type === 'checkbox') return el('input', { type: 'checkbox', id, 'data-on': f.onValue || 'on', checked: str(f.value) !== '' ? true : null, disabled: dis });
-    if (f.type === 'select' || f.type === 'radio') {   // Selly bez zaznaczonej opcji: pusta pozycja zamiast pierwszej z listy (inaczej panel pokazałby zmianę, której nikt nie zrobił)
+    if (f.type === 'select' || f.type === 'radio') {
       const opts = f.options || [], none = !opts.some(o => o.value === f.value);
       return el('select', { id, disabled: dis }, none ? el('option', { value: str(f.value), selected: true }, '— nie wybrano —') : null, opts.map(o => el('option', { value: o.value, selected: o.value === f.value ? true : null }, o.text)));
     }
@@ -130,9 +130,9 @@ async function mountPart(host, kid, P, again) {   // again: niezapisane zaznacze
     return [f, el('label', { class: 'field' + (f.type === 'checkbox' ? ' check' : '') }, el('span', { class: tip ? 'tip' : null, title: tip || null }, P.label(f)), c)];
   }));
   const rows = [...nodes.values()];
-  /** Wartość pola dla ludzi: tak / nie, tekst opcji, wpisany tekst. */
+ 
   const shown = (f, v) => (!f || f.type === 'checkbox' ? (v ? 'tak' : 'nie') : f.options ? (f.options.find(o => o.value === v) || { text: v }).text : v);
-  let busy = false;   // zapis w drodze — drugi klik nic nie wysyła
+  let busy = false;
   const save = async () => { if (busy) return; busy = true; try { await doSave(); } finally { busy = false; } };
   const doSave = async () => {
     const changes = {}, expect = {};
@@ -188,7 +188,7 @@ async function mountCat(host, params) {
     if (my !== seq) return;
     for (const x of (o.options || [])) sel.append(el('option', { value: str(x.value), selected: str(x.value) === kid ? true : null }, '  '.repeat(Math.min(+x.depth || 0, 6)) + str(x.label)));
   } catch (e) { host.append(el('p', { class: 'muted' }, 'Nie udało się pobrać listy kategorii — podaj numer w adresie (?kid=…).')); }
-  // lista wraca od razu do bieżącej kategorii: gdy użytkownik zrezygnuje z wyjścia (niezapisane zmiany), pokazuje tę, której formularz jest na ekranie
+
   sel.addEventListener('change', () => { const want = sel.value; sel.value = kid; go('/kategorie-ust' + (want ? '?kid=' + encodeURIComponent(want) : '')); });
   if (!/^\d{1,12}$/.test(kid)) { host.append(el('p', { class: 'muted' }, 'Wybierz kategorię, aby zobaczyć jej producentów, tagi i cechy.')); return; }
   host.append(...PARTS.map(P => {
@@ -202,3 +202,4 @@ async function mountCat(host, params) {
   }));
 }
 screens['kategorie-ust'] = { id: 'kategorie-ust', title: 'Kategoria: dodatki', mount: mountCat, unmount() { seq++; } };
+//osa:h2935c011ffae

@@ -1,6 +1,6 @@
-// Treść pomocy „Pomoc” (#/pomoc): krótkie instrukcje dla osób nietechnicznych — statyczne dane, bez HTML (moduł pomoc.js wstawia je przez el()).
-// Strona: { id, title, lead, steps[], note?, links: [[tekst, '#/trasa'], …], words — dodatkowe słowa do szukania, shortcuts? — true = dołącz listę skrótów (generowaną z rejestru) }.
-// Linki tylko do własnych widoków panelu (#/…). Skróty klawiszowe nie są tu wpisywane — lista powstaje z core/shortcuts.js.
+
+
+
 export const PAGES = [
   { id: 'sezon', title: 'Zamówienie od przyjęcia do wysyłki', words: 'sezon przyjecie wplata faktura list speedmail wysylka paczka kolejnosc',
     lead: 'W sezonie większość pracy to ten sam ciąg: zamówienie wpada do sklepu, klient płaci, wystawiasz fakturę, drukujesz list przewozowy i paczka jedzie do klienta (u nas zwykle przez SpeedMail). Panel zbiera te kroki w jednym miejscu, a dane i tak zapisują się w Selly.',
@@ -178,8 +178,8 @@ export const PAGES = [
     links: [['Pulpit', '#/pulpit'], ['Ustalanie cen', '#/ustalanie-cen']] },
 ];
 
-// Który temat pomocy dotyczy którego ekranu z menu (core/nav.js, rodzaj „osa” i „resource”). Nowy ekran trafia tutaj albo na listę TIP_ONLY —
-// inaczej test tests/unit/pomocTresci.test.js nie przejdzie.
+
+
 const ids = s => s.split(' ');
 export const SCREEN_HELP = {
   sezon: ids('zamowienia speedmail'),
@@ -196,10 +196,11 @@ export const SCREEN_HELP = {
   weryfikacja: ids('weryfikacja straznik-selly'),
   alarm: ids('zgloszenia-osa'),
 };
-/** Ekrany, którym wystarcza podpowiedź z menu (pole `tip` w core/nav.js): rzadkie ustawienia, listy i podglądy. */
+ 
 export const TIP_ONLY = ids('oferty subskrypcje-pozycje allegro allegro-aukcje allegro-aukcje-lista allegro-zdarzenia allegro-wysylka allegro-operatorzy allegro-statusy allegro-dostawy allegro-szablony empik '
   + 'ceneo-opinie ceneo-konto ceneo-mapa gpsr dostepnosc opisy tagi-ed producenci-ed ksztalty atrybuty-grupy atrybuty-nazwy producenci-prowizje slowniki grupy-cech kategorie-ust gwarancje statusy-dostepnosci '
   + 'kategorie-tagi koszyki newsletter partnerzy partnerzy-prowizje partnerzy-konf powiadomienia koszyki-powiadomienia opinie wyszukiwarka transfer newsletter-klienci powiadomienia-zdarzenia ai-zdarzenia '
   + 'ai-tlumaczenia wizyty ankieta-edycja ankieta pliki integrator automatyzacje ai przekierowania przekierowania-grupy wyglad-konf cms blog aktualnosci slajdy menu-ed tlumaczenia bloki formularze rejestracja '
   + 'rejestracja-odpowiedzi blog-kategorie blog-tagi blog-komentarze konf panel-konf statusy statusy-konf platnosci-formy dostawy dostawy-konf dostawa vat kraje integracje-przeglad int-porownywarki '
   + 'int-przesylki int-eksporty int-opcje-eksportow int-fk int-dodatkowe znaki jezyki api frontapi rozszerzenia uslugi uslugi-partnerow dziennik selly-zmiany sezon zgloszenia platnosci zlecenia odo subskrypcje');
+//osa:h7d5fc5be28dd

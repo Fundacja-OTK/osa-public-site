@@ -1,12 +1,12 @@
-// Wspólny rejestr skrótów klawiszowych. Skróty globalne i skróty ekranu (moduł rejestruje je z opisem — widać je w oknie „?”).
-// Ignorowane podczas pisania w polach (input / textarea / select / contenteditable) — poza Ctrl/Cmd+K i Ctrl/Cmd+S.
-// Nigdy nie nadpisują skrótów przeglądarki: z Ctrl/Cmd działają tylko klawisze z MOD_OK (K = szukaj, S = zapisz), z Alt żadne.
-// Konwencja liter (jedna litera = jedno znaczenie na wszystkich ekranach): F filtry · C kolumny · E eksport · R odśwież · N nowy ·
-// X zaznacz · J/K lub ↓/↑ wiersz · Enter otwórz · [ ] poprzedni / następny rekord · Esc wróć · Ctrl+S zapisz · ? pomoc.
 
-/** „G, potem litera” = przejście do ekranu (pozycje bez uprawnień pomija powłoka — core/palette.js). */
+
+
+
+
+
+ 
 export const GOTO = { h: 'pulpit', z: 'zamowienia', s: 'speedmail', e: 'przesylki', p: 'produkty', m: 'magazyny', k: 'klienci', w: 'wplaty', r: 'raporty', l: 'licencje' };
-/** Klawisze dozwolone z Ctrl/Cmd — reszta zostaje przeglądarce. */
+ 
 const MOD_OK = new Set(['k', 's']);
 const SEQ_MS = 1500;
 
@@ -20,45 +20,45 @@ export function isTyping(t) {
 
 const normKey = k => (k === ' ' ? 'space' : String(k || '').toLowerCase());
 
-/**
- * Wpis: { keys: ['f'] | ['g z'] | ['arrowdown', 'j'] | ['ctrl+k'], label: 'F', desc, run(e) — false = nie obsłużono,
- *         tip?: selektor CSS | węzeł | () => węzły — kontrolki tego skrótu: ich podpowiedź (title) dostaje „(F)”, patrz installKeyTips }.
- * opts: { blocked(): bool — np. otwarte okno dialogowe, now(): ms, onChange() — po zmianie skrótów (odświeżenie podpowiedzi) }.
- */
+
+
+
+
+
 export function createRegistry(opts) {
   const o = opts || {};
   const now = o.now || (() => Date.now());
-  const scopes = new Map();   // 'global' | id ekranu → wpisy
-  const layers = new Map();   // id → { title, entries } — skróty widoku osadzonego na kilku ekranach (np. kalkulator cen); aktywne przez when(), mają pierwszeństwo
+  const scopes = new Map();
+  const layers = new Map();
   let screen = '';
-  let pending = null;         // { k, t } — pierwszy klawisz sekwencji
+  let pending = null;
 
-  const on = e => !e.when || e.when();   // wpis z when() → false jest nieaktywny i niewidoczny w „?” (np. ekran bez uprawnień)
+  const on = e => !e.when || e.when();
   const norm = entries => entries.map(e => ({ ...e, keys: e.keys.map(k => k.toLowerCase()) }));
   const active = () => [...layers.values()].flatMap(l => l.entries).concat(scopes.get(screen) || [], scopes.get('global') || []).filter(on);
   const find = key => active().find(e => e.keys.includes(key));
 
   return {
-    /** Zastępuje komplet skrótów danego zakresu (idempotentne — moduł może wołać przy każdym mount). */
+ 
     scope(id, entries) { scopes.set(id, norm(entries)); if (o.onChange) o.onChange(); },
-    /** Warstwa skrótów widoku, który może być na różnych ekranach (np. kalkulator cen w karcie produktu i osobno): wpisy z when() (widok widoczny),
-     *  sprawdzane przed skrótami ekranu; w pomocy „?” osobna sekcja `title`. Pusta lista usuwa warstwę. */
+
+
     layer(id, title, entries) { if (entries && entries.length) layers.set(id, { title, entries: norm(entries) }); else layers.delete(id); if (o.onChange) o.onChange(); },
-    /** Aktywne warstwy dla pomocy „?”: [{ title, entries: [{ label, desc, keys }] }] (tylko te z co najmniej jednym aktywnym wpisem). */
+ 
     layerList: () => [...layers.values()].map(l => ({ title: l.title, entries: l.entries.filter(on).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })) })).filter(l => l.entries.length),
-    setScreen(id) { const s = id || ''; if (s !== screen) pending = null; screen = s;   // ten sam ekran (np. następna karta po „]”) nie kasuje zaczętej sekwencji „G …”
+    setScreen(id) { const s = id || ''; if (s !== screen) pending = null; screen = s;
       if (o.onChange) o.onChange(); },
-    /** Aktywne wpisy z kontrolkami: [{ tip, label }] (ekran + globalne) — dla podpowiedzi przy przyciskach. */
+ 
     tips: () => active().filter(e => e.tip).map(e => ({ tip: e.tip, label: e.label })),
     screen: () => screen,
     list(id) { return (scopes.get(id) || []).filter(on).map(e => ({ label: e.label, desc: e.desc, keys: e.keys })); },
-    /** Zwraca true, gdy zdarzenie obsłużono. */
+ 
     handle(e) {
       if (e.defaultPrevented || e.isComposing) return false;
       const key = normKey(e.key), mod = e.ctrlKey || e.metaKey;
-      if (mod && !e.altKey && !e.shiftKey && MOD_OK.has(key)) {   // działa także podczas pisania w polu
+      if (mod && !e.altKey && !e.shiftKey && MOD_OK.has(key)) {
         if (key !== 'k' && o.blocked && o.blocked()) return false;
-        // pierwszy wpis, który coś zrobił (warstwa widoku może oddać Ctrl+S ekranowi albo globalnemu „Zapisz”)
+
         for (const en of active()) if (en.keys.includes('ctrl+' + key) && en.run(e) !== false) { e.preventDefault(); return true; }
         return false;
       }
@@ -74,7 +74,7 @@ export function createRegistry(opts) {
       }
       pending = null;
       if (active().some(x => x.keys.some(k => k.startsWith(key + ' ')))) { pending = { k: key, t: now() }; return false; }
-      // ta sama litera może mieć kilka znaczeń zależnych od tego, co widać (E = eksport na liście, edycja na karcie) — pierwszy wpis, który coś zrobił
+
       const full = e.shiftKey && key.startsWith('arrow') ? 'shift+' + key : key;
       for (const en of active()) if (en.keys.includes(full) && en.run(e) !== false) { e.preventDefault(); return true; }
       return false;
@@ -82,12 +82,12 @@ export function createRegistry(opts) {
   };
 }
 
-// ─── Skrót w podpowiedzi (title) kontrolki ──────────────────────────────────
-// Jedna forma w całym panelu: „Wróć do listy (Esc / Backspace)” — ta sama etykieta co w pomocy „?” i w oknie Ctrl+K.
-// Kontrolka jest powiązana ze skrótem atrybutem data-kbd (ustawia go rejestr z pola `tip` wpisu albo moduł wprost, także w el()).
-// Obserwator dokumentu dopisuje etykietę, gdy kontrolka się pojawi i gdy moduł zmieni jej title; na telefonie (pointer: coarse) nic nie robi.
+
+
+
+
 const KBD = 'data-kbd', KBD_ON = 'data-kbd-on';
-/** Tekst podpowiedzi z dopiskiem skrótu (bez dublowania: tekst już zawiera „(F)” albo starsze „(skrót: …)”). prev = poprzednio dopisana etykieta. */
+ 
 export function keyTipText(title, label, prev) {
   let t = String(title || '');
   if (prev && prev !== label && t.endsWith(' (' + prev + ')')) t = t.slice(0, -(prev.length + 3));
@@ -103,7 +103,7 @@ function paintKeyTip(node) {
   if (next !== t) node.setAttribute('title', next);
   if (prev !== label) node.setAttribute(KBD_ON, label);
 }
-/** Wiąże kontrolkę ze skrótem: „Filtry…” → „Filtry… (F)” (i tak zostaje po zmianie title — patrz installKeyTips). */
+ 
 export function addKeyTip(node, label) {
   if (!node || !label || !node.setAttribute) return node;
   node.setAttribute(KBD, label);
@@ -117,7 +117,7 @@ const tipNodes = (doc, tip) => {
     return tip && tip.nodeType === 1 ? [tip] : [];
   } catch (e) { return []; }
 };
-/** Uzgadnia podpowiedzi z rejestrem: kontrolki aktywnych skrótów dostają data-kbd, każda z data-kbd — dopisek w title. */
+ 
 export function syncKeyTips(reg, doc) {
   const d = doc || document;
   if (tipsOff()) return;
@@ -126,44 +126,44 @@ export function syncKeyTips(reg, doc) {
 }
 let tipTimer = 0, tipDoc = null;
 const scheduleTips = () => { if (!tipDoc || tipTimer) return; tipTimer = setTimeout(() => { tipTimer = 0; syncKeyTips(shortcuts, tipDoc); }, 0); };
-/** Raz z powłoką: obserwuje dokument (nowe kontrolki, zmiany title) i odświeża dopiski skrótów. */
+ 
 export function installKeyTips(doc) {
   const d = doc || document;
   if (tipDoc || tipsOff() || typeof MutationObserver !== 'function') return;
   tipDoc = d;
   new MutationObserver(muts => {
-    // własny zapis title (już z dopiskiem) nic nie zmienia, więc nie zapętla
+
     if (muts.some(m => m.type === 'childList' ? m.addedNodes.length : m.target.hasAttribute && m.target.hasAttribute(KBD))) scheduleTips();
   }).observe(d.body || d.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
   scheduleTips();
 }
 
-// ─── Poprzedni / następny rekord ([ i ]) ─────────────────────────────────────
-// Lista (core/listView.js) zapamiętuje adresy kart swoich wierszy w kolejności na ekranie; karta otwarta z tej listy
-// przechodzi do sąsiedniej bez wracania. Tylko adresy (#/…/id) — bez treści wierszy; pamięć żyje do przeładowania strony.
+
+
+
 const pathOf = h => String(h || '').replace(/^#/, '').split('?')[0];
 let listCtx = [];
-/** hrefs: adresy kart („#/klienci/12”) w kolejności wierszy. Pusta lista nie kasuje poprzedniej (karta mogła ją właśnie przesłonić). */
+ 
 export function rememberRecords(hrefs) { const l = [...new Set((hrefs || []).filter(Boolean))]; if (l.length) listCtx = l; }
-/** Adres sąsiedniego rekordu (delta ±1) względem bieżącego adresu albo '' (brak listy, pierwszy / ostatni, nie karta z tej listy). */
+ 
 export function neighborRecord(hash, delta) {
   const i = listCtx.findIndex(h => pathOf(h) === pathOf(hash));
   return i < 0 ? '' : (listCtx[i + delta] || '');
 }
 
-// ─── Ctrl+S: „Zapisz” bieżącego formularza ───────────────────────────────────
-/** Czy przycisk jest „zapisem” (a nie inną akcją główną, np. „Utwórz listy przewozowe”): tekst „Zapisz…” / „Zatwierdź…”, id z „Save” albo jawne data-save-key. */
+
+ 
 export const isSaveButton = (text, id, flagged) => !!flagged || /^(zapisz|zatwierdź)/i.test(String(text || '').trim()) || /Save/.test(String(id || ''));
-/**
- * Wybór przycisku dla Ctrl+S spośród kandydatów [{ node, scope }] (scope = formularz / sekcja / okno przycisku):
- * ten, w którego zakresie jest fokus; bez fokusu w żadnym — jedyny kandydat; przy kilku — żaden (nie zgadujemy, co zapisać).
- */
+
+
+
+
 export function pickSave(cands, focused) {
   const inScope = cands.filter(c => c.scope && focused && c.scope.contains(focused));
-  if (inScope.length) return inScope[inScope.length - 1].node;   // najgłębszy zakres jest ostatni w kolejności dokumentu
+  if (inScope.length) return inScope[inScope.length - 1].node;
   return cands.length === 1 ? cands[0].node : null;
 }
-/** Klik w „Zapisz…” (ten sam przebieg co myszą: podgląd zmian, potwierdzenie). Zwraca false, gdy nie ma czego zapisać. */
+ 
 export function saveCurrent(doc) {
   const d = doc || document;
   const vis = n => !n.disabled && n.offsetParent !== null && !n.closest('[hidden]');
@@ -182,28 +182,28 @@ export const shortcuts = createRegistry({ blocked: () => typeof document !== 'un
 export function installShortcuts(doc) {
   const d = doc || document;
   d.addEventListener('keydown', e => shortcuts.handle(e));
-  // klik poza tabelą listy zdejmuje wyróżnienie wiersza (zaznaczenie pól wyboru zostaje, bez przewijania)
+
   d.addEventListener('pointerdown', e => clearRowsOutside(e.target), true);
   installKeyTips(d);
 }
 
-// ─── Skróty list („lista → karta”) ───────────────────────────────────────────
-// Skróty ekranu „lista → karta” (Zamówienia, Produkty, Klienci): F filtry, E eksport, C kolumny, / szukaj, ↑↓ / J K wiersz,
-// Enter otwiera, X zaznacza, R odświeża, N nowy, Esc wraca z karty. Listy na core/listView.js rejestrują się same (auto);
-// moduł dopisuje tylko to, czego lista nie zna (back, export, extra) — id istniejących kontrolek.
-const byId = id => (id && typeof id !== 'string' ? id : id ? document.getElementById(id) : null);   // id albo gotowy węzeł (core/listView.js)
+
+
+
+
+const byId = id => (id && typeof id !== 'string' ? id : id ? document.getElementById(id) : null);
 const shown = n => !!n && !n.disabled && n.offsetParent !== null;
 const HL = 'kb-hl';
 
-const hlMem = new Map();   // tabela → id ostatnio podświetlonego / otwartego wiersza (wraca po powrocie z karty)
-const hlOff = new Set();   // tabele, w których wyróżnienie zdjęto (Esc / klik poza) — przerysowanie go nie przywraca, strzałka zaczyna od zapamiętanego
+const hlMem = new Map();
+const hlOff = new Set();
 const rowsOf = tableId => { const t = document.getElementById(tableId); return t && t.offsetParent !== null ? [...t.querySelectorAll('tbody tr[data-id]')] : []; };
 const mark = (tableId, row, scroll) => {
   for (const r of document.querySelectorAll('#' + tableId + ' tbody tr.' + HL)) if (r !== row) r.classList.remove(HL);
   row.classList.add(HL); hlMem.set(tableId, row.dataset.id); hlOff.delete(tableId);
   if (scroll) row.scrollIntoView({ block: 'nearest' });
 };
-/** Podświetlenie wiersza klawiaturą: delta ±1 od bieżącego (bez bieżącego: zapamiętany, inaczej pierwszy / ostatni). Ukryta tabela = false. */
+ 
 export function moveRow(tableId, delta) {
   const rows = rowsOf(tableId);
   if (!rows.length) return false;
@@ -213,9 +213,9 @@ export function moveRow(tableId, delta) {
   mark(tableId, rows[i], true);
   return true;
 }
-/** Zapamiętaj wiersz (np. kliknięty myszą przed otwarciem karty) — po powrocie z karty będzie podświetlony. */
+ 
 export function noteRow(tableId, id) { if (id != null) { hlMem.set(tableId, String(id)); hlOff.delete(tableId); } }
-/** Zdejmuje wyróżnienie wiersza (klasa) bez przewijania i bez ruszania pól wyboru; pamięć zostaje — kolejna strzałka zaczyna od tego wiersza. */
+ 
 export function clearRow(tableId) {
   const t = document.getElementById(tableId); if (!t) return false;
   const rows = [...t.querySelectorAll('tbody tr.' + HL)];
@@ -223,7 +223,7 @@ export function clearRow(tableId) {
   hlOff.add(tableId);
   return rows.length > 0;
 }
-/** Klik poza tabelą z wyróżnionym wierszem zdejmuje wyróżnienie (klik w samej tabeli — nie). */
+ 
 export function clearRowsOutside(target) {
   if (typeof document === 'undefined') return;
   for (const r of document.querySelectorAll('tr.' + HL)) {
@@ -231,7 +231,7 @@ export function clearRowsOutside(target) {
     if (t && t.id && !(target && target.nodeType === 1 && t.contains(target))) clearRow(t.id);
   }
 }
-/** Po przerysowaniu tabeli: przywróć podświetlenie zapamiętanego wiersza (bez przewijania — miejsce przywraca router). */
+ 
 export function restoreRow(tableId) {
   const id = hlMem.get(tableId); if (id == null || hlOff.has(tableId)) return false;
   const row = rowsOf(tableId).find(r => r.dataset.id === id); if (!row) return false;
@@ -243,14 +243,14 @@ const popupOpen = () => [...document.querySelectorAll('.menu-pop:not([hidden]), 
 const checkOf = r => r && r.querySelector('td input[type=checkbox]:not(:disabled)');
 const wired = new WeakSet();
 
-const autoIds = new Map(), ownIds = new Map();   // ekran → kontrolki listy z core/listView.js / podane przez moduł
-/**
- * Skróty ekranu „lista → karta”. Rejestracja z modułu albo automatyczna z listView (`auto: true`); oba źródła się łączą — moduł dopisuje to,
- * czego lista nie zna (back, export, extra), a lista daje resztę (tabela, filtry, kolumny, szukanie, R = odśwież, N = nowy).
- * ids: { screen, table, filters, export, cols, search, refresh, add, back, bar, select? (true = X zaznacza pole wyboru),
- *        extra: [{ keys, label, desc, id | sel, focus?, run? }] } — id / węzeł istniejących kontrolek; `sel` = selektor (pierwszy widoczny),
- *        `focus: true` = sam fokus, `run(e)` = własna akcja (false = nie obsłużono; id / sel wtedy tylko do podpowiedzi). Dopisuje też klawisze do podpowiedzi przycisków.
- */
+const autoIds = new Map(), ownIds = new Map();
+
+
+
+
+
+
+
 export function registerListKeys(ids) {
   (ids.auto ? autoIds : ownIds).set(ids.screen, ids);
   return applyListKeys({ ...(autoIds.get(ids.screen) || {}), ...(ownIds.get(ids.screen) || {}), auto: undefined });
@@ -259,13 +259,13 @@ function applyListKeys(ids) {
   const target = x => (x.sel ? [...document.querySelectorAll(x.sel)].find(shown) : byId(x.id));
   const click = id => () => { const n = byId(id); if (!shown(n)) return false; n.click(); return true; };
   const entries = [];
-  const tipOf = id => (!id ? null : typeof id === 'string' ? () => byId(id) : id);   // id albo węzeł → kontrolka do podpowiedzi
+  const tipOf = id => (!id ? null : typeof id === 'string' ? () => byId(id) : id);
   const add = (keys, label, desc, run, tip) => entries.push({ keys, label, desc, run, tip: tip || null });
-  // skróty modułu pierwsze: gdy ich kontrolki nie widać (np. karta zamknięta), litera przechodzi do skrótu listy
+
   for (const x of ids.extra || []) {
-    if (x.run) { add(x.keys, x.label, x.desc, x.run, x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null); continue; }   // własna akcja modułu (false = nie obsłużono → litera idzie dalej)
+    if (x.run) { add(x.keys, x.label, x.desc, x.run, x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null); continue; }
     add(x.keys, x.label, x.desc, () => { const n = target(x); if (!shown(n)) return false; if (x.focus) n.focus(); else { n.focus({ preventScroll: true }); n.click(); } return true; },
-      x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null);   // `sel`: podpowiedź na pierwszej pasującej (ta, którą skrót kliknie)
+      x.id ? tipOf(x.id) : x.sel ? () => document.querySelector(x.sel) : null);
   }
   if (ids.filters) add(['f'], 'F', 'Pokaż lub ukryj panel filtrów', click(ids.filters), tipOf(ids.filters));
   if (ids.export) add(['e'], 'E', 'Otwórz menu eksportu', click(ids.export), tipOf(ids.export));
@@ -273,7 +273,7 @@ function applyListKeys(ids) {
   if (ids.search) {
     add(['/'], '/', 'Przejdź do pola wyszukiwania (↓ w polu = do wyników; Esc w pustym polu = z powrotem do listy)', () => { const n = byId(ids.search); if (!shown(n)) return false; n.focus(); if (n.select) n.select(); return true; }, tipOf(ids.search));
     const sn = byId(ids.search);
-    // z pola szukania: ↓ przechodzi do pierwszego wyniku, Esc w pustym polu oddaje fokus liście (dalej działają J / K / Enter)
+
     if (sn && !wired.has(sn)) {
       wired.add(sn);
       sn.addEventListener('keydown', ev => {
@@ -311,10 +311,10 @@ function applyListKeys(ids) {
       if (!b) return false; b.focus(); return true;
     });
   }
-  // Esc — kolejność: otwarte okno / menu / edycja (mają własną obsługę) → pole szukania (czyści / oddaje fokus liście) →
-  // wyróżnienie wiersza (zdejmuje) → dotychczasowe zachowanie ekranu (karta: wróć do listy)
+
+
   if (ids.back) add(['escape', 'backspace'], 'Esc / Backspace', 'Wróć z karty do listy (to samo miejsce, filtry i podświetlony wiersz)', () => {
-    if (popupOpen()) return false;   // otwarte menu / okno: Esc należy do niego
+    if (popupOpen()) return false;
     const n = byId(ids.back); if (!shown(n)) return false; n.click(); return true;
   }, tipOf(ids.back));
   add(['escape'], 'Esc', 'Lista: zdejmij wyróżnienie wiersza (zaznaczenie zostaje; ↓ / J wraca do tego wiersza)', () => {
@@ -324,19 +324,19 @@ function applyListKeys(ids) {
   shortcuts.scope(ids.screen, entries);
 }
 
-// ─── Czytnik kodów-klawiatura (część core/scan.js potrzebna od startu; arkusz „Skanuj” i aparat — leniwie w scan.js) ───
-export const MAX_CODE = 64;
-export const WEDGE_GAP = 50;            // czytnik-klawiatura: odstęp między znakami < 50 ms
-export const WEDGE_MIN = 4;             // … i co najmniej 4 znaki przed Enterem
 
-/** Kod do użycia w adresie / wyszukiwaniu: tylko [\w\-/ .], najwyżej 64 znaki, bez spacji na brzegach. */
+export const MAX_CODE = 64;
+export const WEDGE_GAP = 50;
+export const WEDGE_MIN = 4;
+
+ 
 export function cleanCode(raw) {
   return String(raw == null ? '' : raw).replace(/[^\w\-/ .]/g, '').trim().slice(0, MAX_CODE).trim();
 }
 
-// ─── Klasyfikacja kodu (czysta; tu, bo shortcuts.js ładuje się od startu — paleta i scan.js korzystają z jednej definicji) ───
 
-/** Poprawna suma kontrolna GTIN (EAN-8, UPC-A 12, EAN-13, GTIN-14). */
+
+ 
 export function gtinOk(d) {
   const s = String(d == null ? '' : d);
   if (!/^(\d{8}|\d{12,14})$/.test(s)) return false;
@@ -345,16 +345,16 @@ export function gtinOk(d) {
   return (10 - (sum % 10)) % 10 === Number(s[s.length - 1]);
 }
 
-/** Tekst do wyszukania EAN: zera wiodące obcięte do 12 cyfr — wyszukiwanie „zawiera” trafia wtedy i w zapis 12-, i 13-cyfrowy. */
+ 
 const eanQuery = d => { let v = d; while (v.length > 12 && v[0] === '0') v = v.slice(1); return v; };
 
-/**
- * Co to za kod? → { kind: 'ean' | 'order' | 'parcel' | 'text', value }.
- *  order  — numer zamówienia: „261/2022”, „#261”, sam numer do 7 cyfr (dłuższe cyfry to już EAN / list przewozowy);
- *  ean    — 8 / 12 / 13 / 14 cyfr z poprawną sumą kontrolną (value bez zbędnych zer wiodących);
- *  parcel — list przewozowy: UPS 1Z…, DHL JJD…, UPU (AB123456789PL), DPD (13–14 cyfr + litera), 10–30 cyfr bez sumy EAN;
- *  text   — reszta (kod produktu, nazwa) → zwykłe wyszukiwanie.
- */
+
+
+
+
+
+
+
 export function classify(raw) {
   const v = cleanCode(raw);
   const c = v.replace(/\s+/g, '');
@@ -370,7 +370,7 @@ export function classify(raw) {
 }
 
 const NIP_W = [6, 5, 7, 2, 3, 4, 5, 6, 7];
-/** NIP z poprawną sumą kontrolną (10 cyfr; „PL”, spacje i myślniki ignorowane) → same cyfry albo ''. */
+ 
 export function nipOf(raw) {
   const m = /^(?:PL)?[\s-]*(\d{3})[\s-]?(\d{3})[\s-]?(\d{2})[\s-]?(\d{2})$/i.exec(String(raw == null ? '' : raw).trim());
   if (!m) return '';
@@ -379,12 +379,12 @@ export function nipOf(raw) {
   return sum === Number(d[9]) ? d : '';
 }
 
-/**
- * To, co ktoś wkleja do palety Ctrl+K → { kind: 'email' | 'nip' | 'invoice' | 'order' | 'ean' | 'parcel' | 'text', value }.
- * Rozszerza classify (zamówienie / EAN / list przewozowy) o e-mail, NIP i numer faktury (np. „FV 12/03/2026”).
- * 10 cyfr z poprawną sumą NIP, które pasują też na list przewozowy, dostaje dodatkowo `alt` (wynik classify).
- * E-mail i NIP to dane osobowe — wołający nie zapisuje ich do historii.
- */
+
+
+
+
+
+
 export function classifyPaste(raw) {
   const t = String(raw == null ? '' : raw).trim();
   if (!t || t.length > 120) return { kind: 'text', value: '' };
@@ -399,19 +399,19 @@ export function classifyPaste(raw) {
   return base;
 }
 
-/** Czy szybka seria znaków wygląda jak kod z czytnika (a nie jak skróty klawiszowe J / K / X / G…)? Musi mieć cyfrę
- *  i składać się tylko ze znaków kodu, a pierwszy znak to litera lub cyfra. Same litery (np. „axkx”) nigdy nie są kodem. */
+
+
 export function looksLikeCode(s) {
   const v = String(s == null ? '' : s);
   return /\d/.test(v) && /^[A-Za-z0-9#][\w\-/.#]*$/.test(v);
 }
 
-/**
- * Czytnik kodów działający jak klawiatura: WSZYSTKIE znaki przychodzące szybciej niż co `gap` ms, zakończone Enterem (≥ `min` znaków)
- *  i wyglądające jak kod (looksLikeCode: z cyfrą) = skan. Szybkie skróty literowe (np. z automatu testów) nie są połykane.
- * Zwykłe pisanie (wolniejsze odstępy) nic nie robi. Ignoruje klawisze, gdy fokus jest w polu (pole samo dostaje kod — także pole skanera).
- * target: element / document (keydown w fazie przechwytywania); opts: { now, gap, min }. Zwraca funkcję odłączającą.
- */
+
+
+
+
+
+
 export function wedge(target, onCode, opts) {
   const o = opts || {}, now = o.now || (() => Date.now()), gap = o.gap || WEDGE_GAP, min = o.min || WEDGE_MIN;
   let buf = '', last = -Infinity;
@@ -425,15 +425,15 @@ export function wedge(target, onCode, opts) {
       if (code.length >= min) { if (e.preventDefault) e.preventDefault(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); onCode(code); }
       return;
     }
-    if (typeof e.key !== 'string' || e.key.length !== 1) return;   // Shift i inne klawisze sterujące — bez zmian w buforze
+    if (typeof e.key !== 'string' || e.key.length !== 1) return;
     buf = fast ? (buf + e.key).slice(0, MAX_CODE * 2) : e.key;
     last = t;
   };
-  target.addEventListener('keydown', h, true);   // faza przechwytywania: Enter skanu nie trafia już do skrótów list (otwarcie wiersza)
+  target.addEventListener('keydown', h, true);
   return () => target.removeEventListener('keydown', h, true);
 }
 
-/** Ikona kodu kreskowego (SVG przez DOM, bez innerHTML). */
+ 
 export function scanIcon() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -444,3 +444,4 @@ export function scanIcon() {
   svg.append(p);
   return svg;
 }
+//osa:h7d66b8be4ab6

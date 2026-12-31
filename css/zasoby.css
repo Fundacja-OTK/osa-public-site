@@ -1,4 +1,4 @@
-/* Zasoby Selly — dodatki: składniki zestawów, drzewo kategorii, logo, moderacja opinii */
+
 .zs-fold { border: 0; background: transparent; cursor: pointer; padding: 0 6px 0 0; font-size: var(--fs-sm); color: var(--muted); }
 .zs-fold:hover { color: var(--text); }
 .zs-fold-bar { display: flex; gap: var(--s2); margin: var(--s2) 0; }
@@ -16,11 +16,10 @@
 #zsItemsTable tr.zs-limit td { background: var(--surface-2); }
 .zs-rev-toggle { padding: 2px 10px; font-size: var(--fs-xs); }
 @media (max-width: 700px) { .zs-comp-row input[type=search], .zs-comp-row select { min-width: 0; width: 100%; } }
-
-/* Wgrywanie obrazka (core/imageUpload.js): aktualny obrazek, podgląd wybranego pliku, porównanie w oknie potwierdzenia */
 .iu-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-bottom: 8px; }
 .iu-current img, .iu-preview img, .iu-confirm img { max-width: 220px; max-height: 110px; object-fit: contain; border: 1px solid var(--border); border-radius: var(--r1); padding: 4px; background: var(--surface); display: block; }
 .iu-preview { display: flex; flex-direction: column; gap: 4px; }
 .iu-preview[hidden] { display: none; }
 .iu-confirm { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
 .iu-confirm figure { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+/*osa:h506302545f1b*/

@@ -1,16 +1,16 @@
-// Karta produktu — zakładka „Zdjęcia”: galeria (opis, kolejność, główne, blokada w aukcjach, usuwanie), dodawanie z dysku / z adresu
-// (zdjęcie wariantu — zakładka „Warianty”, produktKartaPliki.variantPhotoSection).
-// Zdjęcia zapisują się od razu (nie przez pasek zapisu karty). Przeniesione z produktKarta.js bez zmian zachowania.
-import { el, flash, sellyLink } from '../core/ui.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { fileToBase64 } from './produktKartaPliki.js?v=56c844f7';
+
+
+
+import { el, flash, sellyLink } from '../core/ui.js?v=hcbe944f0c1e4';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { fileToBase64 } from './produktKartaPliki.js?v=hb5eb19000308';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 const str = v => (v == null ? '' : String(v));
 
-/** o: { id, product (p — photo_nr zmieniany w miejscu), photos, variants, reload: () => loadExtra(true), sellyRoute } */
+ 
 export function photosPanel(host, o) {
   const { id, product: p, photos, reload, sellyRoute } = o;
   const list = photos.slice().sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0));
@@ -66,3 +66,4 @@ export function photosPanel(host, o) {
     el('div', { class: 'pk-note' }, 'Zdjęcia zapisują się od razu (nie przez pasek zapisu). Kolejność: strzałki ◀ ▶. Rodzaj zdjęcia dla opisów AI i planowane blokady — w Selly: ',
       sellyLink('Zdjęcia w Selly ↗', sellyRoute('produkty.zmienProdukt', id), 'Otwiera produkt w Selly')));
 }
+//osa:haab472086e2d

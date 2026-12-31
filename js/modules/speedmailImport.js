@@ -1,34 +1,34 @@
-// „Wysyłka SpeedMail” — import plików (logika: speedmailImportLogic.js):
-//   deliveryCard() w zakładce Stan: plik dostawy od dostawcy → podgląd (do dodania / nierozpoznane / błędne z powodami) → dosyłki sm:move porcjami (opId),
-//   shipCard() w zakładce Paczki: raport wysyłek SpeedMail → które zamówienia paczek SM wysłał, a które nie (sm:shipMatch, tylko numery) →
-//   na żądanie, po podglądzie i potwierdzeniu: numery przesyłek w Selly (orders:update tracking_code) i status (orders:setStatus).
-// Pliki czytane wyłącznie w przeglądarce; nie są nigdzie zapisywane. Nic nie dzieje się automatycznie.
-import { el, cnt, flash, canWrite } from '../core/ui.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { api, allowRepeat } from '../core/client.js?v=56c844f7';
-import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=56c844f7';
-import * as L from './speedmailImportLogic.js?v=56c844f7';
-import { runThrottled } from './klienciImportLogic.js?v=56c844f7';
 
-const ORD_WRITE = ['zamowienia'];               // jak reguła orders:update (shared/panelAuth.js)
-const TRACK_GAP_MS = 400;                       // przerwa między zapisami w Selly (limit API ~500/min)
+
+
+
+
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=hcbe944f0c1e4';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { api, allowRepeat } from '../core/client.js?v=h05b4f10cf3f5';
+import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=h0739fece8fbc';
+import * as L from './speedmailImportLogic.js?v=h311c90260e78';
+import { runThrottled } from './klienciImportLogic.js?v=h5158ebaf8270';
+
+const ORD_WRITE = ['zamowienia'];
+const TRACK_GAP_MS = 400;
 const ls = () => { try { return window.localStorage; } catch (e) { return null; } };
 const runId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const rr = () => S.rerender();
 
-/** Kroki importu („1 Wybierz plik → 2 … → 3 …”): cur = numer bieżącego kroku od 0; wcześniejsze są odhaczone. */
+ 
 function steps(id, labels, cur) {
   return el('ol', { class: 'sm-steps', id, 'aria-label': 'Kroki importu' }, labels.map((t, i) => el('li', { class: i < cur ? 'done' : i === cur ? 'on' : null, 'aria-current': i === cur ? 'step' : null,
     title: i < cur ? 'Zrobione' : i === cur ? 'Teraz ten krok' : 'Następny krok' }, t)));
 }
-/** Telefon (≤ 640 px): tabela jako karty „etykieta – wartość” (wspólny wygląd .lv-cards); na większym ekranie zwykła tabela. */
+ 
 function cards(table, labels) {
   table.classList.add('lv-table', 'lv-cards');
   for (const tr of table.querySelectorAll('tbody > tr')) if (tr.children.length === labels.length) [...tr.children].forEach((td, i) => { if (i) td.dataset.label = labels[i]; });
   return table;
 }
 
-/** Wspólne: wybór pliku, wiersz nagłówków i przypisanie kolumn (kind = 'delivery' | 'ship'). */
+ 
 function fileBlock(st, kind, prefix, onLoaded, label, tip) {
   const input = el('input', { type: 'file', id: prefix + 'File', accept: '.xlsx,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'aria-label': label, title: tip });
   input.addEventListener('change', async () => {
@@ -45,7 +45,7 @@ function fileBlock(st, kind, prefix, onLoaded, label, tip) {
   });
   return el('label', { class: 'sm-imp-file' }, el('span', { class: 'tip', title: tip }, label), input);
 }
-/** Tabela po wyborze nagłówka + przypisanie kolumn: zapamiętane (podpis nagłówków) albo rozpoznane. */
+ 
 function remap(st, kind, fresh) {
   st.tab = L.tableOf(st.raw.rows, st.head);
   const saved = fresh ? L.loadMap(ls(), kind, st.tab.signature) : null;
@@ -65,13 +65,13 @@ function mappingBlock(st, kind, prefix, mask) {
     s.value = st.map[i] || '';
     s.addEventListener('change', () => {
       const v = s.value;
-      st.map = st.map.map((x, j) => (j === i ? v : x === v && v ? '' : x));   // każde pole najwyżej raz
+      st.map = st.map.map((x, j) => (j === i ? v : x === v && v ? '' : x));
       L.saveMap(ls(), kind, st.tab.signature, { map: st.map, qtyUnit: st.qtyUnit });
       st.result = null; st.match = null; rr();
     });
     return el('tr', null, el('td', null, h), el('td', { class: 'muted small' }, sample(i)), el('td', null, s));
   });
-  // Zaawansowane (wiersz nagłówków, znaczenie kolumn) w zwijanym panelu — otwiera się sam tylko wtedy, gdy panel nie rozpoznał wymaganej kolumny.
+
   const cols = fold(prefix + 'Cols', ['Kolumny pliku', miss.length ? ' — przypisz: ' + miss.map(k => L.labelOf(kind, k)).join(', ') : ' — ' + st.map.filter(Boolean).length + ' przypisanych; zmień, jeśli panel się pomylił'],
     el('p', { class: 'muted small' }, 'Wybierz, co jest w każdej kolumnie (* = wymagane). Kolumny „— pomiń —” nie są nigdzie używane. Wybór zapamiętamy w tej przeglądarce dla plików o tych samych nagłówkach.' +
       (mask ? ' Przykładowe wartości są zamaskowane — plik może zawierać dane odbiorców.' : '')),
@@ -87,8 +87,8 @@ function mappingBlock(st, kind, prefix, mask) {
     cols);
 }
 
-// ─── 1. Plik dostawy → dosyłki ──────────────────────────────────────────────
-const D = { name: '', raw: null, tab: null, map: [], head: 0, qtyUnit: 'unit', label: '', err: '', busy: false, result: null, im: L.newImport(''), saving: false };   // im: co z tego pliku już zapisano (przeżywa zmianę przypisań)
+
+const D = { name: '', raw: null, tab: null, map: [], head: 0, qtyUnit: 'unit', label: '', err: '', busy: false, result: null, im: L.newImport(''), saving: false };
 
 function deliveryRows(cfg) {
   if (!D.tab || L.missingFields('delivery', D.map).length) return null;
@@ -134,7 +134,7 @@ function deliveryPreview(rows, v) {
   for (const l of Object.keys(D.im.done)) res[l] = { state: 'done' };
   for (const ch of D.im.unsure) for (const l of ch.lines) res[l] = { state: 'failed', error: ch.error + ' (ponów — wiersz nie zapisze się drugi raz)' };
   if (s.products.length) out.push(el('p', { class: 'small', id: 'smImpTotals' }, 'Razem: ', s.products.map(p => p.name + ' +' + nf(p.qty) + ' ' + p.unit).join(', ')));
-  // nierozpoznane nazwy — ręczne przypisanie (zapamiętane w tej przeglądarce)
+
   const names = [...new Map(rows.filter(r => r.status === 'unmatched' && r.text).map(r => [r.text, r])).values()].slice(0, 30);
   if (names.length) {
     const prods = SM.tableProducts(v.cfg);
@@ -181,13 +181,13 @@ async function saveDelivery(rows, todo, print) {
   if (!await askConfirm('Zapisać ' + cnt(todo.length, 'dosyłkę', 'dosyłki', 'dosyłek') + ' w stanie SpeedMail?\n\n' + sum.products.map(p => p.name + ': +' + nf(p.qty) + ' ' + p.unit).join('\n') +
     (rows.length - todo.length ? '\n\nPominięte wiersze (nierozpoznane, błędne, puste, już zapisane): ' + (rows.length - todo.length) : ''))) return;
   D.saving = true; D.result = D.result || {}; rr();
-  // Tylko wiersze jeszcze niezapisane; porcja bez potwierdzenia idzie jeszcze raz w tej samej postaci i z tym samym kluczem — serwer nie zapisze jej drugi raz
+
   const im = D.im, day = S.d ? S.d.v.today : new Date().toISOString().slice(0, 10);
   let ok = 0;
-  L.noteImport(ls(), print, im, day, L.importTodo(rows, im).length);   // przed wysłaniem: F5 w trakcie też zostawi ostrzeżenie
+  L.noteImport(ls(), print, im, day, L.importTodo(rows, im).length);
   for (const ch of L.importChunks(rows, im)) {
     try {
-      if (im.unsure.includes(ch)) allowRepeat('sm:move');   // własny, stały klucz porcji: rejestr na serwerze rozpozna powtórkę także po dłuższym czasie
+      if (im.unsure.includes(ch)) allowRepeat('sm:move');
       await api('sm:move', { moves: ch.moves, opId: ch.opId });
       L.importResult(im, ch, null);
       for (const l of ch.lines) delete D.result[l];
@@ -204,7 +204,7 @@ async function saveDelivery(rows, todo, print) {
   rr();
 }
 
-// ─── 2. Raport wysyłek SpeedMail ────────────────────────────────────────────
+
 const R = { name: '', raw: null, tab: null, map: [], head: 0, err: '', busy: false, match: null, checking: false, overwrite: false, outside: false, target: '', trk: null, run: '' };
 
 function defaultTarget() {
@@ -243,9 +243,9 @@ async function checkShip(rows) {
     for (const req of L.shipRequests(rows)) parts.push(await api('sm:shipMatch', req));
     R.match = L.mergeMatch(parts); R.trk = null;
     if (!R.target) R.target = defaultTarget();
-    // zapamiętanie, że raport dla tych paczek wczytano (same numery i liczby) — wyłącza alarm „bez raportu” (lib/smGuard.js)
+
     const reports = L.analyseShipping(rows, R.match).batches.slice(0, 50).map(b => ({ no: b.no, notShipped: b.notShipped }));
-    if (reports.length && canWrite(WRITE)) { try { await api('sm:overdueSave', { reports }); if (hooks.overdueRefresh) hooks.overdueRefresh(); } catch (e) { /* alarm jest dodatkiem */ } }
+    if (reports.length && canWrite(WRITE)) { try { await api('sm:overdueSave', { reports }); if (hooks.overdueRefresh) hooks.overdueRefresh(); } catch (e) {  } }
   } catch (e) { R.err = (e && e.message) || 'Nie udało się porównać raportu.'; }
   R.checking = false; rr();
 }
@@ -300,7 +300,7 @@ function shipActions(an) {
   if (R.trk && R.trk.running) { sel.disabled = true; sel.title = 'Wpisuję numery przesyłek — status do zmiany ustalono przy potwierdzeniu'; }
   sel.addEventListener('change', () => { R.target = sel.value; rr(); });
   const trk = R.trk;
-  // Jedna akcja główna = następny krok: oba zapisy jednym potwierdzeniem, a gdy został tylko jeden rodzaj zmian — ten jeden.
+
   const both = !!(toSet.length && stPlan.length), main = both ? 'both' : toSet.length ? 'trk' : stPlan.length ? 'st' : '';
   const trkBtn = el('button', { type: 'button', class: main === 'trk' ? 'primary' : 'secondary', id: 'smShipTrk', write: ORD_WRITE, disabled: !toSet.length || R.checking || (trk && trk.running) || jobBusy() || null,
     title: toSet.length ? 'Wpisuje numer przesyłki w ' + toSet.length + ' zamówieniach w Selly — po kolei, z przerwami (limit API)' : 'Brak numerów do wpisania', onclick: () => runTracking(toSet) },
@@ -311,9 +311,9 @@ function shipActions(an) {
   const stBtn = el('button', { type: 'button', class: main === 'st' ? 'primary' : 'secondary', id: 'smShipSt', write: STATUS_WRITE, disabled: !stPlan.length || R.checking || jobBusy() || null,
     title: stPlan.length ? 'Zmienia w Selly status ' + stPlan.length + ' zamówień na „' + statusName(R.target) + '”' : 'Wybierz status — albo wszystkie wysłane zamówienia już go mają',
     onclick: async () => {
-      const target = R.target;   // ten, który użytkownik widzi w potwierdzeniu
+      const target = R.target;
       if (!await askConfirm('Zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' wysłanych przez SpeedMail na „' + statusName(target) + '”?\n\n' + stPlan.slice(0, 15).map(o => o.orderNumber).join(', ') + (stPlan.length > 15 ? '…' : ''))) return;
-      // status mógł się zmienić od porównania (np. anulowanie) — świeże porównanie i tylko zamówienia z potwierdzonej listy
+
       const outside = R.outside;
       await checkShip(L.buildShipping(R.tab, R.map, SM.parseRef));
       if (R.err) return;
@@ -339,7 +339,7 @@ function shipActions(an) {
     nothing ? el('p', { class: 'notice ok', id: 'smShipDone' }, 'Nie ma nic do zapisania — w Selly jest już wszystko, co wynika z raportu.') : null,
     el('div', { class: 'ord-actions' }, both ? bothBtn : main === 'trk' ? [stBtn, trkBtn] : [trkBtn, stBtn]),
     trk && !trk.running ? trackResult(trk) : null,
-    // rzadkie ustawienia i pojedyncze kroki — schowane, żeby zwykły przebieg miał jedną decyzję
+
     fold('smShipMore', ['Więcej opcji', changed ? ' — zmienione: ' + changed : ' — inne numery w Selly, zamówienia spoza paczek' + (both ? ', kroki osobno' : '')],
       opt(cb('smShipOverwrite', R.overwrite, 'zastąp inne numery przesyłek', 'Domyślnie wpisujemy numer tylko tam, gdzie w Selly pole jest puste. Zaznacz, by zastąpić inny, już wpisany numer.', x => { R.overwrite = x; }),
         'Domyślnie numer trafia tylko do zamówień, które nie mają jeszcze żadnego. Włącz, żeby zastąpić numer wpisany wcześniej.'),
@@ -349,7 +349,7 @@ function shipActions(an) {
 }
 
 async function runBoth(items, stPlan) {
-  // cel i zakres zapamiętane w chwili potwierdzenia — zmiana listy „Status po wysyłce” / „spoza paczek” w trakcie wpisywania numerów nie zmienia zapisu
+
   const target = R.target, outside = R.outside;
   if (!await askConfirm('Wpisać numery przesyłek w ' + cnt(items.length, 'zamówieniu', 'zamówieniach', 'zamówieniach') + ' i zmienić w Selly status ' + cnt(stPlan.length, 'zamówienia', 'zamówień', 'zamówień') + ' na „' + statusName(target) + '”?\n\nNumery przesyłek:\n' +
     items.slice(0, 10).map(p => p.orderNumber + ': ' + (p.current ? p.current + ' → ' : '') + p.tracking).join('\n') + (items.length > 10 ? '\n… i ' + (items.length - 10) + ' kolejnych' : '') +
@@ -369,14 +369,14 @@ async function runTracking(items, confirmed) {
   const job = R.trk = { running: true, items, n: 0, res: {} };
   rr();
   const r = await runThrottled(items, p => api('orders:update', { id: p.orderId, fields: { tracking_code: p.tracking }, opId: L.trackOpId(R.run, p.orderId + '-' + p.tracking) })
-    .catch(e => { if (e && e.code === 410) return { gone: true }; throw e; }), {   // usunięte w Selly (410) — nie błąd i nie wstrzymuje serii
+    .catch(e => { if (e && e.code === 410) return { gone: true }; throw e; }), {
     gapMs: TRACK_GAP_MS,
     onItem: (p, res, err) => { job.n++; job.res[p.orderId] = err ? { ok: false, error: ((err && err.message) || 'błąd').slice(0, 160) } : res && res.gone ? { ok: false, gone: true, error: 'usunięte w Selly — pominięto' } : { ok: true }; const b = document.getElementById('smShipTrk'); if (b) b.textContent = 'Wpisuję… ' + job.n + ' z ' + items.length; const g = document.getElementById('smShipProgN'); if (g) g.textContent = job.n + ' z ' + items.length; },
   });
   job.running = false; job.paused = r.paused; job.rest = r.rest;
   const ok = Object.values(job.res).filter(x => x.ok).length;
   if (ok) flash('', 'Wpisano numer przesyłki: ' + ok);
-  // świeże numery z Selly → ponowne porównanie (to, co już wpisane, wypada z planu)
+
   if (ok) await checkShip(L.buildShipping(R.tab, R.map, SM.parseRef));
   R.trk = job; rr();
 }
@@ -386,3 +386,4 @@ function trackResult(t) {
     el('p', null, 'Wpisano: ', el('strong', null, String(ok.length)), ' · nieudane: ', el('strong', null, String(bad.length)), gone.length ? [' · usunięte w Selly (pominięte): ', el('strong', { class: 'tip', title: 'Tych zamówień nie ma już w Selly (sprawdzone drugi raz) — zniknęły z listy OSA; numer przesyłki ani status nie są im potrzebne: ' + gone.map(p => p.orderNumber).join(', ') }, String(gone.length))] : null, t.rest && t.rest.length ? ' · wstrzymano po kilku błędach z rzędu, niewykonane: ' + t.rest.length : ''),
     bad.length ? el('ul', { class: 'ord-fails' }, bad.slice(0, 30).map(p => el('li', null, el('strong', null, p.orderNumber), ' — ' + t.res[p.orderId].error))) : null);
 }
+//osa:heeafbc620a94

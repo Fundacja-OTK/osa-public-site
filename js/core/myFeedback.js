@@ -1,7 +1,7 @@
-// „Moje zgłoszenia”: własne zgłoszenia z panelu ze statusem nadanym przez administratora i jego odpowiedzią
-// (feedback:mine, feedback:seen). Ładowany leniwie z menu konta. Treść zgłoszeń i odpowiedzi to tekst niezaufany — tylko textContent (el()).
-import { el } from './ui.js?v=56c844f7';
-import { api } from './client.js?v=56c844f7';
+
+
+import { el } from './ui.js?v=hcbe944f0c1e4';
+import { api } from './client.js?v=h05b4f10cf3f5';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Status ustawia administrator: Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione.';
@@ -15,7 +15,7 @@ function close(back) {
   if (back && back.focus) back.focus();
 }
 const onKey = e => { if (e.key === 'Escape') close(); };
-// ekran logowania (koniec sesji bez przeładowania) zamyka okno — nie zasłania formularza (core/auth.js → „osa-auth-screen”)
+
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('osa-auth-screen', () => close());
 
 export function renderMine(items) {
@@ -28,7 +28,7 @@ export function renderMine(items) {
     x.reply ? el('div', { class: 'notice ok mine-reply' }, el('strong', null, 'Odpowiedź administratora: '), x.reply) : null)));
 }
 
-/** focusEl: element, któremu oddać fokus po zamknięciu; onSeen: wywołane po oznaczeniu jako zobaczone (zgaś plakietkę). */
+ 
 export async function openMine(focusEl, onSeen) {
   if (overlay) return;
   const body = el('div', { class: 'fb-body' }, el('div', { class: 'small muted' }, 'Pobieram zgłoszenia…'));
@@ -46,3 +46,4 @@ export async function openMine(focusEl, onSeen) {
     body.replaceChildren(el('div', { class: 'empty error' }, 'Nie udało się pobrać zgłoszeń' + (e && e.message ? ': ' + e.message : '') + '.'));
   }
 }
+//osa:h41bbb564ed43

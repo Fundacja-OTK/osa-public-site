@@ -1,21 +1,22 @@
-// Klienci — grupy: ekran „Grupy klientów” (kopia panelu + nazwy i dodawanie grup przez natywny ekran Selly `klienci-grupy`),
-// przypisanie do grupy na karcie klienta i masowo z listy (podgląd → zapis po kolei z przerwami → wynik dla każdego klienta → ponów nieudane),
-// limit zamówień klienta (natywny ekran `klient-limit`: formularz klienta w Selly, tylko 4 pola limitu).
-// Przypisanie: Selly REST API (PUT /api/clients/{id}, pole group_id) przez clients:save. Tworzenie / nazwy / limity grup: API ich nie ma —
-// natywny ekran na sesji Selly użytkownika; edycja istniejącej grupy (nazwa, limit) — karta z linku wiersza listy Selly (parametr numeru niesprawdzony, docs/verification.md); usuwanie grupy: tylko administrator, po potwierdzeniu (silnik: native:delete, del.auto).
-import { el, flash, sellyLink, cnt } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { sellyCall, createNative } from './sellyNative.js?v=56c844f7';
-import { lazyFold } from './klienciExtra.js?v=56c844f7';
-import { nativeEditor } from './klienciNatywne.js?v=56c844f7';
-import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=56c844f7';
+
+
+
+
+
+import { el, flash, sellyLink, cnt } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { sellyCall, createNative } from './sellyNative.js?v=h7b70cb5d1e50';
+import { lazyFold } from './klienciExtra.js?v=hc62b828b53a8';
+import { nativeEditor } from './klienciNatywne.js?v=h1bc869b3001b';
+import { mergeGroups, groupName } from './klienciValid.js?v=ha32319391e15';
+import { runThrottled, GROUP_GAP_MS } from './klienciImportLogic.js?v=h5158ebaf8270';
 
 const SCREEN = 'klienci-grupy';
-let sellyCache = null;   // { ms, groups } — nazwy grup z Selly (5 min), wspólne dla listy, karty i importu
+let sellyCache = null;
 
-/** Grupy z Selly (natywna lista: Id | Nazwa grupy | Liczba klientów). Nie rzuca: { ok, groups, error }. */
+ 
 export async function sellyGroups(force) {
   if (!force && sellyCache && Date.now() - sellyCache.ms < 300e3) return { ok: true, groups: sellyCache.groups };
   const r = await sellyCall({ op: 'read', screen: SCREEN, view: 'list' });
@@ -30,34 +31,19 @@ export async function sellyGroups(force) {
   return { ok: true, groups };
 }
 
-/** Lista grup do wyboru: kopia panelu (liczniki, nazwy własne) + Selly (nazwy, także grupy bez klientów). → [{ id, name, count, sellyName, localName }] */
-export function mergeGroups(meta, selly) {
-  const by = new Map();
-  for (const g of meta || []) by.set(String(g.id), { id: String(g.id), localName: g.name || '', sellyName: '', count: g.count || 0, sellyCount: null });
-  for (const g of selly || []) {
-    const x = by.get(g.id) || { id: g.id, localName: '', count: 0 };
-    by.set(g.id, Object.assign(x, { sellyName: g.name, sellyCount: g.count }));
-  }
-  return [...by.values()].map(g => ({ ...g, name: g.sellyName || g.localName || 'Grupa nr ' + g.id })).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
-}
+export { mergeGroups, groupName };
 
-export const groupName = (groups, id) => {
-  if (!id || String(id) === '0') return 'bez grupy';
-  const g = (groups || []).find(x => String(x.id) === String(id));
-  return g ? g.name : 'grupa nr ' + id;
-};
-
-/** Okno potwierdzenia (to samo zachowanie co w natywnych ekranach): Esc / Anuluj zamyka, onOk(close). */
+ 
 export function confirmModal(id, title, body, okLabel, onOk) {
   return confirmDialog({ id, title, body, confirmLabel: okLabel, focus: 'cancel', onConfirm: ({ close }) => onOk(close) }).close;
 }
 
-// ─── Masowe przypisanie do grupy ────────────────────────────────────────────
 
-/**
- * Dialog w `host`: podgląd zmiany → zapis po kolei (clients:save, pole group_id, z przerwą GROUP_GAP_MS) → wynik dla każdego klienta → ponów nieudane.
- * clients: [{ id, name, groupId }], target: { id ('0' = bez grupy), name }, groups: lista do nazw, onDone(ids zapisanych).
- */
+
+
+
+
+
 export function bulkGroupDialog(host, clients, target, { groups, onDone }) {
   const todo = clients.filter(c => String(c.groupId || '0') !== String(target.id));
   const skipped = clients.length - todo.length;
@@ -66,7 +52,7 @@ export function bulkGroupDialog(host, clients, target, { groups, onDone }) {
   const box = el('div', { class: 'card ord-dialog', role: 'dialog', id: 'cliGrpDlg', 'aria-label': 'Przypisanie klientów do grupy' });
   host.replaceChildren(box);
   const runId = Date.now().toString(36);
-  const result = new Map();   // id → { ok, error }
+  const result = new Map();
   let stop = false;
   const secs = Math.ceil(todo.length * GROUP_GAP_MS / 1000);
   const PREVIEW = 30;
@@ -122,9 +108,9 @@ export function bulkGroupDialog(host, clients, target, { groups, onDone }) {
   if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
 }
 
-// ─── Karta klienta: zmiana grupy ────────────────────────────────────────────
 
-/** Wiersz „Grupa klienta” z przyciskiem „Zmień”: wybór → podgląd „było → będzie” → zapis (clients:save, group_id). */
+
+ 
 export function cardGroup(id, currentId, { meta: meta0, onSaved }) {
   let meta = meta0 || [];
   const cur = String(currentId == null || currentId === '' ? '0' : currentId);
@@ -133,7 +119,7 @@ export function cardGroup(id, currentId, { meta: meta0, onSaved }) {
   const label = () => el('span', { id: 'cliGroup' }, groupName(groups, cur));
   const show = () => host.replaceChildren(label(), ' ', el('button', { type: 'button', class: 'ghost small-btn', write: 'klienci', id: 'cliGroupEdit', title: 'Przypisz klienta do innej grupy albo usuń go z grupy (zapis w Selly)', onclick: edit }, 'Zmień'));
   const refresh = () => { groups = mergeGroups(meta, selly); if (!host.querySelector('select')) show(); };
-  /** Nowsza lista grup z kopii panelu (np. z clients:extra — z nazwami własnymi). */
+ 
   host.update = list => { meta = list || meta; refresh(); };
   sellyGroups().then(r => { if (r.ok) { selly = r.groups; refresh(); } });
   function edit() {
@@ -155,7 +141,7 @@ export function cardGroup(id, currentId, { meta: meta0, onSaved }) {
   return host;
 }
 
-// ─── Karta klienta: limit zamówień (natywny ekran klient-limit) ──────────────
+
 
 const LIMIT_LABELS = { zamowienia_limit_wartosc: 'Limit wartości zamówień (zł)', zamowienia_limit_wybor: 'Okres limitu', zamowienia_limit_dni: 'Liczba dni', zamowienia_limit_data: 'Data końcowa' };
 const LIMIT_TIPS = {
@@ -182,9 +168,9 @@ export function limitFold(id, sellyUrl) {
   });
 }
 
-// ─── Ekran „Grupy klientów” ─────────────────────────────────────────────────
 
-/** Stan ekranu (jeden na sesję strony): lista (core/listView.js, cała w przeglądarce), sekcja natywna Selly, nazwy grup z Selly. */
+
+ 
 const G = { lv: null, node: null, native: null, meta: [], noGroup: null, selly: [], sellyState: 'idle', sellyError: '', sellyUrl: '', back: '#/klienci', listHash: '#/klienci/grupy', inFold: false, card: null, openNative: null };
 
 function groupsList() {
@@ -254,12 +240,12 @@ function groupsList() {
   G.node = el('div', { id: 'grpScreen' }, G.lv.node, fold);
 }
 
-/** Wyjście z grup do innego widoku klientów albo innego ekranu. */
+ 
 export function leaveGroups() { if (G.native) G.native.unmount(); G.inFold = false; }
 
-/** Ekran „Grupy klientów” (#/klienci/grupy): lista grup (listView, stan w adresie) + sekcja Selly (dodawanie / edycja grupy). */
+ 
 export function renderGroups(box, { sellyUrl, back, query, rest }) {
-  if (rest && rest.length) {   // #/klienci/grupy/<numer> albo /nowy: karta grupy z Selly (sellyNative.js) zamiast listy
+  if (rest && rest.length) {
     if (!G.node) { G.sellyUrl = sellyUrl; groupsList(); }
     if (!G.card) G.card = el('div', { id: 'grpCard' });
     if (!box.contains(G.card)) box.replaceChildren(G.card);
@@ -268,7 +254,7 @@ export function renderGroups(box, { sellyUrl, back, query, rest }) {
     return null;
   }
   G.listHash = location.hash || '#/klienci/grupy';
-  const again = !!(G.node && box.contains(G.node));   // ta sama lista: zmiana sortowania / szukania — bez ponownego pytania Selly
+  const again = !!(G.node && box.contains(G.node));
   if (!again) { G.sellyState = 'idle'; G.selly = []; }
   G.back = back || '#/klienci';
   if (!G.node) { G.sellyUrl = sellyUrl; groupsList(); }
@@ -277,3 +263,4 @@ export function renderGroups(box, { sellyUrl, back, query, rest }) {
   G.openNative();
   return G.lv.mount(query);
 }
+//osa:hb13f0baf366c

@@ -1,7 +1,7 @@
-// Import wpłat bankowych — parser wyciągów CSV (czysta logika, działa w przeglądarce i w Node; bez sieci i bez zapisu czegokolwiek).
-// Wyciąg zawiera dane osobowe, więc jest przetwarzany WYŁĄCZNIE lokalnie: nic stąd nie jest wysyłane ani logowane.
-// Obsługa: kodowanie (UTF-8 / Windows-1250), separator (; , tabulator |), przecinek dziesiętny, wiersze opisowe przed nagłówkiem,
-// rozpoznanie banku po nagłówkach (mBank, PKO BP, ING, Santander, Millennium, Pekao) oraz ręczne mapowanie kolumn dla innych formatów.
+
+
+
+
 
 export const BANKS = {
   mbank: 'mBank', pko: 'PKO BP', ing: 'ING', santander: 'Santander', millennium: 'Millennium', pekao: 'Pekao',
@@ -10,26 +10,26 @@ export const BANKS = {
 };
 
 const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, ODD = /[±¶¼¦¬«»ˇ˘šťžŠŤŽ¤§©®°Ľľ]/g;
-/** Tekst z bajtów: UTF-8 (z BOM lub bez), UTF-16 (BOM), a w innym razie Windows-1250 albo ISO-8859-2 (wybór po liczbie polskich liter). */
+ 
 export function decodeBytes(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (u8.length >= 2 && ((u8[0] === 0xFF && u8[1] === 0xFE) || (u8[0] === 0xFE && u8[1] === 0xFF))) {
-    try { return { text: new TextDecoder(u8[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(u8).replace(/^﻿/, ''), encoding: 'UTF-16' }; } catch (e) { /* dalej */ }
+    try { return { text: new TextDecoder(u8[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(u8).replace(/^﻿/, ''), encoding: 'UTF-16' }; } catch (e) {  }
   }
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(u8);
     return { text: text.replace(/^﻿/, ''), encoding: 'UTF-8' };
-  } catch (e) { /* nie UTF-8 */ }
+  } catch (e) {  }
   const cands = [];
   for (const [label, name] of [['windows-1250', 'Windows-1250'], ['iso-8859-2', 'ISO-8859-2']]) {
-    try { const t = new TextDecoder(label).decode(u8); cands.push({ text: t, encoding: name, score: (t.match(POLISH) || []).length - 2 * (t.match(ODD) || []).length }); } catch (e) { /* brak dekodera */ }
+    try { const t = new TextDecoder(label).decode(u8); cands.push({ text: t, encoding: name, score: (t.match(POLISH) || []).length - 2 * (t.match(ODD) || []).length }); } catch (e) {  }
   }
   if (!cands.length) return { text: Array.from(u8, c => String.fromCharCode(c)).join(''), encoding: 'Windows-1250' };
   cands.sort((x, y) => y.score - x.score);
   return { text: cands[0].text, encoding: cands[0].encoding };
 }
 
-/** Separator: ten z (; , tab |), który daje najbardziej równą liczbę kolumn (≥2) w pierwszych liniach (poza cudzysłowami). */
+ 
 export function detectSeparator(text) {
   const lines = text.split(/\r?\n/).filter(l => l.trim()).slice(0, 30);
   let best = ';', bestScore = -1;
@@ -43,7 +43,7 @@ export function detectSeparator(text) {
   return best;
 }
 
-/** Parser CSV (RFC 4180 + dowolny separator): cudzysłowy, "" jako cudzysłów, nowe linie w polach. keepEmpty — zostaw puste wiersze (numeracja jak w pliku). */
+ 
 export function parseCsv(text, sep, keepEmpty) {
   const rows = []; let row = [], cur = '', q = false, i = 0;
   const n = text.length;
@@ -62,11 +62,11 @@ export function parseCsv(text, sep, keepEmpty) {
   return keepEmpty ? rows : rows.filter(r => r.some(c => String(c).trim() !== ''));
 }
 
-/** Nagłówek w postaci porównywalnej: małe litery, bez polskich znaków, '#', zbędnych spacji; „a / b” → „a/b”. */
+ 
 export const normHeader = s => String(s == null ? '' : s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/#/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
 
-/** Kwota z tekstu: „1 234,56”, „1.234,56”, „-1234.56”, „+100,00 PLN”, „(12,00)”. NaN, gdy to nie liczba. decimal: 'auto' | 'comma' | 'dot'. */
+ 
 export function parseAmount(raw, decimal = 'auto') {
   let s = String(raw == null ? '' : raw).replace(/[  \s]/g, '').replace(/[A-Za-z]+$/g, '').replace(/^[A-Za-z]+/g, '');
   if (!s) return NaN;
@@ -82,7 +82,7 @@ export function parseAmount(raw, decimal = 'auto') {
   else if (lastC >= 0 && lastD >= 0) decSep = lastC > lastD ? ',' : '.';
   else if (lastC >= 0 || lastD >= 0) {
     const sep = lastC >= 0 ? ',' : '.', parts = s.split(sep);
-    // jeden separator: 1–2 cyfry po nim = dziesiętny; dokładnie 3 cyfry i grupa ≤3 cyfr przed = tysiące; powtórzony = tysiące
+
     if (parts.length > 2) decSep = '';
     else if (parts[1].length === 3 && parts[0].length >= 1 && parts[0].length <= 3 && parts[0] !== '0') decSep = '';
     else decSep = sep;
@@ -95,7 +95,7 @@ export function parseAmount(raw, decimal = 'auto') {
   return isFinite(v) ? (neg ? -v : v) : NaN;
 }
 
-/** Data z tekstu → 'RRRR-MM-DD' ('' gdy nie rozpoznano). Obsługa: RRRR-MM-DD, DD-MM-RRRR, DD.MM.RRRR, DD/MM/RRRR, RRRR/MM/DD, RRRRMMDD (+ godzina). */
+ 
 export function parseDate(raw) {
   const s = String(raw == null ? '' : raw).trim();
   let m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)/.exec(s);
@@ -110,7 +110,7 @@ export function parseDate(raw) {
 }
 
 
-// ─── Role kolumn: słownik synonimów (PL + EN), wzorce na znormalizowanych nagłówkach, w kolejności ważności ───
+
 export const ROLES = ['date', 'credit', 'debit', 'amount', 'party', 'account', 'title', 'desc', 'currency', 'status'];
 const ROLE = {
   date: [/^data ksiegowania/, /^(booking|posting) date/, /^data zaksiegowania/, /^completed date/, /^data operacji/, /^data transakcji/, /^transaction date/, /^data rozliczenia/, /^data (zlecenia|realizacji|obciazenia|uznania)/, /^data waluty/, /^value date/, /^started date/, /^data$/, /^date$/, /^data\b/, /^date\b/],
@@ -126,8 +126,8 @@ const ROLE = {
 };
 const BALANCE = /^saldo|^balance|saldo po|running balance/;
 
-// Presety znanych banków — wykrywane po zestawie nagłówków. NIEZWERYFIKOWANE: układy kolumn spisane z pamięci według publicznie opisanych
-// eksportów CSV (mogą się różnić między wersjami bankowości); służą tylko do zwiększenia pewności — parser ogólny działa bez nich.
+
+
 const PRESETS = [
   { key: 'mbank', sig: h => h.raw.some(x => x.startsWith('#')) && h.has('data ksiegowania') && (h.has('tytul') || h.has('opis operacji')) },
   { key: 'pko', sig: h => h.has('typ transakcji', 'saldo po transakcji') && (h.has('opis transakcji') || h.has('data waluty')) },
@@ -144,7 +144,7 @@ const PRESETS = [
   { key: 'santander', sig: h => h.has('nadawca/odbiorca', 'data ksiegowania') && (h.has('kwota') || h.has('numer konta') || h.has('opis operacji')) },
 ];
 
-/** Rozpoznanie banku po nagłówkach. Zwraca klucz z BANKS albo ''. */
+ 
 export function detectBank(headersRaw) {
   const raw = headersRaw.map(h => String(h || '').trim().toLowerCase());
   const set = new Set(headersRaw.map(normHeader));
@@ -153,7 +153,7 @@ export function detectBank(headersRaw) {
   return '';
 }
 
-/** Mapowanie ról na indeksy kolumn wg słownika synonimów (każda kolumna tylko raz). */
+ 
 export function autoMapping(headers, bank) {
   const norm = headers.map(normHeader), used = new Set(), m = {};
   for (const role of ROLES) {
@@ -163,14 +163,14 @@ export function autoMapping(headers, bank) {
       if (i >= 0) { m[role] = i; used.add(i); break; }
     }
   }
-  // PKO: tytuł i dane kontrahenta są w „Opis transakcji” (kolejne kolumny); „Typ transakcji” to rodzaj
+
   if (bank === 'pko') { const i = norm.indexOf('opis transakcji'); if (i >= 0) m.title = i; }
-  // brak osobnego „Tytułu” — opis operacji pełni jego rolę
+
   if (m.title < 0 && m.desc >= 0) { m.title = m.desc; m.desc = -1; }
   return m;
 }
 
-/** Skrót nagłówków — klucz zapamiętanego mapowania (nie zawiera żadnych danych z wierszy). */
+ 
 export function headerSignature(headers) {
   const s = headers.map(normHeader).join('|'); let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
@@ -182,7 +182,7 @@ const cell = (r, i) => (i >= 0 && i < r.length ? String(r[i] == null ? '' : r[i]
 const SUMMARY = /^(suma|razem|total|podsumowanie|saldo|sum|obroty|liczba)\b/i;
 const BAD_STATE = /reverted|declined|failed|cancel|pending|odrzucon|anulowan|oczekuj|niezrealizowan/i;
 
-/** Maskowanie komórki do podglądu: litery → pierwsze litery słów, cyfry w tekście/rachunkach → „#”; daty i kwoty zostają. */
+ 
 export function maskCell(v) {
   const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
   if (!s) return '';
@@ -195,7 +195,7 @@ export function maskCell(v) {
   }).join(' ');
 }
 
-/** Podpowiedź mapowania na podstawie zawartości kolumn (do wstępnego zaznaczenia w formularzu; nie jest stosowana automatycznie). */
+ 
 export function suggestMapping(rows, headerRow) {
   const data = rows.slice(headerRow + 1, headerRow + 61).filter(r => r.length >= 2);
   const width = Math.max(0, ...rows.slice(headerRow, headerRow + 20).map(r => r.length));
@@ -222,21 +222,21 @@ export function suggestMapping(rows, headerRow) {
   return m;
 }
 
-/** Zapamiętane mapowania (localStorage przekazywany z zewnątrz: { getItem, setItem }); wszystko w try/catch. */
+ 
 export const MAP_KEY = 'osa-wplaty-mapy';
 export function loadMapping(sig, st) { try { const o = JSON.parse(st.getItem(MAP_KEY) || '{}'); return o && o[sig] ? o[sig] : null; } catch (e) { return null; } }
 export function saveMapping(sig, rec, st) {
   try { const o = JSON.parse(st.getItem(MAP_KEY) || '{}') || {}; o[sig] = rec; const keys = Object.keys(o); if (keys.length > 40) delete o[keys[0]]; st.setItem(MAP_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
 }
 
-// PKO BP: opis transakcji bywa rozbity na kolejne kolumny „Rachunek nadawcy: … Nazwa nadawcy: … Tytuł: …”
+
 function pkoText(r, from) {
   const joined = r.slice(from).map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
   const get = label => { const m = new RegExp(label + '\\s*:\\s*(.*?)(?=\\s+(?:Rachunek nadawcy|Nazwa nadawcy|Adres nadawcy|Rachunek odbiorcy|Nazwa odbiorcy|Adres odbiorcy|Tytu[łl]|Lokalizacja|Operacja|Numer referencyjny|Data i czas operacji)\\s*:|$)', 'i').exec(joined); return m ? m[1].trim() : ''; };
   return { title: get('Tytu[łl]') || joined, party: get('Nazwa nadawcy') || get('Nazwa odbiorcy'), account: get('Rachunek nadawcy') || get('Rachunek odbiorcy') };
 }
 
-/** Wiersz nagłówka: preset banku, a w razie braku wiersz z rolami data + kwota/uznania (pierwsze 60 wierszy). */
+ 
 function findHeader(rows) {
   const lim = Math.min(rows.length, 60);
   for (let i = 0; i < lim; i++) { const b = detectBank(rows[i]); if (b) return { index: i, bank: b }; }
@@ -248,7 +248,7 @@ function findHeader(rows) {
   return { index: -1, bank: '' };
 }
 
-/** Zgadnięcie wiersza nagłówka bez rozpoznania: wiersz tuż przed pierwszym wierszem z datą i liczbą; inaczej najszerszy z pierwszych 15. */
+ 
 function guessHeader(rows) {
   for (let j = 0; j < Math.min(rows.length, 80); j++) {
     const r = rows[j];
@@ -262,7 +262,7 @@ function guessHeader(rows) {
 }
 
 const ROLE_LABEL = { date: 'data', amount: 'kwota', title: 'tytuł przelewu' };
-/** Powód blokady, gdy rozpoznany układ banku nie ma kolumny wymaganej do dopasowania (data, kwota lub uznania, tytuł). '' = układ zgodny. */
+ 
 export function layoutProblem(bank, mapping) {
   const miss = [];
   if (mapping.date < 0) miss.push(ROLE_LABEL.date);
@@ -275,13 +275,13 @@ export function layoutProblem(bank, mapping) {
 
 const emptySkips = () => ({ debits: 0, invalid: 0, summary: 0, foreign: 0, status: 0, zero: 0 });
 
-/**
- * Parsuje wyciąg CSV/TXT. input: tekst albo bajty. opts: { mapping, headerRow, decimal, separator }.
- * Wynik: { format:'csv', encoding, separator, bank, confidence ('preset'|'auto'|'manual'|'none'), headerRow, headers, signature, mapping,
- *   needsMapping, suggest, sample (3 zamaskowane wiersze), txs, debits, skipped:{debits,invalid,summary,foreign,status,zero}, total, rows }.
- * Do txs trafiają tylko WPŁYWY w PLN (kwota > 0); reszta jest pomijana i liczona w skipped. debits = obciążenia w PLN (kwota dodatnia,
- * ten sam kształt co txs) — osobna lista do zwrotów klientom; skipped.debits liczy je jak dotąd.
- */
+
+
+
+
+
+
+
 export function parseStatement(input, opts = {}) {
   const dec = typeof input === 'string' ? { text: input.replace(/^﻿/, ''), encoding: 'tekst' } : decodeBytes(input);
   const separator = opts.separator || detectSeparator(dec.text);
@@ -305,7 +305,7 @@ export function parseStatement(input, opts = {}) {
   if (opts.mapping) out.confidence = 'manual'; else if (!bank) out.confidence = 'auto';
   if (!out.bank) out.bank = 'generic';
   if (mapping.date < 0 || (mapping.amount < 0 && mapping.credit < 0)) { needMap(index, layoutProblem(bank, mapping)); return out; }
-  // układ rozpoznany po nagłówkach (presety są spisane z pamięci), ale brakuje kolumny potrzebnej do dopasowania → blokada zamiast cichego złego mapowania
+
   if (bank && !opts.mapping) { const why = layoutProblem(bank, mapping); if (why) { needMap(index, why); return out; } }
   const dm = opts.decimal || 'auto', sk = out.skipped;
   let valid = 0, tried = 0;
@@ -322,7 +322,7 @@ export function parseStatement(input, opts = {}) {
     const date = parseDate(cell(r, mapping.date));
     if (!isFinite(amount) || !date) {
       if (!nonEmpty) return;
-      // wiersz bez daty: podsumowanie / stopka / powtórzony nagłówek / opis — nie licz jako błąd danych
+
       if (!date && (r.some(x => SUMMARY.test(String(x).trim())) || !r.some(c => parseDate(c) || isNum(c)))) sk.summary++; else { sk.invalid++; tried++; }
       return;
     }
@@ -334,13 +334,14 @@ export function parseStatement(input, opts = {}) {
       if (bank === 'pko' && !opts.mapping) { const t = pkoText(r, Math.max(0, mapping.title)); title = t.title; party = party || t.party; account = account || t.account; }
       return { title, party, account, desc: cell(r, mapping.desc) };
     };
-    // obciążenia: licznik skipped.debits jak dotąd; dodatkowo (addytywnie) lista debits w PLN — do dopasowania zwrotów klientom
+
     if (amount < 0) { sk.debits++; if (!ccy || ccy === 'PLN' || ccy === 'ZŁ') out.debits.push({ i: index + 1 + k, date, amount: Math.round(-amount * 100) / 100, ...fields() }); return; }
     if (amount === 0) { sk.zero++; return; }
     if (ccy && ccy !== 'PLN' && ccy !== 'ZŁ') { sk.foreign++; return; }
     out.txs.push({ i: index + 1 + k, date, amount: Math.round(amount * 100) / 100, ...fields() });
   });
-  // sprawdzenie sensowności: jeśli prawie żaden wiersz się nie sparsował, a mapowanie było automatyczne — poproś o wskazanie kolumn
+
   if (!opts.mapping && tried >= 3 && valid / tried < 0.5) { needMap(index); out.txs = []; out.debits = []; out.total = 0; out.skipped = emptySkips(); }
   return out;
 }
+//osa:h451a668d9547

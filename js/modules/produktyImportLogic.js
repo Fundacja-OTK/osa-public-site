@@ -1,20 +1,20 @@
-// Import produktów z pliku CSV / Excel (#/produkty/import) — czysta logika (bez DOM i bez sieci; działa w przeglądarce i w Node).
-// Plik czyta wyłącznie przeglądarka; do serwera trafiają: klucze dopasowania (bulk:select csv — odczyt kopii panelu, bez Selly), a po potwierdzeniu
-// tylko zmienione, sprawdzone pola (bulk:preview / bulk:start z op.kind = 'csv'). Serwer i tak sprawdza wszystko od nowa (lib/csvImport.js w Workerze).
-// Parser CSV, kodowanie i nagłówki: wspólne z importem wpłat (wplatyCsv.js); Excel: lib/xlsxRead.js. Kolumny = CSV_SPEC z Workera (pilnuje test).
-// Zasada bezpieczeństwa: pusta komórka = „bez zmian” (domyślnie), nieznane kolumny są pomijane (nie wysyłane), wartości tylko jako tekst / liczba.
-import { decodeBytes, detectSeparator, parseCsv, normHeader } from './wplatyCsv.js?v=56c844f7';
 
-export const MAX_ROWS = 1000;                 // = CSV_MAX_ROWS w Workerze; większy plik — podziel
+
+
+
+
+import { decodeBytes, detectSeparator, parseCsv, normHeader } from './wplatyCsv.js?v=h451a668d9547';
+
+export const MAX_ROWS = 1000;
 export const MAX_BYTES = 5 * 1024 * 1024;
-export const PREVIEW_CHUNK = 1000;            // bulk:preview / bulk:select przyjmują do 1000 wierszy naraz
+export const PREVIEW_CHUNK = 1000;
 
 const H = s => normHeader(s).replace(/\([^)]*\)/g, ' ').replace(/[–—\-_:.*]/g, ' ').replace(/\s+/g, ' ').trim();
-// Jednostki dopuszczalne w nawiasach nagłówka (np. eksport panelu: „Cena (zł)”, „Waga (kg)”); inne = kolumna odrzucona z powodem (nie zgadujemy przeliczenia)
+
 const UNITS = { money: ['zl', 'pln', 'brutto', 'zl brutto', 'brutto zl', 'pln brutto', 'brutto pln'], weight: ['kg'], dim: ['cm'] };
 const unitKind = c => (c.type === 'money' ? 'money' : c.key === 'weight' ? 'weight' : ['length', 'width', 'height'].includes(c.key) ? 'dim' : '');
 const UNIT_HINT = { money: 'panel przyjmuje ceny brutto w zł', weight: 'panel przyjmuje wagę w kg', dim: 'panel przyjmuje wymiary w cm' };
-/** Powód odrzucenia nagłówka dla kolumny c (np. „Cena (netto)”, „Waga (g)”, „Cena netto”) albo ''. */
+ 
 export function unitProblem(header, c) {
   const n = normHeader(header);
   const kind = unitKind(c);
@@ -25,7 +25,7 @@ export function unitProblem(header, c) {
   return '';
 }
 
-/** Kolumny klucza (po czym rozpoznajemy produkt). by = parametr bulk:select. */
+ 
 export const KEYS = [
   { by: 'id', label: 'ID produktu', names: ['id', 'id produktu', 'product id', 'nr produktu', 'numer produktu', 'identyfikator'], tip: 'Numer produktu w Selly (kolumna „ID” w eksporcie z panelu) — najpewniejszy sposób dopasowania' },
   { by: 'code', label: 'Kod producenta', names: ['kod', 'kod producenta', 'product code', 'kod produktu', 'code'], tip: 'Kod producenta z karty produktu (wielkość liter bez znaczenia)' },
@@ -33,12 +33,12 @@ export const KEYS = [
   { by: 'ean', label: 'EAN', names: ['ean', 'kod ean', 'kod kreskowy', 'gtin', 'ean13'], tip: 'Kod kreskowy EAN (8–14 cyfr)' },
 ];
 export const KEY = Object.fromEntries(KEYS.map(k => [k.by, k]));
-const KEY_FIELD = { code: 'product_code', symbol: 'product_symbol', ean: 'ean' };   // kolumna klucza nie jest jednocześnie zmieniana
+const KEY_FIELD = { code: 'product_code', symbol: 'product_symbol', ean: 'ean' };
 
-/**
- * Kolumny, które import może zmienić (klucz = pole produktu Selly). type: str | ean | num | money | flag | int; price = kolumna cen (prawo „Masowa zmiana cen”);
- * basic = widoczne w prostym widoku mapowania (reszta w „Więcej kolumn”). names = nagłówki rozpoznawane automatycznie (po H()).
- */
+
+
+
+
 export const COLUMNS = [
   { key: 'name', label: 'Nazwa', type: 'str', max: 500, min: 1, basic: 1, names: ['nazwa', 'nazwa produktu', 'name', 'product name', 'tytul'], tip: 'Nazwa produktu w sklepie' },
   { key: 'price', label: 'Cena', type: 'money', min: 0.01, price: 1, basic: 1, names: ['cena', 'cena brutto', 'cena detaliczna', 'price', 'cena sprzedazy', 'cena netto', 'cena brutto pln', 'cena brutto zl'], tip: 'Cena detaliczna brutto, np. 12,50' },
@@ -65,18 +65,18 @@ export const FIELDS = COLUMNS.map(c => c.key);
 export const PRICE_FIELDS = COLUMNS.filter(c => c.price).map(c => c.key);
 const NUMERIC = t => t === 'num' || t === 'money' || t === 'flag' || t === 'int';
 
-// ─── Plik → tabela ──────────────────────────────────────────────────────────
 
-/**
- * Tekst / bajty CSV → { encoding, separator, headers, rows, total, truncated }. Pierwszy niepusty wiersz = nagłówki (import zawsze ich wymaga:
- * bez nich nie wiadomo, która kolumna co znaczy). opts.separator — wymuś separator.
- */
+
+
+
+
+
 export function parseProductsCsv(bytes, opts = {}) {
   const { text, encoding } = decodeBytes(bytes);
   const separator = opts.separator || detectSeparator(text);
   return fromMatrix(parseCsv(text, separator), { encoding, separator });
 }
-/** Macierz komórek (CSV albo arkusz Excela) → { headers, rows, total, truncated } (puste wiersze pominięte, nadmiar ponad MAX_ROWS ucięty). */
+ 
 export function fromMatrix(matrix, extra = {}) {
   const all = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
   if (!all.length) return { ...extra, headers: [], rows: [], total: 0, truncated: false };
@@ -85,10 +85,10 @@ export function fromMatrix(matrix, extra = {}) {
   return { ...extra, headers, rows: body.slice(0, MAX_ROWS), total: body.length, truncated: body.length > MAX_ROWS };
 }
 
-/**
- * Automatyczne mapowanie nagłówków → { by, keyCol, map: { indeksKolumny: poleProduktu } }. Klucz: pierwsza z kolumn ID → kod → symbol → EAN.
- * Kolumna klucza nie jest mapowana na pole (np. dopasowanie po kodzie nie zmienia kodu). Nieznane kolumny zostają pominięte.
- */
+
+
+
+
 export function autoMap(headers) {
   const hs = headers.map(H);
   let by = '', keyCol = -1;
@@ -105,31 +105,31 @@ export function autoMap(headers) {
   return { by, keyCol, map, rejected };
 }
 
-// ─── Wartości komórek ───────────────────────────────────────────────────────
+
 
 const clean = raw => String(raw == null ? '' : raw).replace(/[\s\u00a0\u202f]/g, '').replace(/(zł|pln|kg|cm)$/i, '');
-/**
- * Liczba z komórki → liczba | '' (puste) | NaN (zły zapis) | AMBIGUOUS. decimal = zapis dziesiętny kolumny ('dot' | 'comma' | '' = nieznany).
- * Pewne: „12,5”, „0.125”, „0,350” (zero przed separatorem), „1.250,50”, „1,250.50”, „1.250.000”, „1 250,50”. Jeden separator i dokładnie trzy cyfry po nim
- * („1.250”, „1,125”) to ułamek albo tysiące — rozstrzyga zapis kolumny (decimal); bez niego AMBIGUOUS (błąd wiersza, nie zgadujemy).
- */
+
+
+
+
+
 export const AMBIGUOUS = 'ambiguous';
 export function parseNum(raw, decimal = '') {
   const s = clean(raw);
   if (s === '') return '';
   if (/^\d+$/.test(s)) return Number(s);
-  if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));   // 1.250,50
-  if (/^\d{1,3}(,\d{3})+\.\d+$/.test(s)) return Number(s.replace(/,/g, ''));                       // 1,250.50
-  if (/^\d{1,3}([.,])\d{3}(\1\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));             // 1.250.000
+  if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));
+  if (/^\d{1,3}(,\d{3})+\.\d+$/.test(s)) return Number(s.replace(/,/g, ''));
+  if (/^\d{1,3}([.,])\d{3}(\1\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));
   const m = /^(\d+)([.,])(\d+)$/.exec(s);
   if (!m) return NaN;
   const [, int, sep, frac] = m, kind = sep === '.' ? 'dot' : 'comma';
   if (frac.length !== 3 || /^0+$/.test(int) || int.length > 3) return Number(int + '.' + frac);
   if (decimal === kind) return Number(int + '.' + frac);
-  if (decimal) return Number(int + frac);   // kolumna używa drugiego znaku jako dziesiętnego → ten to tysiące
+  if (decimal) return Number(int + frac);
   return AMBIGUOUS;
 }
-/** Zapis dziesiętny kolumny z jej wartości: 'dot' / 'comma', gdy wartości jednoznacznie wskazują jeden; '' gdy brak wskazówki albo sprzeczne. */
+ 
 export function columnDecimal(values) {
   let dot = false, comma = false;
   for (const v of values) {
@@ -142,7 +142,7 @@ export function columnDecimal(values) {
 }
 const FLAG = { tak: 1, t: 1, yes: 1, y: 1, true: 1, 1: 1, widoczny: 1, x: 1, nie: 0, n: 0, no: 0, false: 0, 0: 0, ukryty: 0, niewidoczny: 0 };
 
-/** Komórka → { value, error } wg typu pola (komunikaty po polsku, bez echa długich treści). Puste: { empty: true }. */
+ 
 export function normalizeCell(key, raw, { clearEmpty = false, decimal = '' } = {}) {
   const c = COL[key];
   if (!c) return { error: 'Tej kolumny nie można importować.' };
@@ -176,14 +176,14 @@ export function normalizeCell(key, raw, { clearEmpty = false, decimal = '' } = {
   return { value: s };
 }
 
-/** Wartości równe w sensie zapisu (liczby z tolerancją). */
+ 
 export function sameValue(key, a, b) {
   const c = COL[key];
   if (c && NUMERIC(c.type)) return Math.abs((Number(a) || 0) - (Number(b) || 0)) < (c.type === 'money' ? 0.005 : 0.0005);
-  if (key === 'product_code') return String(a == null ? '' : a).toUpperCase() === String(b == null ? '' : b).toUpperCase();   // jak kopia panelu (kody wielkimi literami)
+  if (key === 'product_code') return String(a == null ? '' : a).toUpperCase() === String(b == null ? '' : b).toUpperCase();
   return String(a == null ? '' : a) === String(b == null ? '' : b);
 }
-/** Tekst wartości do pokazania (liczby z przecinkiem, tak / nie). */
+ 
 export function showValue(key, v) {
   const c = COL[key];
   if (v === undefined || v === null || v === '') return '';
@@ -193,19 +193,19 @@ export function showValue(key, v) {
   return String(v);
 }
 
-// ─── Wiersze pliku → rekordy → zmiany ───────────────────────────────────────
 
-/**
- * Wiersze pliku → rekordy { line, key, fields: { pole: wartość }, errors: { pole: komunikat } } + problemy pliku (brak klucza, powtórzony klucz).
- * line = numer wiersza w pliku (nagłówek = 1). opts.clearEmpty — pusta komórka tekstowa czyści pole (zaawansowane).
- */
+
+
+
+
+
 export function buildRecords(parsed, { by, keyCol, map }, opts = {}) {
   const out = [], issues = [], seen = new Map();
   if (!by || keyCol < 0) return { records: out, issues: [{ line: 0, text: 'Wybierz kolumnę, po której rozpoznamy produkty (ID, kod, symbol albo EAN).' }] };
   const cols = Object.entries(map || {}).filter(([i, k]) => COL[k] && Number(i) !== Number(keyCol)).map(([i, k]) => [Number(i), k]);
   if (!cols.length) return { records: out, issues: [{ line: 0, text: 'Wybierz co najmniej jedną kolumnę do zmiany.' }] };
-  // zapis dziesiętny każdej kolumny liczbowej z jej wartości (Excel: zawsze kropka — opts.decimal)
-  // (kolumna bez wskazówki bierze zapis całego pliku — plik zapisuje jeden program w jednym formacie, np. eksport panelu: kropka)
+
+
   const dec = {}, numCols = cols.filter(([, k]) => COL[k].type === 'num' || COL[k].type === 'money');
   const fileDec = opts.decimal || columnDecimal(numCols.flatMap(([i]) => parsed.rows.map(r => r[i])));
   for (const [i] of numCols) dec[i] = opts.decimal || columnDecimal(parsed.rows.map(r => r[i])) || fileDec;
@@ -229,10 +229,10 @@ export function buildRecords(parsed, { by, keyCol, map }, opts = {}) {
   return { records: out, issues };
 }
 
-/**
- * Rekordy + wynik dopasowania (bulk:select csv: rows / missing / ambiguous) → wiersze podglądu:
- * { line, key, id, name, status: 'change' | 'same' | 'error' | 'missing' | 'ambiguous', changes: [{ key, before, after }], errors: [[pole, komunikat]] }.
- */
+
+
+
+
 export function diffRecords(records, match) {
   const found = new Map((match.rows || []).map(r => [String(r.key), r]));
   const missing = new Set((match.missing || []).map(String));
@@ -249,14 +249,14 @@ export function diffRecords(records, match) {
   });
 }
 
-/** Podsumowanie podglądu: liczby wierszy wg stanu, zmienionych pól i czy są kolumny cen. */
+ 
 export function summarize(rows) {
   const n = { change: 0, same: 0, error: 0, missing: 0, ambiguous: 0, fields: 0, prices: false };
   for (const r of rows) { n[r.status]++; if (r.status === 'change') { n.fields += r.changes.length; if (r.changes.some(c => COL[c.key].price)) n.prices = true; } }
   return n;
 }
 
-/** Zmiany do wysłania (op.rows dla bulk:preview / bulk:start): tylko wiersze „change”, base = wartość widziana w podglądzie. */
+ 
 export function opRows(rows, only) {
   const out = [];
   for (const r of rows) {
@@ -268,7 +268,8 @@ export function opRows(rows, only) {
   return out;
 }
 
-/** Wzór pliku (nagłówki + jeden przykładowy wiersz) — do pobrania z ekranu. */
+ 
 export function templateMatrix() {
   return [['ID', 'Nazwa', 'Cena', 'Widoczny', 'EAN', 'Waga (kg)', 'Lokalizacja w magazynie', 'Grupa rabatowa'], ['9002', 'Przykładowy produkt', '12,50', 'tak', '5901234567890', '0,35', 'A-03', '0']];
 }
+//osa:h1cb036a9335d

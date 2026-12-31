@@ -1,18 +1,18 @@
-// Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { go, placeMark } from '../core/router.js?v=56c844f7';
-import { stepper } from './magazynyKrok.js?v=56c844f7';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=56c844f7';
 
-const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
-// Wpisane ilości (ID produktu → liczba; bez danych osobowych) przetrwają przeładowanie karty — np. po utracie zasięgu w trakcie liczenia
+import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { go, placeMark } from '../core/router.js?v=h33e912fb8931';
+import { stepper } from './magazynyKrok.js?v=hbe9e345214cc';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=h4ecce0ad6c70';
+
+const CHUNK = 100;
+
 const COUNTS_KEY = 'osa-mag-inv-counts';
-const keepCounts = iv => { try { sessionStorage.setItem(COUNTS_KEY, JSON.stringify(iv.counts)); } catch (e) { /* bez magazynu */ } };
+const keepCounts = iv => { try { sessionStorage.setItem(COUNTS_KEY, JSON.stringify(iv.counts)); } catch (e) {  } };
 function restoreCounts(iv) {
   if (Object.keys(iv.counts).length) return;
-  try { const v = JSON.parse(sessionStorage.getItem(COUNTS_KEY) || 'null'); if (v && typeof v === 'object' && !Array.isArray(v)) iv.counts = v; } catch (e) { /* uszkodzony wpis */ }
+  try { const v = JSON.parse(sessionStorage.getItem(COUNTS_KEY) || 'null'); if (v && typeof v === 'object' && !Array.isArray(v)) iv.counts = v; } catch (e) {  }
 }
 
 export function magInwent() {
@@ -73,16 +73,16 @@ export function magInwent() {
   save.addEventListener('click', async () => {
     const list = diffs();
     if (!list.length && !first) return;
-    if (isOffline()) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert', id: 'magInvNoNet' }, NO_NET)); return; }   // inwentaryzacja poza kolejką offline
+    if (isOffline()) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert', id: 'magInvNoNet' }, NO_NET)); return; }
     let startMs;
     if (first) { startMs = new Date(iv.startDate + 'T00:00:00').getTime(); if (!isFinite(startMs)) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Wpisz poprawną datę startu ewidencji.')); return; } }
     const moves = list.map(x => ({ type: 'korekta', productId: x.p.id, productName: x.p.name, qty: x.d, from: '', to: iv.wh, orderId: '', productOrderId: '', note: 'Inwentaryzacja' }));
-    if (moves.length <= CHUNK) {   // zwykły przypadek: jeden zapis, jak dotąd
+    if (moves.length <= CHUNK) {
       const done = await magSave(moves, msg, save, startMs);
       if (done) { delete iv.counts[iv.wh]; keepCounts(iv); iv.unmatched = []; iv.paste = ''; }
       return;
     }
-    // dużo pozycji (telefon, długie liczenie): porcje po CHUNK; zapisane pozycje znikają z formularza, żeby ponowienie ich nie dublowało
+
     msg.replaceChildren(); save.disabled = true;
     let saved = 0;
     try {
@@ -105,7 +105,7 @@ export function magInwent() {
     }
   });
 
-  // „Wypełnij stanami z Selly”: wpisuje w „Policzono” stany wybranego magazynu wg Selly — do poprawienia; nieznane i ujemne zostają puste
+
   const fillMsg = el('div', { id: 'magInvFillMsg' });
   const hasSs = !!(mag.ss && mag.ss.stock);
   const fill = el('button', { type: 'button', class: 'secondary', id: 'magInvFill', disabled: !hasSs || null,
@@ -140,7 +140,7 @@ export function magInwent() {
   return box;
 }
 
-// ── Start ewidencji ze stanów Selly (#/magazyny/start) ──────────────────────
+
 export async function magLoadPreview() {
   mag.pvLoading = true; mag.pvErr = '';
   if (isOffline()) { mag.pvLoading = false; mag.pv = null; mag.pvErr = NO_NET; magRender(); return; }
@@ -192,7 +192,7 @@ export function magStart() {
     if (isOffline()) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, NO_NET)); return; }
     msg.replaceChildren(); startBtn.disabled = true;
     const here = placeMark();
-    if (mag.pvOpKey !== pv.key) { mag.pvOp = 'sellystart-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); mag.pvOpKey = pv.key; }   // ten sam opId przy ponowieniu
+    if (mag.pvOpKey !== pv.key) { mag.pvOp = 'sellystart-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); mag.pvOpKey = pv.key; }
     try {
       const r = await api('mag:sellyStart', Object.assign({ key: pv.key, opId: mag.pvOp }, started ? { newInventory: true } : {}));
       flash('', started ? 'Zapisano w ewidencji: ' + r.saved + ' ' + plural(r.saved, 'korekta', 'korekty', 'korekt')
@@ -231,7 +231,7 @@ export function magStart() {
       el('a', { class: 'btn-secondary', href: '#/magazyny/inwentaryzacja', title: 'Policz towar w jednym magazynie i wpisz ilości (formularz można wypełnić stanami z Selly)' }, 'Policz ręcznie'), startBtn));
 }
 
-// ── Historia ───────────────────────────────────────────────────────────────
+
 export function magHistoria() {
   const lv = magLv('historia', () => listView({
     id: 'magHist', route: '/magazyny/historia', noun: ['ruch', 'ruchy', 'ruchów'], search: false, sizes: SIZES, defaultSize: 100, sizeStore: 'osa-mag-size',
@@ -253,4 +253,4 @@ export function magHistoria() {
   lv.mount(mag.query);
   return lv.node;
 }
-
+//osa:haa99fcc95279

@@ -1,15 +1,15 @@
-// Karta administratora „Czego wciąż szukasz w Selly”: najczęściej otwierane ekrany Selly z linków „↗” (client:exits:list, 30 dni).
-import { el, loadingBox, copyToClipboard } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { ITEMS } from '../core/nav.js?v=56c844f7';
 
-/** Przyjazna nazwa ekranu Selly: pozycja menu o tej trasie, inaczej ekran nadrzędny (przed kropką) albo sama trasa. */
+import { el, loadingBox, copyToClipboard } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { ITEMS } from '../core/nav.js?v=h3a9e32041be8';
+
+ 
 export function screenName(route) {
   const hit = ITEMS.find(i => i.a === route) || ITEMS.find(i => i.a === String(route).split('.')[0]);
   return hit ? hit.title : '';
 }
 
-// Rodzaj trasy bez wpisu w rejestrze (liczony w Workerze, shared/routeKind.js); etykiety i podpowiedzi po polsku.
+
 const KIND_LABEL = { api: 'moduł API', decision: '↗ decyzja', candidate: 'kandydat' };
 const KIND_TIP = {
   api: 'Trasę obsługuje już moduł API panelu OSA — ten ekran zwykle nie jest potrzebny w Selly.',
@@ -47,3 +47,4 @@ export function sellyExitsCard() {
       el('span', { class: 'small muted' }, ' — najczęściej otwierane ekrany Selly (30 dni)')),
     body);
 }
+//osa:h84bc4ccecc33

@@ -1,9 +1,9 @@
-// Karta produktu — nagłówek „w jednym spojrzeniu”: miniatura, nazwa (edycja w miejscu), identyfikatory, kafelki ceny / stanu / widoczności / kategorii
-// i stan automatu cen; „Co nie gra” i odpowiednik z poprzedniego roku (counterpartStatus) oraz opcje tworzenia (bez wysyłki / cena później).
-// Reguły i progi: lib/productCheck.js (ładowany po pokazaniu karty — nie wydłuża startu); odpowiednik: products:counterpart (odczyt z kopii panelu).
-// Przeniesione z produktKarta.js bez zmian zachowania (k = stan karty); jeden plik = jedno żądanie przy otwarciu karty (budżet perf).
-import { el, money, flash, cnt } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
+
+
+
+
+import { el, money, flash, cnt } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -12,22 +12,22 @@ const num = v => (v == null || v === '' || isNaN(Number(v)) ? '—' : String(Num
 const LV_LABEL = { wazne: 'ważne', uwaga: 'uwaga', info: 'informacja' };
 const newOp = () => 'pn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 export const UNITS = [[1, 'szt.'], [2, 'g'], [3, 'kg'], [4, 'mb'], [5, 'm²'], [6, 'm³'], [7, 'opak.']];
-// Automat cen w nagłówku: stan z price:list (kopia panelu); etykiety i opisy wspólne z listą „Ustalanie cen” (cenyAutoTeksty.js).
 
-/** k: { creating, id, p, r, dicts, reg, stockList, whName, tabHref, tabClick, fix, visSwitch, refBox, live } → { hero, facts, loadAuto } */
+
+ 
 export function cardHead(k) {
   const { creating, id, p, r, dicts, reg, stockList, whName, tabHref, tabClick, fix, visSwitch, refBox, live } = k;
-  /** Neutralna ikona „brak zdjęcia” (obrazek w kolorze tekstu pomocniczego) — bez tekstu; opis w podpowiedzi odsyłacza. */
+ 
   function noPhotoIcon() {
     const NS = 'http://www.w3.org/2000/svg', mk = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
     const svg = mk('svg', { class: 'pk-thumb-none', viewBox: '0 0 24 24', width: '28', height: '28', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' });
     svg.append(mk('rect', { x: '3', y: '4.5', width: '18', height: '15', rx: '2' }), mk('circle', { cx: '8.5', cy: '9.5', r: '1.5' }), mk('path', { d: 'M21 15.5l-4.5-4.5L8 19.5' }));
     return svg;
   }
-  /**
-   * Nazwa produktu edytowana w nagłówku: klik w nazwę albo „✎” → pole; Enter / wyjście z pola = zmiana trafia do pola „Nazwa produktu”
-   * (ten sam rejestr, zwykły pasek zapisu z podglądem); Esc = anuluj. Pusta nazwa nie jest przyjmowana.
-   */
+
+
+
+
   function titleRow() {
     const nm = reg.get('name');
     const h = el('h2', { id: 'prodTitle', title: 'Kliknij, aby zmienić nazwę produktu' }, p.name || 'Produkt ' + id);
@@ -52,7 +52,7 @@ export function cardHead(k) {
     h.addEventListener('click', start); pen.addEventListener('click', start);
     input.addEventListener('keydown', ev => {
       if (ev.key === 'Enter') { ev.preventDefault(); stop(true, true); }
-      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); stop(false, true); }   // Esc tylko anuluje edycję — nie wraca do listy
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); stop(false, true); }
     });
     input.addEventListener('blur', () => stop(true, false));
     return row;
@@ -70,14 +70,14 @@ export function cardHead(k) {
         titleRow(),
         el('div', { class: 'sub pk-ids' }, ids.map(([label, v, tip]) => el('span', { class: 'pk-id', title: tip }, label + ' ', el('strong', null, str(v)))),
           marks.map(([label, tip, tab]) => (tab ? el('a', { class: 'ord-mark pre', href: tabHref(tab), onclick: tabClick(tab), title: tip }, label) : el('span', { class: 'ord-mark pre', title: tip }, label))))));
-    // cena: detal + poziomy skrótowo
+
     const priceN = Number(p.price) || 0, vatN = p.vat_rate == null || p.vat_rate === '' ? NaN : Number(p.vat_rate), prevN = Number(p.previous_price) || 0;
     const lv = [1, 2, 3].map(i => Number(p['discount_price_level_' + i]) || 0);
     const priceFact = el('div', { class: 'ord-fact', id: 'prodFactPrice' }, factL('Cena', 'Cena brutto zapisana w Selly (z kopii panelu). Zmienisz ją w sekcji „Ceny i sprzedaż” — ręcznie albo kalkulatorem.'),
       el('a', { class: 'ord-fact-big pk-fact-a' + (priceN > 0 ? '' : ' pk-bad'), href: tabHref('ceny'), onclick: tabClick('ceny'), title: 'Otwiera zakładkę „Ceny”' }, priceN > 0 ? money(priceN) + ' zł' : 'brak ceny'),
       priceN > 0 ? el('span', { class: 'muted small' }, isFinite(vatN) ? 'netto ' + money(priceN / (1 + vatN / 100)) + ' zł · VAT ' + vatN + '%' : 'brak stawki VAT', prevN > priceN ? [' · ', el('s', { title: 'Cena poprzednia (przed obniżką)' }, money(prevN))] : null) : null,
       lv.some(Boolean) ? el('span', { class: 'muted small tip', id: 'prodFactLevels', title: 'Ceny poziomów cenowych 1–3 (hurt), brutto; „—” = bez osobnej ceny' }, 'Poziomy: ' + lv.map(v => (v ? money(v) : '—')).join(' · ')) : null);
-    // stan: łącznie + podział na magazyny (pełny w podpowiedzi)
+
     const whRows = stockList.map(x => [x.name || whName(x.warehouse_id != null ? x.warehouse_id : x.id), Number(x.quantity) || 0]);
     const qtyN = p.quantity != null && p.quantity !== '' ? Number(p.quantity) : whRows.length ? whRows.reduce((a, x) => a + x[1], 0) : null;
     const unit = (UNITS.find(u => String(u[0]) === str(p.unit_of_measure)) || [0, 'szt.'])[1];
@@ -88,7 +88,7 @@ export function cardHead(k) {
       el('a', { class: 'ord-fact-big pk-fact-a' + (qtyN != null && qtyN < 0 ? ' pk-bad' : qtyN === 0 ? ' pk-zero' : ''), href: tabHref('magazyn'), onclick: tabClick('magazyn'), title: stockTip }, qtyN == null ? '—' : num(qtyN) + ' ' + unit),
       whIn.length ? el('span', { class: 'muted small tip', id: 'prodFactWh', title: stockTip }, whIn.slice(0, 2).map(([n, q]) => n + ' ' + num(q)).join(' · ') + (whIn.length > 2 ? ' · +' + (whIn.length - 2) : '')) : null,
       p.availability ? el('span', { class: 'muted small', title: 'Komunikat o dostępności pokazywany w sklepie' }, str(p.availability)) : null);
-    // kategoria i producent
+
     const nameOf = (list, v) => { const it = (list || []).find(x => String(x.id) === str(v)); return it ? it.name : ''; };
     const catName = nameOf(dicts.categories, p.category_id), prdName = nameOf(dicts.producers, p.producer_id);
     const catFact = el('div', { class: 'ord-fact', id: 'prodFactCat' }, factL('Kategoria', 'Kategoria główna produktu w sklepie (pełna ścieżka) i producent'),
@@ -100,11 +100,11 @@ export function cardHead(k) {
     refBox.hidden = false; refBox.className = 'pk-ref pk-status';
     refBox.replaceChildren(el('div', { class: 'pk-ref-head' }, el('strong', null, 'Co nie gra'), el('span', { class: 'muted small' }, 'sprawdzam…')));
   }
-  /** Stan automatu cen do nagłówka: jedno zapytanie do kopii panelu (price:list — bez Selly), po pokazaniu karty. Błąd / brak prawa = „—”. */
+ 
   async function loadAuto() {
     const set = (...kids) => autoFact.replaceChildren(autoFact.firstChild, ...kids);
     try {
-      const [d, { autoKey, autoText, autoWhy }] = await Promise.all([api('price:list', { q: String(id), pageSize: 10 }), import('./cenyAutoTeksty.js?v=56c844f7')]);
+      const [d, { autoKey, autoText, autoWhy }] = await Promise.all([api('price:list', { q: String(id), pageSize: 10 }), import('./cenyAutoTeksty.js?v=hd084fc4d8822')]);
       if (!live()) return;
       const row = ((d && d.rows) || []).find(x => String(x.id) === String(id));
       const a = (row && row.auto) || { state: 'none' }, key = autoKey(a), [text, tip, tone] = autoText(a), label = key === 'none' ? 'bez kalkulacji' : text, why = autoWhy(a);
@@ -116,19 +116,19 @@ export function cardHead(k) {
   return { hero, facts, loadAuto };
 }
 
-/** k: { creating, id, p, reg, refresh, updNet, live, tabBtns, navBtns, fix, getBody, ISSUE_TAB, FIX, TAB_GROUP } */
+ 
 export function counterpartStatus(k) {
   const { creating, id, p, reg, refresh, updNet, live, tabBtns, navBtns, fix, getBody, FIX, TAB_GROUP } = k;
-  // uwagi SEO poprawia się w zakładce „SEO” (mapa z karty nie zna nowych kluczy)
+
   const SEO_KEYS = ['seoTitle', 'seoDesc', 'seoTitleLong', 'seoDescLong', 'seoDupTitle', 'seoDupUrl', 'seoOldYear'];
   const ISSUE_TAB = { ...k.ISSUE_TAB, ...Object.fromEntries(SEO_KEYS.map(x => [x, 'seo'])) };
   const goSeo = () => { const b = tabBtns.get('seo'); if (b) b.click(); };
-  const createOp = newOp();   // jeden klucz operacji na formularz: ponowione „Utwórz” nie założy drugiego produktu
+  const createOp = newOp();
   const RS = { PC: null, ref: null, cands: [], virtual: false, seq: 0, looked: false, timer: 0, open: false };
   const optVirtual = el('input', { type: 'checkbox', id: 'prodNewVirtual' }), optLater = el('input', { type: 'checkbox', id: 'prodNewLater' });
   const newOpts = () => ({ ...(optVirtual.checked ? { virtual: true } : {}), ...(optLater.checked ? { priceLater: true } : {}) });
   const valOf = k => { const e = reg.get(k); return e ? e.value() : ''; };
-  const seoVal = k => (reg.get(k) ? valOf(k) : str(p[k]));   // pola SEO: z formularza, a gdy zakładka jeszcze nie powstała — z danych produktu
+  const seoVal = k => (reg.get(k) ? valOf(k) : str(p[k]));
   const curFields = () => ({ html_title: seoVal('html_title'), html_description: seoVal('html_description'), product_rewrite: seoVal('product_rewrite'), name: valOf('name'), category_id: valOf('category_id'), producer_id: valOf('producer_id'), price: valOf('price'), vat_rate: valOf('vat_rate'), price_purchase: valOf('price_purchase'),
     weight: valOf('weight'), length: valOf('length'), width: valOf('width'), height: valOf('height'), warehouse_id: valOf('warehouse_id'), warehouse_localisation: valOf('warehouse_localisation'), ean: valOf('ean'),
     content_html: valOf('content_html'), photo: creating ? true : isUrl(p.main_photo) || Number(p.photo_nr) > 0, quantity: creating ? 0 : p.quantity, visible: !!valOf('visible'), virtual: creating ? optVirtual.checked : RS.virtual });
@@ -140,11 +140,11 @@ export function counterpartStatus(k) {
       const e = reg.get(k), v = ref.fields[k];
       if (!e || v == null || v === '' || !e.input) continue;
       if (e.kind === 'check') { if (!isOn(v) || e.input.checked) continue; e.input.checked = true; e.input.dispatchEvent(new Event('change', { bubbles: true })); n++; continue; }
-      if (String(e.input.value).trim() !== '' && !(Number(e.input.value) === 0 && (e.kind === 'num' || e.kind === 'int'))) continue;   // kopiujemy tylko do pustych pól
+      if (String(e.input.value).trim() !== '' && !(Number(e.input.value) === 0 && (e.kind === 'num' || e.kind === 'int'))) continue;
       const want = e.kind === 'num' || e.kind === 'int' ? (Number(String(v).replace(',', '.')) ? String(Number(String(v).replace(',', '.'))) : '') : String(v);
       if (!want) continue;
       e.input.value = want;
-      if (String(e.input.value) !== want) { e.input.value = ''; continue; }   // lista bez takiej pozycji (np. kategoria usunięta): zostaje puste
+      if (String(e.input.value) !== want) { e.input.value = ''; continue; }
       e.input.dispatchEvent(new Event(e.kind === 'select' ? 'change' : 'input', { bubbles: true })); e.touched = true; n++;
     }
     updNet(); refresh(); paintRef();
@@ -154,8 +154,8 @@ export function counterpartStatus(k) {
     const PC = RS.PC;
     if (!PC || !RS.looked) return;
     const ref = RS.ref, all = PC.check(PC.facts(curFields()), ref ? ref.facts : null);
-    // przy tworzeniu braki zwykłe pokazują pola wymagane — tu tylko to, co wynika z porównania z odpowiednikiem
-    // …a braki, które odpowiednik ma uzupełnione, zwijamy do jednej linii (na telefonie lista zasłaniałaby formularz); różnice pokazujemy zawsze
+
+
     const refHas = all.filter(i => i.ref !== undefined && i.k.indexOf('diff') !== 0);
     if (!creating) { paintStatus(PC, ref, all, refHas); return; }
     const issues = all.filter(i => i.k.indexOf('diff') === 0);
@@ -184,10 +184,10 @@ export function counterpartStatus(k) {
   const LV_TIP = { wazne: 'Ważne: wpływa na sprzedaż albo wysyłkę', uwaga: 'Uwaga: warto poprawić', info: 'Informacja' };
   const LV_CNT = { wazne: ['ważna', 'ważne', 'ważnych'], uwaga: ['uwaga', 'uwagi', 'uwag'], info: ['informacja', 'informacje', 'informacji'] };
   const REF_TIP = 'Odpowiednik = ten sam produkt z poprzedniego roku (ta sama nazwa bez roku, np. „Korona OTK 2025” dla „Korona OTK 2026”; rodziny produktów z Raportów sprzedaży). Służy do podpowiedzi i ostrzeżeń — niczego nie zmienia sam.';
-  /**
-   * Stan „Co nie gra” w nagłówku karty: liczniki ważne / uwaga / informacja, pierwsza ważna uwaga jednym wierszem i jedna akcja główna („Uzupełnij wagę”).
-   * Pełna lista (#prodIssues) i odpowiednik z poprzedniego roku rozwijają się na żądanie; liczniki uwag trafiają też na pozycje nawigacji sekcji.
-   */
+
+
+
+
   function paintStatus(PC, ref, issues, refHas) {
     const order = ['wazne', 'uwaga', 'info'], by = lv => issues.filter(i => i.lv === lv);
     const top = by('wazne')[0] || null, sorted = order.flatMap(by);
@@ -218,7 +218,7 @@ export function counterpartStatus(k) {
           SEO_KEYS.includes(it.k) ? (tabBtns.has('seo') ? el('button', { type: 'button', class: 'linkbtn', title: 'Otwiera zakładkę „SEO” (tytuł, opis i adres strony)', onclick: goSeo }, 'popraw') : null)
             : FIX[it.k] && (tabBtns.has(ISSUE_TAB[it.k]) || it.k === 'hiddenStock') ? el('button', { type: 'button', class: 'linkbtn', title: 'Przechodzi do pola i je podświetla', onclick: () => fix(it.k) }, 'popraw') : null))) : null));
     if (hadFocus) { const again = document.getElementById(hadFocus); if (again) again.focus({ preventScroll: true }); }
-    // liczniki uwag przy sekcjach nawigacji
+
     for (const [g, a] of navBtns) {
       const n = issues.filter(i => TAB_GROUP[ISSUE_TAB[i.k]] === g).length, worst = order.find(lv => issues.some(i => i.lv === lv && TAB_GROUP[ISSUE_TAB[i.k]] === g)), b = a.querySelector('.pk-navi-n');
       b.hidden = !n; b.textContent = n ? String(n) : ''; b.className = 'pk-navi-n' + (worst ? ' ' + worst : ''); b.title = n ? 'Uwagi „Co nie gra” w tej sekcji: ' + n : '';
@@ -228,16 +228,17 @@ export function counterpartStatus(k) {
   async function lookupRef(refId) {
     const seq = ++RS.seq, name = String(valOf('name')).trim();
     try {
-      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=56c844f7')).PC;
+      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=hd2b02f87d6c5')).PC;
       let d = { ref: null, candidates: [] };
       if (!creating || name.length >= 3) d = await api('products:counterpart', { ...(creating ? { name } : { id }), ...(refId ? { refId } : {}) });
       if (seq !== RS.seq || !live()) return;
       RS.ref = d.ref || null; RS.cands = d.candidates || []; RS.virtual = !!d.virtual; RS.looked = true;
       paintRef();
-    } catch (e) { if (seq === RS.seq && live()) { RS.looked = true; RS.ref = null; if (!RS.PC && !creating) refBox.hidden = true; paintRef(); } }   // podpowiedź jest dodatkiem: błąd nie blokuje formularza
+    } catch (e) { if (seq === RS.seq && live()) { RS.looked = true; RS.ref = null; if (!RS.PC && !creating) refBox.hidden = true; paintRef(); } }
   }
   let nameTimer = 0;
   if (creating) reg.get('name').input.addEventListener('input', () => { clearTimeout(nameTimer); nameTimer = setTimeout(() => { if (live()) lookupRef(); }, 500); });
   for (const b of [optVirtual, optLater]) b.addEventListener('change', () => { getBody().classList.toggle('pk-virtual', optVirtual.checked); getBody().classList.toggle('pk-later', optLater.checked); schedRef(); });
   return { createOp, RS, optVirtual, optLater, newOpts, curFields, refBox, schedRef, lookupRef };
 }
+//osa:hbffad669ab9e

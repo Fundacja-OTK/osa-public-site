@@ -1,9 +1,9 @@
-// Pole daty i zakres dat (dołączane do core/ui.js przez re-eksport).
-// dateInput({ id, value, label, title, min, max, onChange }) → element z właściwością .value (RRRR-MM-DD lub ''), jak zwykłe pole.
-// Wpisujesz „dd.mm.rrrr” (albo RRRR-MM-DD) lub wybierasz z kalendarza (pon. pierwszy; klawiatura: strzałki, PgUp/PgDn, Home/End, Enter, Esc).
-// Zmiana użytkownika wywołuje zdarzenia input i change na elemencie; ustawienie .value z kodu jest ciche (jak w natywnym polu).
-// Na telefonie (≤ 640 px) zwraca natywne <input type=date> — systemowy wybór daty jest tam wygodniejszy.
-import { el, menuButton } from './ui.js?v=56c844f7';
+
+
+
+
+
+import { el, menuButton } from './ui.js?v=hcbe944f0c1e4';
 
 const MONTHS_PL = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 const DAYS_PL = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
@@ -12,7 +12,7 @@ export const isoDate = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-'
 export const localToday = () => isoDate(new Date());
 const parseIso = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null; const d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null; };
 export const isoToPl = s => { const d = parseIso(s); return d ? pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear() : ''; };
-/** „dd.mm.rrrr” / RRRR-MM-DD → RRRR-MM-DD; '' dla pustego; null dla niepoprawnego. */
+ 
 export function plToIso(text) {
   const t = String(text || '').trim();
   if (!t) return '';
@@ -43,7 +43,7 @@ export function dateInput({ id, value, label, title, min, max, onChange, require
   };
   Object.defineProperty(wrap, 'value', { get: () => val, set: v => { val = parseIso(v) ? String(v) : ''; paint(); } });
   Object.defineProperty(wrap, 'disabled', { get: () => txt.disabled, set: b => { txt.disabled = calBtn.disabled = clrBtn.disabled = !!b; } });
-  for (const t of ['input', 'change']) txt.addEventListener(t, ev => ev.stopPropagation());   // zdarzenia pola tekstowego nie wychodzą na zewnątrz — emitujemy własne
+  for (const t of ['input', 'change']) txt.addEventListener(t, ev => ev.stopPropagation());
   const commitText = () => { const iso = plToIso(txt.value); if (iso === null) paint(); else commit(iso); };
   txt.addEventListener('blur', commitText);
   txt.addEventListener('keydown', ev => {
@@ -142,7 +142,7 @@ export function dateInput({ id, value, label, title, min, max, onChange, require
   return wrap;
 }
 
-/** Zakres dat „od–do” z gotowymi zakresami. Zwraca { node, from, to, menu } — from/to to dateInput (z .value). */
+ 
 export function dateRange({ idFrom, idTo, from, to, onChange, labelFrom = 'Od dnia', labelTo = 'Do dnia', titleFrom, titleTo } = {}) {
   const f = dateInput({ id: idFrom, value: from, label: labelFrom, title: titleFrom });
   const t = dateInput({ id: idTo, value: to, label: labelTo, title: titleTo });
@@ -166,3 +166,4 @@ export function dateRange({ idFrom, idTo, from, to, onChange, labelFrom = 'Od dn
   f.addEventListener('change', fire); t.addEventListener('change', fire);
   return { node, from: f, to: t, menu };
 }
+//osa:hd76c3ab167c0

@@ -1,37 +1,37 @@
-// Wspólny ekran „strona ustawień” Selly (etap 2, docs/selly-embed.md → „Tryb strona ustawień”): sekcje z polami formularza Selly,
-// edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), zmiany „było → będzie” w pasku zapisu, zapis jednym kliknięciem; okno tylko przy ryzyku wskazanym przez serwer (saveOrAsk).
-// Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
-// Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=56c844f7';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle, sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=56c844f7';
-import { ctx } from '../core/client.js?v=56c844f7';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import { invalidate } from '../core/cache.js?v=56c844f7';
 
-/** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
- *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),
- *        dicts?: true — po zapisie odświeża słowniki panelu (statusy, formy dostawy / płatności: res:*, orders:meta) } */
+
+
+
+import { el, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle, sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=h7b70cb5d1e50';
+import { ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=h488890f2f920';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import { invalidate } from '../core/cache.js?v=hc09e746af806';
+
+
+
+
 export function createSettings(cfg) {
-  let root = null, seq = 0, open = {}, pick = '', pickQ = '', sq = {};   // sq: parametry wyszukiwania / strony (cfg.search)   // pick: wybrana kategoria sklepu (cfg.picker)
+  let root = null, seq = 0, open = {}, pick = '', pickQ = '', sq = {};
   const sellyLink = (label, tip) => el('a', { href: sellyUrl('', '?a=' + cfg.a), target: '_blank', rel: 'noopener', class: 'btn-link', id: 'cfgSelly', title: tip || 'Otwiera ten sam ekran w panelu Selly, w nowej karcie' }, label);
 
-  // Stan wyszukiwania strony (t, s, o, p) w adresie (cfg.search): odświeżenie karty i wysłany link wracają do tej samej strony wyników.
+
   const SQ_KEYS = ['t', 's', 'o', 'p'];
   function readSq() { const qs = new URLSearchParams(location.hash.split('?')[1] || ''), o = {}; for (const k of SQ_KEYS) { const v = qs.get(k); if (v) o[k] = v.slice(0, 100); } return o; }
-  function writeSq() { const qs = new URLSearchParams(sq).toString(); try { history.replaceState(history.state, '', location.pathname + location.search + '#/' + cfg.id + (qs ? '?' + qs : '')); } catch (e) { /* adres bez zmian */ } }
+  function writeSq() { const qs = new URLSearchParams(sq).toString(); try { history.replaceState(history.state, '', location.pathname + location.search + '#/' + cfg.id + (qs ? '?' + qs : '')); } catch (e) {  } }
 
-  // Niezapisane zmiany: strażnik wyjścia (router, zamknięcie karty) i pytanie przed każdym wczytaniem strony od nowa (odśwież, kategoria, wyszukiwanie, strona)
-  let mine = () => ({}), guarded = null;   // mine() → zmienione ustawienia { nazwa: wartość }; guarded: adres, o który router już zapytał
+
+  let mine = () => ({}), guarded = null;
   const LEAVE = 'Masz niezapisane zmiany (' + cfg.title + '). Opuścić bez zapisywania?';
   const isDirty = () => !!root && Object.keys(mine()).length > 0;
   addLeaveGuard(() => (isDirty() ? (guarded = location.hash, LEAVE) : null));
   const mayDrop = async () => !isDirty() || await askConfirm('Masz niezapisane zmiany (' + cfg.title + '). Wczytać stronę od nowa? Zmiany znikną.', { title: 'Porzucić zmiany?', confirmLabel: 'Porzuć zmiany' });
 
   async function mount(host) {
-    // klik w menu przy adresie z parametrami (wyszukiwanie): router nie widzi zmiany adresu, więc pytamy tutaj
+
     const ask = root === host && isDirty() && guarded !== location.hash;
     guarded = null;
     if (ask && !await mayDrop()) { if (cfg.search) writeSq(); return; }
@@ -41,7 +41,7 @@ export function createSettings(cfg) {
   function unmount() { seq++; root = null; mine = () => ({}); }
 
   const RO_TIP = 'Tego ekranu nie zmieniasz z panelu OSA — ' + (cfg.roReason || 'Selly nie udostępnia tu bezpiecznego zapisu albo nie został on jeszcze sprawdzony na prawdziwym Selly') + '. Kliknij, aby otworzyć go w Selly (nowa karta) i tam wprowadzić zmiany.';
-  // h2 jest ukryty (tytuł strony pokazuje nagłówek panelu) — plakietka „tylko podgląd” stoi w linii opisu, pierwsza
+
   const toolbar = (sub, extra, canSave) => el('div', { class: 'page-toolbar' }, el('div', { class: 'pt-title' }, el('h2', null, cfg.title),
     sub || canSave === false ? el('div', { class: 'sub' }, canSave === false ? el('span', { class: 'nat-ro tip', id: 'cfgRo', tabindex: '0', title: RO_TIP.replace(/ Kliknij.*$/, ' Zmiany wprowadzisz w Selly: przycisk „Zmień w Selly ↗”.') }, 'tylko podgląd') : null, sub || null) : null),
     el('div', { class: 'pt-actions' }, extra, (cfg.links || []).filter(l => /^#\/[\w/-]+$/.test(l.href)).map(l => el('a', { href: l.href, class: 'btn-secondary', title: l.tip || null }, l.label)), sellyLink(canSave === false ? 'Zmień w Selly ↗' : 'Otwórz w Selly ↗',
@@ -53,7 +53,7 @@ export function createSettings(cfg) {
       el('div', { class: 'nat-actions' }, sellyLink('Otwórz w Selly ↗'), el('button', { type: 'button', class: 'secondary', onclick: () => load(), title: 'Pobiera dane z Selly ponownie' }, '↻ Odśwież')));
   }
 
-  let r0 = null;   // ostatnio odczytane dane (nazwa parametru wyboru, lista kategorii)
+  let r0 = null;
   const query = d => (cfg.search ? (Object.keys(sq).length ? { query: { ...sq } } : {}) : cfg.picker && pick && d && d.qk ? { query: { [d.qk]: pick } } : cfg.picker && pick ? { query: { id: pick } } : {});
   async function load(message) {
     if (!root) return;
@@ -67,13 +67,13 @@ export function createSettings(cfg) {
   }
   const fieldsOf = d => d.sections.flatMap(s => s.fields), byName = n => fieldsOf(r0 || { sections: [] }).find(f => f.name === n) || { name: n };
   const names = list => list.map(n => labelOf(byName(n))).join(', ');
-  /** Komunikat nad formularzem bez przerysowania (wpisane wartości zostają); fokus na komunikacie — okno potwierdzenia jest już zamknięte. */
+ 
   function showMsg(node) { if (!root) return; const old = root.querySelector('#cfgMsg'); if (old) old.remove(); const t = root.querySelector('.page-toolbar'); if (t) t.after(node); else root.prepend(node); node.focus(); }
 
-  /**
-   * Strona od nowa z Selly bez utraty niezapisanych zmian. Najpierw odczyt, potem przerysowanie — gdy odczyt się nie uda, formularz zostaje.
-   * seen = wartości, które użytkownik już widział; left() = co zostaje niezapisane; m = komunikat wyniku.
-   */
+
+
+
+
   async function reloadKeep(m, seen, left = mine) {
     if (!Object.keys(left()).length) { await load(m); return; }
     const my = ++seq, r = await sellyCall({ op: 'read', screen: cfg.screen, view: 'settings', ...query(r0) });
@@ -87,7 +87,7 @@ export function createSettings(cfg) {
     read: () => sellyCall({ op: 'read', screen: cfg.screen, view: 'settings', ...query(r0) }), alive: () => !!root && my === seq, reload: async () => { if (await mayDrop()) load(); },
     paint: (d, m, keep) => { r0 = d; paint(d, m, keep); } }); };
 
-  /** Podpis ustawienia: z Selly, a gdy Selly podało tylko nazwę pola („position_auctions”) — w czytelnej postaci. */
+ 
   const labelOf = f => (isRawName(f.label, f.name) ? prettyName(f.name) : tidyLabel(f.label));
   const shownValue = f => f.type === 'secret' ? f.value
     : f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value)
@@ -104,18 +104,18 @@ export function createSettings(cfg) {
   }
 
   function row(f) {
-    const forId = f.editable && ['text', 'select', 'textarea'].includes(f.type || 'text') ? 'cfgF_' + f.name.replace(/[^\w]/g, '_') : null;   // etykieta połączona z polem (label for)
+    const forId = f.editable && ['text', 'select', 'textarea'].includes(f.type || 'text') ? 'cfgF_' + f.name.replace(/[^\w]/g, '_') : null;
     const lbl = el(forId ? 'label' : 'span', { for: forId, class: 'cfg-lbl' + (f.help || f.danger ? ' tip' : ''), title: [f.help, f.danger ? 'Ustawienie wysokiego ryzyka (koszty, ceny, stawki albo e-maile do klientów) — zapis wymaga dodatkowego potwierdzenia.' : ''].filter(Boolean).join(' ') || (f.editable ? 'Możesz zmienić to ustawienie z panelu OSA' : f.secret ? 'Dane poufne — panel ich nie pokazuje i nie zmienia' : 'Tylko do podglądu — zmiana w Selly') }, labelOf(f), f.danger ? el('span', { class: 'cfg-risk', 'aria-label': 'wysokie ryzyko' }, ' ⚠') : null);
     const body = f.editable ? control(f)
       : el('span', { class: 'cfg-val' + (f.secret ? ' cfg-secret' : ''), title: f.secret ? 'Wartość ukryta z powodów bezpieczeństwa' : 'Tylko do podglądu' }, shownValue(f) || '—');
     return el('div', { class: 'cfg-row' + (f.editable ? ' cfg-edit' : ''), 'data-name': f.name }, lbl, body);
   }
 
-  /** keep: wartości wpisane wcześniej przez użytkownika (po odświeżeniu z Selly) — wracają na formularz jako niezapisane zmiany. */
+ 
   function paint(d, message, keep) {
     const orig = {};
     for (const s of d.sections) for (const f of s.fields) if (f.editable) orig[f.name] = f.value;
-    let base = new Map();   // wartości kontrolek tuż po zbudowaniu: nietknięte pole nigdy nie jest „zmianą” (przeglądarka normalizuje np. końce linii i listy bez pasującej opcji)
+    let base = new Map();
     const collect = () => {
       const ch = {};
       if (!root) return ch;
@@ -131,7 +131,7 @@ export function createSettings(cfg) {
     const tip0 = 'Najpierw zmień któreś z ustawień';
     const save = el('button', { type: 'button', class: 'primary', id: 'cfgSave', 'data-save-key': '', write: nativeWriteGate(cfg.screen), disabled: true, title: tip0 }, 'Zapisz w Selly');
     const chgs = changeList('cfgChgs'), shown = (f, v) => shownValue({ ...f, value: v });
-    // pasek zapisu przyklejony u dołu — widoczny tylko przy rzeczywistej zmianie (ze stanem „Zmieniono: N” i „Cofnij zmiany”)
+
     const chg = el('span', { class: 'nat-chg', id: 'cfgChg', 'aria-live': 'polite' });
     const undo = el('button', { type: 'button', class: 'ghost', id: 'cfgUndo', title: 'Przywraca wartości odczytane z Selly (nic nie jest wysyłane)', onclick: () => {
       for (const i of root.querySelectorAll('#cfgForm [data-field]')) {
@@ -148,7 +148,7 @@ export function createSettings(cfg) {
       if (bar) bar.hidden = !n;
       chg.textContent = n ? 'Zmieniono: ' + n + ' ' + (n === 1 ? 'ustawienie' : n < 5 ? 'ustawienia' : 'ustawień') : '';
     };
-    let busy = false;   // zapis w drodze — drugi klik nic nie wysyła
+    let busy = false;
     save.addEventListener('click', async () => { if (busy) return; busy = true; const t = save.textContent; save.textContent = 'Zapisuję…'; save.setAttribute('aria-busy', 'true'); try { await confirmSave(collect(), orig); } finally { busy = false; save.textContent = t; save.removeAttribute('aria-busy'); } });
     const many = d.sections.length > 1;
     const secs = d.sections.map((s, i) => {
@@ -176,15 +176,15 @@ export function createSettings(cfg) {
       sync();
       if (message) message.append(lostNote(lost, keep, n => labelOf(byName(n))));
     }
-    if (message) message.focus();   // wynik zapisu: fokus na komunikacie (okno potwierdzenia już zamknięte, przycisk przerysowany)
+    if (message) message.focus();
   }
 
-  /** Wyszukiwanie i strony (cfg.search): pola formularza GET Selly (d.filters: szukany tekst, zakres, kolejność) + liczba stron (d.pages). Zmiana wczytuje stronę od nowa. */
+ 
   function searchBar(d) {
     if (!cfg.search || !d || !Array.isArray(d.filters)) return null;
     const page = Number(sq.p) || 1, pages = Number(d.pages) || 1;
     const go = async (patch) => {
-      if (!await mayDrop()) { for (const i of root ? root.querySelectorAll('#cfgSearch select') : []) i.value = i.dataset.was; return; }   // rezygnacja: filtr wraca do stanu listy
+      if (!await mayDrop()) { for (const i of root ? root.querySelectorAll('#cfgSearch select') : []) i.value = i.dataset.was; return; }
       sq = { ...sq, ...patch }; for (const k of Object.keys(sq)) if (sq[k] === '' || sq[k] == null) delete sq[k]; writeSq(); load();
     };
     const ctl = f => {
@@ -206,13 +206,13 @@ export function createSettings(cfg) {
     return el('div', { class: 'card cfg-pick', id: 'cfgSearch' }, fields, ' ', find, ' ', pager, el('p', { class: 'muted' }, 'Zapisz zmiany przed przejściem do innej strony wyników — panel przypomni, jeśli zapomnisz.'));
   }
 
-  /** Wybór kategorii sklepu (cfg.picker): wyszukiwarka po nazwie + lista; zmiana wczytuje formularz mapowania tej kategorii. */
+ 
   function picker(d) {
     if (!cfg.picker || !d || !Array.isArray(d.choices) || !d.choices.length) return null;
     const sel = el('select', { id: 'cfgPick', 'aria-label': 'Kategoria sklepu', title: 'Kategoria sklepu, której mapowanie edytujesz' });
     const fill = q => {
       const w = String(q || '').trim().toLowerCase(), list = d.choices.filter(c => !w || c.text.toLowerCase().includes(w)).slice(0, 200);
-      if (!w && pick && !list.some(c => c.id === pick)) list.push(...d.choices.filter(c => c.id === pick));   // bieżąca kategoria zawsze na liście (nie tylko w pierwszych 200)
+      if (!w && pick && !list.some(c => c.id === pick)) list.push(...d.choices.filter(c => c.id === pick));
       sel.replaceChildren(el('option', { value: '' }, 'Domyślne mapowanie (kategoria 0)'), ...list.map(c => el('option', { value: c.id, selected: c.id === pick || null }, c.text || ('kategoria ' + c.id))));
     };
     fill(pickQ);
@@ -220,13 +220,13 @@ export function createSettings(cfg) {
     q.addEventListener('input', () => { pickQ = q.value; fill(pickQ); });
     sel.addEventListener('change', async () => {
       const want = sel.value;
-      if (!await mayDrop()) { pickQ = q.value = ''; fill(''); return; }   // rezygnacja: na liście zostaje kategoria, której formularz jest na ekranie
+      if (!await mayDrop()) { pickQ = q.value = ''; fill(''); return; }
       pick = want; load();
     });
     return el('div', { class: 'card cfg-pick' }, el('label', { for: 'cfgPickQ' }, 'Kategoria sklepu '), q, ' ', sel);
   }
 
-  /** Przycisk „Usuń” pod sekcją wiersza słownika (tylko administrator, tylko gdy Selly pokazuje pole usun[n] tego wiersza). */
+ 
   function rowRemove(s) {
     if (!cfg.rowRemove || !(ctx.boot && ctx.boot.isAdmin)) return null;
     const m = s.fields.map(f => /^usun\[(\d{1,12})\]$/.exec(f.name)).find(Boolean);
@@ -245,7 +245,7 @@ export function createSettings(cfg) {
         close();
         if (cfg.dicts) { invalidate('res:'); invalidate('orders:meta'); }
         if (!r.ok) { showMsg(msg('Usuwanie nie powiodło się: ' + (r.error || 'błąd') + unsureNote(r), 'nat-err')); return; }
-        // zmiany w pozostałych wierszach zostają; pola usuniętego wiersza (nazwa[n]) znikają razem z nim
+
         await reloadKeep(msg(el('p', null, 'Usunięto w Selly i sprawdzono: wiersza już nie ma.'), 'nat-ok'), Object.fromEntries(fieldsOf(r0).map(f => [f.name, f.value])),
           () => Object.fromEntries(Object.entries(mine()).filter(([k]) => !k.endsWith('[' + n + ']'))));
       } });
@@ -260,7 +260,7 @@ export function createSettings(cfg) {
   async function confirmSave(changes, orig) {
     const expect = Object.fromEntries(Object.keys(changes).map(k => [k, orig[k]]));
     const my = seq, pre = await sellyCall({ op: 'save', screen: cfg.screen, view: 'settings', changes, expect, dryRun: true, ...query(r0) });
-    if (!root || my !== seq) return;   // w międzyczasie otwarto coś innego
+    if (!root || my !== seq) return;
     if (!pre.ok) { if (pre.code === 'conflict') await conflict(changes, orig); else showMsg(msg(pre.error || 'Nie udało się przygotować zapisu', 'nat-err')); return; }
     if (!pre.data.diff.length) { showMsg(msg('Bez zmian — wartości są już takie w Selly.')); return; }
     const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
@@ -276,7 +276,7 @@ export function createSettings(cfg) {
       const refused = v ? '' : (r.data.notices || []).filter(n => n.kind === 'error').map(n => n.text).join(' ');
       if (cfg.dicts) { invalidate('res:'); invalidate('orders:meta'); }
       const m = msg(el('p', null, v ? 'Zapisano w Selly i sprawdzono: wartości zgadzają się.' : 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + names(bad) + ').' + (refused ? ' Selly: ' + refused : '') + ' Sprawdź ekran w Selly.'), v ? 'nat-ok' : 'nat-err');
-      // zostaje w formularzu to, czego Selly nie potwierdziło
+
       await reloadKeep(m, { ...orig, ...Object.fromEntries(Object.entries(changes).filter(([n]) => !bad.includes(n))) },
         () => Object.fromEntries(Object.entries(mine()).filter(([n, x]) => bad.includes(n) || x !== changes[n])));
     });
@@ -284,3 +284,4 @@ export function createSettings(cfg) {
 
   return { id: cfg.id, title: cfg.title, routes: [], mount, unmount, native: true };
 }
+//osa:h850aed925320

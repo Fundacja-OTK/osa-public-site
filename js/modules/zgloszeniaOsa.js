@@ -1,11 +1,11 @@
-// Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
-// błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, cnt, sortTh } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { sortRows } from '../core/listLogic.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { sellyExitsCard } from './sellyExitsCard.js?v=56c844f7';
-import { intHealthCard } from './intHealthCard.js?v=56c844f7';
+
+
+import { el, flash, loadingBox, isUnavailable, dateStr, cnt, sortTh } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { sortRows } from '../core/listLogic.js?v=hb3f26b9b76c8';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { sellyExitsCard } from './sellyExitsCard.js?v=h84bc4ccecc33';
+import { intHealthCard } from './intHealthCard.js?v=heef7316b901c';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';
@@ -15,13 +15,13 @@ const KIND_TIP = { js: 'Błąd skryptu na stronie', promise: 'Nieobsłużony bł
 const REPLY_MAX = 2000;
 const newOp = () => 'fr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 const S = { root: null, ui: null, seq: 0 };
-// Niezapisane odpowiedzi po numerze zgłoszenia: lista rysuje wiersze od nowa (sortowanie, szukanie, strona, status) — treść nie może przy tym zginąć.
+
 const drafts = new Map();
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const ms = v => dateStr(new Date(Number(v)).toISOString());
 
 const TYPE_TIP = 'Rodzaj zgłoszenia wybrany przez zgłaszającego: błąd, pomysł albo pytanie';
-const techOf = x => { try { return x.tech ? JSON.parse(x.tech) : null; } catch (e) { return null; /* uszkodzone */ } };
+const techOf = x => { try { return x.tech ? JSON.parse(x.tech) : null; } catch (e) { return null;  } };
 
 function statusCell(x) {
   return el('select', { class: 'fbk-status', 'data-id': String(x.id), 'aria-label': 'Status zgłoszenia ' + x.id, title: STATUS_TIP,
@@ -36,7 +36,7 @@ function textCell(x) {
     tech ? el('details', null, el('summary', { class: 'small muted', title: 'Trasa, wersja, przeglądarka i ostatnie błędy dołączone przez zgłaszającego' }, 'Informacje techniczne'),
       el('pre', { class: 'fb-preview' }, ['Trasa: ' + tech.route, 'Wersja: ' + tech.version, 'Przeglądarka: ' + tech.browser, ...(tech.errors || []).map(e => ' • ' + e.message + (e.count > 1 ? ' (×' + e.count + ')' : ''))].join('\n'))) : null);
 }
-/** Zmiana statusu wielu zgłoszeń: istniejąca akcja feedback:status po kolei (serwer sprawdza administratora), najwyżej 50 na raz. */
+ 
 const BULK_MAX = 50;
 async function setStatusMany(rows, status) {
   const list = rows.filter(x => x.status !== status).slice(0, BULK_MAX);
@@ -47,12 +47,12 @@ async function setStatusMany(rows, status) {
   lv.reload({ manual: true });
 }
 
-/** Opcje filtra statusu; po wczytaniu z licznikami „(n)”. */
+ 
 function statusOptions(rows) {
   return [['', 'Wszystkie'], ...Object.entries(STATUS)].map(([v, l]) => [v, rows ? l + ' (' + rows.filter(x => !v || x.status === v).length + ')' : l]);
 }
 
-// Lista zgłoszeń na wspólnym komponencie (docs/list-view.md): całość z feedback:list, szukanie / filtry / sortowanie / strony w przeglądarce.
+
 const lv = listView({
   id: 'fbk', route: '/zgloszenia-osa', title: 'Zgłoszenia z panelu', noun: ['zgłoszenie', 'zgłoszenia', 'zgłoszeń'],
   intro: [el('div', { class: 'sub' }, 'Uwagi, pomysły i pytania wysyłane przyciskiem „Zgłoś”. Do każdego możesz ustawić status.')],
@@ -76,7 +76,7 @@ const lv = listView({
   ],
   load: async () => {
     const rows = (await api('feedback:list', {})).items || [];
-    lv.setOptions('status', statusOptions(rows));   // liczniki przy statusach — od razu widać, ile zgłoszeń czeka
+    lv.setOptions('status', statusOptions(rows));
     return { rows };
   },
   rowClass: x => 'fbk-item' + (x.status === 'zamkniete' ? ' closed' : ''),
@@ -91,7 +91,7 @@ const lv = listView({
     el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie'))),
 });
 
-// Odpowiedź do zgłaszającego: widzi ją w „Moje zgłoszenia” (menu konta). Zapis z opId; pusta treść usuwa odpowiedź.
+
 function replyBox(x) {
   const ta = el('textarea', { class: 'fbk-reply', rows: '2', maxlength: String(REPLY_MAX), 'aria-label': 'Odpowiedź do zgłoszenia ' + x.id, placeholder: 'Odpowiedź dla zgłaszającego (widzi ją w „Moje zgłoszenia”)' });
   ta.value = drafts.has(x.id) ? drafts.get(x.id) : x.reply || '';
@@ -101,9 +101,9 @@ function replyBox(x) {
     const sent = ta.value;
     try {
       await api('feedback:reply', { id: x.id, reply: sent, opId: newOp() });
-      // lista mogła w międzyczasie pobrać dane od nowa — popraw też bieżący wiersz
+
       for (const r of [x, ...((lv.data && lv.data.rows) || []).filter(y => y.id === x.id)]) r.reply = sent.trim();
-      if (drafts.get(x.id) === sent) drafts.delete(x.id);   // dopisane w trakcie zapisu zostaje
+      if (drafts.get(x.id) === sent) drafts.delete(x.id);
       flash('', 'Zapisano odpowiedź');
     }
     catch (e) { flash('', 'Nie udało się zapisać odpowiedzi: ' + (e.message || 'błąd')); }
@@ -139,7 +139,7 @@ function renderEvents(items) {
     el('ul', { class: 'small' }, items.map(e => el('li', null, el('span', { class: 'tag' }, e.issue), ' ' + (e.level === 'broken' ? 'awaria' : 'ostrzeżenie') + ' od ' + ms(e.openMs) + (e.closeMs ? ' — ustąpiło po ' + dur(e) : ' — trwa')))));
 }
 
-// „Co zrobić” pod problemem (todo / link / who z Workera, lib/healthActions.js): #/… → link w panelu, scripts/… → polecenie tekstem
+
 function renderTodo(i) {
   if (!i.todo) return null;
   const self = i.who === 'self';
@@ -150,7 +150,7 @@ function renderTodo(i) {
       : (i.link ? el('code', { title: 'Polecenie do uruchomienia na komputerze administratora' }, i.link) : null));
 }
 
-// Awaria serwera zapasowego / e-maili po ludzku (health:get → backup, Worker lib/health.js backupStatus)
+
 function renderBackup(b) {
   if (!b) return null;
   return el('div', { class: 'notice warn', id: 'fbkBackup' }, el('strong', null, b.exec ? 'Serwer zapasowy Google nie działa — panel działa bez niego.' : 'E-maile z panelu teraz nie wychodzą — panel działa bez nich.'),
@@ -166,7 +166,7 @@ function renderHealth(h, events, backup) {
     renderEvents(events));
 }
 
-// Puls zadań w tle (health:get → jobs, Worker lib/jobPulse.js): jeden wiersz na zadanie — stan, ostatni sukces / wykonanie, błąd
+
 const JOB_STATE = {
   ok: ['ok', '✓ działa', 'Ostatnie wywołanie zakończyło się bez błędu.'],
   warn: ['warn', '! błąd (świeży)', 'Ostatnie wywołanie zgłosiło błąd, ale krócej niż próg alarmu — zwykle ustępuje samo przy kolejnym przebiegu.'],
@@ -191,7 +191,7 @@ export function renderJobs(j) {
     }));
 }
 
-// Usunięte w Selly (health:get → gone, Worker lib/gone.js): same liczby
+
 export function renderGone(g) {
   if (!g || !g.products || !g.clients) return null;
   const c = g.clients, p = g.products;
@@ -205,7 +205,7 @@ export function renderGone(g) {
       : 'Klienci, których nie ma już w Selly. Ich dane nadal są w kopii panelu — kasowanie czeka na zgodę właściciela.', c.waiting + (c.purged ? ' · skasowano: ' + c.purged : '') + (c.purge ? '' : ' · kasowanie wyłączone'), 'clients', c.anomaly));
 }
 
-// Kalendarz wygasania (expiry:get / expiry:set, Worker lib/expiry.js): administrator wpisuje daty ważności; Worker ostrzega mailem (30 i 7 dni przed).
+
 function expiryCard() {
   const box = el('div', { id: 'expiryList' }, loadingBox('Pobieram kalendarz…'));
   const draw = (d, typed = {}) => box.replaceChildren(...(d.items || []).map(it => {
@@ -216,7 +216,7 @@ function expiryCard() {
       el('button', { type: 'button', class: 'secondary', title: 'Zapisz datę ważności tej pozycji', onclick: async () => {
         try {
           const r = await api('expiry:set', { id: it.id, date: inp.value || '' });
-          // daty wpisane w innych wierszach i jeszcze niezapisane zostają na ekranie
+
           const typed = Object.fromEntries([...box.querySelectorAll('[data-expiry]')].map(x => [x.dataset.expiry, x.querySelector('input')]).filter(([id, i]) => id !== it.id && i.value !== i.dataset.was).map(([id, i]) => [id, i.value]));
           draw(r, typed); flash('', 'Zapisano termin.');
         }
@@ -261,3 +261,4 @@ export default {
   },
   unmount() { S.seq++; lv.stop(); },
 };
+//osa:h1b1592b9b3ce

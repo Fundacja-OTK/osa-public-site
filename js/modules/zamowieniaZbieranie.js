@@ -1,33 +1,33 @@
-// Zbieranie na telefonie (#/zamowienia/kompletacja?ids=…&view=zbieranie) i kontrola paczki przed zaklejeniem (…&view=kontrola, jedno zamówienie):
-// pozycje wg lokalizacji, duże pola odhaczania, licznik sztuk; kod EAN / kod producenta ze skanera (aparat, czytnik-klawiatura albo wpisany)
-// = +1 w pasującej pozycji, obcy kod = czerwony ekran + wibracja, nadmiar = ostrzeżenie (w kontroli — liczony jako nadmiar).
-// Stan: tylko w tej przeglądarce (localStorage `osa.pick.<ID zamówień>`), wyłącznie klucze pozycji (ID produktu + cechy wariantu) i liczby,
-// wpisy starsze niż 48 h kasowane przy wejściu; bez wspólnego postępu między urządzeniami (świadomie). Zero zapytań do serwera —
-// dane przyszły z kopii D1 w zamowieniaKompletacja.js. Zeskanowanych kodów nie zapisujemy ani nie logujemy.
-import { el, plural } from '../core/ui.js?v=56c844f7';
-import { wedge } from '../core/shortcuts.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { openScan, cleanCode, closeScan } from '../core/scan.js?v=56c844f7';
-import { pickState, packSummary, packSaved, readSaved, isStale, PICK_PREFIX } from './zamowieniaSkan.js?v=56c844f7';
+
+
+
+
+
+
+import { el, plural } from '../core/ui.js?v=hcbe944f0c1e4';
+import { wedge } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { openScan, cleanCode, closeScan } from '../core/scan.js?v=h820d39402abd';
+import { pickState, packSummary, packSaved, readSaved, isStale, PICK_PREFIX } from './zamowieniaSkan.js?v=h0954fa199f0f';
 
 const store = {
   read(k, rows) { try { return readSaved(localStorage.getItem(PICK_PREFIX + k), rows, Date.now()); } catch (e) { return { counts: {}, foreign: 0 }; } },
-  write(k, counts, foreign) { try { const v = packSaved(counts, Date.now(), foreign); if (v) localStorage.setItem(PICK_PREFIX + k, v); else localStorage.removeItem(PICK_PREFIX + k); } catch (e) { /* tryb prywatny — bez zapamiętania */ } },
-  clear(k) { try { localStorage.removeItem(PICK_PREFIX + k); } catch (e) { /* j.w. */ } },
-  sweep() { try { const now = Date.now(); for (const k of Object.keys(localStorage)) if (k.startsWith(PICK_PREFIX) && isStale(localStorage.getItem(k), now)) localStorage.removeItem(k); } catch (e) { /* j.w. */ } },
+  write(k, counts, foreign) { try { const v = packSaved(counts, Date.now(), foreign); if (v) localStorage.setItem(PICK_PREFIX + k, v); else localStorage.removeItem(PICK_PREFIX + k); } catch (e) {  } },
+  clear(k) { try { localStorage.removeItem(PICK_PREFIX + k); } catch (e) {  } },
+  sweep() { try { const now = Date.now(); for (const k of Object.keys(localStorage)) if (k.startsWith(PICK_PREFIX) && isStale(localStorage.getItem(k), now)) localStorage.removeItem(k); } catch (e) {  } },
 };
 
-let live = null;   // { root, stop } — bieżący widok (czytnik-klawiatura, blokada wygaszania ekranu)
-/** Zatrzymuje nasłuch czytnika, arkusz aparatu i blokadę ekranu (wywołuje zamowieniaKompletacja.js przy wyjściu z widoku / przebudowie). */
+let live = null;
+ 
 export function stopPicking() { if (live) { const l = live; live = null; l.stop(); } }
 
 const piece = n => n + ' ' + plural(n, 'sztuka', 'sztuki', 'sztuk');
-const vibrate = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* brak API */ } };
+const vibrate = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {  } };
 
-/**
- * rows = wynik aggregate() (key, name, code, ean, location, qty, orders), ids = ID zamówień (klucz stanu i linki), back = link „Wróć”.
- * opts: { mode: 'zbieranie' | 'kontrola', title, note } — kontrola: jedno zamówienie, nadmiar i obce kody liczone, werdykt „kompletna / brakuje / nadmiar”.
- */
+
+
+
+
 export function buildPicking(rows, ids, back, opts) {
   stopPicking();
   store.sweep();
@@ -96,7 +96,7 @@ export function buildPicking(rows, ids, back, opts) {
     const row = [...list.querySelectorAll('.pz-row')].find(x => x.getAttribute('data-key') === key);
     if (!row) return;
     row.classList.add('pz-hit');
-    try { row.scrollIntoView({ block: 'nearest' }); } catch (e) { /* stare przeglądarki */ }
+    try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {  }
     setTimeout(() => row.classList.remove('pz-hit'), 700);
   }
   function alarm(text) {
@@ -175,11 +175,11 @@ export function buildPicking(rows, ids, back, opts) {
     notes.map(t => el('div', { class: 'notice warn' }, t)),
     pickBox, el('div', { class: 'card' }, list), fin);
 
-  // Czytnik-klawiatura poza polem kodu: przechwytujemy kod przed powłoką (która otworzyłaby produkt / zamówienie), dopóki widok jest otwarty
+
   const offWedge = wedge(window, code => apply(code));
   let lock = null;
-  const wake = () => {   // ekran nie gaśnie w trakcie zbierania (Screen Wake Lock; brak API = bez zmian)
-    try { if (navigator.wakeLock && !document.hidden && !lock) navigator.wakeLock.request('screen').then(l => { if (live && live.root === root) { lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } else Promise.resolve(l.release()).catch(() => {}); }, () => {}); } catch (e) { /* brak API */ }
+  const wake = () => {
+    try { if (navigator.wakeLock && !document.hidden && !lock) navigator.wakeLock.request('screen').then(l => { if (live && live.root === root) { lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } else Promise.resolve(l.release()).catch(() => {}); }, () => {}); } catch (e) {  }
   };
   const onVis = () => { if (!document.hidden) wake(); };
   const onHash = () => { if (!/^#\/zamowienia\/kompletacja(\?|$)/.test(location.hash)) stopPicking(); };
@@ -188,8 +188,9 @@ export function buildPicking(rows, ids, back, opts) {
   live = { root, stop() {
     offWedge(); closeScan();
     document.removeEventListener('visibilitychange', onVis); window.removeEventListener('hashchange', onHash);
-    if (lock) { const l = lock; lock = null; try { Promise.resolve(l.release()).catch(() => {}); } catch (e) { /* ok */ } }
+    if (lock) { const l = lock; lock = null; try { Promise.resolve(l.release()).catch(() => {}); } catch (e) {  } }
   } };
   wake();
   return root;
 }
+//osa:h2eea91b085bc

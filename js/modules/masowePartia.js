@@ -1,24 +1,24 @@
-// Wspólne kawałki partii masowych zmian (bulk:*) dla ekranów „Masowa zmiana…”, „Import z pliku”, „Edytuj w tabeli” i „Ceneo”:
-// prawdziwy opis stanu (także przerwanego zapisu), pętla kroków, szukanie partii blokującej kolejne oraz wybór „co z automatem cen okresów”.
-import { el, plural } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { autoPriceNote } from './produktPodglad.js?v=56c844f7';
+
+
+import { el, plural } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { autoPriceNote } from './produktPodglad.js?v=hd251aa952b65';
 
 export const isActive = b => !!b && ['running', 'paused', 'undoing'].includes(b.status);
 const RUN = { running: 'Trwa zapisywanie…', undoing: 'Trwa cofanie…' };
 const END = { paused: 'Wstrzymano', stopped: 'Zatrzymano', done: 'Gotowe' };
-/** Stan partii słowami. running = czy TA karta wykonuje kroki: partią steruje przeglądarka, więc „w toku” bez działającej karty = zapis stoi. */
+ 
 export function batchLabel(b, running) {
   if (RUN[b.status]) return running ? RUN[b.status] : (b.status === 'undoing' ? 'Cofanie przerwane' : 'Zapis przerwany') + ' — reszta czeka na „Wznów”';
   return END[b.status] || b.status;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/**
- * Pętla kroków partii. o: { n, perMin, alive(), onBatch(batch, odpowiedź) }. Błąd (np. sieć) nie znaczy, że nic nie zapisano: wtedy czytamy prawdziwy stan
- * partii z serwera. → { batch, error } (batch = ostatni znany stan, także po błędzie).
- */
+
+
+
+
 export async function runBatch(id, o) {
   let batch = null;
   try {
@@ -33,16 +33,16 @@ export async function runBatch(id, o) {
     }
     return { batch, error: '' };
   } catch (e) {
-    try { const g = await api('bulk:get', { batchId: id, only: 'problems' }); if (g && g.batch && g.batch.id) batch = g.batch; } catch (e2) { /* nadal bez połączenia — zostaje ostatni znany stan */ }
+    try { const g = await api('bulk:get', { batchId: id, only: 'problems' }); if (g && g.batch && g.batch.id) batch = g.batch; } catch (e2) {  }
     return { batch, error: (e && e.message) || 'błąd połączenia' };
   }
 }
 
-export const BIG_BATCH = 100;   // od tylu produktów jedno pytanie, nawet gdy wszystkie zmiany są zwykłe
-/**
- * Pytanie przed zapisem partii — tylko gdy jest powód: podejrzane wartości (odd: zdania „produkt — co jest nie tak”) albo duża partia. Zwykła partia rusza od razu:
- * podgląd „przed → po” jest na ekranie, a całość da się cofnąć. o: { id, n, odd, note?, write } → Promise<boolean>.
- */
+export const BIG_BATCH = 100;
+
+
+
+
 export function askBatch(o) {
   const k = o.odd.length, prod = o.n + ' ' + plural(o.n, 'produkt', 'produkty', 'produktów');
   if (!k && o.n < BIG_BATCH) return Promise.resolve(true);
@@ -51,15 +51,15 @@ export function askBatch(o) {
       o.note ? el('p', null, o.note) : null, el('p', { class: 'muted' }, 'Całą zmianę cofniesz jednym kliknięciem przez 7 dni.')) });
 }
 
-/** Partia, która jest w toku albo wstrzymana (blokuje kolejne masowe zmiany) → batch albo null. */
+ 
 export async function activeBatch() {
   try { return (((await api('bulk:list')) || {}).batches || []).find(isActive) || null; } catch (e) { return null; }
 }
 
-/**
- * Ostrzeżenie przed zmianą cen produktów z planem okresów + wybór, co z automatem. o: { id, n, value: 'keep' | 'off', canOff (prawo zmian w Produktach; serwer: needAuto), onChange(v) } → węzeł.
- * Domyślnie automat zostaje włączony (decyzja właściciela 2026-12-23).
- */
+
+
+
+
 export function autoChoice(o) {
   const off = o.canOff;
   const opt = (v, label, tip) => el('label', { class: 'bm-radio', title: v === 'off' && !off ? 'Potrzebne jest prawo zmian w Produktach (zgodę nadaje administrator panelu)' : tip },
@@ -70,3 +70,4 @@ export function autoChoice(o) {
       opt('keep', 'Zostaw automat włączony', 'Automat zostaje włączony, ale nie nadpisze ceny wpisanej ręcznie — przypomni o niej e-mailem na początku okresu. Ruszy znowu po zapisaniu cen z kalkulatora albo po cofnięciu tej zmiany.'),
       opt('off', 'Wyłącz automat dla tych produktów', 'Ceny tych produktów będziesz zmieniać sam, bez przypomnień. Wyłączymy go tylko tam, gdzie nowa cena się zapisze; cofnięcie zmiany włączy go z powrotem.')));
 }
+//osa:h862aba14f289

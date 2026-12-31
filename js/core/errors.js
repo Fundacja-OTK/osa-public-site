@@ -1,19 +1,19 @@
-// Zbieranie błędów przeglądarki (window error / unhandledrejection / nieudane wywołania API) i wysyłka do backendu:
-// deduplikacja po sygnaturze (komunikat + szczyt stosu), limit zdarzeń na minutę, paczki co najmniej minutę od siebie.
-// Rdzeń bez zależności od przeglądarki (zegar, timery i wysyłka wstrzykiwane — testy w node); okablowanie: initErrorReporting.
-import { deliver } from './delivery.js?v=56c844f7';
 
-export const MAX_EVENTS_PER_MIN = 30;     // więcej zdarzeń w minucie jest tylko liczone (dropped)
-export const FLUSH_DELAY_MS = 15000;      // zbieranie zdarzeń przed wysyłką
-export const MIN_FLUSH_GAP_MS = 60000;    // odstęp między paczkami
-export const MAX_SIGS = 20;               // sygnatur w paczce
+
+
+import { deliver } from './delivery.js?v=h8ff1d4439467';
+
+export const MAX_EVENTS_PER_MIN = 30;
+export const FLUSH_DELAY_MS = 15000;
+export const MIN_FLUSH_GAP_MS = 60000;
+export const MAX_SIGS = 20;
 export const MAX_ATTEMPTS = 3;
 const RING = 20;
 
-/** Komunikat bez „szumu”: liczby i adresy nie zmieniają sygnatury (np. „… po 1234 ms”). */
+ 
 const normMsg = m => String(m || '').replace(/https?:\/\/\S+/g, '<url>').replace(/\d+/g, 'N').replace(/\s+/g, ' ').trim().slice(0, 200);
 
-/** Szczyt stosu: pierwsza ramka z nazwą funkcji / pliku, bez numerów linii (zmieniają się przy każdym wdrożeniu). */
+ 
 export function stackTop(stack) {
   for (const line of String(stack || '').split('\n').slice(0, 6)) {
     const m = /^\s*(?:at\s+)?([^\s(@]+)?\s*[(@]?\s*(?:https?:\/\/[^/\s]+)?([^\s:()]*\/[^\s:()]+|[^\s:()]+\.js)/.exec(line);
@@ -29,16 +29,16 @@ export function errorSignature(message, stack) {
   return 'e' + (h >>> 0).toString(16);
 }
 
-/**
- * @param {{ send: (payload:{version,errors,dropped})=>Promise<boolean>, now?: ()=>number, setTimer?: Function, clearTimer?: Function,
- *           version?: string, getRoute?: ()=>string }} o
- */
+
+
+
+
 export function createErrorReporter(o) {
   const now = o.now || Date.now;
   const setTimer = o.setTimer || ((f, ms) => setTimeout(f, ms));
   const clearTimer = o.clearTimer || (t => clearTimeout(t));
-  const pending = new Map();      // sig → { sig, message, kind, route, count, attempts }
-  const ring = [];                // ostatnie zdarzenia (do informacji technicznych w zgłoszeniu)
+  const pending = new Map();
+  const ring = [];
   let stamps = [], dropped = 0, lastFlush = 0, timer = null, inFlight = false;
 
   function schedule() {
@@ -47,7 +47,7 @@ export function createErrorReporter(o) {
     timer = setTimer(() => { timer = null; flush(); }, wait);
   }
 
-  /** report({ message, stack?, kind?: 'js'|'promise'|'api' }) — zwraca sygnaturę (albo '' gdy odrzucone limitem). */
+ 
   function report(e) {
     const t = now();
     const message = String((e && e.message) || e || 'nieznany błąd').slice(0, 300);
@@ -79,7 +79,7 @@ export function createErrorReporter(o) {
     inFlight = false;
     if (ok) dropped = 0;
     else {
-      // Nie dotarło żadną ścieżką: zachowujemy liczniki na kolejną próbę (maks. MAX_ATTEMPTS), potem porzucamy
+
       for (const b of batch) {
         b.attempts++;
         if (b.attempts >= MAX_ATTEMPTS) continue;
@@ -91,7 +91,7 @@ export function createErrorReporter(o) {
     return ok;
   }
 
-  /** Ostatnie zdarzenia zgrupowane po sygnaturze (do „informacji technicznych”). */
+ 
   function recent() {
     const m = new Map();
     for (const r of ring) { const c = m.get(r.sig); if (c) { c.count++; c.at = r.at; } else m.set(r.sig, { message: r.message, count: 1, at: r.at }); }
@@ -101,11 +101,11 @@ export function createErrorReporter(o) {
   return { report, flush, recent, pendingCount: () => pending.size };
 }
 
-/** Okablowanie w przeglądarce: nasłuch błędów + wysyłka dwiema ścieżkami (A: Worker, B: Apps Script). */
+ 
 export function initErrorReporting({ config, getToken, hasToken, getRoute }) {
   const r = createErrorReporter({
     version: config.version || '',
-    flushDelayMs: config.errFlushMs,  // tylko testy (e2e)
+    flushDelayMs: config.errFlushMs,
     getRoute,
     send: async payload => {
       const res = await deliver({ config, getToken: (f, k) => (hasToken() ? getToken(f, k) : Promise.reject(new Error('niezalogowany'))), action: 'client:errors', params: payload });
@@ -113,7 +113,7 @@ export function initErrorReporting({ config, getToken, hasToken, getRoute }) {
     },
   });
   window.addEventListener('error', ev => {
-    // Błędy ładowania zasobów (img/script) nie mają message — zgłaszamy tylko błędy skryptów
+
     if (ev.message) r.report({ message: ev.message, stack: ev.error && ev.error.stack, kind: 'js' });
   });
   window.addEventListener('unhandledrejection', ev => {
@@ -122,3 +122,4 @@ export function initErrorReporting({ config, getToken, hasToken, getRoute }) {
   });
   return r;
 }
+//osa:ha4e0606f926a

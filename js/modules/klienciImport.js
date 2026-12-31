@@ -1,16 +1,16 @@
-// Klienci — import z pliku CSV (#/klienci/import). Kroki: plik (czytany tylko w przeglądarce) → kolumny (rozpoznane automatycznie,
-// z ręczną poprawką; układ zapamiętany w tej przeglądarce — same nazwy kolumn) → sprawdzenie BEZ ZAPISU (błędne dane, duplikaty w pliku
-// i w sklepie — clients:emailsExist, odczyt kopii panelu) → dodawanie po jednym kliencie z przerwami (clients:create z opId), z postępem,
-// wynikiem dla każdego wiersza, ponowieniem nieudanych i raportem błędów do pobrania.
-import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { maskCell } from './wplatyCsv.js?v=56c844f7';
-import { FIELDS, MAX_BYTES, MAX_ROWS, IMPORT_GAP_MS, STATUS_TEXT, parseClientsFile, autoMapping, missingRequired, buildRecords, classify, summary,
-  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=56c844f7';
-import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=56c844f7';
 
-const MAP_KEY = 'osa-cli-imp-map';   // { podpis nagłówków → mapowanie } — bez danych z wierszy
+
+
+
+import { el, flash, field, cnt, downloadCsv, statusPill, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { maskCell } from './wplatyCsv.js?v=h451a668d9547';
+import { FIELDS, MAX_BYTES, MAX_ROWS, IMPORT_GAP_MS, STATUS_TEXT, parseClientsFile, autoMapping, missingRequired, buildRecords, classify, summary,
+  emailChunks, errorReport, templateRows, runThrottled, opIdFor, labelOf } from './klienciImportLogic.js?v=h5158ebaf8270';
+import { sellyGroups, mergeGroups } from './klienciGrupy.js?v=hb13f0baf366c';
+
+const MAP_KEY = 'osa-cli-imp-map';
 const TONE = { new: 'acc', invalid: 'bad', exists: 'warn', dupFile: 'warn', done: 'ok', failed: 'bad', running: 'info' };
 const SHOW = 200;
 
@@ -30,7 +30,7 @@ export function renderImport(box, { back, meta, isCurrent }) {
   el('div', { id: 'impMapHost' }), el('div', { id: 'impCheckHost' }));
 }
 
-// ─── Krok 1: plik ───────────────────────────────────────────────────────────
+
 function fileStep() {
   const input = el('input', { type: 'file', id: 'impFile', accept: '.csv,.txt,text/csv,text/plain', 'aria-label': 'Plik CSV z klientami', title: 'Plik CSV/TXT z klientami (np. eksport z Excela: „Zapisz jako → CSV”)',
     onchange: () => { if (input.files[0]) loadFile(input.files[0]); } });
@@ -73,7 +73,7 @@ function reparse() {
 function memory() { const m = store(MAP_KEY); return m && typeof m === 'object' ? m : {}; }
 function remember() { if (!S.parsed.signature) return; const m = memory(); m[S.parsed.signature] = S.map.slice(); const keys = Object.keys(m); if (keys.length > 20) delete m[keys[0]]; store(MAP_KEY, m); }
 
-// ─── Krok 2: kolumny ────────────────────────────────────────────────────────
+
 function paintMapping() {
   const p = S.parsed;
   const opts = [['', '— pomiń kolumnę —'], ...FIELDS.map(f => [f.key, f.label + (f.req ? ' *' : '')])];
@@ -108,10 +108,10 @@ function paintMapping() {
     el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'primary', id: 'impCheck', disabled: !!miss.length || null,
       title: miss.length ? 'Najpierw wskaż wszystkie wymagane kolumny' : 'Sprawdza dane i duplikaty — niczego nie zapisuje', onclick: check }, 'Sprawdź plik (bez zapisu)'))));
 }
-/** Każde pole najwyżej raz: ta sama wartość w innej kolumnie zostaje wyczyszczona. */
+ 
 function dedupe(i) { const k = S.map[i]; if (!k) return; S.map.forEach((v, j) => { if (j !== i && v === k) S.map[j] = ''; }); S.records = null; S.checked = false; $('impCheckHost').replaceChildren(); }
 
-// ─── Krok 3: sprawdzenie (bez zapisu) ───────────────────────────────────────
+
 async function check() {
   const host = $('impCheckHost'), btn = $('impCheck');
   remember();
@@ -172,7 +172,7 @@ function paintCheck(note) {
     el('div', { id: 'impProgressHost' }), table));
 }
 
-// ─── Krok 4: zapis ──────────────────────────────────────────────────────────
+
 
 addLeaveGuard(() => (S.running ? 'Trwa import klientów. Opuszczenie strony przerwie go (dodani klienci zostaną w Selly). Opuścić?' : null));
 async function run(list) {
@@ -203,3 +203,4 @@ async function run(list) {
   flash('', 'Import: dodano ' + res.done.length + (res.failed.length ? ', nieudane ' + res.failed.length : ''));
   paintCheck(note);
 }
+//osa:hbe7de38ae7ce

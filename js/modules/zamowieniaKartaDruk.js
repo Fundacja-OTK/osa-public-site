@@ -1,26 +1,26 @@
-// Karta zamówienia — wydruki w panelu (bez Selly): „Drukuj zamówienie” (potwierdzenie: dane, pozycje, sumy) i „Drukuj etykietę adresową”
-// (odbiorca dużą czcionką, dostawa, punkt odbioru, numer zamówienia). „Do magazynu” = Lista kompletacyjna (#/zamowienia/kompletacja, osobny ekran z drukiem).
-// Dane: zamówienie już wczytane na karcie (C.o) — bez zapytań do Selly i bez zapisu. Treść wyłącznie przez el() / textContent.
-// Druk w tej samej karcie: kopia dokumentu w <body>, reszta ukryta przez @media print (css/zamowienie-nowe.css → body.ord-printing). Wydruk ZAWSZE
-// czarno na białym, także w ciemnym motywie (kolory wydruku zdefiniowane w #ordPrint, nie ze zmiennych motywu).
-import { el, money, dateStr, fullName } from '../core/ui.js?v=56c844f7';
-import { orderDue } from '../lib/payState.js?v=56c844f7';
+
+
+
+
+
+import { el, money, dateStr, fullName } from '../core/ui.js?v=hcbe944f0c1e4';
+import { orderDue } from '../lib/payState.js?v=h7b888ba00e3f';
 
 const txt = v => (v == null ? '' : String(v).trim());
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 const r2 = n => Math.round(n * 100) / 100;
 const featText = v => (v == null ? '' : typeof v === 'object' ? (Array.isArray(v) ? v.map(featText).filter(Boolean).join(', ') : Object.values(v).map(featText).filter(Boolean).join(', ')) : String(v));
 
-/** Adres z pól zamówienia (prefiks ship / invoice) → linie bez pustych. */
+ 
 export function addrLines(o, p) {
   const g = k => txt(o[p + '_' + k]);
   return [fullName(g('first_name'), g('last_name')), g('company'), g('nip') ? 'NIP ' + g('nip') : '', g('address'), fullName(g('postcode'), g('city')), g('country')].filter(Boolean);
 }
 const sameAddr = (o, a, b) => Number(o.invoice_as_ship) === 1 || (a.length > 0 && a.join('|').toLowerCase() === b.join('|').toLowerCase());
-/** Punkt odbioru (paczkomat / punkt Poczty Polskiej) albo ''. */
+ 
 export const pickupPoint = o => (txt(o.inpost_parcel_locker) ? 'Paczkomat InPost ' + txt(o.inpost_parcel_locker) : txt(o.poczta_polska_pickup_point) ? 'Punkt odbioru Poczty Polskiej ' + txt(o.poczta_polska_pickup_point) : '');
 
-/** Pozycje do wydruku: nazwa (+ wariant), kod, ilość, cena brutto, wartość brutto. */
+ 
 export function printRows(o) {
   return (o.products || []).map((p, i) => {
     const qty = num(p.quantity), price = num(p.price_with_tax);
@@ -29,7 +29,7 @@ export function printRows(o) {
     return { lp: i + 1, name: txt(p.name) + (feat ? ' (' + feat + ')' : ''), code: txt(p.producer_code || p.symbol), qty, price, total };
   });
 }
-/** Sumy jak na karcie: produkty + dostawa + płatność − rabat; zapłacono. */
+ 
 export function printTotals(o, rows) {
   const items = r2(rows.reduce((a, r) => a + r.total, 0)), delivery = num(o.delivery_price), payment = num(o.payment_price), discount = num(o.discount_price);
   return { items, delivery, payment, discount, total: orderDue(items + delivery, payment, discount), paid: num(o.paid_price) };
@@ -38,7 +38,7 @@ export function printTotals(o, rows) {
 const nrOf = o => txt(o.order_number || o.order_id);
 const party = (title, lines, extra) => el('div', { class: 'op-party' }, el('h2', null, title), lines.length ? lines.map(l => el('div', null, l)) : el('div', null, '—'), extra || null);
 
-/** Dokument „Zamówienie” (A4). */
+ 
 export function orderSheet(o) {
   const ship = addrLines(o, 'ship'), inv = addrLines(o, 'invoice'), rows = printRows(o), t = printTotals(o, rows), point = pickupPoint(o);
   const contact = [txt(o.phone) ? 'tel. ' + txt(o.phone) : '', txt(o.email)].filter(Boolean);
@@ -59,7 +59,7 @@ export function orderSheet(o) {
     el('footer', { class: 'op-foot' }, 'Wydruk z panelu OSA na podstawie danych zamówienia w Selly.'));
 }
 
-/** Dokument „Etykieta adresowa” (odbiorca dużą czcionką; mieści się na kartce A6 / naklejce — górny lewy róg A4). */
+ 
 export function labelSheet(o) {
   const ship = addrLines(o, 'ship').filter(l => !/^NIP /.test(l)), point = pickupPoint(o);
   return el('article', { class: 'op-doc op-label', 'data-doc': 'label' },
@@ -77,7 +77,7 @@ export const DOCS = {
     tip: 'Drukuje kartkę adresową do naklejenia na paczkę: odbiorca dużą czcionką, telefon, sposób dostawy, paczkomat / punkt odbioru, numer zamówienia. To nie jest etykieta przewoźnika — tę daje „Nadaj przesyłkę”.' },
 };
 
-/** Drukuje dokument w tej samej karcie (bez okien i zewnętrznych zasobów). */
+ 
 export function printOrderDoc(o, kind) {
   const d = DOCS[kind]; if (!d || !o) return;
   document.getElementById('ordPrint')?.remove();
@@ -87,6 +87,7 @@ export function printOrderDoc(o, kind) {
   const done = () => { document.body.classList.remove('ord-printing'); host.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   const prevTitle = document.title;
-  document.title = d.file(o).replace(/[\\/:*?"<>|]+/g, '-');   // nazwa pliku przy „Zapisz jako PDF”
+  document.title = d.file(o).replace(/[\\/:*?"<>|]+/g, '-');
   try { window.print(); } finally { document.title = prevTitle; setTimeout(() => { if (document.body.classList.contains('ord-printing') && !matchMedia('print').matches) done(); }, 1000); }
 }
+//osa:h242fcd51ef65

@@ -1,21 +1,21 @@
-// Zamówienia — interfejs filtrów złożonych: „Zapisane filtry” (zestawy na koncie + gotowe zestawy), linia aktywnych filtrów z usuwalnymi
-// plakietkami, grupy statusów, płatność, przesyłka, wartość. Logika (bez DOM) jest w zamFiltry.js. Moduł dostaje od zamowienia.js uchwyty `h`.
-//
-// UX „Zapisane filtry” (pakiety filtrów):
-//  • Jedno menu „Zapisane filtry ▾” obok „Filtry”: na górze „Moje zestawy” (klik = zastosuj; włączony zestaw jest zaznaczony, ponowny klik wyłącza),
-//    pod nimi „Zapisz obecne filtry…”, „Zaktualizuj «X»” (tylko gdy po zastosowaniu zestawu zmieniono filtry), „Zarządzaj zestawami…”, niżej „Gotowe zestawy”.
-//  • Aktywne filtry zawsze widać nad tabelą jako plakietki z „×” (usuwa jeden warunek); obok: „Zapisz filtry…” albo nazwa włączonego zestawu.
-//  • Zapis: pole nazwy pod linią filtrów (Enter = zapisz, Esc = anuluj); taka sama nazwa → pytanie „Zastąp go”; błąd serwera zostaje przy polu.
-//  • Zarządzanie: ramka nad tabelą — zmiana nazwy w polu, „Pokaż”, „Zastąp obecnymi”, „Link”, „Usuń” (z potwierdzeniem).
-//  • Stany: wczytywanie / błąd z ponowieniem / brak zestawów (podpowiedź, co zrobić) / limit 30. Telefon: linia filtrów przewija się w poziomie,
-//    wiersze zarządzania układają się w kolumnę, cele dotyku 44 px (css/zamowienie-nowe.css).
-//  • Zestawy są na koncie (D1, orders:presets) — te same na każdym urządzeniu; stare „widoki” z pamięci przeglądarki przenoszą się same.
-import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { productPicker } from './zamowieniaKarta.js?v=56c844f7';
+
+
+
+
+
+
+
+
+
+
+
+
+import { el, store, flash, menuButton, copyToClipboard } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { productPicker } from './wyszukiwarkaProduktu.js?v=had538efa7e24';
 import { PAY_STATES, PAY_FORMS, COMMENT_STATES, TRACK_STATES, OLDER_OPTIONS, STATUS_GROUPS, groupStatuses, toggleOption, toggleMany, csvHas, csvList, clausesOf, sentenceOf, anyFilter,
-  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=56c844f7';
+  presetsOf, presetActive, olderToDate, cleanViews, viewQs, FKEYS, EMPTY_F, EMPTY_P, sameQs, presetFor, legacyQs, addProduct, removeProduct, MAX_PRODUCTS } from './zamFiltry.js?v=hcacebe728d49';
 
 const VIEWS_KEY = 'osa-ord-views', GROUPS_KEY = 'osa-ord-sgroups';
 const loadViews = () => cleanViews(store(VIEWS_KEY));
@@ -24,11 +24,11 @@ const loadOverrides = () => { const o = store(GROUPS_KEY); return o && typeof o 
 
 export function createFilterUi(h) {
   const U = {};
-  let mode = 'in';           // klikanie w opcje: 'in' = pokaż, 'out' = wyklucz (NIE)
+  let mode = 'in';
   let namingOpen = false, exactOpen = false, manageOpen = false, saving = false;
-  // Zestawy z konta: list === null = jeszcze nie wczytane; state: idle | loading | ok | error
+
   const P = { list: null, max: 30, state: 'idle', err: '' };
-  let lastId = '';   // ostatnio zastosowany / zapisany zestaw — po zmianie filtrów proponujemy „Zaktualizuj”
+  let lastId = '';
 
   const Q = () => h.Q();
   const metaOf = () => h.meta();
@@ -39,7 +39,7 @@ export function createFilterUi(h) {
   const clauses = () => clausesOf(Q(), ctx());
   const qsNow = () => viewQs(h.qsOf(Q()));
 
-  // ─── Plakietka opcji (pokaż / wyklucz) ─────────────────────────────────────
+
   function optChip({ id, label, n, tip, state, onpick }) {
     const out = state === 'out';
     const inp = el('input', { type: 'checkbox', id, checked: !!state, 'data-state': state || '',
@@ -50,7 +50,7 @@ export function createFilterUi(h) {
   }
   const stateOf = (Fin, Fout, v) => (csvHas(Q()[Fin], v) ? 'in' : csvHas(Q()[Fout], v) ? 'out' : '');
 
-  // ─── Zapisane filtry: zestawy z konta (orders:presets) ────────────────────
+
   const curPreset = () => (P.list ? presetFor(P.list, qsNow()) : null);
   const lastPreset = () => (P.list && lastId ? P.list.find(x => x.id === lastId) || null : null);
   const setList = r => { if (r && Array.isArray(r.presets)) { P.list = r.presets; P.max = Number(r.max) || P.max; P.state = 'ok'; P.err = ''; } };
@@ -62,7 +62,7 @@ export function createFilterUi(h) {
     catch (e) { P.state = 'error'; P.err = (e && e.message) || 'błąd połączenia'; }
     repaint();
   }
-  /** Stare „widoki” z pamięci tej przeglądarki → konto (raz; opId z id widoku, więc powtórka nie tworzy duplikatów). */
+ 
   async function importLocal() {
     const old = loadViews();
     if (!old.length) return;
@@ -70,10 +70,10 @@ export function createFilterUi(h) {
     const left = [];
     for (const v of old) {
       const qs = legacyQs(v.qs);
-      if (!qs || P.list.some(x => x.name.toLowerCase() === v.name.toLowerCase())) continue;   // pusty albo już jest na koncie
+      if (!qs || P.list.some(x => x.name.toLowerCase() === v.name.toLowerCase())) continue;
       if (P.list.length >= P.max) { left.push(v); continue; }
       try { setList(await api('orders:presetSave', { name: v.name, qs, opId: ('lv-' + v.id.replace(/[^A-Za-z0-9_-]/g, '') + '-00000000').slice(0, 80) })); moved++; }
-      catch (e) { if (!(e && (e.code === 400 || e.code === 409))) left.push(v); }   // odrzucony przez serwer (stary, nieznany filtr) — nie ponawiamy
+      catch (e) { if (!(e && (e.code === 400 || e.code === 409))) left.push(v); }
     }
     saveViews(left);
     if (moved) flash('', 'Przeniesiono ' + moved + ' ' + (moved === 1 ? 'zapisany widok' : 'zapisane widoki') + ' z tej przeglądarki na Twoje konto — są w menu „Zapisane filtry”.');
@@ -99,7 +99,7 @@ export function createFilterUi(h) {
       else if (!P.list) it.push({ label: 'Wczytuję zestawy…', disabled: true, title: 'Pobieram Twoje zapisane zestawy filtrów', run: () => {} });
       else if (!P.list.length) it.push({ label: 'Nie masz jeszcze zestawów', desc: 'ustaw filtry i wybierz „Zapisz obecne filtry…”', disabled: true, title: 'Zestaw to zapamiętane filtry pod Twoją nazwą, np. „Do wysyłki”', run: () => {} });
       else for (const [i, x] of P.list.entries()) {
-        const active = !!cur && cur.id === x.id, key = i < 9 ? ' (' + (i + 1) + ')' : '';   // klawisze 1–9 na liście włączają zestaw bez otwierania menu
+        const active = !!cur && cur.id === x.id, key = i < 9 ? ' (' + (i + 1) + ')' : '';
         it.push({ label: x.name, id: 'ordPreset-' + x.id, active, desc: key ? 'klawisz ' + (i + 1) : '', title: (active ? 'Ten zestaw jest teraz włączony. Kliknij, aby go wyłączyć (wyczyści filtry).' : 'Pokaż zamówienia według zestawu „' + x.name + '”') + key, run: () => applySaved(x) });
       }
       it.push({ label: 'Zapisz obecne filtry…', id: 'ordSaveView', disabled: !canSave(on, cur), title: saveTip(on, cur), run: () => openNaming() });
@@ -136,7 +136,7 @@ export function createFilterUi(h) {
     repaint();
   }
 
-  // ─── Linia aktywnych filtrów: usuwalne plakietki + zapis zestawu (nad tabelą) ──────────────
+
   U.sentence = el('p', { class: 'fx-sentence', id: 'ordFsentence', role: 'status' });
   U.nameInput = el('input', { type: 'text', id: 'ordViewName', class: 'fx-name', maxlength: '60', placeholder: 'np. „Do wysyłki”', autocomplete: 'off',
     onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveCurrent(false); } else if (ev.key === 'Escape') { ev.stopPropagation(); namingOpen = false; paintSummary(); } },
@@ -181,10 +181,10 @@ export function createFilterUi(h) {
   U.chipsLine = el('div', { class: 'fx-line' }, el('span', { class: 'muted' }, 'Filtry:'), U.chips, el('span', { class: 'fx-tools' }, U.presetTag, U.updBtn, U.saveBtn, U.exactBtn, U.clearBtn));
   U.exact = el('div', { class: 'fx-exactbox', hidden: true }, U.sentence, U.linkBtn);
   U.sum = el('div', { class: 'fx-sum', id: 'ordFsum', hidden: true }, U.chipsLine, U.exact, U.nameRow);
-  // nazwa składnika zdania → sekcja panelu filtrów (klik w plakietkę otwiera ją)
+
   const SEC_OF = { 'płatność': 'pay', 'sposób płatności': 'pay', 'forma płatności': 'pay', status: 'status', dostawa: 'ship', 'przesyłka': 'ship', 'wartość': 'val', 'złożone': 'val', data: 'val', 'wymagana data': 'val',
     zawiera: 'prod', 'nie zawiera': 'prod', klient: 'cli', opiekun: 'cli', komentarze: 'cmt' };
-  const CHIP_MAX = 3;   // więcej wartości jednego filtra = jedna plakietka „status: 5 wybranych”
+  const CHIP_MAX = 3;
   function chip(c, label, full, patch) {
     const key = SEC_OF[c.name];
     return el('span', { class: 'fx-chip' + (c.neg || c.out ? ' neg' : ''), 'data-chip': c.id },
@@ -205,7 +205,7 @@ export function createFilterUi(h) {
       else nodes.push(chip(c, pre + c.items.length + ' wybrane', pre + c.items.map(i => i.label).join(', '), c.clear));
     }
     U.chips.replaceChildren(...nodes);
-    // zestaw: włączony (nazwa) / zmieniony po zastosowaniu („Zaktualizuj”) / jeszcze nie zapisany („Zapisz filtry…”)
+
     const cur = curPreset(), last = lastPreset();
     U.presetTag.hidden = !cur;
     if (cur) { U.presetTag.textContent = 'Zestaw: ' + cur.name; U.presetTag.title = 'Te filtry to Twój zapisany zestaw „' + cur.name + '” (menu „Zapisane filtry”)'; }
@@ -220,7 +220,7 @@ export function createFilterUi(h) {
     U.nameRow.hidden = !namingOpen;
   }
 
-  // ─── Zarządzanie zestawami (ramka nad tabelą; otwiera ją „Zarządzaj zestawami…”) ─────────────
+
   U.viewsList = el('div', { class: 'fx-views', id: 'ordFviews' });
   U.manageTitle = el('strong', { id: 'ordPresetTitle' });
   U.manage = el('section', { class: 'fx-manage', id: 'ordPresetBox', hidden: true, 'aria-labelledby': 'ordPresetTitle' },
@@ -262,8 +262,8 @@ export function createFilterUi(h) {
     }));
   }
 
-  // ─── Panel filtrów ─────────────────────────────────────────────────────────
-  // Sekcje panelu zwijane: domyślnie otwarta tylko pierwsza („Klient i produkt”); sekcja z aktywnym filtrem otwiera się sama
+
+
   const secs = [];
   const sec = (title, tip, { key, open, active }, ...body) => {
     const dot = el('span', { class: 'fx-dot', hidden: true, title: 'W tej grupie jest aktywny filtr' }, '●');
@@ -327,7 +327,7 @@ export function createFilterUi(h) {
 
   function paintPanel() {
     const Qn = Q(), M = metaOf(), counts = new Map((M.counts || []).map(c => [String(c.id), Number(c.n) || 0]));
-    // grupy statusów
+
     U.statusBox.replaceChildren(...groups().map(g => {
       const ids = g.statuses.map(s => String(s.id));
       const allIn = ids.every(i => csvHas(Qn.status, i)), allOut = ids.every(i => csvHas(Qn.xstatus, i));
@@ -351,7 +351,7 @@ export function createFilterUi(h) {
       state: csvHas(Qn.trk, p.key) ? 'in' : '', onpick: () => h.setQ({ trk: csvHas(Qn.trk, p.key) ? csvList(Qn.trk).filter(x => x !== p.key).join(',') : csvList(Qn.trk).concat(p.key).join(',') }) })));
     U.min.value = Qn.min; U.max.value = Qn.max; U.older.value = Qn.older;
     U.olderNote.textContent = Qn.older ? '→ do dnia ' + olderToDate(Qn.older) : '';
-    // edytor grup statusów
+
     const ov = loadOverrides();
     U.groupEditor.replaceChildren(...(M.statuses || []).map(s => {
       const cur = groupStatuses([s], ov)[0].key;
@@ -364,23 +364,23 @@ export function createFilterUi(h) {
   }
 
   U.sync = () => {
-    if (P.state === 'idle') loadPresets();   // raz na sesję listy: jedno małe zapytanie do D1 (bez Selly), nie blokuje listy
+    if (P.state === 'idle') loadPresets();
     paintSummary(); paintPanel(); paintManage();
     for (const x of secs) { const a = !!(x.active && x.active()); x.dot.hidden = !a; if (a && !x.seen) x.d.open = true; x.seen = a; }
   };
   U.mode = () => mode;
   U.presets = () => P.list;
-  /** Skrót 1–9: włącz (albo wyłącz, gdy włączony) n-ty zapisany zestaw; false = brak takiego zestawu (lista jeszcze się wczytuje albo krótsza). */
+ 
   U.applyNth = i => { const x = P.list && P.list[i]; if (!x) { if (P.state === 'idle') loadPresets(); return false; } applySaved(x); return true; };
   U.FKEYS = FKEYS;
   return U;
 }
 
-// ─── Panel filtrów → „Produkty w zamówieniu” ───
-// Zamówienia → panel filtrów → „Produkty w zamówieniu”: zamówienia ZAWIERAJĄCE wybrane produkty (dowolny z nich albo wszystkie naraz)
-// i / lub NIEZAWIERAJĄCE wybranych produktów. Wybór z wyszukiwarki produktów (kopia produktów w panelu — bez zapytań do Selly).
-// Prosty przypadek = jedno pole „Zawiera”; łączenie („wszystkie naraz”) pojawia się dopiero przy dwóch produktach, wykluczanie jest zwinięte.
-/** h: { Q() → stan listy, setQ(patch), nameOf(id) → nazwa | '', remember(id, nazwa) }. Zwraca { node, sync() }. */
+
+
+
+
+ 
 export function productFilter(h) {
   const pick = (key, p) => {
     h.remember(String(p.id), p.name || '');
@@ -395,7 +395,7 @@ export function productFilter(h) {
       el('button', { type: 'button', class: 'fx-chip-x', title: 'Usuń produkt z filtra', 'aria-label': 'Usuń z filtra: ' + name, onclick: () => h.setQ(removeProduct(h.Q(), key, id)) }, '×'));
   });
 
-  // produkty już wybrane (w „Zawiera” albo „Nie zawiera”) nie pojawiają się ponownie w wynikach wyszukiwania
+
   const chosen = () => { const Q = h.Q(); return new Set([...csvList(Q.prod), ...csvList(Q.xprod)].map(String)); };
   const inPick = productPicker({ id: 'ordProdSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN…',
     tip: 'Pokaż tylko zamówienia, w których jest wybrany produkt. Wpisz co najmniej 2 znaki nazwy, kodu lub EAN i wybierz produkt z listy. Możesz dodać kilka.', onPick: p => pick('prod', p), exclude: chosen });
@@ -424,7 +424,7 @@ export function productFilter(h) {
     modeRow.hidden = has.length < 2;
     modeAny.setAttribute('aria-pressed', String(Q.pmode !== 'all')); modeAll.setAttribute('aria-pressed', String(Q.pmode === 'all'));
     outCount.hidden = !no.length;
-    if (no.length && !seenOut) outBox.open = true;   // aktywne wykluczenie widać od razu (np. po otwarciu linku / zestawu)
+    if (no.length && !seenOut) outBox.open = true;
     seenOut = !!no.length;
     for (const [pk, n, what] of [[inPick, has.length, 'zawiera'], [outPick, no.length, 'nie zawiera']]) {
       const full = n >= MAX_PRODUCTS;
@@ -435,3 +435,4 @@ export function productFilter(h) {
   }
   return { node, sync };
 }
+//osa:ha627fdb23037

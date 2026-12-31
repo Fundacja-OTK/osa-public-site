@@ -1,15 +1,15 @@
-// „Statusy przesyłek FedEx” (#/statusy-przesylek; docs/statusy-przesylek-dodatek.md §11): numery FedEx krajowego (13 cyfr) z zamówień w kopii panelu
-// albo z pliku (.xlsx / CSV / tekst — czytany w przeglądarce, nigdzie nie wysyłany poza numerami), stan zapisany w D1 (shipTrack:list).
-// „Sprawdź statusy”: rozszerzenie OSA w Chrome pyta FedEx (serwery FedEx blokuje) — partie po 25, w rozszerzeniu równoległość 5 + odstęp —
-// wynik idzie do Workera (shipTrack:save, ≤ 50, opId). Ponownie sprawdzane są tylko niedoręczone.
-// „Dodaj do furgonetka.pl” (tylko administrator, potwierdzenie): rozszerzenie otwiera kartę „Śledzone” na pierwszym planie i dodaje numery po jednym;
-// rozszerzenie najpierw pokazuje własne okno z listą numerów (fgStart) — bez zgody w nim nic nie doda; wynik (adres szczegółów) zapisuje shipTrack:fgMark.
-// „Sprawdź ponownie” (tylko administrator, potwierdzenie): shipTrack:reset zeruje stan zaznaczonych (także „doręczona”), ≤ 50 naraz. Treść z FedEx / furgonetki wyłącznie przez el() / textContent.
-import { el, flash, cnt, statusPill } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=56c844f7';
-import { EXT_BATCH, SAVE_BATCH, FG_MAX, RESET_MAX, FG_URL_RE, MSG_NO_EXT, fedexPage, extractNumbers, cleanResult, batches, rowState, STATE_FILTER, needsCheck, fgName, hasTrackExt, extCall } from './statusyPrzesylekLogic.js?v=56c844f7';
+
+
+
+
+
+
+
+import { el, flash, cnt, statusPill } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=he27db1cbfe6d';
+import { EXT_BATCH, SAVE_BATCH, FG_MAX, RESET_MAX, FG_URL_RE, MSG_NO_EXT, fedexPage, extractNumbers, cleanResult, batches, rowState, STATE_FILTER, needsCheck, fgName, hasTrackExt, extCall } from './statusyPrzesylekLogic.js?v=hb5fe39a206b5';
 
 const NOUN = ['przesyłka', 'przesyłki', 'przesyłek'];
 const DAYS = [[30, '30 dni'], [60, '60 dni'], [120, '120 dni'], [365, 'rok']];
@@ -18,7 +18,7 @@ const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const when = ms => (ms ? new Date(ms).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const newOpId = () => 'trk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
-// ─── Pasek: okres, plik, postęp ─────────────────────────────────────────────
+
 
 function daysSelect() {
   const s = el('select', { id: 'trkDays', 'aria-label': 'Okres zamówień', title: 'Z jakiego okresu brać zamówienia z numerem FedEx (data złożenia zamówienia)' },
@@ -64,7 +64,7 @@ function renderTop() {
   t.replaceChildren(...parts);
 }
 
-// ─── Sprawdzanie statusów (rozszerzenie → Worker) ───────────────────────────
+
 
 async function check(rows) {
   if (S.run && S.run.active) return;
@@ -99,14 +99,14 @@ async function check(rows) {
   if (err) flash(null, err, 'error');
 }
 
-// ─── furgonetka.pl (administrator, jawne potwierdzenie, karta na pierwszym planie) ───
+
 
 async function addToFurgo(rows) {
   if (!isAdmin()) return;
   if (!hasTrackExt()) { flash(null, MSG_NO_EXT, 'error'); return; }
   const list = rows.filter(r => !r.fgUrl).slice(0, FG_MAX);
   if (!list.length) { flash(null, 'Zaznaczone przesyłki są już dodane do furgonetka.pl.'); return; }
-  // bez okna panelu: rozszerzenie i tak pokazuje własne z listą numerów („Zezwól”)
+
   const run = S.run = { active: true, stop: false, text: 'Dodaję ' + cnt(list.length, 'przesyłkę', 'przesyłki', 'przesyłek') + ': kliknij „Zezwól” w oknie rozszerzenia OSA. Zaloguj się w furgonetka.pl i nie przełączaj kart do końca.' };
   renderTop();
   const grant = await extCall({ op: 'fgStart', numbers: list.map(r => r.n) }, 150000);
@@ -134,7 +134,7 @@ async function addToFurgo(rows) {
   if (err) flash(null, err, 'error');
 }
 
-// ─── Ponowne sprawdzenie (administrator): zerowanie stanu, także „doręczona” ───
+
 
 async function resetRows(rows) {
   if (!isAdmin() || (S.run && S.run.active)) return;
@@ -147,7 +147,7 @@ async function resetRows(rows) {
   lv.reload();
 }
 
-// ─── Lista ──────────────────────────────────────────────────────────────────
+
 
 const lv = listView({
   id: 'trk', route: '/statusy-przesylek', title: 'Statusy przesyłek FedEx', noun: NOUN,
@@ -208,3 +208,4 @@ export default {
   },
   unmount() { if (S.run) S.run.stop = true; lv.stop(); },
 };
+//osa:hd8f350947fd4

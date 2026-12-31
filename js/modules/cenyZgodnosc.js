@@ -1,12 +1,12 @@
-// „Kto przełącza okresy cen”: Selly (własne „Automatyzacje zmian cen”) czy automat panelu — status w kalkulatorze (compatLine) i sekcja w Ustawieniach
-// cennika (compatBox). Decyduje serwer (Worker: modules/priceCompat.js) i wspólna czysta funkcja PRICE_SELLY.sellyCompat — tu tylko widok:
-// prosty status dla wszystkich, powody i „Przełącz na ustawienia zgodne z Selly” (podgląd różnic cen, nic nie zapisuje bez „Zapisz”), a dla administratora
-// włącznik trybu i ręczne uzgodnienie z Selly. Treści z serwera wstawiane przez el() (textContent).
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=56c844f7';
-import { el, flash } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { hurtLiveBox } from './cenyHurtLive.js?v=56c844f7';
+
+
+
+
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=h10dc10ad1137';
+import { el, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { hurtLiveBox } from './cenyHurtLive.js?v=h17e46a76c020';
 
 export const COMPAT_TIP = 'Okresy cen (np. Przedszczyt, Wyprzedaż) może przełączać samo Selly — swoimi „Automatyzacjami zmian cen” — albo automat panelu. '
   + 'Selly potrafi tylko obniżyć cenę sklepową o ten sam procent dla wszystkich produktów, więc wystarcza przy prostych ustawieniach kalkulatora. '
@@ -19,7 +19,7 @@ const MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'l
 const COUNT_TEXT = { manual: 'ceny okresów ustawione ręcznie albo ograniczone ceną maksymalną', wait: 'czekają na okres szczytowy (dołączą po uzgodnieniu, gdy cena w Selly = cena szczytowa)', stale: 'kalkulacja do przeliczenia po zmianie ustawień',
   foreign: 'objęte Twoją własną automatyzacją w Selly', off: 'wyłączone przełączanie okresów dla produktu', profile: 'konfiguracja niezgodna z Selly', scope: 'poza produktem testowym (tryb sprawdzania)', data: 'brak zapisanych cen okresów' };
 
-/** Uzgodnienie z Selly porcjami (limit zapytań na wywołanie — serwer zwraca more). */
+ 
 export async function compatSync() {
   const op = opId();
   let r = await api('price:compatSync', { opId: op });
@@ -27,12 +27,12 @@ export async function compatSync() {
   return r;
 }
 
-/**
- * Status w kalkulatorze. c = price:get → compat: { on, mode ('selly' | 'automat' — ten produkt), profileOk, reasons: [tekst], pending }.
- * Tylko ostrzeżenie (tryb Selly włączony, a te ustawienia się do niego nie nadają); zwykły stan pokazuje linia „Okresy: …” (cenyWidok.js periodLine).
- */
+
+
+
+
 export function compatLine(c, { onSettings } = {}) {
-  // Zwykły stan („okresy przełącza Selly / panel”) pokazuje jedna linia „Okresy: …” kalkulatora (cenyWidok.js periodLine) — tu tylko ostrzeżenie z naprawą.
+
   if (!c || typeof c !== 'object' || c.mode === 'selly' || !(c.on && !c.profileOk)) return null;
   const reasons = Array.isArray(c.reasons) ? c.reasons.map(String).slice(0, 3) : [];
   return el('div', { class: 'notice warn cw-small', id: 'cwCompat', 'data-mode': 'automat', role: 'status' },
@@ -41,7 +41,7 @@ export function compatLine(c, { onSettings } = {}) {
     onSettings ? el('button', { type: 'button', class: 'link', id: 'cwCompatFix', title: 'Otwiera Ustawienia cennika, gdzie jednym przyciskiem przełączysz konfigurację na zgodną z Selly', onclick: onSettings }, 'Jak to naprawić') : null);
 }
 
-/** Podgląd różnic cen po przełączeniu na ustawienia zgodne z Selly — cena detaliczna 1 szt. produktu przykładowego (koszt 10 zł, 1000 szt.) w każdym miesiącu. */
+ 
 export function compatPreview(before, after, mapping) {
   const prices = config => {
     const cfg = PS.effectiveConfig(config, 2300), core = PS.toCore(PS.checkInputs({ costGr: 1000, qty: 1000 }));
@@ -57,17 +57,17 @@ export function compatPreview(before, after, mapping) {
   return { rows, same: 12 - rows.length, ok: true };
 }
 
-/**
- * Sekcja w Ustawieniach cennika. o: { getConfig(), getMapping(), profileId, isAdmin, onApply(config) — wstawia konfigurację zgodną do formularza (bez zapisu) }.
- * → { node, refresh() — po każdej zmianie w formularzu, reload() — po zapisie ustawień (odczyt stanu z serwera), sync() }
- */
+
+
+
+
 export function compatBox(o) {
   const node = el('section', { class: 'cu-sec card', id: 'cuCompat' });
   let srv = null, busy = false, err = '';
-  const live = o.isAdmin ? hurtLiveBox() : null;   // „Sprawdź, czy automatyzacje Selly zmieniają ceny hurtowe” (tylko administrator; węzeł trwały między odświeżeniami)
+  const live = o.isAdmin ? hurtLiveBox() : null;
   const load = async () => { try { srv = await api('price:compatGet', o.profileId != null ? { profileId: String(o.profileId) } : {}); err = ''; } catch (e) { srv = null; err = (e && e.message) || 'błąd'; } render(); };
 
-  // save: true (kreator, krok 2) — „Zapisz ustawienia zgodne” zapisuje od razu (o.applyAndSave); bez — tylko wstawia do formularza
+
   function applyCompat(opts = {}) {
     const save = !!(opts.save && typeof o.applyAndSave === 'function');
     const before = o.getConfig(), conv = PS.compatConfig(before), pv = compatPreview(before, conv.config, o.getMapping());
@@ -105,8 +105,8 @@ export function compatBox(o) {
     await load();
   }
 
-  // ── Kreator „Przełącz okresy na Selly” (tylko administrator): 1) miejsca na automatyzacje, 2) ustawienia zgodne, 3) włączenie + wynik ──
-  // Stan liczony na żywo (formularz + serwer); kroki odblokowują się po kolei. Miejsca czyta serwer z Selly (price:promoEnded, ≤ raz na 10 s).
+
+
   const wiz = { node: o.isAdmin ? el('details', { class: 'cu-wiz', id: 'cuWiz' }) : null, slots: null, busy: '', err: '', result: null, asked: false };
   if (wiz.node) wiz.node.addEventListener('toggle', () => { if (wiz.node.open && !wiz.slots && !wiz.busy) loadSlots(); });
   async function loadSlots() {
@@ -168,7 +168,7 @@ export function compatBox(o) {
     const s1 = active || (!!sl && (sl.free == null || need == null || sl.free >= need));
     const s2 = cfgOk && !dirty;
     const s3 = active;
-    if (!wiz.asked) { wiz.asked = true; wiz.node.open = !active; }   // otwarcie wywoła „toggle” → odczyt miejsc
+    if (!wiz.asked) { wiz.asked = true; wiz.node.open = !active; }
     const ended = sl && Array.isArray(sl.ended) ? sl.ended : [];
     const short = sl && need != null && sl.free != null ? Math.max(0, need - sl.free) : 0;
     const SLOT_TIP = 'Selly pozwala mieć ograniczoną liczbę „Automatyzacji zmian cen” (limit sklepu). Panel potrzebuje po jednej na każdy tańszy okres w najbliższych 12 miesiącach. '
@@ -251,3 +251,4 @@ export function compatBox(o) {
   render(); load();
   return { node, refresh: render, reload: load, sync: () => (srv && srv.on ? sync(true) : null) };
 }
+//osa:he0df1acea205

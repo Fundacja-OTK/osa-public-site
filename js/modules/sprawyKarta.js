@@ -1,20 +1,20 @@
-// Karta zwrotu / reklamacji (wzór: karta zamówienia): nagłówek z najważniejszym, „Następny krok” zależny od statusu, pozycje, edycja pól z podglądem zmian,
-// dopisywanie zdarzeń (komentarz; w reklamacjach także list od reklamującego), historia zdarzeń (zwinięta), załączniki (tylko pobranie linkiem z Selly).
-// Każdy zapis: podgląd serwera (dryRun) → zwykłe pola od razu, komentarz do historii (bez e-maila) też; status (Selly może wysłać e-mail), kwota, pozycje i list od klienta — jedno okno (saveOrAsk, lista QUICK
-// w silniku) → native:save z opId (ponowienie nie zdubluje wpisu w historii). „Było → będzie” i wynik widać przy przycisku zapisu; usuwanie rekordu, pozycji i zdarzeń —
-// tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
-// Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, flash, loadingBox, statusPill, changeList } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { go, addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { sellyCall, nativeErrTitle, saveOrAsk, SAVE_TIP } from './sellyNative.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import { caseTone, nextStep } from './sprawy.js?v=56c844f7';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=56c844f7';
-import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=56c844f7';
 
-let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
+
+
+
+
+
+import { el, flash, loadingBox, statusPill, changeList } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { go, addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { sellyCall, nativeErrTitle, saveOrAsk, SAVE_TIP } from './sellyNative.js?v=h7b70cb5d1e50';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import { caseTone, nextStep } from './sprawy.js?v=hdb3e6dab277a';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=h280da5d2cfde';
+import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=h7b70cb5d1e50';
+
+let cur = null;
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));
 export function leave() { cur = null; }
 
@@ -22,12 +22,12 @@ const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const newOpId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 const shown = f => !f ? '' : f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || '') : f.value;
 const POS = /^produkt(_ilosc)?\[(\d{1,3})\]$/;
-// Pola nowego wpisu, które wolno wypełnić z adresu (#/reklamacje/nowa?zamowienie_numer=…) — [nazwa pola Selly, dozwolony kształt]
+
 const PREFILL = [['zamowienie_numer', /^[\w/.-]{1,40}$/]];
 
-/**
- * Pokazuje kartę w `box`. cfg: konfiguracja sprawy (sprawy.js) + route, backHref(); part = numer albo 'nowa'; alive() = czy karta jest nadal aktualna.
- */
+
+
+
 export function showCaseCard(box, cfg, part, query, alive) {
   const P = cfg.p, C = cfg.card || {}, isNew = part === 'nowa';
   const toolbar = (title, extra) => el('div', { class: 'page-toolbar' },
@@ -35,7 +35,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
     el('div', { class: 'pt-actions' }, ...(extra || [])));
   const msgBox = el('div', { id: P + 'Msg', role: 'status' });
   const say = (text, ok) => { msgBox.replaceChildren(el('div', { class: 'card ' + (ok ? 'nat-ok' : 'nat-err') }, text)); msgBox.scrollIntoView({ block: 'nearest' }); };
-  const held = new Map();   // zapisy bez pewnego wyniku (zmiana → opId): ponowienie idzie z tym samym opId, także po odświeżeniu karty innym zapisem (bez drugiego wpisu w historii)
+  const held = new Map();
   cur = { box, dirty: () => false };
   box.replaceChildren(toolbar(isNew ? (cfg.create && cfg.create.title) || 'Nowy wpis' : C.title(part)), loadingBox('Pobieram kartę z Selly…', { variant: 'card' }));
   sellyCall({ op: 'read', screen: cfg.id, view: isNew ? 'new' : 'record', id: isNew ? undefined : part }).then(r => {
@@ -49,8 +49,8 @@ export function showCaseCard(box, cfg, part, query, alive) {
     if (isNew) paintNew(r.data); else paint(r.data);
   });
 
-  // ─── Karta ────────────────────────────────────────────────────────────
-  /** keep: { fields, notes, seen } — wpisane i niezapisane (pola, komentarz, list) sprzed odświeżenia karty; wracają na swoje miejsce. */
+
+ 
   function paint(d, message, keep) {
     const F = n => d.fields.find(f => f.name === n);
     const orig = Object.fromEntries(d.fields.map(f => [f.name, f.value]));
@@ -60,32 +60,32 @@ export function showCaseCard(box, cfg, part, query, alive) {
     const admin = isAdmin() && !d.readOnly;
     const canEdit = !!d.canSave;
 
-    // nagłówek
+
     const del = admin ? el('button', { type: 'button', class: 'secondary danger', id: P + 'Delete', disabled: d.del && d.del.available === false || null,
       title: d.del && d.del.available === false ? d.del.none : 'Usuwa cały wpis z Selly razem z historią (tylko administrator; najpierw okno z ostrzeżeniem)', onclick: () => removeRecord() }, 'Usuń…') : null;
     const head = toolbar([C.title(part), ' ', status ? statusPill(status, caseTone(status), cfg.statusLabel + ': ' + status) : null], [
       el('a', { href: sellyCard, target: '_blank', rel: 'noopener', class: 'btn-secondary', title: 'Pełna karta w Selly w nowej karcie (wysyłka e-maila, wgrywanie załączników)' }, '↗ Selly'), del]);
 
-    // najważniejsze dane
+
     const orderNr = (F('zamowienie_numer') || {}).value || '';
     const orderA = orderNr ? el('a', { href: '#/zamowienia?q=' + encodeURIComponent(orderNr), id: P + 'Order', title: 'Otwiera zamówienie w panelu OSA' }, orderNr) : null;
     if (orderNr) api('orders:resolve', { q: orderNr }).then(x => { if (x && x.found && /^\d{1,12}$/.test(String(x.id)) && orderA) orderA.href = '#/zamowienia/' + x.id; }).catch(() => {});
     const uid = (F('user_id') || {}).value || '';
-    // „Id użytkownika” w Selly to konto (clients.user_id), a #/klienci/<id> to numer klienta (client_id) — różne numery, więc bez linku (mógłby otworzyć inną osobę)
+
     const clientA = /^\d{1,12}$/.test(uid) && uid !== '0' ? el('span', { id: P + 'Account', class: 'tip', title: 'Numer konta w sklepie („Id użytkownika” w Selly). To nie jest numer klienta w panelu — klienta otworzysz z listy albo z zamówienia.' }, 'konto nr ' + uid) : null;
     const posCount = d.fields.filter(f => /^produkt\[\d{1,3}\]$/.test(f.name)).length;
     const facts = C.facts(F, { orderA, clientA, shown, posCount }).filter(x => x && x[1] != null && x[1] !== '');
     const summary = el('div', { class: 'card cs-head', id: P + 'Head' }, el('dl', { class: 'ord-dl' }, facts.flatMap(([k, v, tip]) => [el('dt', { class: tip ? 'tip' : null, title: tip || null }, k), el('dd', null, v)])),
       d.warn ? el('p', { class: 'muted small' }, d.warn) : null);
 
-    // następny krok
+
     const step = nextStep(cfg.steps, status);
     const target = step && step.to && st ? (st.options || []).find(o => step.to.test(normText(o.text))) : null;
     const next = step ? el('div', { class: 'card cs-next', id: P + 'StepBox' }, el('h3', null, 'Następny krok'), el('p', null, step.text),
       target && canEdit && st.editable ? el('div', { class: 'nat-actions' }, el('button', { type: 'button', class: 'primary', id: P + 'Step', title: 'Zmienia status na „' + target.text + '” — najpierw pokażemy podgląd (skrót: G)',
         onclick: () => saveFlow({ status_id: target.value }, 'Zmienić status?') }, 'Ustaw: ' + target.text + '…')) : null) : null;
 
-    // pozycje (zwroty): z pól formularza produkt[n] / produkt_ilosc[n] albo z tabeli karty
+
     const tIdx = re => d.tables.findIndex(t => t.headers.some(h => re.test(h)));
     const posT = tIdx(/Nazwa produktu/i), evT = tIdx(/Opis zdarzenia/i);
     const rowDel = (t, r) => admin ? (d.rowDel || []).find(x => x.t === t && x.r === r) : null;
@@ -96,13 +96,13 @@ export function showCaseCard(box, cfg, part, query, alive) {
         el('tbody', null, d.tables[posT].rows.map((row, ri) => el('tr', null, row.map((c, ci) => el('td', { 'data-label': d.tables[posT].headers[ci] || '' }, c)),
           admin && (d.rowDel || []).some(x => x.t === posT) ? el('td', null, delBtn(posT, ri, 'pozycję', row[1] || row[0])) : null)))))) : null;
 
-    // dodawanie pozycji (zwrot) i załącznika — Worker returns:itemAdd / returns:fileAdd (podgląd → potwierdzenie → zapis; bez e-maila do klienta)
+
     const refresh = () => { if (cfg.invalidate) cfg.invalidate(); reload(); };
     const addItem = C.addItem && canEdit ? itemAddBox({ P, screen: cfg.id, id: part, positions: d.fields.filter(f => /^produkt\[\d{1,3}\]$/.test(f.name)).length, write: C.write, done: refresh }) : null;
     if (addItem && positions) positions.append(addItem);
     const addItemCard = addItem && !positions ? el('div', { class: 'card', id: P + 'Items' }, el('h3', null, 'Pozycje'), addItem) : null;
 
-    // edycja pól
+
     const editable = d.fields.filter(f => f.editable && !events.includes(f.name) && !(C.hide || []).includes(f.name));
     const posF = editable.filter(f => POS.test(f.name)), plain = editable.filter(f => !POS.test(f.name));
     const basic = plain.filter(f => !(C.advanced || []).includes(f.name)), adv = plain.filter(f => (C.advanced || []).includes(f.name));
@@ -118,7 +118,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
       el('span', { class: 'nat-lbl' + (C.tips && C.tips[f.name] ? ' tip' : ''), title: (C.tips && C.tips[f.name]) || null }, lab(f) + (f.danger ? ' ⚠' : '')), ctl(f));
     const save = el('button', { type: 'button', class: 'primary', id: P + 'Save', disabled: true, title: 'Najpierw zmień któreś pole' }, 'Zapisz w Selly');
     const chgs = changeList(P + 'Chgs'), text = (f, v) => (f.type === 'checkbox' ? (v ? 'tak' : 'nie') : f.type === 'select' || f.type === 'radio' ? ((f.options || []).find(o => o.value === v) || {}).text || v : v);
-    /** Wynik przy miejscu, z którego poszedł zapis (message.at), zamiast u góry karty. */
+ 
     const spot = at => el('div', { id: P + at + 'Msg', class: message && message.at === at ? (message.ok ? 'nat-ok' : 'nat-err') : null, role: 'status', hidden: !(message && message.at === at) }, message && message.at === at ? message.text : '');
     const collect = form => {
       const ch = {};
@@ -139,7 +139,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
       editForm.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.matches('input[type="text"]')) { ev.preventDefault(); if (!save.disabled) save.click(); } });
     }
 
-    // dopisywanie zdarzeń
+
     const evF = F('komentarz_mail');
     const evText = evF && evF.editable ? el('textarea', { id: P + 'Evt', rows: 2, maxlength: 2000, placeholder: 'np. Paczka odebrana, towar bez uszkodzeń', 'aria-label': 'Komentarz do historii',
       title: 'Wpis trafi do historii zdarzeń jako „komentarz bez wysyłania listu” — klient nie dostaje e-maila (skrót: M)' }) : null;
@@ -150,7 +150,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
           onclick: () => { const v = evText.value.trim(); if (!v) { evText.focus(); return; } saveFlow({ komentarz_mail: v }, 'Dopisać komentarz do historii?', 'Evt'); } }, 'Dopisz komentarz')), spot('Evt')] : null,
       letter ? letterBox(F, letter) : null) : null;
 
-    // historia (zwinięta), załączniki
+
     const evRows = evT >= 0 ? d.tables[evT].rows : [];
     const history = evT >= 0 ? el('details', { class: 'card nat-opts', id: P + 'Hist', open: C.histOpen || null }, el('summary', { id: P + 'HistSum', title: 'Pokaż lub ukryj historię zdarzeń (skrót: H)' }, 'Historia zdarzeń (' + evRows.length + ')'),
       el('div', { class: 'table-wrap' }, el('table', { class: 'lv-cards cs-table', id: P + 'HistTable' },
@@ -170,12 +170,12 @@ export function showCaseCard(box, cfg, part, query, alive) {
 
     box.replaceChildren(head, msgBox, summary, next, positions || addItemCard, editForm, evBox, history, att, infoBox,
       !canEdit ? el('div', { class: 'card nat-err', id: P + 'NoSave' }, 'Formularz w Selly wygląda inaczej niż oczekiwano albo nie masz prawa zmian — edycja wyłączona. Użyj Selly.') : null);
-    if (message && message.at && box.querySelector('#' + P + message.at + 'Msg')) {   // fokus wraca do pola, z którego poszedł zapis; karta zostaje w tym samym miejscu
+    if (message && message.at && box.querySelector('#' + P + message.at + 'Msg')) {
       const f = message.focus && box.querySelector('[id="' + message.focus + '"]'); if (f) { const det = f.closest('details'); if (det) det.open = true; f.focus({ preventScroll: true }); }
       box.querySelector('#' + P + message.at + 'Msg').scrollIntoView({ block: 'nearest' });
     } else if (message) say(message.text, message.ok);
     const notes = () => [...box.querySelectorAll('#' + P + 'Evt, #' + P + 'LetDate, #' + P + 'LetBody')];
-    /** Wpisane i jeszcze niezapisane: pola karty oraz treść komentarza / listu. */
+ 
     const typed = () => ({ fields: editForm ? collect(editForm) : {}, notes: Object.fromEntries(notes().filter(i => i.value.trim()).map(i => [i.id, i.value])), seen: orig });
     cur = { box, dirty: () => { const t = typed(); return Object.keys(t.fields).length + Object.keys(t.notes).length > 0; }, typed };
     if (keep) restore(keep);
@@ -183,7 +183,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
     function restore(k) {
       if (k.conflict && sellyHasAll(d.fields, k.fields) && !Object.keys(k.notes).length) { say(HAS_ALL, true); return; }
       const lost = [], names = Object.keys(k.fields);
-      // pozycje mają numery kolejne — po usunięciu wiersza pod tym numerem może być inna pozycja, więc jej wartości nie wstawiamy w ciemno
+
       const moved = names.filter(n => POS.test(n) && (!F(n) || F(n).value !== k.seen[n]));
       const ok = Object.fromEntries(names.filter(n => !moved.includes(n)).map(n => [n, k.fields[n]]));
       if (editForm) lost.push(...putValues(editForm, ok)); else lost.push(...Object.keys(ok));
@@ -194,9 +194,9 @@ export function showCaseCard(box, cfg, part, query, alive) {
       (first || msgBox).append(el('div', null, rows.length ? [el('p', null, 'W Selly zmieniło się w międzyczasie (Twoje zmiany zostały w formularzu — porównaj, zanim zapiszesz):'), driftTable(rows, lab)] : null, lostNote(gone, k.fields, n => lab2(n))));
     }
 
-    // ─── zapis z podglądem ───
+
     let busy = false;
-    async function saveFlow(changes, title, at) {   // at: gdzie pokazać wynik ('Edit' | 'Evt'; bez tego u góry karty)
+    async function saveFlow(changes, title, at) {
       if (busy || !Object.keys(changes).length) return;
       busy = true;
       try { await saveNow(changes, title, at); } finally { busy = false; }
@@ -211,7 +211,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
       if (!pre.ok) { if (pre.code === 'conflict') conflict(); else tell(pre.error || 'Nie udało się przygotować zapisu.'); return; }
       if (!pre.data.diff.length) { tell('Bez zmian — wartości są już takie w Selly.', true); return; }
       let opId = held.get(print) || newOpId();
-      let dlgFail = null;   // okno otwarte: błąd zostaje w oknie, bez okna — przy przycisku
+      let dlgFail = null;
       return saveOrAsk(pre, go => { confirmDialog({ id: P + 'Confirm', title, danger: !!pre.data.danger, confirmLabel: 'Zapisz w Selly', focus: 'cancel', write: C.write || null,
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, lab2), pre.data.danger ? el('p', null, el('strong', null, 'Zmieniasz pole wysokiego ryzyka (kwota) — sprawdź wartość.')) : null,
           pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
@@ -226,14 +226,14 @@ export function showCaseCard(box, cfg, part, query, alive) {
           if (!alive()) return;
           const bad = r.data.verified === false ? r.data.mismatches || [] : [];
           return reload({ at, focus, ok: r.data.verified !== false, text: r.data.verified === false ? 'Selly przyjęło zapis, ale nie potwierdziło pól: ' + bad.map(lab2).join(', ') + '. Sprawdź kartę.' : 'Zapisano w Selly i sprawdzono.' }, () => {
-            // zostaje na karcie to, czego ten zapis nie objął (np. komentarz przy zmianie statusu) albo czego Selly nie potwierdziło
+
             const t = typed(), saved = Object.values(changes);
             return { fields: Object.fromEntries(Object.entries(t.fields).filter(([n, v]) => bad.includes(n) || v !== changes[n])), notes: Object.fromEntries(Object.entries(t.notes).filter(([, v]) => !saved.includes(v.trim()))),
               seen: { ...orig, ...Object.fromEntries(Object.entries(changes).filter(([n]) => !bad.includes(n))) } };
           });
         });
     }
-    /** Konflikt: nic nie zapisano; karta pokazuje aktualny stan z Selly i różnice, a wpisane wartości zostają (następny zapis znowu przez podgląd). */
+ 
     function conflict() { reload({ ok: false, text: 'Nic nie zapisano: karta zmieniła się w Selly po otwarciu. Pokazujemy aktualne dane.' }, () => ({ ...typed(), conflict: true })); }
     async function removeRecord() {
       const pre = await sellyCall({ op: 'delete', screen: cfg.id, id: part, dryRun: true });
@@ -271,7 +271,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
     }
     function lab2(name) { const f = F(name); return f ? lab(f) : name; }
   }
-  /** Karta od nowa z Selly; wpisane i niezapisane wartości zostają (left() — co przenieść, domyślnie wszystko). Gdy odczyt się nie uda, karta zostaje bez zmian. */
+ 
   function reload(message, left) {
     return sellyCall({ op: 'read', screen: cfg.id, view: 'record', id: part }).then(r => {
       if (!alive()) return;
@@ -280,7 +280,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
     });
   }
 
-  // ─── Nowy wpis (reklamacja): pusty formularz z Selly → podgląd → native:create z opId ───
+
   function paintNew(d) {
     const lab = f => (C.labels && C.labels[f.name]) || f.label || f.name;
     const fields = d.fields.filter(f => f.editable && !(C.events || []).includes(f.name));
@@ -294,8 +294,8 @@ export function showCaseCard(box, cfg, part, query, alive) {
     };
     const form = el('div', { class: 'nat-form' }, fields.filter(f => f.type !== 'checkbox').map(f => el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, lab(f) + (req.includes(f.name) ? ' *' : '')), ctl(f))));
     const orig = Object.fromEntries(fields.map(f => [f.name, f.value]));
-    // wypełnienie z adresu (np. „Zgłoś reklamację…” z karty zamówienia): tylko pola z allowlisty, tylko puste pola tekstowe, wartość w bezpiecznym kształcie;
-    // trafia do podglądu jak wpisana ręcznie (serwer i tak waliduje)
+
+
     for (const [name, re] of PREFILL) {
       const v = query && typeof query.get === 'function' ? String(query.get(name) || '').trim() : '';
       const i = v && re.test(v) ? form.querySelector('input[type="text"][data-field="' + name + '"]') : null;
@@ -327,7 +327,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
     form.addEventListener('keydown', ev => {
       if (ev.key !== 'Enter' || ev.isComposing || !ev.target.matches('input[type="text"]')) return;
       ev.preventDefault();
-      if (ev.target.dataset.field === PREFILL[0][0]) { ev.target.dispatchEvent(new Event('change', { bubbles: true })); return; }   // numer zamówienia: Enter wczytuje jego pozycje
+      if (ev.target.dataset.field === PREFILL[0][0]) { ev.target.dispatchEvent(new Event('change', { bubbles: true })); return; }
       if (!add.disabled) add.click();
     });
     box.replaceChildren(toolbar((cfg.create && cfg.create.title) || 'Nowy wpis'), msgBox,
@@ -342,16 +342,16 @@ const orderItemName = p => {
   return (String(p.name || '').trim() + (feat ? ' (' + feat + ')' : '')).slice(0, 200);
 };
 
-/**
- * Nowa reklamacja z numerem zamówienia (np. „Zgłoś reklamację…” z karty): wybór pozycji zamówienia wypełnia „Produkt”, a numer klienta — „Id użytkownika”.
- * Dane z kopii panelu (orders:resolve → orders:get live:false — bez zapytań do Selly); nic nie trafia do adresu. Wpisanego ręcznie nie nadpisujemy;
- * brak prawa do zamówień / nieznany numer = formularz zostaje jak dotąd (pola do wpisania ręcznie).
- */
+
+
+
+
+
 function orderFill(form) {
   const field = n => form.querySelector('[data-field="' + n + '"]');
   const nrI = field('zamowienie_numer'), prodI = field('produkt'), userI = field('user_id');
   if (!nrI || !prodI) return;
-  const auto = new Map();   // pole → wartość wpisana przez nas (tylko ją wolno zastąpić / wyczyścić po zmianie numeru)
+  const auto = new Map();
   const put = (i, v) => { if (i && (!i.value || i.value === auto.get(i))) { i.value = v; auto.set(i, v); } };
   let seq = 0, box = null;
   const load = async () => {
@@ -381,7 +381,7 @@ function orderFill(form) {
 }
 
 const normText = s => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
-/** Pozycja zwrotu: produkt[n] / produkt_ilosc[n] → „Pozycja n — produkt / ilość”. */
+ 
 export function posLabel(name) {
   const m = POS.exec(name || '');
   return m ? 'Pozycja ' + m[2] + ' — ' + (m[1] ? 'ilość' : 'produkt') : null;
@@ -391,3 +391,4 @@ function diffTable(diff, labelOf) {
     el('tbody', null, diff.map(x => el('tr', { class: x.danger ? 'cs-danger' : null }, el('td', null, labelOf(x.name) || x.label), el('td', { class: 'nat-before' }, x.beforeText || x.before || '—'),
       el('td', null, el('strong', null, x.afterText || x.after || '—'))))));
 }
+//osa:hf899047bf1c9

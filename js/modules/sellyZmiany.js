@@ -1,8 +1,8 @@
-// Moduł „Zmiany w Selly” (tylko administrator): co zmieniło się w strukturze panelu Selly od ostatnich sprawdzeń
-// (menu, strony, kolumny, pola formularzy, przyciski). Źródła: rozszerzenie Chrome, specyfikacja API i serwerowe sprawdzanie panelu; backend: map:latest, map:history, map:retry.
-import { el, loadingBox, isUnavailable, dateStr } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { ITEMS } from '../core/nav.js?v=56c844f7';
+
+
+import { el, loadingBox, isUnavailable, dateStr } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { ITEMS } from '../core/nav.js?v=h3a9e32041be8';
 
 const TYPES = {
   'page+': 'Nowa strona', 'page-': 'Zniknęła strona', 'menu+': 'Nowa pozycja menu', 'menu-': 'Zniknęła pozycja menu', 'menu~': 'Zmieniona nazwa w menu',
@@ -15,7 +15,7 @@ const TYPES = {
 const API_TIP = 'Zmiana dotyczy endpointu API Selly, którego używa serwer panelu OSA — może wymagać poprawki w kodzie.';
 const MAJOR_TIP = 'Zmiana dotyczy strony, którą odwzorowuje już panel OSA (pozycja menu z własnym ekranem) — może zepsuć naszą wersję albo warto ją odwzorować.';
 
-/** Trasy Selly (parametr a=), które panel OSA już obsługuje własnym ekranem. */
+ 
 const implemented = () => ITEMS.filter(i => i.a && (i.kind === 'osa' || i.kind === 'resource')).map(i => i.a);
 export const touchesOurs = (route, ours) => !!route && ours.some(a => route === a || route.startsWith(a + '.'));
 
@@ -46,7 +46,7 @@ function changeRows(changes, ours, src) {
     el('td', null, c.d || '')));
 }
 
-/** Wiersz „źródło: ostatnie udane sprawdzenie” (+ co robi). */
+ 
 function sourceLine(src, l) {
   return el('div', { class: 'sub' },
     el('span', { class: 'tag tip', title: SRC_TIP[src] }, SRC[src]), ' ',
@@ -101,7 +101,7 @@ function render(data, history) {
 }
 
 async function retry() {
-  try { await api('map:retry'); } catch (e) { /* ekran pokaże stan przy odświeżeniu */ }
+  try { await api('map:retry'); } catch (e) {  }
   load();
 }
 
@@ -130,3 +130,4 @@ export default {
   },
   unmount() { S.seq++; },
 };
+//osa:h1c769b00480a

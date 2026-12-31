@@ -1,10 +1,10 @@
-// „Sezon” (#/sezon, tylko administrator): (A) lista kontrolna przed sezonem — pozycje sprawdzane same ze stanów panelu + pozycje ręczne do odhaczenia;
-// (B) zamknięcie sezonu — liczby sezonu z kopii panelu (zamówienia, przychód brutto, licencje, zwroty), wydruk / CSV i migawka w archiwum panelu
-// (nic nie jest kasowane). 0 zapytań do Selly. Serwer: panel/worker/src/modules/season.js (season:get, season:summary, season:mark, season:close).
-import { el, pageToolbar, loadingBox, emptyState, isUnavailable, downloadCsv, flash } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { autoItem, MANUAL, summaryRows, grossNote, csvRows, progress, seasonLabel, seasonChoices, currentSeason, plTime, plDate, nf, zl } from './sezonLogika.js?v=56c844f7';
+
+
+
+import { el, pageToolbar, loadingBox, emptyState, isUnavailable, downloadCsv, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { autoItem, MANUAL, summaryRows, grossNote, csvRows, progress, seasonLabel, seasonChoices, currentSeason, plTime, plDate, nf, zl } from './sezonLogika.js?v=h70faae3bd9b0';
 
 const MSG_UNAVAILABLE = 'Ekran Sezon wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
 const MARK = { ok: '✓', warn: '!', bad: '✗', info: 'i' };
@@ -19,7 +19,7 @@ function errorBox(err, again) {
 }
 const snapOf = () => (S.data && S.data.archive || []).find(x => x.season === S.season) || null;
 
-// ─── (A) Lista przed sezonem ────────────────────────────────────────────────
+
 
 function autoRow(a) {
   const x = autoItem(a, browserExt());
@@ -74,7 +74,7 @@ function loadList() {
     .catch(e => { if (my === S.seq && S.root) S.listBox.replaceChildren(errorBox(e, loadList)); });
 }
 
-// ─── (B) Zamknięcie sezonu ──────────────────────────────────────────────────
+
 
 function sumTable(live, snap) {
   const L = summaryRows(live), Sn = summaryRows(snap), base = L.length ? L : Sn;
@@ -125,7 +125,7 @@ function loadSum() {
 
 async function closeSeason() {
   const snap = snapOf();
-  // pierwsza migawka niczego nie zastępuje — bez pytania
+
   const ok = !snap || await confirmDialog({ id: 'szConfirm', title: 'Zastąpić migawkę sezonu ' + S.season + '?',
     body: 'Migawka z ' + plTime((snap || {}).ms) + ' zostanie zastąpiona bieżącymi liczbami. ' + 'Zapisuję tylko liczby (zamówienia, przychód, licencje, zwroty) w archiwum panelu. Żadne zamówienia ani inne dane nie są kasowane.',
     confirmLabel: 'Zastąp' });
@@ -137,7 +137,7 @@ async function closeSeason() {
   } catch (e) { flash('szFlash', 'Nie zapisano: ' + ((e && e.message) || 'błąd'), 'error'); }
 }
 
-/** Wydruk w tej samej karcie (style wydruku Zamknięcia dnia: css/pulpit.css → body.dc-printing #dcPrint). */
+ 
 function printSummary() {
   const rows = csvRows(S.sum, snapOf());
   if (!rows.length) return;
@@ -185,3 +185,4 @@ export default {
   mount(host, params) { S.root = host; S.data = null; S.sum = null; build(params && params.query); },
   unmount() { S.seq++; S.sseq++; S.root = null; },
 };
+//osa:h814f1f533c48

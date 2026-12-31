@@ -1,11 +1,11 @@
-// Widok „Rodziny” raportów sprzedaży: ten sam produkt „kanoniczny” w kolejnych latach (np. „Śpiewnik OTK 2021 … 2026” to osobne produkty w Selly).
-// Lista rodzin (grupowanie automatyczne po nazwie bez roku — Worker, lib/families.js) → wybór rodziny → porównanie rok do roku: wykres, tabela, produkty-członkowie.
-// Zaawansowane (ukryte, tylko administrator): scalanie, podział, dodawanie / usuwanie produktów, zmiana nazwy rodziny — zapis w D1, wspólny dla wszystkich.
-import { placeMark } from '../core/router.js?v=56c844f7';
-import { el, loadingBox, sortTh, downloadMenuButton, debounce, flash, matchSearch } from '../core/ui.js?v=56c844f7';
-import { svg, zl, zl0, int, qty, pctText, pctFmt, deltaEl, niceMax, tile, zoomButton, pcsLabel, PCS_TIP, periodsBatched } from './raportyKit.js?v=56c844f7';
-import { lineChart, sortState, sortRows, slotLabels, periodReq } from './raportyLata.js?v=56c844f7';
-import { costShown, costValue, costDefs, costBar, costTipText, costLegend } from './chartCost.js?v=56c844f7';
+
+
+
+import { placeMark } from '../core/router.js?v=h33e912fb8931';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, flash, matchSearch } from '../core/ui.js?v=hcbe944f0c1e4';
+import { svg, zl, zl0, int, qty, pctText, pctFmt, deltaEl, niceMax, tile, zoomButton, pcsLabel, PCS_TIP, periodsBatched } from './raportyKit.js?v=h5db16d10bcc0';
+import { lineChart, sortState, sortRows, slotLabels, periodReq } from './raportyLata.js?v=h59ddddc7d56b';
+import { costShown, costValue, costDefs, costBar, costTipText, costLegend } from './chartCost.js?v=h33770af17ca7';
 
 const MEAS = {
   qty: { label: 'Sprzedane sztuki', short: 'Sztuki', i: 0, fmt: qty, tip: 'Suma sztuk wszystkich produktów rodziny w liczonych zamówieniach' },
@@ -13,14 +13,14 @@ const MEAS = {
   orders: { label: 'Zamówienia', short: 'Zamówienia', i: 2, fmt: int, tip: 'W ilu zamówieniach wystąpił któryś produkt rodziny (zamówienie z kilkoma produktami rodziny liczy się raz)' },
   avg: { label: 'Średnia cena', short: 'Średnia cena', fmt: zl, tip: 'Wartość podzielona przez liczbę sztuk' },
 };
-/** Miary widoku; przy przeliczeniu na sztuki (pcs) sztuki i średnia cena nazwane wprost. */
+ 
 const measSet = pcs => (pcs ? { ...MEAS, qty: { ...MEAS.qty, label: pcsLabel(true), short: pcsLabel(true), tip: MEAS.qty.tip + PCS_TIP }, avg: { ...MEAS.avg, label: 'Średnia cena za sztukę', short: 'Średnia cena za sztukę', tip: 'Wartość podzielona przez liczbę sztuk (po przeliczeniu na sztuki)' } } : MEAS);
 const totalOf = (m, p) => (m === 'avg' ? p.avg : p[m]);
 const bucketVal = (m, p, k) => { if (k > p.last || k >= p.buckets.length) return null; const b = p.buckets[k]; return m === 'avg' ? (b[0] ? b[1] / b[0] : 0) : b[MEAS[m].i]; };
-const FL = { list: null, mine: 0 };   // pamięć listy rodzin (czyszczona po zapisie)
+const FL = { list: null, mine: 0 };
 export const resetFamilies = () => { FL.list = null; };
 
-/** Pobiera dane widoku: lista rodzin albo rodzina rok do roku. */
+ 
 export async function rodzinyFetch(api, E, Q, lataRequest, onProgress) {
   if (!Q.fam) {
     if (!FL.list) FL.list = await api('reports:families', {});
@@ -50,7 +50,7 @@ function listView(c, d) {
 }
 
 function barChart(P, m, fmt, id, aria) {
-  const withCost = m === 'value' && costShown() && P.some(p => p.cost);   // koszt zakupu w słupku wartości (wartość pozycji brutto bez dostawy = towar)
+  const withCost = m === 'value' && costShown() && P.some(p => p.cost);
   const W = 560, H = 220, L = 64, R = 10, T = 14, B = 34, iw = W - L - R, ih = H - T - B, vals = P.map(p => totalOf(m, p)), bw = Math.min(64, iw / P.length * 0.62);
   const max = niceMax(Math.max(0, ...vals, ...(withCost ? P.map(p => costValue(p.cost)) : [])));
   const s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'rp-svg', role: 'img', 'aria-label': aria }), hatch = withCost ? costDefs(svg) : null;
@@ -83,7 +83,7 @@ function yearsView(c, d) {
     m === 'value' ? costLegend(P.map(p => p.cost), () => { const nb = barsCard(); bars.replaceWith(nb); bars = nb; }, 'famCostLegend') : null),
   barChart(P, m, M.fmt, 'famBarChart', 'Wykres słupkowy: ' + M.label + ' rodziny ' + fam.name + ' w okresach ' + P.map(p => p.label).join(', ')), note);
   let bars = barsCard();
-  // wykres przebiegu (dni / tygodnie / miesiące) — linia na rok
+
   const longest = P.reduce((a, p, i) => (p.buckets.length > P[a].buckets.length ? i : a), 0), ref = E.periods[longest], SL = slotLabels(d.group, ref), N = P[longest].buckets.length;
   const labels = Array.from({ length: N }, (_, k) => SL.short(k));
   const col = i => (i === last ? { color: 'var(--accent)', w: 3, dash: '' } : i === prev ? { color: 'var(--tone-2)', w: 2.5, dash: '7 4' } : { color: 'var(--tone-' + (3 + (n - 3 - i) % 4) + ')', w: 1.6, dash: '' });
@@ -92,7 +92,7 @@ function yearsView(c, d) {
   const gword = { day: 'dniami', week: 'tygodniami', month: 'miesiącami' }[d.group];
   const line = el('section', { class: 'card rp-card', id: 'famLine' }, el('div', { class: 'rp-head' }, el('h2', null, M.label + ' ' + gword), el('span', { class: 'rp-grow' }), zoomButton(() => document.getElementById('famLineChart'), M.label + ' ' + gword)),
     lineChart({ labels, series, fmt: M.fmt, id: 'famLineChart', aria: 'Wykres liniowy: ' + M.label + ' rodziny ' + fam.name + ' ' + gword, titleOf: SL.full, partial }));
-  // tabela rok do roku
+
   const rows = P.map((p, i) => ({ p, i, name: p.members.filter(x => x.qty).map(x => x.name).join(' · ') || '—', qty: p.qty, value: p.value, orders: p.orders, avg: p.avg, chg: i ? pctText(totalOf(m, p), totalOf(m, P[i - 1])) : null }));
   const st = sortState(Q, 'fy', { sort: 'year', dir: 'desc' });
   const sorted = sortRows(rows, st, (r, k) => (k === 'year' ? r.i : k === 'name' ? r.name.toLowerCase() : k === 'chg' ? r.chg : r[k]));
@@ -107,7 +107,7 @@ function yearsView(c, d) {
     downloadMenuButton('famYearsDl', () => ({ sheet: 'Rodzina', file: 'raport-rodzina-' + fam.name.replace(/[^\w]+/g, '-').slice(0, 30), columns: [{ header: 'Okres', type: 'text', width: 12 }, { header: 'Produkty', type: 'text', width: 44 }, { header: MS.qty.short, type: 'number', width: 12 }, { header: 'Wartość', type: 'number', width: 14 }, { header: 'Zamówienia', type: 'number', width: 12 }, { header: MS.avg.short, type: 'number', width: 12 }],
       rows: rows.map(r => [r.p.label, r.name, r.qty, r.value, r.orders, r.avg]), note: 'Rodzina: ' + fam.name + ' · ' + c.sentence() }), null, false, { cls: 'secondary', label: 'Pobierz', title: 'Pobierz tabelę rodziny rok do roku jako Excel albo CSV' })),
     el('div', { class: 'table-wrap' }, tbl));
-  // produkty-członkowie × okresy
+
   const memRows = fam.members.map(x => ({ x, vs: P.map(p => { const e = p.members.find(y => y.id === x.id); return e ? e[m === 'avg' ? 'avg' : m] : 0; }) }));
   const showMult = !!(d.mixedPacks || d.pcs || fam.members.some(x => x.mult > 1 || x.multSrc === 'ambiguous' || x.multSrc === 'manual'));
   const multTh = el('th', { class: 'n' }, el('span', { class: 'tip', title: 'Ile sztuk jest w jednym sprzedanym opakowaniu produktu. Odczytane z nazwy (np. „(50 szt.)”) albo ustawione ręcznie w „Edytuj rodzinę”. Służy do przeliczania sprzedaży na sztuki (opcja „Przeliczaj na sztuki”).' }, 'Szt. w opak.'));
@@ -119,9 +119,9 @@ function yearsView(c, d) {
   return [head, kpis, bars, line, table, mem, editBox(c, d)];
 }
 
-// ─── Edycja rodzin (zaawansowane, administrator) ────────────────────────────
 
-/** Sekcja „Sztuk w opakowaniu” (administrator): ręczny mnożnik sztuk produktu; zapisuje tylko zmienione pola. */
+
+ 
 function multBox(fam, msg, run) {
   const rows = fam.members.map(x => {
     const manual = x.multSrc === 'manual', start = manual ? String(x.mult) : '';
@@ -147,7 +147,7 @@ function multBox(fam, msg, run) {
     el('div', { class: 'rp-opts-actions' }, el('button', { type: 'button', class: 'secondary', id: 'famMultSave', title: 'Zapisuje tylko zmienione mnożniki', onclick: save }, 'Zapisz mnożniki')));
 }
 
-/** Notka pod nagłówkiem rodziny: podpowiedź przeliczenia (mieszane opakowania) albo informacja o przeliczeniu. */
+ 
 function packNote(c, d, fam) {
   if (d.mixedPacks && !d.pcs) return el('p', { class: 'muted small rp-note', id: 'famPackNote', role: 'status' }, 'Produkty tej rodziny mają różne wielkości opakowań (np. ×50 i ×1), więc suma „sztuk” miesza opakowania z pojedynczymi sztukami. ',
     el('button', { type: 'button', class: 'secondary small', id: 'famPcsOn', title: 'Przelicza sprzedane opakowania na sztuki (opakowanie × liczba sztuk w opakowaniu)', onclick: () => c.setQ({ szt: '1' }) }, 'Przelicz na sztuki'));
@@ -157,12 +157,12 @@ function packNote(c, d, fam) {
 
 function editBox(c, d) {
   const { api, setQ } = c, fam = d.family, box = el('details', { class: 'card rp-card rp-raw', id: 'famEdit' }, el('summary', { title: 'Opcja zaawansowana: zmiana składu i nazwy rodziny. Zmiana jest wspólna dla wszystkich użytkowników i zapisywana w dzienniku zmian.' }, 'Edytuj rodzinę (zaawansowane)'));
-  if (!(d.editable || (FL.list && FL.list.editable))) {   // link prosto do rodziny: uprawnienie do edycji przychodzi z odpowiedzią rodziny (lista nie musi być wczytana)
+  if (!(d.editable || (FL.list && FL.list.editable))) {
   box.append(el('p', { class: 'muted', id: 'famNoEdit' }, 'Rodziny poprawia administrator panelu — ta zmiana jest wspólna dla wszystkich użytkowników.')); return box; }
   const msg = el('p', { class: 'muted small', id: 'famEditMsg', role: 'status' });
   const run = async (params, ok, after) => { const here = placeMark(); msg.textContent = 'Zapisywanie…'; try { let r; if (Array.isArray(params)) { for (const p of params) r = await api('reports:familySave', { op: 'pack', ...p }); } else r = await api('reports:familySave', params); resetFamilies(); flash('', ok); msg.textContent = ok;
-    for (const i of box.querySelectorAll('input')) i.__typed = false;   // zapisane — po odświeżeniu obowiązuje to, co podał serwer
-    if (!here()) return;   // zapis skończył się po wyjściu z raportów
+    for (const i of box.querySelectorAll('input')) i.__typed = false;
+    if (!here()) return;
     if (after && box.isConnected) after(r); else c.reload(); } catch (e) { msg.textContent = 'Nie zapisano: ' + e.message; } };
   const checks = fam.members.map(x => el('label', { class: 'menu-check' }, el('input', { type: 'checkbox', value: x.id }), el('span', null, x.name + (x.label ? ' · ' + x.label : ''))));
   const picked = () => checks.map(l => l.firstChild).filter(cb => cb.checked).map(cb => cb.value);
@@ -191,3 +191,4 @@ export function rodzinyRender(c) {
   if (d.mode === 'list') return listView(c, d);
   return yearsView(c, d);
 }
+//osa:hcb863b445b62

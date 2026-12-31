@@ -1,15 +1,15 @@
-// Forma dostawy — koszty i warunki (P10): natywny ekran `dostawa` (shared/native/konfiguracja.js) na sesji Selly zalogowanego użytkownika.
-// Trasa #/dostawa/<id>; wejście z listy „Formy dostawy” (zasob.js → listView) i karty formy dostawy. Edycja: nazwa, aktywność, sposób liczenia,
-// progi kosztów (w tym darmowa dostawa = koszt 0), limity wagi / wartości, płatności z dopłatą, kraje. Zapis: tylko zmienione pola → podgląd (dryRun)
-// z różnicą → okno potwierdzenia (koszty = okno „niebezpieczne”) → zapis → ponowny odczyt. Usuwanie: tylko administrator (native:delete) z wpisaniem numeru.
-import { el, loadingBox } from '../core/ui.js?v=56c844f7';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=56c844f7';
-import { ctx } from '../core/client.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { invalidate } from '../core/cache.js?v=56c844f7';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, SAVE_TIP, changeList } from './sellyNative.js?v=56c844f7';
+
+
+
+
+import { el, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { invalidate } from '../core/cache.js?v=hc09e746af806';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=h7b70cb5d1e50';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, SAVE_TIP, changeList } from './sellyNative.js?v=h7b70cb5d1e50';
 
 const SCREEN = 'dostawa';
 const LABELS = { delivery: 'Nazwa w sklepie', paramters_active: 'Aktywna w sklepie', cost_by: 'Koszt liczony według', min_weight: 'Waga minimalna (kg)', max_weight: 'Waga maksymalna (kg)',
@@ -59,7 +59,7 @@ export const dostawa = (() => {
     paint(id, r.data, message);
   }
 
-  /** keep: wartości wpisane wcześniej przez użytkownika (konflikt, niepotwierdzony zapis) — wracają na formularz jako niezapisane zmiany. */
+ 
   function paint(id, d, message, keep) {
     const by = Object.fromEntries(d.fields.map(f => [f.name, f]));
     const can = !!d.canSave;
@@ -78,7 +78,7 @@ export const dostawa = (() => {
     const row = name => by[name] ? el('div', { class: 'cfg-row cfg-edit', 'data-name': name }, el('span', { class: 'cfg-lbl tip', title: TIPS[name] || '' }, LABELS[name] || name), ctl(name, { num: !/^(delivery|paramters_active|cost_by)$/.test(name) })) : null;
     const sec = (title, tip, body, open, id2) => el('details', { class: 'cfg-sec card', id: id2, open: open ? true : null }, el('summary', { title: tip }, el('span', { class: 'cfg-sec-t' }, title)), body);
 
-    // progi kosztów: value_min[i] / cost[i] / gauge[i]; i = -1 → nowy próg
+
     const tiers = d.fields.map(f => idxOf(f.name, 'value_min')).filter(x => x != null).sort((a, b) => (a === '-1') - (b === '-1') || Number(a) - Number(b));
     const unit = { 1: 'kg', 2: 'zł', 3: 'szt.' }[(by.cost_by || {}).value] || '';
     const th = (t, tip) => el('th', { title: tip, class: 'tip' }, t);
@@ -114,7 +114,7 @@ export const dostawa = (() => {
     };
     dirty = () => Object.keys(collect()).length > 0;
     const tip0 = 'Najpierw zmień któreś z ustawień — nic nie zapisze się samo';
-    let busy = false;   // zapis w drodze — drugi klik nic nie wysyła
+    let busy = false;
     const save = el('button', { type: 'button', class: 'primary', id: 'dlvSave', disabled: true, title: tip0, onclick: async () => { if (busy) return; busy = true; try { await confirmSave(id, collect(), orig, by, collect); } finally { busy = false; } } }, 'Zapisz w Selly');
     const chgs = changeList('dlvChgs'), shown = (n, v) => { const f = by[n] || {}; return f.type === 'checkbox' ? (v ? 'tak' : 'nie') : ((f.options || []).find(o => o.value === v) || {}).text || v; };
     const sync = () => { const ch = collect(), n = Object.keys(ch).length; chgs.set(Object.keys(ch).map(k => ({ label: labelOf(k, by), before: shown(k, orig[k]), after: shown(k, ch[k]) }))); save.disabled = !n; save.title = n ? SAVE_TIP : tip0; };
@@ -179,7 +179,7 @@ export const dostawa = (() => {
         if (!r.ok) { if (r.code === 'conflict') await conflict(); else showMsg(note('nat-err', 'Zapis nie powiódł się: ' + (r.error || 'błąd') + unsureNote(r))); return; }
         invalidate('res:'); invalidate('orders:meta');
         const v = r.data.verified, bad = v ? [] : r.data.mismatches || [];
-        if (bad.length) {   // Selly nie potwierdziło części pól: wpisane wartości zostają w formularzu
+        if (bad.length) {
           const my = ++seq, r2 = await read();
           if (!root || my !== seq) return;
           const m = note('nat-err', el('p', null, 'Selly przyjęło zapis, ale nie potwierdziło wszystkich pól (' + bad.map(n => labelOf(n, by)).join(', ') + '). Twoje wartości zostały w formularzu — sprawdź je w Selly.'));
@@ -213,3 +213,4 @@ export const dostawa = (() => {
 
   return { id: 'dostawa', title: 'Forma dostawy — koszty i warunki', routes: ['<id>'], mount, unmount, native: true };
 })();
+//osa:hb8530f9808fc

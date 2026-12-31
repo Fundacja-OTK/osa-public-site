@@ -1,14 +1,14 @@
-// Katalog menu panelu OSA: wszystkie sekcje panelu Selly (docs/selly-admin-map.md) + dodatki OSA.
-// Pozycja: { id, title, a?, kind, tip?, admin? }
-//   kind 'osa'      — własny ekran panelu OSA (moduł o tym id)
-//   kind 'resource' — ekran uniwersalny (lista / karta / formularz ze specyfikacji API; modules/zasob.js)
-//   kind 'soon'     — Selly ma API, ekran OSA w planie; do tego czasu strona z linkiem do Selly
-//   kind 'selly'    — tylko panel Selly (brak API) — otwiera Selly w nowej karcie
-//   a — trasa panelu Selly (?a=...), do linku „otwórz w Selly” i przekierowań z rozszerzenia
-// Widoczność sekcji OSA zależy od uprawnień konta Selly (shared/panelAuth.js → canSee; docs/auth.md).
-// '-' w liście pozycji = separator grupy.
-// Układ menu bocznego (krótka lista codzienna, zwijane grupy, synonimy do szukania) — PRIMARY / GROUPS / GROUP_OF / SYNONYMS niżej;
-// pozycje dopisuj tu jak dotąd (jedna na linię) — nowa pozycja trafia sama do grupy swojej sekcji.
+
+
+
+
+
+
+
+
+
+
+
 
 export const SECTIONS = [
   { id: 'sprzedaz', title: 'Sprzedaż', icon: 'bag', items: [
@@ -32,7 +32,7 @@ export const SECTIONS = [
     { id: 'przesylki-orlenpaczka', title: 'Przesyłki — Orlen Paczka', label: 'Orlen Paczka', parent: 'przesylki', to: '/przesylki/orlenpaczka', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Orlen Paczka (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-ups', title: 'Przesyłki — UPS', label: 'UPS', parent: 'przesylki', to: '/przesylki/ups', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika UPS (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-furgonetka', title: 'Przesyłki — Furgonetka.pl', label: 'Furgonetka.pl', parent: 'przesylki', to: '/przesylki/furgonetka', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Furgonetka.pl (zakładka w ekranie Przesyłki)' },
-    { id: 'przesylki-suus', title: 'Przesyłki — Rohlig Suus', label: 'Rohlig Suus', parent: 'przesylki', to: '/przesylki/suus', kind: 'osa', menu: false /* Suus nieużywany (właściciel) — trasa zostaje */, tip: 'Kolejka i przesyłki przewoźnika Rohlig Suus (zakładka w ekranie Przesyłki)' },
+    { id: 'przesylki-suus', title: 'Przesyłki — Rohlig Suus', label: 'Rohlig Suus', parent: 'przesylki', to: '/przesylki/suus', kind: 'osa', menu: false , tip: 'Kolejka i przesyłki przewoźnika Rohlig Suus (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-poczta', title: 'Przesyłki — Poczta Polska', label: 'Poczta Polska', parent: 'przesylki', to: '/przesylki/poczta', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika Poczta Polska (zakładka w ekranie Przesyłki)' },
     { id: 'przesylki-fedex', title: 'Przesyłki — FedEx', label: 'FedEx', parent: 'przesylki', to: '/przesylki/fedex', kind: 'osa', tip: 'Kolejka i przesyłki przewoźnika FedEx (zakładka w ekranie Przesyłki)' },
     { id: 'statusy-przesylek', title: 'Statusy przesyłek FedEx', kind: 'osa', perm: 'przesylki', tip: 'Statusy przesyłek FedEx krajowego z zamówień albo z pliku — sprawdzane przez rozszerzenie OSA w Chrome; niedoręczone można dodać do śledzenia w furgonetka.pl' },
@@ -93,7 +93,7 @@ export const SECTIONS = [
     { id: 'kategorie-tagi', title: 'Tagi w kategoriach', a: 'kategorie.kategorieTagi', kind: 'osa', tip: 'Wybierz tag i zobacz, w których kategoriach jest przypisany (tylko odczyt; przypisanie tagów do kategorii zmienisz w „Kategoria: dodatki”)' },
   ] },
   { id: 'marketing', title: 'Marketing', icon: 'megaphone', items: [
-    // === sprzedaż (kupony, koszyki) ===
+
     { id: 'koszyki', title: 'Koszyki', a: 'carts', kind: 'osa', tip: 'Porzucone koszyki z Selly: lista z filtrami, produkty i dane klienta, linki do klienta i zamówienia (tylko odczyt, na Twojej sesji Selly)' },
     { id: 'kupony', title: 'Kupony rabatowe', a: 'rabaty.kuponyRabatowe', kind: 'osa', tip: 'Kupony rabatowe z Selly: lista, karta kuponu, dodawanie i edycja rabatu, ważności i limitów (na Twojej sesji Selly)' },
     { id: 'kupony-auto', title: 'Automatyczna wysyłka kuponów', a: 'rabaty.kuponyRabatoweAutomatycznaWysylka', kind: 'osa', tip: 'Kiedy sklep sam wysyła kupon klientowi (po zapisie do newslettera, po zamówieniu): ustawienia z podglądem zmian przed zapisem' },
@@ -219,18 +219,18 @@ export const SECTIONS = [
   ] },
 ];
 
-/** Wszystkie pozycje (bez separatorów), z odnośnikiem do sekcji. */
+ 
 export const ITEMS = SECTIONS.flatMap(s => s.items.filter(i => i !== '-').map(i => ({ ...i, section: s.id })));
 export const itemById = id => ITEMS.find(i => i.id === id) || null;
 export const sectionOf = id => { const i = itemById(id); return i ? SECTIONS.find(s => s.id === i.section) : null; };
 
 
 
-// ─── Układ menu bocznego: krótka lista codzienna + zwijane grupy ────────────
-// SECTIONS (wyżej) zostaje katalogiem 1:1 z Selly; tu tylko UKŁAD. Nowa pozycja w SECTIONS trafia sama do grupy swojej
-// sekcji (GROUPS[].from) — nie trzeba nic dopisywać. Do głównego menu: dopisz id do PRIMARY; inna grupa niż sekcja: GROUP_OF.
 
-/** Główne menu: codzienna praca w małym sklepie, w kolejności częstości użycia (Pulpit jest zawsze nad nimi). label = krótsza nazwa w menu (pełna w tooltipie). */
+
+
+
+ 
 export const PRIMARY = [
   { id: 'zamowienia', icon: 'receipt' },
   { id: 'speedmail', icon: 'send' },
@@ -243,7 +243,7 @@ export const PRIMARY = [
   { id: 'licencje', icon: 'badge' },
 ];
 
-/** Zwijane grupy (kolejność w menu); from = sekcje SECTIONS, których pozycje trafiają do grupy (w tej kolejności). */
+ 
 export const GROUPS = [
   { id: 'sprzedaz', title: 'Sprzedaż', icon: 'bag', from: ['sprzedaz'], tip: 'Oferty, subskrypcje, dropshipping, przesyłki Furgonetki, reklamacje, zwroty' },
   { id: 'katalog', title: 'Katalog', icon: 'tag', from: ['asortyment'], tip: 'Kategorie, zestawy, producenci, warianty, tagi, gwarancje i masowe zmiany produktów' },
@@ -255,7 +255,7 @@ export const GROUPS = [
   { id: 'administracja', title: 'Konto i administracja', icon: 'shield', from: ['konto', 'dodatki'], tip: 'Konta i uprawnienia, płatności i zlecenia u Selly, usługi dodatkowe, administracja panelu OSA' },
 ];
 
-/** Wyjątki: pozycja w innej grupie niż jej sekcja w Selly (dopisywane na końcu grupy). */
+ 
 export const GROUP_OF = {
   'zmiana-cen': 'katalog', 'zmiana-danych': 'katalog', oznaczenia: 'katalog', 'zmiana-kategorii': 'katalog', usuwanie: 'katalog', ai: 'katalog',
   'ceny-auto': 'marketing', 'ai-zdarzenia': 'katalog', 'ai-tlumaczenia': 'katalog',
@@ -264,7 +264,7 @@ export const GROUP_OF = {
   'int-porownywarki': 'integracje', 'int-przesylki': 'integracje', 'int-fk': 'integracje', 'int-eksporty': 'integracje', 'int-opcje-eksportow': 'integracje', 'int-dodatkowe': 'integracje', 'integracje-przeglad': 'integracje', api: 'integracje', frontapi: 'integracje',
 };
 
-/** Synonimy do wyszukiwania w menu: słowa, których ktoś może szukać, i nazwy z panelu Selly (bez polskich znaków też zadziała). */
+ 
 export const SYNONYMS = {
   zamowienia: 'sprzedaż lista zamówień', speedmail: 'magazyn zewnętrzny SM paczka zleceń stan alert dosyłka korekta tempo sprzedaży prognoza wysyłka', przesylki: 'InPost DPD DHL UPS Orlen paczka paczkomat etykiety nadanie kurier list przewozowy',
   furgonetka: 'kurier przesyłki', suus: 'Rohlig kurier przesyłki', produkty: 'asortyment towary ceny stany', magazyny: 'stany magazynowe inwentaryzacja przesunięcia wydania',
@@ -294,18 +294,18 @@ export const SYNONYMS = {
 
 const SEC_GROUP = Object.fromEntries(GROUPS.flatMap(g => g.from.map(s => [s, g.id])));
 const isPrimary = id => PRIMARY.some(p => p.id === id);
-/** Grupa pozycji (id grupy) — null dla pozycji głównego menu i nieznanych. */
+ 
 export const groupOf = id => { const i = itemById(id); return !i || isPrimary(id) ? null : GROUP_OF[id] || SEC_GROUP[i.section] || GROUPS[GROUPS.length - 1].id; };
 export const groupById = id => GROUPS.find(g => g.id === id) || null;
-/** Słowa do wyszukiwania pozycji (oprócz nazwy): synonimy, nazwa sekcji w Selly, trasa Selly. */
+ 
 export const keywordsOf = i => [SYNONYMS[i.id] || '', (SECTIONS.find(s => s.id === i.section) || {}).title || '', i.a || ''].join(' ');
 
-/**
- * Model menu (bez DOM — testy jednostkowe): { primary: [pozycja + { icon, label? }], groups: [grupa + { items: [pozycja | '-'] }] }.
- * visible(pozycja) → bool (uprawnienia). Pozycje „w planie” (kind 'soon') są na końcu swojej grupy, nigdy w głównym menu.
- */
+
+
+
+
 export function menuModel(visible) {
-  const vis = i => !!i && i.menu !== false && (!visible || visible(i));   // menu:false = tylko przekierowanie (np. dawne listy przewoźników)
+  const vis = i => !!i && i.menu !== false && (!visible || visible(i));
   const primary = PRIMARY.map(p => itemById(p.id) && { ...itemById(p.id), icon: p.icon, ...(p.label ? { label: p.label } : {}) }).filter(i => vis(i) && i.kind !== 'soon');
   const taken = new Set(primary.map(i => i.id));
   const groups = GROUPS.map(g => {
@@ -325,7 +325,7 @@ export function menuModel(visible) {
   return { primary, groups };
 }
 
-// Ikony (własne, obrys 1.75 px, 24×24) — ścieżki SVG
+
 export const ICONS = {
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4',
   send: 'M21 3L10 14M21 3l-7 18-4-7-7-4z',
@@ -370,3 +370,4 @@ export function icon(name, cls) {
   svg.append(p);
   return svg;
 }
+//osa:h3a9e32041be8

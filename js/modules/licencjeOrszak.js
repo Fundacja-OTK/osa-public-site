@@ -1,17 +1,17 @@
-// Karta orszaka (#/licencje/orszak/<ok>): nagłówek (podmiot, miejsce, skąd dane, stan w cyklu odnowienia), oś lat (licencja / pakiet,
-// zamówienia sezonu, numery zamówień licencji), powiązane konta i możliwe duplikaty. Tylko odczyt — akcja „orszak” (Worker), z tymi samymi
-// ustawieniami co lista orszaków. Wczytywany leniwie z licencje.js (lista licencji startuje bez tego pliku).
-import { el, money, plural, loadingBox, pageToolbar } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
+
+
+
+import { el, money, plural, loadingBox, pageToolbar } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
 import { BOOT, ors, commonParams, seasonLabel, WOJ_LABEL, srcTag, orderLink, clientLink, clientUrl, contactLines,
-  cyclePill, todayIso, statusName } from './licencjeWspolne.js?v=56c844f7';
-import { cycleOf, cleanLateDays } from '../lib/licCycle.js?v=56c844f7';
+  cyclePill, todayIso, statusName } from './licencjeWspolne.js?v=he8a737822620';
+import { cycleOf, cleanLateDays } from '../lib/licCycle.js?v=hd16fe4690220';
 
 const OK_RE = /^o[1-9]\d{0,11}$/;
 const cardHref = ok => '#/licencje/orszak/' + ok;
 const backLink = () => el('a', { href: '#/licencje/orszaki', class: 'btn-secondary', title: 'Wróć do zestawienia „Orszaki wg województw”' }, '← Orszaki');
 
-// Jak zamówienie licencji trafiło do konta (pole v w licOrders) i reguły połączenia grupy (match z akcji orszak)
+
 const VIA = { a: 'konto w sklepie', e: 'ten sam e-mail', p: 'ten sam telefon', g: 'zakup bez konta (gość)' };
 const MATCH = {
   a: 'Zamówienia złożone z tego samego konta w sklepie.',
@@ -25,7 +25,7 @@ const DUP_BY = { e: 'ten sam e-mail', p: 'ten sam telefon' };
 
 let reqId = 0;
 
-/** Pokazuje kartę orszaka `ok` w `box` (wywołuje licencje.js przy wejściu na #/licencje/orszak/<ok> i po „Odśwież dane”). */
+ 
 export function showOrszak(box, ok) {
   const id = ++reqId;
   box.style.opacity = 1;
@@ -39,7 +39,7 @@ export function showOrszak(box, ok) {
   if (box.firstChild) box.style.opacity = .5; else box.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję kartę orszaka…')));
   api('orszak', Object.assign({ ok }, params)).then(r => {
     if (id !== reqId) return;
-    // stary klucz (scalenie grup / przesunięta kotwica) → adres z kluczem kanonicznym, bez nowego wpisu w historii
+
     if (r.ok && r.ok !== ok && OK_RE.test(r.ok) && location.hash.indexOf(cardHref(ok)) === 0) history.replaceState(history.state, '', cardHref(r.ok));
     box.style.opacity = 1;
     box.replaceChildren(render(r));
@@ -52,7 +52,7 @@ export function showOrszak(box, ok) {
   });
 }
 
-/** Daty zakupów do stanu w cyklu (lib/licCycle.js): najwcześniejszy liczony zakup licencji / pakietu roku; rok bez szczegółów = ''. */
+ 
 function datesOf(years) {
   const out = new Map();
   const put = (y, d) => { if (d && !(out.get(y) <= d)) out.set(y, d); else if (!out.has(y)) out.set(y, d || ''); };
@@ -91,7 +91,7 @@ function render(r) {
     dupesBlock(r));
 }
 
-/** Oś lat: jedna kolumna na sezon (od pierwszego w danych do bieżącego), wiersze: licencja, pakiet, zamówienia, wartość, numery zamówień licencji. */
+ 
 function yearsAxis(years) {
   const head = el('tr', null, el('th', { scope: 'col', title: 'Co pokazuje wiersz' }, 'Sezon'),
     years.map(Y => el('th', { scope: 'col', class: 'n', title: 'Licencja ' + Y.y + ' — sezon ' + seasonLabel(Y.y) + ' (1 lipca ' + (Y.y - 1) + ' – 30 czerwca ' + Y.y + ')' + (Y.y === BOOT.year ? ', bieżący' : '') }, Y.y + (Y.y === BOOT.year ? ' •' : ''))));
@@ -146,4 +146,4 @@ function dupesBlock(r) {
     r.dupesMore ? el('li', { class: 'muted' }, 'i ' + r.dupesMore + ' więcej') : null)
       : el('p', { class: 'muted small' }, 'Brak — żaden inny orszak nie ma tego samego e-maila ani telefonu.'));
 }
-
+//osa:h876aed2fe474

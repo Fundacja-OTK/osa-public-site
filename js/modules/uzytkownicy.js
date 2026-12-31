@@ -1,17 +1,17 @@
-// „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
-// panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { TITLES, GRANTABLE, GRANT_ONLY, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { sessionsBox, endByLoginBox } from './sesje.js?v=56c844f7';
+
+
+import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { TITLES, GRANTABLE, GRANT_ONLY, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=h488890f2f920';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { sessionsBox, endByLoginBox } from './sesje.js?v=h3c92ae1fff1e';
 
 const MSG_UNAVAILABLE = 'Lista logowań jest w bazie panelu, która ma teraz przerwę.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
 const ADMIN_TIP = 'Administrator panelu OSA = konto, które w Selly ma dostęp do „Konta administratorów” (albo jest wpisane w konfiguracji Workera, ADMIN_LOGINS). Widzi zgłoszenia, zmiany w Selly i ten widok.';
 
-// Opis musi zgadzać się z regułami serwera (writePerm w shared/native/*.js) — pilnuje tests/sec/writeGates.test.js
+
 const GRANTS_COL_TIP = 'W których sekcjach ta osoba może zmieniać dane: administrator panelu we wszystkich, które widzi w Selly, inni tylko za Twoją zgodą tutaj. Zgoda obejmuje też: zwroty, reklamacje, dodatki na karcie klienta (blokada, limit, rabaty), zakładki produktu, pozycje subskrypcji oraz mapowanie statusów i dostaw Allegro (zgoda „Zamówienia”), a zgody „Producenci”, „Warianty i opcje” i „Blog” — także ich ekrany z Selly (prowizje, nazwy atrybutów, kategorie, tagi i komentarze bloga). „Strony i bloki HTML” to dodawanie i zmiana stron informacyjnych i bloków HTML. Bez zgody w panelu, jeśli pozwala na to konto Selly tej osoby: kupony, oferty, stawki VAT, kraje, statusy, formy dostawy, przekierowania, aktualności, menu i slajdy oraz pozostała konfiguracja sklepu. Dostęp do nich ograniczysz w Selly (Konto → Uprawnienia).';
 const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly) — z terminem wybranym obok zestawu. Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku. Ręczna zmiana = „Własny zestaw”.';
 
@@ -19,7 +19,7 @@ const S = { lv: null, alert: null };
 
 const ALERT_TIP = 'Gdy konto zaloguje się do panelu z sieci, z której nie logowało się w ostatnich 90 dniach, administrator dostaje e-mail (login, czas, znacznik sieci, liczba aktywnych sesji — bez adresu). Pierwsze logowanie konta nie wysyła maila. Najwyżej 20 maili na dobę.';
 
-/** Przełącznik „Mail o logowaniu z nowej sieci” (logins:alertSet — serwer sprawdza administratora). */
+ 
 function alertToggle(on) {
   const box = el('input', { type: 'checkbox', id: 'usrLoginAlert', checked: on ? true : null });
   box.onchange = async () => {
@@ -39,7 +39,7 @@ const DAY = 86400e3;
 const day = ms => new Date(Number(ms)).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Warsaw' });
 const dayFull = ms => new Date(Number(ms)).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' });
 const opId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const TERMS = [   // kolejność = lista wyboru; domyślnie bez terminu (decyzja właściciela 2026-12-15)
+const TERMS = [
   { id: 'none', label: 'bez terminu', tip: 'Zgoda obowiązuje, dopóki jej nie odbierzesz.' },
   { id: 'season', label: () => 'do końca sezonu (' + day(grantUntil('season', Date.now())) + ')', tip: 'Zgoda wygaśnie sama 31.01 o 23:59 — po sezonie trzeba ją przedłużyć.' },
   { id: '7d', label: '7 dni', tip: 'Zgoda wygaśnie sama za 7 dni (np. zastępstwo).' },
@@ -47,11 +47,11 @@ const TERMS = [   // kolejność = lista wyboru; domyślnie bez terminu (decyzja
 ];
 const termLabel = t => { const x = TERMS.find(y => y.id === t) || TERMS[0]; return typeof x.label === 'function' ? x.label() : x.label; };
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
-/** Nazwa zestawu z porównania zbiorów (bez kolumny w bazie): '' = tylko podgląd, id zestawu albo 'custom'. */
+ 
 const presetOf = grants => (!grants.length ? '' : ((GRANT_PRESETS.find(p => sameSet(p.sections, grants)) || {}).id || 'custom'));
 const secNames = list => list.map(s => TITLES[s] || s).sort((a, b) => a.localeCompare(b, 'pl'));
 
-/** Zapis całego zbioru zgód (grants:setMany) po potwierdzeniu z listą sekcji; odświeża komórkę. */
+ 
 async function saveSet(r, sections, preset, term, cell) {
   const names = secNames(sections);
   const ok = await confirmDialog({ title: 'Zmienić zgody?', id: 'usrGrantConfirm', confirmLabel: 'Zapisz',
@@ -66,7 +66,7 @@ async function saveSet(r, sections, preset, term, cell) {
   cell.replaceWith(grantsCell(r));
 }
 
-/** Komórka „Może zmieniać”: administrator — wszędzie; inni — zestaw (lista), termin, stan terminu, „Dostosuj ▾” z polami sekcji. */
+ 
 function grantsCell(r) {
   if (r.isAdmin) return el('span', { class: 'tip', title: 'Administrator panelu (dostęp do „Konta administratorów” w Selly) zmienia dane we wszystkich swoich sekcjach' }, 'wszędzie (administrator)');
   const sections = [...new Set([...(r.perms || []), ...GRANT_ONLY])].filter(p => GRANTABLE.includes(p)).sort((a, b) => (TITLES[a] || a).localeCompare(TITLES[b] || b, 'pl'));
@@ -87,7 +87,7 @@ function grantsCell(r) {
     el('option', { value: '', title: 'Bez zgód na zmiany — tylko podgląd z uprawnień Selly', selected: cur === '' }, 'Tylko podgląd'),
     GRANT_PRESETS.map(p => el('option', { value: p.id, title: p.tip + ' Sekcje: ' + secNames(p.sections).join(', ') + '.', selected: cur === p.id }, p.label)),
     el('option', { value: 'custom', title: 'Własny wybór sekcji — zaznacz je pod „Dostosuj ▾”', selected: cur === 'custom' }, 'Własny zestaw'));
-  // stan terminu: najbliższe wygaśnięcie ważnych zgód; po terminie — „wygasło” + Przedłuż (ten sam zbiór, nowy termin)
+
   const untils = Object.values(r.grantsUntil || {}).filter(Boolean);
   let status = null;
   if (untils.length) {
@@ -119,7 +119,7 @@ function grantsCell(r) {
   return cell;
 }
 
-/** Komórka „Aktywne sesje”: liczba; przy sesjach — zwijany panel z listą (ładowaną dopiero po rozwinięciu), „Zakończ” i „Wyloguj wszędzie”. */
+ 
 function sessCell(r) {
   const n = r.sessions || 0;
   if (!n) return '0';
@@ -153,7 +153,7 @@ const cols = () => {
   ];
 };
 
-/** Lista na wspólnym `core/listView.js` (całość w przeglądarce: szukanie, sortowanie, strony; na telefonie wiersze-karty). */
+ 
 function build() {
   S.alert = el('div', { class: 'sub', id: 'usrAlert' });
   S.lv = listView({
@@ -196,3 +196,4 @@ export default {
   },
   unmount() { if (S.lv) S.lv.stop(); },
 };
+//osa:h5906c4b4c0ba

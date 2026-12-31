@@ -1,11 +1,11 @@
-// Filtry listy produktów oparte na polach z kopii Selly (cena, wyróżnienia, dostępność, porównywarki, stan w magazynie).
-// Filtruje serwer (worker/modules/catalog.js → sellyFieldsWhere); tu tylko definicje kontrolek i nazwy parametrów.
-import { el } from '../core/ui.js?v=56c844f7';
+
+
+import { el } from '../core/ui.js?v=hcbe944f0c1e4';
 
 const WYR = [['nowosc', 'Nowość'], ['hit', 'Hit dnia'], ['glowna', 'Promocja na głównej'], ['wyprzedaz', 'Wyprzedaż'], ['cena', 'Promocyjna cena'], ['kategoria', 'Promocja w kategorii']];
 const num = v => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s !== '' && isFinite(Number(s)) ? Number(s) : null; };
 
-/** Gotowe widoki listy („Widoki ▾” w produkty.js). */
+ 
 export const WIDOKI_PRESETS = [
   ['Mało na stanie (1–5 szt.)', 'sod=1&sdo=5', 'Produkty, których stan wynosi od 1 do 5 sztuk — zaraz się skończą'],
   ['Brak na stanie', 'seg=zero', 'Produkty ze stanem zero (lub ujemnym)'],
@@ -13,10 +13,10 @@ export const WIDOKI_PRESETS = [
   ['Po producencie', 'sort=producer', 'Produkty pogrupowane wg producenta (numer producenta; filtr „Producent” w panelu filtrów wybiera jednego)'],
 ];
 
-/** Listy wyboru z products:facets: klucz filtra → [pole odpowiedzi, nazwa zastępcza]. */
+ 
 export const SELLY_FACETS = { dost: ['availabilities', 'Dostępność'], sw: ['stockWarehouses', 'Magazyn'] };
 
-/** facetsOf(key) — ta sama funkcja, której używają pozostałe listy wyboru. */
+ 
 export function sellyFilters(facetsOf) {
   const txt = (key, id, label, tip, placeholder) => ({ key, id, label, tip, placeholder, section: 'Sprzedaż', type: 'text' });
   return [
@@ -31,7 +31,7 @@ export function sellyFilters(facetsOf) {
   ];
 }
 
-/** Stan filtrów listy → parametry products:list. */
+ 
 export function sellyParams(f, p) {
   for (const [k, name] of [['cod', 'priceFrom'], ['cdo', 'priceTo']]) { const n = num(f[k]); if (n !== null) p[name] = n; }
   if (f.wyr) p.promo = f.wyr;
@@ -40,9 +40,10 @@ export function sellyParams(f, p) {
   if (f.sw) p.stockWhId = f.sw;
 }
 
-// Parametry, których awaryjny odczyt na żywo z Selly (shared/failover.js) nie stosuje — trzeba o tym powiedzieć
+
 const NOT_LIVE = ['priceFrom', 'priceTo', 'promo', 'availabilityId', 'compare', 'stockWhId', 'weightFrom', 'weightTo', 'qtyFrom', 'qtyTo', 'missing', 'issue', 'compl'];
 export function liveFilterNotice(d, params) {
   if (!d || !d.degraded || !NOT_LIVE.some(k => params[k] !== undefined && params[k] !== '')) return null;
   return el('div', { class: 'notice warn', id: 'prodLiveFilters', role: 'status' }, 'Tryb zapasowy: część wybranych filtrów (cena, wyróżnienia, dostępność, waga, stan, braki) nie działa — lista może zawierać więcej produktów, niż powinna.');
 }
+//osa:hf227f1b82932

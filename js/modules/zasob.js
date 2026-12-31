@@ -1,21 +1,21 @@
-// Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
-// Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=56c844f7';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=56c844f7';
-import { go, addLeaveGuard, placeMark } from '../core/router.js?v=56c844f7';
-import { guardForm } from '../core/dirty.js?v=56c844f7';
-import { RESOURCES } from '../core/resources.js?v=56c844f7';
-import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
-import { valuesBox, imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=56c844f7';
+
+
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=hcbe944f0c1e4';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=hc09e746af806';
+import { go, addLeaveGuard, placeMark } from '../core/router.js?v=h33e912fb8931';
+import { guardForm } from '../core/dirty.js?v=h41ed22072945';
+import { RESOURCES } from '../core/resources.js?v=h5082e71c8dfa';
+import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { valuesBox, imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=ha91675de5e9a';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 const PAGE = 50, PAGE_TREE = 200;
 const NAMES_EVENT = 'osa:names-changed';
-/** Po zapisie / usunięciu rekordu: czyści pamięć list wyboru; dla kategorii i producentów także słowniki innych ekranów (lista i karta produktu, formularze). */
+ 
 function dictChanged(res) {
   invalidate(cacheKey('res:options', { res }));
   if (res !== 'kategorie' && res !== 'producenci') return;
@@ -27,12 +27,12 @@ const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 const allFields = def => def.sections.flatMap(s => s.fields);
 const labelOf = (opts, v) => { const o = (opts || []).find(x => String(x[0]) === String(v)); return o ? o[1] : (v == null ? '' : String(v)); };
 
-/** Fabryka modułu dla jednego zasobu. */
+ 
 export function createResource(id) {
   const def = RESOURCES[id];
   if (!def) throw new Error('Nieznany zasób: ' + id);
   const S = { root: null, seq: 0, rows: new Map(), opts: new Map(), lists: {}, dirty: false, collapsed: new Set(), kids: new Set(), refOpts: {}, lv: null };
-  // Opinie: produkt opinii z wiersza albo z filtra „Produkt (ID)” (gdy to jeden numer) — potrzebny do moderacji
+
   const parentOf = row => {
     if (!def.parent || !row) return null;
     if (row.product_id != null && row.product_id !== '') return row.product_id;
@@ -40,7 +40,7 @@ export function createResource(id) {
     return /^\d{1,12}$/.test(f) ? f : null;
   };
 
-  window.addEventListener(NAMES_EVENT, e => {   // inny ekran zmienił słownik — listy wyboru pobierzemy od nowa
+  window.addEventListener(NAMES_EVENT, e => {
     S.opts.delete(e.detail);
     for (const f of def.filters || []) if (f.ref === e.detail && S.lv) options(f.ref).then(o => S.lv.setOptions(f.key, o.map(x => [x.value, x.label]))).catch(() => {});
   });
@@ -57,15 +57,15 @@ export function createResource(id) {
   const failBox = (e, retry, what) => isUnavailable(e) ? unavailable(retry) : el('div', { class: 'card' }, el('div', { class: 'empty error' },
     'Nie udało się pobrać ' + what + ': ' + ((e && e.message) || 'błąd'), el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie'))));
 
-  // ─── Słowniki (listy wyboru) ───────────────────────────────────────────────
+
   async function options(ref) {
-    // słowniki z Selly (każde pobranie = zapytania do Selly): od razu z pamięci (core/cache.js; sessionStorage tylko dla słowników z PERSIST),
-    // odświeżane w tle po przeładowaniu i po 10 min — kolejne użycie dostaje świeże
+
+
     if (!S.opts.has(ref)) S.opts.set(ref, cachedRead('res:options', { res: ref }, { ttl: 10 * 60e3, personal: false, onUpdate: r => { S.lists[ref] = r.options || []; S.opts.set(ref, Promise.resolve(S.lists[ref])); } }).then(r => { S.lists[ref] = r.options || []; return S.lists[ref]; }, e => { S.opts.delete(ref); throw e; }));
     return S.opts.get(ref);
   }
 
-  // ─── Wartości w komórkach ──────────────────────────────────────────────────
+
   function cell(col, r, refOpts) {
     const v = r[col.key];
     const fieldOpts = () => { const f = allFields(def).find(x => x.key === col.key); return (col.options && col.options.length ? col.options : f && f.options) || []; };
@@ -93,7 +93,7 @@ export function createResource(id) {
     return el('td', { class: col.num ? 'n nw' : null }, v == null ? '' : String(v));
   }
 
-  // ─── Lista (wspólny komponent core/listView.js) ────────────────────────────
+
   const treeMode = st => !!def.tree && !st.q && !st.sort;
   const rid = r => String(r[def.idField]);
   const nameLink = (r, text) => el('a', { href: '#/' + id + '/' + encodeURIComponent(rid(r)), class: 'cell-name' }, text || '(bez nazwy)');
@@ -110,7 +110,7 @@ export function createResource(id) {
       if (i === 0 && !c.tree) td.replaceChildren(nameLink(r, td.textContent));
       return i === 0 ? foldBtn(r, td) : td;
     } }));
-  /** Drzewo (kategorie bez szukania i sortowania): ukrywa gałęzie zwinięte; zapamiętuje, które wiersze mają podkategorie. */
+ 
   function treeView(rows) {
     S.kids = new Set();
     if (!treeMode(S.lv.state)) return rows;
@@ -140,7 +140,7 @@ export function createResource(id) {
     S.refOpts = refOpts;
     return d;
   }
-  /** Zaznaczone → CSV z widocznymi kolumnami (dane z wczytanych stron listy, bez zapytań do Selly). */
+ 
   function selectedCsv(rows) {
     const cols = def.columns;
     const text = (c, r) => cell(c, r, S.refOpts).textContent.trim();
@@ -153,7 +153,7 @@ export function createResource(id) {
       intro: def.readOnlyNote ? [el('div', { class: 'sub muted zs-note' }, def.readOnlyNote)] : [],
       columns: columns(), defaultSort: def.defaultSort || null,
       sizes: def.tree ? [50, 100, 200] : [25, 50], defaultSize: def.tree ? PAGE_TREE : PAGE,
-      memQ: !!def.memQ,   // zasoby z danymi osób (core/resources.js): fraza poza adresem
+      memQ: !!def.memQ,
       search: { placeholder: def.searchHint, label: def.searchHint, tip: def.searchTip || def.searchHint },
       filters: (def.filters || []).map(f => ({ key: f.key, label: f.label, tip: f.tip || f.label, type: f.type === 'date' || f.type === 'text' ? f.type : 'select', id: 'zsF-' + f.key,
         options: f.type === 'ref' ? () => options(f.ref).then(o => o.map(x => [x.value, x.label])) : f.options })),
@@ -170,18 +170,18 @@ export function createResource(id) {
     S.listBox.replaceChildren(S.lv.node);
   }
 
-  // ─── Karta / formularz ─────────────────────────────────────────────────────
-  function setDirty(v) { S.dirty = v; }
-  addLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany. Wyjść bez zapisywania?' : null));   // formularz karty; wiersze wartości pilnuje guardForm (itemsCard)
 
-  /** To samo pole może już być na stronie (filtr listy, karta innego ekranu w ukryciu) — dotknięcie etykiety ma trafić w pole obok niej, nie w tamto. */
+  function setDirty(v) { S.dirty = v; }
+  addLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany. Wyjść bez zapisywania?' : null));
+
+ 
   const ownLabel = ev => {
     const own = ev.currentTarget.parentElement.querySelector('#' + CSS.escape(ev.currentTarget.htmlFor));
     if (!own || ev.currentTarget.control === own) return;
     ev.preventDefault(); if (own.type === 'checkbox') own.click(); else own.focus();
   };
   function fieldControl(f, value, ctl) {
-    // zwraca { node, get() } — get() daje wartość „surową” (string / 0|1) do porównania z oryginałem
+
     const idAttr = 'zsF-' + f.key;
     const common = { id: idAttr, name: f.key, title: f.help || f.label, 'aria-label': f.label };
     if (f.type === 'bool') {
@@ -234,7 +234,7 @@ export function createResource(id) {
     return out;
   }
 
-  /** typed: Map klucz pola → { value, was } — wpisane i niezapisane sprzed odświeżenia karty; wracają na formularz jako niezapisane zmiany. */
+ 
   function buildForm(box, item, meta, typed = new Map()) {
     const create = item == null;
     const fields = allFields(def);
@@ -243,7 +243,7 @@ export function createResource(id) {
     const save = el('button', { type: 'button', class: 'primary', write: id, id: 'zsSave', title: create ? 'Dodaje rekord w Selly' : 'Zapisuje zmiany w Selly', disabled: true }, create ? 'Dodaj' : 'Zapisz zmiany');
     const wasBox = new Map();
     const showVal = (f, v) => (v == null || v === '' ? 'puste' : f.type === 'money' ? money(v) + ' zł' : f.type === 'select' ? labelOf(f.options, v) : String(v));
-    let saving = false;   // zapis w toku: wpisywanie nie odblokowuje „Zapisz”, a dopisane wartości zostają po odświeżeniu karty
+    let saving = false;
     const free = () => { saving = false; save.disabled = false; };
     const markDirty = () => {
       let any = false;
@@ -251,7 +251,7 @@ export function createResource(id) {
         const c = ctls.get(f.key); if (!c || f.readOnly || f.type === 'rows' || f.type === 'image') continue;
         if (String(c.get()) !== String(c.norm(orig.get(f.key)))) { any = true; break; }
       }
-      for (const k of create ? [] : def.showWas || []) {   // „było X” pod zmienioną kwotą — podgląd w miejscu edycji zamiast okna
+      for (const k of create ? [] : def.showWas || []) {
         const n = wasBox.get(k), f = fields.find(x => x.key === k), c = ctls.get(k);
         if (!n || !c) continue;
         n.hidden = String(c.get()) === String(c.norm(orig.get(k))); n.textContent = n.hidden ? '' : 'było ' + showVal(f, orig.get(k));
@@ -260,14 +260,14 @@ export function createResource(id) {
       save.disabled = saving || !(def.canEdit && (create ? true : any));
       save.title = save.disabled && !create ? 'Brak zmian do zapisania' : (create ? 'Dodaje rekord w Selly' : 'Zapisuje zmiany w Selly');
     };
-    /** Wpisane i niezapisane pola formularza (do przeniesienia przy odświeżeniu karty). */
+ 
     S.formTyped = () => new Map(fields.filter(f => ctls.has(f.key) && !f.readOnly && f.type !== 'rows' && f.type !== 'image' && String(ctls.get(f.key).get()) !== String(ctls.get(f.key).norm(orig.get(f.key))))
       .map(f => [f.key, { value: ctls.get(f.key).get(), was: orig.get(f.key) }]));
     const ctl = { changed: markDirty, refreshed: markDirty, itemId: create ? null : item[def.idField] };
     const pid = def.parent && !create ? parentOf(item) : null;
     const editable = create ? def.canCreate : (def.canEdit && (!def.parent || !!pid));
 
-    const moved = [];   // pola wpisane przez użytkownika, które w międzyczasie zmieniły się też w Selly
+    const moved = [];
     const secs = def.sections.map(s => {
       const grid = el('div', { class: 'zs-grid' });
       for (const f0 of s.fields) {
@@ -303,7 +303,7 @@ export function createResource(id) {
         const v = c.get();
         if (!create && String(v) === String(c.norm(orig.get(f.key)))) continue;
         if (v === '' && create) continue;
-        // puste ≠ 0: nie wiemy, jak Selly API czyści liczbę / datę / wybór (docs/verification.md), więc nie zgadujemy
+
         if (v === '' && ['number', 'money', 'date', 'select', 'ref'].includes(f.type)) {
           fail('Pola „' + f.label + '” nie da się wyczyścić z panelu (puste to dla Selly może być co innego niż 0 — tego nie sprawdziliśmy). Wpisz nową wartość albo wyczyść pole w panelu Selly.');
           ctls.get(f.key).node.focus(); return;
@@ -323,26 +323,26 @@ export function createResource(id) {
       try {
         const send = ok => api('res:save', { res: id, id: create ? undefined : item[def.idField], fields: changed, productId: pid || undefined, ...ok });
         let r;
-        try { r = await send({}); } catch (e) {   // cena zestawu: 0 zł, poniżej minimum albo zmiana ≥ 5× — serwer odmawia i podaje powody
+        try { r = await send({}); } catch (e) {
           if (!e || !e.detail || e.detail.kind !== 'priceRisk') throw e;
-          const { askRisk, riskParams } = await import('./produktPodglad.js?v=56c844f7');
+          const { askRisk, riskParams } = await import('./produktPodglad.js?v=hd251aa952b65');
           if (!await askRisk([{ items: e.detail.items, was: { price: item.price } }], { write: id }) || !form.isConnected) { free(); return; }
           r = await send(riskParams(e.detail.items));
         }
         dictChanged(id);
         flash('', create ? 'Dodano w Selly: ' + def.one : 'Zapisano w Selly');
-        if (!here()) return;   // zapisane, ale użytkownik jest już gdzie indziej
+        if (!here()) return;
         const late = create ? null : new Map([...S.formTyped()].filter(([k, x]) => !(k in changed) || String(x.value) !== String(changed[k])).map(([k, x]) => [k, k in changed ? { ...x, was: changed[k] } : x]));
         setDirty(false);
         if (create) go(r.id ? '/' + id + '/' + encodeURIComponent(r.id) : '/' + id);
-        else renderCard(String(item[def.idField]), null, { form: late, rows: rowsTyped(), done: changed }).then(() => { if (form.isConnected) { saving = false; markDirty(); } });   // odczyt się nie udał: formularz zostaje czynny
+        else renderCard(String(item[def.idField]), null, { form: late, rows: rowsTyped(), done: changed }).then(() => { if (form.isConnected) { saving = false; markDirty(); } });
       } catch (e) {
         free();
         msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się zapisać: ' + ((e && e.message) || 'błąd')));
       }
     });
 
-    /** Kwoty z def.jumpCheck: 0 albo zmiana ≥ 5× (najczęściej zły przecinek) → jedno pytanie; zwykła zmiana bez okna. */
+ 
     async function jumpOk(changed) {
       const odd = fields.filter(f => (def.jumpCheck || []).includes(f.key) && f.key in changed).filter(f => { const was = Number(orig.get(f.key)) || 0, now = Number(changed[f.key]) || 0; return was > 0 && (now <= 0 || now >= was * 5 || was >= now * 5); });
       return !odd.length || confirmDialog({ id: 'zsJump', write: id, title: 'Na pewno taka kwota?', cancelLabel: 'Wróć i popraw', confirmLabel: 'Zapisz mimo to',
@@ -373,9 +373,9 @@ export function createResource(id) {
   function itemsCard(gid, items, meta) {
     const cfg = def.items;
     const host = el('div', { class: 'card zs-sec', id: 'zsItems' });
-    let ctl = [];   // wiersze na ekranie: { key, nm, pos, nm0, pos0 } — zapis jednego nie kasuje wpisanych w pozostałych
+    let ctl = [];
     const typed = skip => new Map(ctl.filter(x => x.key !== skip && (x.nm.value !== x.nm0 || x.pos.value !== x.pos0)).map(x => [x.key, x]));
-    let many = '', manyMsg = '';   // lista „kilka naraz”: tekst i komunikat przetrwają odświeżenie wartości
+    let many = '', manyMsg = '';
     guardForm(host, () => typed().size > 0 || !!many.trim());
     const draw = (rows, keep = new Map()) => {
       ctl = [];
@@ -401,7 +401,7 @@ export function createResource(id) {
             try { await api('res:itemDelete', { res: id, id: gid, itemId: r[cfg.idField] }); flash('', 'Usunięto wartość'); reloadItems(key); }
             catch (e) { rm.textContent = 'Błąd: ' + ((e && e.message) || ''); }
           } }, 'Usuń') : null;
-        if (was) {   // wpisane przed odświeżeniem listy; pola, których użytkownik nie ruszał, biorą nową wartość z Selly
+        if (was) {
           const moved = [was.nm.value !== was.nm0 && was.nm0 !== nm.value ? 'nazwa: „' + nm.value + '”' : '', was.pos.value !== was.pos0 && was.pos0 !== pos.value ? 'kolejność: ' + (pos.value || '(brak)') : ''].filter(Boolean);
           if (was.nm.value !== was.nm0) nm.value = was.nm.value;
           if (was.pos.value !== was.pos0) pos.value = was.pos.value;
@@ -417,7 +417,7 @@ export function createResource(id) {
       host.append(valuesBox({ write: id, names: rows.map(r => r.name), last: pos.length ? Math.max(...pos) : null, text: many, msg: manyMsg, keep: t => { many = t; manyMsg = ''; },
         save: fields => api('res:itemSave', { res: id, id: gid, fields }), done: msg => { manyMsg = msg || ''; reloadItems(null); } }));
     };
-    /** Po zapisie / usunięciu wiersza `done`: lista od nowa z Selly, wpisane w innych wierszach zostaje. */
+ 
     const reloadItems = async done => {
       try {
         const r = await api('res:get', { res: id, id: gid }), rows = r.items || [], keep = typed(done);
@@ -425,7 +425,7 @@ export function createResource(id) {
         const gone = [...keep].filter(([k]) => k !== 'new' && !rows.some(x => String(x[cfg.idField]) === k)).map(([, x]) => '„' + x.nm.value + '”');
         if (gone.length) host.append(el('div', { class: 'notice warn', role: 'alert' }, 'Tych wartości nie ma już w Selly, więc wpisane zmiany przepadły: ' + gone.join(', ')));
       } catch (e) {
-        // wiersze zostają na ekranie (z wpisanymi wartościami); zapisany wiersz przestaje być „zmianą”, a pusty wiersz dodawania się czyści
+
         for (const x of ctl) if (x.key === done) { if (done === 'new') x.nm.value = x.pos.value = ''; x.nm0 = x.nm.value; x.pos0 = x.pos.value; }
         for (const b of host.querySelectorAll('tr[data-item="' + CSS.escape(done) + '"] button')) b.disabled = false;
         const old = host.querySelector('.zs-items-err'); if (old) old.remove();
@@ -436,7 +436,7 @@ export function createResource(id) {
     return host;
   }
 
-  // Ostrzeżenie o użyciu (kategorie, producenci) i skrót „dodaj podkategorię”
+
   function usageBox(meta, item) {
     const u = meta && meta.usage;
     const kids = def.tree ? childCount(item[def.idField]) : null;
@@ -451,7 +451,7 @@ export function createResource(id) {
     const o = S.lists[id];
     return o ? o.filter(x => String(x.parent) === String(pid)).length : null;
   }
-  /** Linki do innych widoków panelu (def.panelLinks: [{ href(item) → '#/…', label, tip }]) — np. edycja kosztów formy dostawy na sesji Selly. */
+ 
   function panelLinks(item) {
     const links = (def.panelLinks || []).map(l => ({ ...l, url: l.href(item) })).filter(l => /^#\/[\w/-]+$/.test(l.url));
     return links.length ? el('div', { class: 'zs-links', id: 'zsPanelLinks' }, links.map(l => el('a', { href: l.url, class: 'btn-secondary', title: l.tip }, l.label))) : null;
@@ -461,13 +461,13 @@ export function createResource(id) {
     if (!links.length) return null;
     return el('div', { class: 'zs-links' }, links.map(l => el('a', { href: '#/zamowienia/' + encodeURIComponent(item[l.key]), class: 'btn-link', title: l.tip }, l.label)));
   }
-  // Szybkie akcje karty (np. „Anuluj subskrypcję”): jedno kliknięcie = zapis wskazanych pól w Selly
+
   function quickActions(item) {
     const acts = (def.quickActions || []).filter(a => !a.when || a.when(item));
     if (!acts.length) return null;
     const msg = el('span', { class: 'zs-item-msg muted', role: 'status' });
     return el('div', { class: 'zs-links' }, acts.map(a => el('button', { type: 'button', class: 'secondary' + (a.danger ? ' danger' : ''), write: id, id: 'zsQuick-' + a.id, title: a.tip, onclick: async ev => {
-      const b = ev.currentTarget;   // przed await — po nim zdarzenie nie ma już currentTarget
+      const b = ev.currentTarget;
       if (a.confirm && !await askConfirm(a.confirm)) return;
       b.disabled = true;
       const here = placeMark(b);
@@ -477,8 +477,8 @@ export function createResource(id) {
     } }, a.label)), msg);
   }
 
-  // ─── Wpisane i niezapisane na karcie (formularz, wiersze wartości / składników) — zapis jednej części odświeża kartę, reszta zostaje ───
-  /** Zmienione kontrolki wierszy w #zsItems: [{ row, i, value }] (i = numer kontrolki w wierszu). */
+
+ 
   function rowsTyped(host = S.cardBox && S.cardBox.querySelector('#zsItems')) {
     return !host ? [] : [...host.querySelectorAll('tr[data-item]')].flatMap(tr => [...tr.querySelectorAll('input')].map((c, i) => ({ row: tr.dataset.item, i, value: c.type === 'checkbox' ? c.checked : c.value, was: c.type === 'checkbox' ? c.defaultChecked : c.defaultValue })))
       .filter(x => x.value !== x.was);
@@ -491,7 +491,7 @@ export function createResource(id) {
   }
   const keepNow = (without = []) => { const form = S.formTyped ? S.formTyped() : new Map(); for (const k of without) form.delete(k); return { form, rows: rowsTyped(), without }; };
 
-  /** Wpisane, gdy karta się odświeżała, też zostaje. done: pola właśnie zapisane { nazwa: wartość }; without: pola nadpisane szybką akcją. */
+ 
   function keepLate(keep) {
     for (const [k, x] of S.formTyped ? S.formTyped() : []) {
       if ((keep.without || []).includes(k)) continue;
@@ -502,7 +502,7 @@ export function createResource(id) {
     return { form: keep.form, rows: rowsTyped() };
   }
 
-  /** keep: { form, rows } — co z wpisanych wartości zostaje po odświeżeniu; przy nieudanym odczycie karta zostaje bez zmian. */
+ 
   async function renderCard(itemId, query, keep) {
     if (keep && !keep.form.size && !keep.rows.length) keep = null;
     S.newParent = itemId === 'nowy' && query && /^\d{1,12}$/.test(query.get('parent') || '') ? query.get('parent') : null;
@@ -548,7 +548,7 @@ export function createResource(id) {
     if (id === 'kategorie' && !create) box.append(el('div', { class: 'zs-links' }, el('a', { href: '#/kategorie-ust?kid=' + encodeURIComponent(itemId), id: 'zsCatExtra', class: 'btn-secondary', title: 'Kolejność i układ listy, dostawa, płatności, promowani producenci, tagi i cechy tej kategorii' }, 'Więcej ustawień kategorii')));
   }
 
-  // ─── Trasa ─────────────────────────────────────────────────────────────────
+
   return {
     id, title: def.many, routes: ['', '<id>', 'nowy'],
     mount(host, params) {
@@ -568,3 +568,4 @@ export function createResource(id) {
     unmount() { S.seq++; if (S.lv) S.lv.stop(); setDirty(false); },
   };
 }
+//osa:h2bd1d71f31b5

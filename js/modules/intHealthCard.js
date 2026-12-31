@@ -1,6 +1,6 @@
-// Karta administratora „Integracje — stan”: wskaźniki skutków integracji liczone z kopii D1 (integr:health), bez zapytań do Selly.
-import { el, loadingBox, dateStr } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
+
+import { el, loadingBox, dateStr } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
 
 const LEVEL = { ok: ['OK', 'ok', 'W porządku'], warn: ['uwaga', 'warn', 'Warto sprawdzić'], bad: ['problem', 'bad', 'Wymaga reakcji'], unknown: ['brak danych', '', 'Kopia panelu nie ma danych do oceny'] };
 
@@ -29,3 +29,4 @@ export function intHealthCard() {
   return el('div', { class: 'card', id: 'intHealthCard' }, el('div', { class: 'card-head' }, el('h2', null, 'Integracje — stan'),
     el('div', { class: 'sub' }, 'Czy integracje naprawdę działają — po skutkach: przesyłki, faktury, SpeedMail, bank. Bez zapytań do Selly.')), body);
 }
+//osa:heef7316b901c

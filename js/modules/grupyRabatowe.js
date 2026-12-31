@@ -1,14 +1,14 @@
-// „Grupy rabatowe” (#/grupy-rabatowe, Asortyment → Sprzedaż hurtowa): lista grup Selly (core/listView.js, dane z price:groupsList — lista Selly
-// + indeks progów + liczba produktów z kopii panelu), karta grupy #/grupy-rabatowe/<id> (progi, nazwa, produkty w grupie, przenoszenie produktów,
-// usuwanie) i „Porządki” (nieużywane grupy panelu, „Uporządkuj grupy…” — puste grupy panelu ≥ 24 h, grupy o identycznych progach — scalanie). Serwer rozstrzyga: modules/priceGroupsAdmin.js
-// (zmiana grupy ręcznej albo używanej przez > 1 produkt, usuwanie i scalanie — tylko administrator; usunięcie tylko po potwierdzeniu w Selly,
-// że grupy nikt nie używa). Treść z Selly wyłącznie przez el() / textContent.
-import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=56c844f7';
+
+
+
+
+
+import { el, flash, plural, statusPill, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { PRICE_SELLY as PS } from '../lib/priceCore.js?v=h10dc10ad1137';
 
 const FIELDS = ['price', 'discount_price_level_1', 'discount_price_level_2', 'discount_price_level_3'];
 const COL = { price: 'Detal', discount_price_level_1: 'Poziom 1', discount_price_level_2: 'Poziom 2', discount_price_level_3: 'Poziom 3' };
@@ -25,15 +25,15 @@ const href = id => '#/grupy-rabatowe/' + encodeURIComponent(id);
 const num = v => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
 const zl = gr => (gr == null ? '—' : (gr / 100).toFixed(2).replace('.', ',') + ' zł');
 
-/** „−2 %” / „−0,50 zł” / „0”. */
+ 
 const cellText = c => (c && num(c.val) ? '−' + String(c.val).replace('.', ',').replace(/,00$/, '') + (c.typ === 'procent' ? ' %' : ' zł') : '0');
-/** Skrót progów (detal): „od 50: −2 % · od 100: −4 %”; „(+ poziomy)”, gdy poziomy 1–3 mają własne rabaty. */
+ 
 export const tierShort = ts => (!ts ? '—' : !ts.length ? 'bez progów' : ts.map(t => 'od ' + num(t.min) + ': ' + cellText((t.cells || {}).price)).join(' · ') +
   (ts.some(t => Object.keys(t.cells || {}).some(k => k !== 'price' && num(t.cells[k].val))) ? ' (+ poziomy)' : ''));
-/** Cena za sztukę po rabacie progu (kwota w zł albo % — jak Selly i kalkulator). */
+ 
 const applyCell = (unitGr, c) => (!c || !num(c.val) ? unitGr : c.typ === 'kwota' ? unitGr - Math.round(num(c.val) * 100) : Math.round(unitGr * (10000 - Math.round(num(c.val) * 100)) / 10000));
 const tierAt = (ts, q) => (ts || []).filter(t => num(t.min) <= q).sort((a, b) => num(b.min) - num(a.min))[0] || null;
-/** Różnica progów słowami: dodane / usunięte / zmienione progi. */
+ 
 export function tierDiff(a, b) {
   const ma = (a || []).map(t => num(t.min)), mb = (b || []).map(t => num(t.min));
   const added = mb.filter(q => !ma.includes(q)), removed = ma.filter(q => !mb.includes(q));
@@ -50,10 +50,10 @@ function notesOf(r) {
   return out;
 }
 
-// ── Lista ──
+
 async function loadList() {
   let d = await api('price:groupsList', {});
-  for (let i = 0; i < 4 && d.pending && !d.limited; i++) d = await api('price:groupsList', {});   // indeks progów porcjami (≤ 8 kart na wywołanie)
+  for (let i = 0; i < 4 && d.pending && !d.limited; i++) d = await api('price:groupsList', {});
   S.data = d;
   return { rows: d.rows, total: d.rows.length };
 }
@@ -103,7 +103,7 @@ function buildList() {
   S.root.prepend(S.listBox);
 }
 
-// ── Porządki: nieużywane grupy panelu, grupy o identycznych progach (scalanie), grupy wstrzymane przy sprzątaniu ──
+
 function renderCleanup() {
   const d = S.data;
   if (!d || !S.cleanBox) return;
@@ -133,8 +133,8 @@ function renderCleanup() {
     clusters.length ? [el('h4', null, 'Grupy o identycznych progach'), el('p', { class: 'cw-hint' }, 'Scalenie przepina produkty do jednej grupy (ceny się nie zmieniają — progi są takie same) i usuwa pustą.'), el('ul', { id: 'grDups' }, clusters.map(cluster))] : null,
     held.length ? [el('h4', null, 'Wstrzymane przy sprzątaniu'), el('ul', { id: 'grHeld' }, held.map(r => el('li', null, el('a', { href: href(r.id) }, r.name + ' (nr ' + r.id + ')'), ' — ' + r.cleanup)))] : null));
 }
-/** „Uporządkuj grupy…”: podgląd z serwera (price:groupsCleanupPlan — co zostanie usunięte, co pominięte i dlaczego), jedno potwierdzenie z listą grup, usunięcie
- *  (price:groupsCleanup — administrator; serwer liczy podgląd od nowa i usuwa najwyżej `max` grup naraz). */
+
+
 async function tidyGroups() {
   let d;
   try { d = await api('price:groupsCleanupPlan', {}); } catch (e) { flash('', 'Nie udało się przygotować porządków: ' + (e.message || 'błąd'), 'error'); return; }
@@ -186,7 +186,7 @@ async function mergeGroups(keep, drop) {
   if (ok) S.lv.reload();
 }
 
-// ── Karta grupy ──
+
 async function renderDetail(id) {
   const seq = ++S.seq;
   S.detailBox.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję grupę z Selly…')));
@@ -223,7 +223,7 @@ async function renderDetail(id) {
     productsCard(g));
 }
 
-/** Edytor progów i nazwy: podgląd różnic i cen produktów przed zapisem; zapis z potwierdzeniem (administrator przy grupie ręcznej / wspólnej). */
+ 
 function editTiers(g, host) {
   const rows = g.tiers.map(t => ({ min: String(num(t.min)), cells: Object.fromEntries(FIELDS.map(f => [f, { typ: ((t.cells || {})[f] || {}).typ || 'procent', val: ((t.cells || {})[f] || {}).val ? String(num(t.cells[f].val)).replace('.', ',') : '' }])) }));
   const name = el('input', { type: 'text', id: 'grName', value: g.name, maxlength: 60, 'aria-label': 'Nazwa grupy', title: 'Nazwa grupy w Selly (1–60 znaków). Grupa panelu z nazwą bez „OSA: ” staje się ręczna — panel nie usunie jej sam.' });
@@ -286,7 +286,7 @@ function editTiers(g, host) {
   paintRows(); paintPreview();
 }
 
-/** Produkty w grupie (kopia panelu): linki do kart, zaznaczanie i „Przenieś do innej grupy…”. */
+ 
 function productsCard(g) {
   const sel = new Set(), all = g.products || [];
   const count = el('span', { id: 'grSelN', class: 'muted small', role: 'status' });
@@ -359,3 +359,4 @@ export default {
   },
   unmount() { if (S.lv) S.lv.stop(); S.seq++; },
 };
+//osa:h07bf459e28bf

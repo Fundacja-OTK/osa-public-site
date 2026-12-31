@@ -1,18 +1,18 @@
-// Łączenie kilku plików PDF w jeden (etykiety partii = jeden wydruk), w przeglądarce, bez biblioteki.
-// Zasada: z każdego pliku kopiujemy bajt w bajt obiekty osiągalne z jego drzewa stron (strony, zasoby, czcionki,
-// strumienie treści), zmieniając tylko numery obiektów w odwołaniach „n g R” (poza napisami i strumieniami).
-// Drzewo stron każdego pliku zostaje całe i staje się dzieckiem nowego korzenia → kolejność stron = kolejność plików,
-// dziedziczone atrybuty (MediaBox, Resources) działają jak w oryginale.
-// Obsługujemy klasyczną tablicę xref (także aktualizacje przyrostowe /Prev). Czego nie umiemy bezpiecznie połączyć —
-// plik zaszyfrowany, xref jako strumień / strumienie obiektów (PDF 1.5+ skompresowany), uszkodzony — rzuca PdfJoinError
-// z kodem; wywołujący wraca wtedy do archiwum ZIP z osobnymi plikami.
+
+
+
+
+
+
+
+
 
 export class PdfJoinError extends Error {
   constructor(code, detail) { super(code + (detail ? ': ' + detail : '')); this.name = 'PdfJoinError'; this.code = code; }
 }
 const fail = (code, detail) => { throw new PdfJoinError(code, detail); };
 
-/** Opis powodu po polsku (do komunikatu „pobrano ZIP, bo…”). */
+ 
 export function joinReason(code) {
   return ({
     notpdf: 'jeden z plików nie jest PDF',
@@ -22,7 +22,7 @@ export function joinReason(code) {
   })[code] || 'nie udało się połączyć plików';
 }
 
-// ─── Bajty ↔ tekst 1:1 (latin1), żeby pracować na indeksach bajtów ───
+
 function toBin(u8) {
   let s = '';
   for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
@@ -34,7 +34,7 @@ function fromBin(s) {
   return a;
 }
 
-// ─── Leksykon PDF ───
+
 const isWs = c => c === 0 || c === 9 || c === 10 || c === 12 || c === 13 || c === 32;
 const isDelim = c => c === 40 || c === 41 || c === 60 || c === 62 || c === 91 || c === 93 || c === 123 || c === 125 || c === 47 || c === 37;
 const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)$/, INT_RE = /^\d+$/;
@@ -45,7 +45,7 @@ function lex(s, p, lim) {
     while (p < n && isWs(s.charCodeAt(p))) p++;
     if (p >= n) return null;
     if (s.charCodeAt(p) !== 37) break;
-    while (p < n && s[p] !== '\n' && s[p] !== '\r') p++;   // komentarz %
+    while (p < n && s[p] !== '\n' && s[p] !== '\r') p++;
   }
   const st = p, c = s[p];
   if (c === '(') {
@@ -77,7 +77,7 @@ function lex(s, p, lim) {
   return NUM_RE.test(v) ? { t: 'num', v: Number(v), int: INT_RE.test(v), start: st, end: p } : { t: 'kw', v, start: st, end: p };
 }
 
-/** Czytnik z podglądem (leniwie — nie zagląda za słowo „stream” w dane binarne). */
+ 
 function reader(s, pos, lim) {
   const buf = [];
   let p = pos;
@@ -93,7 +93,7 @@ function reader(s, pos, lim) {
 const isKw = (t, v) => !!t && t.t === 'kw' && t.v === v;
 const isInt = t => !!t && t.t === 'num' && t.int;
 
-/** Wartość PDF: liczba, {name}, {dict}, tablica, {ref}, {str}, null/true/false. refs ← numery odwołań. */
+ 
 function value(r, refs, depth) {
   if (depth > 100) fail('damaged', 'depth');
   const t = r.take();
@@ -133,7 +133,7 @@ function value(r, refs, depth) {
 
 const nameOf = v => (v && typeof v === 'object' && 'name' in v ? v.name : null);
 
-// ─── Dokument: xref, trailer, obiekty ───
+
 function openDoc(u8) {
   const s = toBin(u8);
   const hdr = s.indexOf('%PDF-');
@@ -171,7 +171,7 @@ function openDoc(u8) {
         const o = r.take(), g = r.take(), f = r.take();
         if (!isInt(o) || !isInt(g) || !(isKw(f, 'n') || isKw(f, 'f'))) fail('damaged', 'xref entry');
         const num = a.v + i;
-        if (!xref.has(num)) xref.set(num, f.v === 'n' ? o.v + shift : null);   // nowsza sekcja wygrywa
+        if (!xref.has(num)) xref.set(num, f.v === 'n' ? o.v + shift : null);
       }
     }
     if (!tr || !tr.dict) fail('damaged', 'trailer');
@@ -211,7 +211,7 @@ function readObj(doc, num, depth = 0) {
       const m = /^[\0\t\n\f\r ]*endstream/.exec(s.slice(p + len, p + len + 64));
       if (m) e = p + len + m[0].length - 9;
     }
-    if (e < 0) e = s.indexOf('endstream', p);   // zła /Length — jak czytniki: szukamy końca
+    if (e < 0) e = s.indexOf('endstream', p);
     if (e < 0) fail('damaged', 'endstream');
     o.stream = s.slice(t.start, e + 9);
     if (!isKw(lex(s, e + 9), 'endobj')) fail('damaged', 'endobj');
@@ -227,7 +227,7 @@ function resolve(doc, v) {
   return v;
 }
 
-/** Przepisuje odwołania „n g R” w treści słownika (poza napisami / komentarzami); map(n) → nowy numer albo null. */
+ 
 function rewriteRefs(body, map) {
   const out = [];
   const toks = [];
@@ -248,10 +248,10 @@ function rewriteRefs(body, map) {
 
 const trimWs = x => x.replace(/^[\0\t\n\f\r ]+|[\0\t\n\f\r ]+$/g, '');
 
-/**
- * files: tablica Uint8Array (kolejne PDF-y). Zwraca Uint8Array jednego PDF ze wszystkimi stronami w tej kolejności.
- * Rzuca PdfJoinError (code: notpdf | encrypted | unsupported | damaged), gdy któregoś pliku nie łączymy bezpiecznie.
- */
+
+
+
+
 export function joinPdfs(files) {
   try {
     return joinInner(files);
@@ -264,7 +264,7 @@ export function joinPdfs(files) {
 function joinInner(files) {
   if (!Array.isArray(files) || !files.length) fail('damaged', 'empty');
   let next = 1, version = 14;
-  const parts = [];   // { doc, order: [old nums], map: Map(old → new), rootOld }
+  const parts = [];
   let total = 0;
   for (const f of files) {
     const doc = openDoc(f instanceof Uint8Array ? f : new Uint8Array(f));
@@ -278,7 +278,7 @@ function joinInner(files) {
     const count = resolve(doc, root.val.dict.Count);
     if (typeof count !== 'number' || !(count >= 1) || count !== Math.floor(count)) fail('damaged', 'count');
     total += count;
-    // obiekty osiągalne z drzewa stron (bez katalogu, /Info, słownika linearyzacji, starych xref)
+
     const order = [], seen = new Set([pref.ref]), queue = [pref.ref];
     while (queue.length) {
       const n = queue.shift(), o = readObj(doc, n);
@@ -322,7 +322,7 @@ function joinInner(files) {
   return fromBin(out.join(''));
 }
 
-/** Liczba stron w PDF (do testów i kontroli wyniku); rzuca PdfJoinError jak joinPdfs. */
+ 
 export function pdfPageCount(u8) {
   try {
     const doc = openDoc(u8);
@@ -336,3 +336,4 @@ export function pdfPageCount(u8) {
     throw new PdfJoinError('damaged', 'parse');
   }
 }
+//osa:h257de1aec697

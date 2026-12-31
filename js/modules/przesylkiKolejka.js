@@ -1,14 +1,14 @@
-// Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
-// pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=56c844f7';
-import { ctx, api } from '../core/client.js?v=56c844f7';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=56c844f7';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=56c844f7';
-import { startManual, startInspect } from './przesylkiReczne.js?v=56c844f7';
-import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=56c844f7';
 
-// ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
-// Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
+
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=hcbe944f0c1e4';
+import { ctx, api } from '../core/client.js?v=h05b4f10cf3f5';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=h5a47c44ed148';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=h1f7bc7fde7bc';
+import { startManual, startInspect } from './przesylkiReczne.js?v=h44cadd39283d';
+import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=hd601b7e2272b';
+
+
+
 
 export const SIZES = [10, 25, 50, 100], DEF_SIZE = 25;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,7 +16,7 @@ const numStr = s => (s !== '' && Number.isFinite(Number(s)) ? s : '');
 const csvIds = s => String(s || '').split(',').map(x => x.trim()).filter(x => /^\d{1,12}$/.test(x)).slice(0, 50).join(',');
 export const activeFilters = Q => ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'dl', 'all'].filter(k => Q[k]).length + (Q.label !== 'none' ? 1 : 0);
 
-/** Filtry kolejki poza wyszukiwarką, sortowaniem i stronami (wspólny listView: `extra`) — walidacja wartości z adresu. */
+ 
 export const EXTRA = {
   read: get => {
     const g = k => String(get(k) || '').slice(0, 300);
@@ -24,19 +24,19 @@ export const EXTRA = {
       status: csvIds(g('status')), from: DAY.test(g('from')) ? g('from') : '', to: DAY.test(g('to')) ? g('to') : '',
       vmin: numStr(g('vmin')), vmax: numStr(g('vmax')), deliv: csvIds(g('deliv')),
       label: ['with', 'all'].includes(g('label')) ? g('label') : 'none', locker: ['bad', 'missing'].includes(g('locker')) ? g('locker') : '',
-      dl: g('dl') === 'risk' ? 'risk' : '',   // „Zagrożone terminem” (ryzyko / nie zdąży przed 6 I)
-      // „Wszystkie statusy” (także anulowane, nieopłacone, zrealizowane); link do jednego zamówienia (karta → utwórz / sprawdź budowę) też nie zawęża
+      dl: g('dl') === 'risk' ? 'risk' : '',
+
       all: g('all') === '1' || /^\d{1,12}$/.test(g('create')) || /^\d{1,12}$/.test(g('inspect')) ? '1' : '',
-      warn: g('warn') === 'only' ? 'only' : '',   // „Z ostrzeżeniami” (Sprawdź przed nadaniem)
-      scope: ['all', 'mapped'].includes(g('scope')) ? g('scope') : '',   // '' = domyślnie (serwer: „wszystkie”, gdy nic nie przypisano)
-      inspect: /^\d{1,12}$/.test(g('inspect')) ? g('inspect') : '',     // jednorazowo: „Sprawdź budowę formularza” z karty zamówienia
+      warn: g('warn') === 'only' ? 'only' : '',
+      scope: ['all', 'mapped'].includes(g('scope')) ? g('scope') : '',
+      inspect: /^\d{1,12}$/.test(g('inspect')) ? g('inspect') : '',
     };
   },
   write: (Q, p) => { for (const k of ['status', 'from', 'to', 'vmin', 'vmax', 'deliv', 'locker', 'warn', 'dl', 'all', 'scope']) if (Q[k]) p.set(k, Q[k]); if (Q.label && Q.label !== 'none') p.set('label', Q.label); },
   clear: { status: '', from: '', to: '', vmin: '', vmax: '', deliv: '', locker: '', warn: '', dl: '', all: '', label: 'none' },
   active: activeFilters,
 };
-/** Gotowe widoki kolejki („Widoki ▾”): [nazwa, parametry adresu, opis]. Kolejka domyślnie = zakres kafla „Do nadania” na Pulpicie, najstarsze pierwsze. */
+ 
 export const SHIP_VIEWS = [
   ['Do wysyłki dziś', '', 'Zamówienia bez etykiety w statusach gotowych do nadania, od najstarszego — jak kafel „Do nadania” na Pulpicie (widok domyślny)'],
   ['Najnowsze najpierw', 'sort=date&dir=desc', 'Zamówienia do nadania od najnowszego'],
@@ -44,7 +44,7 @@ export const SHIP_VIEWS = [
   ['Nadane (z etykietą)', 'label=with', 'Zamówienia, dla których etykieta już jest wygenerowana'],
   ['Wszystkie (z etykietą i bez)', 'label=all', 'Cała kolejka, niezależnie od tego, czy etykieta już jest'],
 ];
-/** Zakładki przewoźników niosą filtry wspólne (status, daty, etykieta, „wszystkie statusy”, rozmiar strony) — reszta dotyczy jednego przewoźnika. */
+ 
 export const tabQs = () => {
   const Q = S.Q, p = new URLSearchParams();
   if (!Q) return '';
@@ -55,9 +55,9 @@ export const tabQs = () => {
   return s ? '?' + s : '';
 };
 
-// ─── Kolejka: dane ──────────────────────────────────────────────────────────
 
-// Pola „Szukaj w ▾” kolejki (klucze = allowlista SHIP_SEARCH w worker/modules/shipping.js); null = wszystkie
+
+
 export const SHIP_SEARCH_IN = [
   { key: 'number', label: 'numer zamówienia', tip: 'Numer zamówienia' },
   { key: 'name', label: 'odbiorca', tip: 'Imię, nazwisko i firma odbiorcy' },
@@ -69,7 +69,7 @@ export const SHIP_SEARCH_IN = [
 const COUNT_CHECKED = new Set();
 export function queueParams(Q, key, searchIn) {
   const p = { courier: key, page: Q.page, pageSize: Q.size, sort: Q.sort, dir: Q.dir, label: Q.label };
-  if (!Q.all) p.ready = true;   // zakres kafla „Do nadania” (serwer: shipReadyScope); wybrany status / daty mają pierwszeństwo
+  if (!Q.all) p.ready = true;
   if (Q.scope) p.scope = Q.scope;
   if (Q.q) p.q = Q.q;
   if (Q.q && searchIn) p.searchIn = searchIn;
@@ -81,7 +81,7 @@ export function queueParams(Q, key, searchIn) {
   if (Q.deliv) p.deliveryIds = Q.deliv.split(',');
   if (Q.locker) p.locker = Q.locker;
   if (Q.warn) p.warn = Q.warn;
-  if (!COUNT_CHECKED.has(key)) { COUNT_CHECKED.add(key); p.checkCounts = true; }   // raz na przewoźnika w sesji: liczniki zakładek vs świeży odczyt kopii D1
+  if (!COUNT_CHECKED.has(key)) { COUNT_CHECKED.add(key); p.checkCounts = true; }
   return p;
 }
 
@@ -91,7 +91,7 @@ const SORT_VAL = {
 };
 const SHIP_OF = { number: r => [r.number], name: r => [r.firstName, r.lastName, r.company], city: r => [r.city, r.postcode], locker: r => [r.locker], tracking: r => [r.tracking], delivery: r => [r.delivery] };
 const shipSearchText = (r, keys) => (keys && keys.length ? keys.filter(k => SHIP_OF[k]) : Object.keys(SHIP_OF)).flatMap(k => SHIP_OF[k](r));
-/** Zapasowy backend zwraca całą kolejkę bez `total` — wtedy filtrujemy, sortujemy i dzielimy na strony tutaj (te same reguły co Worker). */
+ 
 export function localPage(all, Q, searchIn) {
   const st = Q.status ? Q.status.split(',') : [], dv = Q.deliv ? Q.deliv.split(',') : [], q = String(Q.q || '').trim();
   const rows = all.filter(r => (!st.length || st.includes(String(r.statusId))) && (!dv.length || dv.includes(String(r.deliveryId)))
@@ -110,16 +110,16 @@ export function localPage(all, Q, searchIn) {
   return { rows: rows.slice((Q.page - 1) * Q.size, Q.page * Q.size), total: rows.length, waiting: all.filter(r => !r.tracking).length };
 }
 
-// ─── Kolejka: tabela ────────────────────────────────────────────────────────
+
 
 const ageDays = d => { const t = Date.parse(String(d || '').replace(' ', 'T')); return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; };
 const ageText = n => (n == null ? '—' : n === 0 ? 'dziś' : cnt(n, 'dzień', 'dni', 'dni'));
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
-// ─── „Sprawdź przed nadaniem”: ostrzeżenia z kopii zamówień (Worker, lib/orderChecks.js) — tylko informacja, nadania nie blokują ───
-/** Aktywne (niepominięte) ostrzeżenia wiersza kolejki. */
+
+ 
 export const activeWarns = r => (Array.isArray(r && r.warns) ? r.warns.filter(w => w && !w.skipped) : []);
-/** Znacznik ⚠ w wierszu: liczba ostrzeżeń, w podpowiedzi ich treść (kody reguł bez danych osobowych). */
+ 
 export function warnMark(r) {
   const w = activeWarns(r);
   if (!w.length) return null;
@@ -128,14 +128,14 @@ export function warnMark(r) {
     '⚠ ' + (w.length === 1 ? w[0].text : cnt(w.length, 'ostrzeżenie', 'ostrzeżenia', 'ostrzeżeń')));
 }
 
-/** Znacznik terminu („zdąży przed 6 I” / „ryzyko” / „nie zdąży”) przy zamówieniu bez etykiety; poza oknem listopad–6.01 i dla nadanych — brak. */
+ 
 export function deadlineMarkNode(key, r) {
   if (r.tracking) return null;
   const d = deadlineFor(key);
   return d ? el('div', { class: 'cell-sub ship-dl tip ' + d.level, 'data-dl': d.level, title: d.tip }, (d.level === 'ok' ? '✓ ' : '⚠ ') + d.text) : null;
 }
 
-/** Ustawienia Przesyłek → „Sprawdź przed nadaniem”: które reguły są włączone (domyślnie wszystkie). rules: [{ code, label, tip, on }] z shipping:meta. */
+ 
 export function checksCard(rules, onSaved) {
   const res = el('span', { class: 'muted small', id: 'shipChkRes', role: 'status' });
   const boxes = (rules || []).map(r => el('input', { type: 'checkbox', value: r.code, checked: r.on || null, id: 'shipChk-' + r.code }));
@@ -155,13 +155,13 @@ export function checksCard(rules, onSaved) {
     boxes.length ? el('div', { class: 'ord-actions' }, save, res) : null);
 }
 
-/** Stan płatności pod kwotą (ta sama definicja co lista Zamówień); kłopotliwy — wyróżniony. */
+ 
 function payNote(r) {
   const p = rowPay(r), bad = p.state === 'unpaid' || p.state === 'partial';
   return el('div', { class: 'cell-sub' }, el('span', { class: 'tip', 'data-pay': p.state, title: p.tip }, bad ? el('strong', null, p.label.toLowerCase()) : p.label.toLowerCase()));
 }
 
-/** Kolumny kolejki dla wspólnej listy (core/listView.js): komórki zwracają <td>, nagłówki mają tooltipy i sortowanie jak w adresie (`sort=`). */
+ 
 export function columns(key) {
   const manual = !!manualOf(key), isIn = key === 'inpost';
   const cols = [
@@ -198,7 +198,7 @@ export function columns(key) {
   return cols;
 }
 
-/** Małe menu „▾” w wierszu: linki (<a>, działa Ctrl+klik) i akcje. items: [{ label, href?, ext?, run?, tip, write? }] */
+ 
 export function rowMenu(r, items) {
   const btn = el('button', { type: 'button', class: 'ghost small-btn ship-more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Więcej akcji dla zamówienia ' + (r.number || r.id),
     title: 'Więcej akcji: zamówienie w panelu i w Selly, śledzenie, zmiana statusu' }, '▾');
@@ -261,7 +261,7 @@ function shipState(key, r) {
 }
 
 
-/** Przyklejony dolny pasek akcji masowych (jak „Zapisz” w Selly) — węzły po „Wyczyść zaznaczenie” (liczbę zaznaczonych, także z innych stron, pokazuje listView). */
+ 
 export function barActions(key, sel) {
   const n = sel.length, m = manualOf(key), withT = sel.filter(r => r.tracking), noT = sel.filter(r => !r.tracking);
   return [
@@ -287,9 +287,9 @@ export function barActions(key, sel) {
   ];
 }
 
-// ─── Kolejka: filtry ────────────────────────────────────────────────────────
 
-/** Kontrolki filtrów jednego przewoźnika: węzły sekcji panelu + referencje do ustawiania wartości z adresu. */
+
+ 
 export function buildFilters(key, set) {
   const f = {};
   f.status = multiSelect({ id: 'shipStatusF', all: 'Wszystkie statusy', short: 'Status', noun: 'Status', none: false, tip: 'Tylko zamówienia w wybranych statusach (np. „Opłacone”) — można zaznaczyć kilka. Wpływa też na liczby przy przewoźnikach.', onChange: csv => set({ status: csv }) });
@@ -323,7 +323,7 @@ export function buildFilters(key, set) {
   return { f, nodes };
 }
 
-/** Kontrolki ← adres (po każdej zmianie trasy / wczytaniu). */
+ 
 export function syncControls(f, Q, key) {
   f.label.value = Q.label;
   f.status.set(statuses().map(s => ({ key: String(s.id), label: s.name })), Q.status);
@@ -336,7 +336,7 @@ export function syncControls(f, Q, key) {
   if (f.dl) f.dl.value = Q.dl || '';
 }
 
-/** Pusta kolejka (bez filtrów): co się stało, co dalej i jedna akcja-link (listView: empty / emptyHint / emptyAction). */
+ 
 export function emptyInfo(key) {
   const name = courierName(key), mapped = ((S.meta && S.meta.deliveries) || []).some(d => d.courier === key);
   if (!mapped) return { text: 'Żaden sposób dostawy nie jest przypisany do ' + name + ', więc kolejka jest pusta.', hint: 'Przypisz sposoby dostawy ze sklepu do przewoźnika — zamówienia z nimi trafią tutaj.',
@@ -344,3 +344,4 @@ export function emptyInfo(key) {
   return { text: 'Brak zamówień do nadania — żadne gotowe zamówienie nie czeka na list przewozowy.', hint: 'Nowe zamówienia z dostawą przypisaną do ' + name + ' pojawią się tu same. Zamówienia w innych statusach (np. nieopłacone) pokaże „Wszystkie statusy” w Filtrach.',
     action: { href: '#/przesylki/' + key + '?label=with', id: 'shipShowSent', label: 'Pokaż nadane', tip: 'Zamówienia z listem przewozowym — np. aby pobrać etykietę jeszcze raz' } };
 }
+//osa:hb54ebf8abf26

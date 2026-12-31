@@ -1,20 +1,20 @@
-// „Utwórz zamówienie” z oferty (#/zamowienia/nowe?oferta=<nr>): czyta kartę oferty z Selly, dopasowuje produkty i oddaje pozycje do formularza
-// zamowienieNowe.js. Tylko odczyt: nic nie zapisuje ani w ofercie, ani w zamówieniach.
-import { el, money } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { sellyCall } from './sellyNative.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import { r2, discounted, num } from './zamowienieNoweLogika.js?v=56c844f7';
-import { offerLines, matchProduct, vatId, searchWords } from './ofertaZamowienieLogika.js?v=56c844f7';
 
-const MAX = 60, AT_ONCE = 4;   // pozycji z jednej oferty / wyszukiwań produktów naraz (kopia panelu, bez zapytań do Selly)
+
+import { el, money } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { sellyCall } from './sellyNative.js?v=h7b70cb5d1e50';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import { r2, discounted, num } from './zamowienieNoweLogika.js?v=h83581641635c';
+import { offerLines, matchProduct, vatId, searchWords } from './ofertaZamowienieLogika.js?v=hb8bf4e4666ff';
+
+const MAX = 60, AT_ONCE = 4;
 export const offerId = q => { const v = (q && q.get('oferta')) || ''; return /^\d{1,12}$/.test(v) ? v : ''; };
 
-/** → { id, status, lines: [{ …offerLines, product, vatId }], over } ; rzuca Error z czytelnym powodem. */
+ 
 export async function loadOffer(id, meta) {
   const r = await sellyCall({ op: 'read', screen: 'oferty', view: 'record', id });
   if (!r.ok) throw new Error(r.error || 'Selly nie pokazało oferty');
-  if (!r.data.fields.some(f => f.name === 'status_id')) throw new Error('Selly nie pokazało formularza tej oferty.');   // np. nie ma oferty o tym numerze
+  if (!r.data.fields.some(f => f.name === 'status_id')) throw new Error('Selly nie pokazało formularza tej oferty.');
   const all = offerLines(r.data), lines = all.slice(0, MAX), st = r.data.fields.find(f => f.name === 'status_id'), cur = st && (st.options || []).find(o => o.selected);
   let i = 0;
   const work = async () => {
@@ -36,7 +36,7 @@ const zl = v => money(v) + ' zł';
 export const offerError = (id, e, retry) => card(el('p', { class: 'notice error' }, 'Nie wczytano oferty nr ' + id + ': ' + ((e && e.message) || 'błąd')),
   el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'onOfferRetry', onclick: retry }, 'Spróbuj ponownie'), link(id)));
 
-/** Podsumowanie nad formularzem: co przeszło z oferty, a co trzeba uzupełnić ręcznie. */
+ 
 export function offerNote(o) {
   const ok = o.lines.filter(l => l.product), noPrice = ok.filter(l => l.why), gone = o.lines.filter(l => !l.product);
   const sum = r2(ok.reduce((s, l) => s + (l.why ? 0 : r2(discounted(l.price, l.disc) * (num(l.qty) || 0))), 0)), values = ok.filter(l => !l.why), offer = r2(values.reduce((s, l) => s + l.value, 0));
@@ -51,3 +51,4 @@ export function offerNote(o) {
     values.length && Math.abs(sum - offer) >= 0.005 ? el('p', { class: 'notice warn', id: 'onOfferDiff' }, 'Po zaokrągleniu cen do groszy suma pozycji to ' + zl(sum) + ', a w ofercie ' + zl(offer) + '.') : null,
     el('p', { class: 'muted small' }, 'Panel nie sprawdza, czy z tej oferty powstało już zamówienie.'), el('div', { class: 'ord-actions' }, link(o.id)));
 }
+//osa:hb4f8bb88c857

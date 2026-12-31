@@ -1,14 +1,14 @@
-// Przesyłki — zegar odbioru kuriera (ustawienia + pasek nad kolejką) i protokół nadania (podgląd + wydruk).
-// Czysta logika odliczania: przesylkiZegar.js. Dane: shipping:meta (pickup), shipping:pickupSet (WRITE), shipping:protocol (READ, z ship_log).
-// Protokół ma tylko numery zamówień i przesyłek — bez danych odbiorców. Obejmuje wyłącznie paczki utworzone w panelu (od wdrożenia dziennika).
-import { el, flash, isUnavailable } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { S, courierName, couriers, shownManuals, deadlineFor, deadlineCfg } from './przesylkiStan.js?v=56c844f7';
-import { DAY_SHORT, DAY_NAMES, pickupBar, warsawDate, paczek } from './przesylkiZegar.js?v=56c844f7';
+
+
+
+import { el, flash, isUnavailable } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { S, courierName, couriers, shownManuals, deadlineFor, deadlineCfg } from './przesylkiStan.js?v=h5a47c44ed148';
+import { DAY_SHORT, DAY_NAMES, pickupBar, warsawDate, paczek } from './przesylkiZegar.js?v=hb96f0342dc4e';
 
 export const pickupCfg = () => (S.meta && S.meta.pickup) || {};
 
-// ─── Ustawienia: godziny odbioru (zwijane, wspólne dla wszystkich) ──────────────
+
 export function pickupCard() {
   const cur = pickupCfg(), rows = new Map();
   const res = el('span', { class: 'muted small', id: 'shipPickupRes', role: 'status' });
@@ -48,8 +48,8 @@ export function pickupCard() {
       el('div', { class: 'ord-actions' }, save, res)));
 }
 
-// ─── Pasek nad kolejką ──────────────────────────────────────────────────────
-// ─── Ustawienia: termin „zdąży przed 6 I” (data docelowa + czas doręczenia per przewoźnik; tylko administrator zapisuje) ───
+
+
 export function deadlineCard() {
   const dl = (S.meta && S.meta.deadline) || {}, all = [...couriers(), ...shownManuals()], res = el('span', { class: 'muted small', id: 'shipDlRes', role: 'status' });
   const day = el('input', { type: 'number', id: 'shipDlDay', min: '1', max: '31', value: String(+(dl.target || '01-06').slice(3)), 'aria-label': 'Dzień stycznia', title: 'Dzień stycznia, do którego paczki mają dotrzeć (domyślnie 6 — Orszak Trzech Króli)' });
@@ -84,7 +84,7 @@ export function deadlineCard() {
 }
 
 export function pickupBarNode() { return el('div', { id: 'shipPickup', class: 'ship-pickup', role: 'status', hidden: true }); }
-/** Odświeża pasek odbioru bieżącego przewoźnika (wołane przy danych kolejki i co kilkadziesiąt sekund). */
+ 
 export function renderPickup() {
   const box = document.getElementById('shipPickup');
   if (!box) return;
@@ -98,7 +98,7 @@ export function renderPickup() {
   if (d) box.title += ' Termin: ' + d.tip;
 }
 
-// ─── Protokół nadania ───────────────────────────────────────────────────────
+
 function doc(r) {
   const n = r.rows.length, name = r.name || courierName(r.courier);
   return el('div', { class: 'ship-proto-doc' },
@@ -111,7 +111,7 @@ function doc(r) {
       el('div', null, el('span', { class: 'ship-proto-line' }), 'Kurier (czytelnie)'), el('div', null, el('span', { class: 'ship-proto-line' }), 'Podpis'), el('div', null, el('span', { class: 'ship-proto-line' }), 'Godzina')));
 }
 
-/** Wydruk w tej samej karcie: kopia dokumentu w <body>, reszta ukryta przez css/przesylki.css (body.ship-printing). */
+ 
 function printDoc(content) {
   const host = el('div', { id: 'shipPrint' }, content);
   document.body.append(host);
@@ -121,7 +121,7 @@ function printDoc(content) {
   try { window.print(); } finally { setTimeout(() => { if (document.body.classList.contains('ship-printing') && !matchMedia('print').matches) done(); }, 1000); }
 }
 
-/** Okno „Protokół nadania…”: data (domyślnie dziś) → podgląd z serwera → wydruk. */
+ 
 export function startProtocol(key) {
   const host = S.ui.dlg;
   if (!host) return;
@@ -156,3 +156,4 @@ export function startProtocol(key) {
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
   show();
 }
+//osa:h2d5b8c390663

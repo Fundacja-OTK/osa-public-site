@@ -1,21 +1,21 @@
-// Moduł „Wysyłka SpeedMail” (#/speedmail/<zakładka>) — nadzór stanów SpeedMail wg docs/speedmail-spec.md.
-// Zakładki (linki): zamowienia — kto pakuje (SpeedMail czy my) z powodem, przekazanie paczki zleceń; stan — towar w SM i alerty;
-// paczki — przekazane paczki zleceń (plik .xlsx, statusy, anulowanie); tempo — sprzedaż wobec prognozy; ustawienia — lista produktów SM,
-// rozbicia, terminy, progi. Dane i zapisy: akcje sm:* (Worker + D1), zmiana statusu: orders:setStatus porcjami (lib/statusBatch.js).
-// Logika bez DOM: shared/speedmail.js → lib/speedmailLogic.js (ta sama na serwerze). Bez danych osobowych.
-import { $, el } from '../core/ui.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { go, addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS, zapas, timeOf, save, reload } from './speedmailKit.js?v=56c844f7';
-import { importRetry } from '../core/preload.js?v=56c844f7';
-import { viewOrders } from './speedmailZam.js?v=56c844f7';
-// Zakładki poza domyślną (Zamówienia) ładują się dopiero po otwarciu — mniej plików przy pierwszym wejściu.
-// [() => import('…') (dosłownie — scripts/bust-cache.js), moduł → widok]; nieudane pobranie: jedno ponowienie z ominięciem pamięci (importRetry).
+
+
+
+
+
+import { $, el } from '../core/ui.js?v=hcbe944f0c1e4';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { go, addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { S, SM, ensure, plan, skeleton, loadError, notice, jobCard, liveCtl, liveStop, resumeRetries, SLOW_MS, zapas, timeOf, save, reload } from './speedmailKit.js?v=h0739fece8fbc';
+import { importRetry } from '../core/preload.js?v=h8209b9a76af5';
+import { viewOrders } from './speedmailZam.js?v=he627cd26f641';
+
+
 const LAZY = {
-  stan: [() => import('./speedmailStan.js?v=56c844f7'), m => m.viewStock],
-  paczki: [() => import('./speedmailPaczki.js?v=56c844f7'), m => m.viewBatches],
-  tempo: [() => import('./speedmailTempo.js?v=56c844f7'), m => m.viewPace],
-  ustawienia: [() => import('./speedmailUst.js?v=56c844f7'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
+  stan: [() => import('./speedmailStan.js?v=h3f04c79196aa'), m => m.viewStock],
+  paczki: [() => import('./speedmailPaczki.js?v=h0f17e9dd7563'), m => m.viewBatches],
+  tempo: [() => import('./speedmailTempo.js?v=hc0e0cf612636'), m => m.viewPace],
+  ustawienia: [() => import('./speedmailUst.js?v=hc732d8a2421f'), m => { settingsDirty = m.settingsDirty; return m.viewSettings; }],
 };
 const tabLoading = {};
 const VIEWS = { zamowienia: viewOrders };
@@ -28,7 +28,7 @@ const TABS = [
   ['tempo', 'Tempo sprzedaży', 'Sprzedaż narastająco wobec prognozy — sygnał do dodruku albo zmiany ceny', null, ['pace', 'hist']],
   ['ustawienia', 'Ustawienia', 'Lista produktów SpeedMail, rozbicia zestawów, terminy sezonu, formy dostawy, statusy, progi alertów, prognozy', null, ['hist']],
 ];
-// Dawne kroki kreatora → nowe zakładki (stare linki i zakładki przeglądarki działają dalej)
+
 const OLD = { kandydaci: 'zamowienia', podzial: 'zamowienia', plik: 'paczki', zatwierdz: 'paczki', historia: 'paczki' };
 const tabOf = k => TABS.find(t => t[0] === k);
 
@@ -41,9 +41,9 @@ function counts() {
 }
 const COUNT_TIP = { zamowienia: 'zamówienia, które wg reguł idą do SpeedMail', stan: 'produkty z czerwonym alertem', paczki: 'przekazane paczki zleceń' };
 
-/** Przerwa bazy: co widać, co wolno i kiedy wróci reszta. Przyciski zapisu chowa CSS (.sm-zapas), serwer i tak by odmówił. */
+ 
 function zapasBar(z) {
-  const back = new Date(); back.setUTCHours(24, 5, 0, 0);   // limit dobowy bazy odnawia się o północy UTC
+  const back = new Date(); back.setUTCHours(24, 5, 0, 0);
   return el('div', { class: 'notice warn', id: 'smZapas', role: 'status' },
     el('strong', null, 'Baza panelu ma przerwę. '), 'Widzisz paczki i stany z kopii z ' + timeOf(z.copyMs) + ', a zamówienia prosto z Selly. ',
     z.file ? 'Możesz pobrać plik zapisanej paczki i oznaczyć ją jako przesłaną. Jeśli ktoś zmieniał ją tuż przed przerwą, najpierw go zapytaj. ' : z.why + ' ',
@@ -53,7 +53,7 @@ function zapasBar(z) {
       z.from ? el('p', null, 'Lista obejmuje zamówienia złożone od ' + z.from.slice(8, 10) + '.' + z.from.slice(5, 7) + '.') : null));
 }
 
-/** Baza wróciła, ale panel nie odczytał jeszcze, które starsze paczki pobrano w przerwie. „Odblokuj” — tylko administrator. */
+ 
 function waitBar(w) {
   const unlock = async () => {
     if (!await askConfirm('W czasie przerwy ktoś mógł pobrać i wysłać plik starszej paczki. Jeśli wyślesz ją jeszcze raz, klienci dostaną po dwie paczki. Najpierw zapytaj osoby, które wtedy pracowały.',
@@ -66,7 +66,7 @@ function waitBar(w) {
     S.d.v.isAdmin ? el('button', { type: 'button', class: 'secondary', id: 'smZapasUnlock', write: 'admin', title: 'Tylko gdy wiesz, że w czasie przerwy nikt nie wysłał tych paczek', onclick: unlock }, 'Odblokuj…') : 'Odblokować może administrator.');
 }
 
-/** Widok bieżącej zakładki; wyjątek przy rysowaniu (np. nieoczekiwany układ danych) → komunikat z ponowieniem, nigdy pusty ekran. */
+ 
 function render() {
   const root = $('smBody');
   if (!root) return;
@@ -81,12 +81,12 @@ function draw(root) {
   const c = counts();
   nav.replaceChildren(...TABS.map(([k, label, tip]) => el('a', { href: '#/speedmail/' + k, 'aria-current': S.view === k ? 'page' : null,
     title: tip + (c[k] != null ? '\n\nLiczba w nawiasie: ' + COUNT_TIP[k] : '') }, label + (c[k] ? ' (' + c[k] + ')' : ''))));
-  // fokus i kursor w polu (np. wyszukiwarka) przeżywają przerysowanie
+
   const a = document.activeElement, keep = a && a.id && root.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-  // Przewinięcie wewnętrznych przewijanych pól (tabela zamówień: .table-wrap z max-height) przeżywa przerysowanie — przepięcie węzłów
-  // (replaceChildren) zeruje ich scrollTop, więc każde zaznaczenie pola wracało na górę listy. Element z [data-keep-scroll] i id.
+
+
   const scrolls = [...root.querySelectorAll('[data-keep-scroll][id]')].map(n => [n.id, n.scrollTop, n.scrollLeft]).filter(x => x[1] || x[2]);
-  // Otwarte okno potwierdzenia: wpisany powód i zaznaczone pola przeżywają przerysowanie po danych, które doszły w tle
+
   const dlg0 = $('smDlg'), typed = dlg0 && S.dlg && dlg0.__for === S.dlg ? [...dlg0.querySelectorAll('input[id], select[id]')].map(n => [n.id, n.type === 'checkbox' ? n.checked : n.value]) : [];
   const parts = [], z = zapas();
   $('modSm').classList.toggle('sm-zapas', !!z);
@@ -101,11 +101,11 @@ function draw(root) {
     }
     root.replaceChildren(...parts); return;
   }
-  // jedna zbiorcza informacja o pominiętych; w otwartej paczce ta sama jest nad listą zamówień
+
   if (S.skipNote && !(S.view === 'paczki' && S.query.get('paczka') === String(S.skipNote.no))) parts.push(el('div', { id: 'smSkipNote' }, notice('info', S.skipNote.text, el('a', { href: '#/speedmail/paczki?paczka=' + S.skipNote.no, title: 'Otwórz paczkę — tam jednym przyciskiem anulujesz te zlecenia, żeby towar wrócił na stan' }, 'Otwórz paczkę'), ' ',
     el('button', { type: 'button', class: 'link', onclick: () => { S.skipNote = null; render(); } }, 'Zamknij'))));
   if (S.err) parts.push(notice('error', S.err, ' ', el('button', { type: 'button', class: 'link', onclick: () => { S.err = ''; render(); } }, 'Zamknij')));
-  // Postęp zmiany statusu: w Paczkach (anulowanie z poziomu listy przewiniętej w dół) — okno na środku ekranu, inaczej karta u góry
+
   if (S.job) parts.push(S.view === 'paczki' ? el('div', { class: 'sm-modal', id: 'smJobModal' }, jobCard()) : jobCard());
   const cfgOk = S.d.v && S.d.v.cfg && Array.isArray(S.d.v.cfg.products);
   if (!cfgOk) { parts.push(notice('error', 'Serwer zwrócił niepełne dane SpeedMail (brak ustawień produktów). Odśwież stronę; jeśli problem wraca, sprawdź wdrożenie backendu.')); root.replaceChildren(...parts); return; }
@@ -132,10 +132,10 @@ function draw(root) {
     const n = $(id);
     if (!n || (n.type === 'checkbox' ? n.checked : n.value) === v) continue;
     if (n.type === 'checkbox') n.checked = v; else n.value = v;
-    n.dispatchEvent(new Event('change'));   // od niego zależy np. czynny przycisk zapisu
+    n.dispatchEvent(new Event('change'));
   }
   for (const [id, top, left] of scrolls) { const n = $(id); if (n && n.hasAttribute('data-keep-scroll')) { n.scrollTop = top; n.scrollLeft = left; } }
-  if (keep) { const n = $(keep.id); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); try { if (keep.s != null) n.setSelectionRange(keep.s, keep.e); } catch (e) { /* pole bez zaznaczenia */ } } }
+  if (keep) { const n = $(keep.id); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); try { if (keep.s != null) n.setSelectionRange(keep.s, keep.e); } catch (e) {  } } }
 }
 S.rerender = render;
 
@@ -151,10 +151,10 @@ export default {
     const v = params && params.view;
     if (OLD[v]) { go('/speedmail/' + OLD[v], { replace: true }); return; }
     if (!tabOf(v)) { go('/speedmail/' + (tabOf(S.view) ? S.view : 'zamowienia'), { replace: true }); return; }
-    if (S.view !== v) S.dlg = null;   // okno potwierdzenia należy do zakładki
+    if (S.view !== v) S.dlg = null;
     S.view = v; S.query = (params && params.query) || new URLSearchParams();
-    S.nav = (S.nav || 0) + 1;   // każde wejście z routera (także zmiana filtrów w adresie) — lista zamówień czyta wtedy stan z adresu
-    // Dane zakładki równolegle; każda część rysuje się, gdy tylko przyjdzie (z kopii — od razu)
+    S.nav = (S.nav || 0) + 1;
+
     ensure('init');
     for (const k of tabOf(v)[4]) ensure(k);
     if (v === 'zamowienia') liveCtl().start(); else liveStop();
@@ -162,5 +162,6 @@ export default {
     resumeRetries();
     render();
   },
-  unmount() { S.mounted = false; liveStop(); /* stan zostaje — kontener jest tylko ukrywany */ },
+  unmount() { S.mounted = false; liveStop();  },
 };
+//osa:h99b04615dcc7

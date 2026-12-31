@@ -1,10 +1,10 @@
-// Odczyt pierwszego arkusza pliku Excel (.xlsx) w przeglądarce — bez bibliotek: ZIP (wpisy STORED i DEFLATE przez DecompressionStream),
-// sharedStrings + arkusz (komórki tekstowe, liczbowe, logiczne, inline). Formuły — zapamiętana wartość. Bez wysyłania pliku gdziekolwiek.
-// Działa też w Node ≥ 18 (testy jednostkowe). Zapis plików .xlsx: core/ui.js buildXlsx.
 
-export const MAX_XLSX_BYTES = 40 * 1024 * 1024;   // suma rozpakowanych części, które czytamy (ochrona przed „bombą ZIP”)
 
-/** Czy bajty wyglądają na plik ZIP (xlsx)? */
+
+
+export const MAX_XLSX_BYTES = 40 * 1024 * 1024;
+
+ 
 export const isZip = u8 => u8.length > 4 && u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 0x03 && u8[3] === 0x04;
 
 function entries(u8) {
@@ -34,7 +34,7 @@ async function inflate(data, limit) {
     const { done, value } = await reader.read();
     if (done) break;
     n += value.length;
-    if (n > limit) { try { await reader.cancel(); } catch (e) { /* ok */ } throw new Error('Plik Excel jest za duży.'); }
+    if (n > limit) { try { await reader.cancel(); } catch (e) {  } throw new Error('Plik Excel jest za duży.'); }
     parts.push(value);
   }
   const out = new Uint8Array(n);
@@ -62,15 +62,15 @@ async function part(u8, list, name, budget) {
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 export const unxml = s => String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, g) => (g[0] === '#'
   ? String.fromCodePoint(g[1] === 'x' || g[1] === 'X' ? parseInt(g.slice(2), 16) : parseInt(g.slice(1), 10)) : ENT[g.toLowerCase()]));
-/** Tekst z elementu z przebiegami (<r><t>…</t></r>) albo jednego <t>; pomija fonetykę (<rPh>). */
+ 
 const textOf = xml => { let s = ''; const x = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''); for (const m of x.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) s += m[1]; return unxml(s); };
 const colIndex = ref => { const m = /^([A-Z]+)/.exec(ref || ''); if (!m) return -1; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 const numText = v => { const n = Number(v); return isFinite(n) ? String(Number(n.toPrecision(15))) : String(v); };
 
-/**
- * Bajty pliku .xlsx → { rows: [[tekst komórki]], sheet: nazwa pierwszego arkusza }. Wiersze puste w środku zostają (puste tablice),
- * maxRows ogranicza liczbę wierszy (reszta pominięta, truncated: true).
- */
+
+
+
+
 export async function readXlsx(bytes, { maxRows = 5000 } = {}) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const list = entries(u8), budget = { left: MAX_XLSX_BYTES };
@@ -126,3 +126,4 @@ export async function readXlsx(bytes, { maxRows = 5000 } = {}) {
   while (rows.length && !rows[rows.length - 1].some(x => String(x).trim())) rows.pop();
   return { rows, sheet: sheetName, truncated };
 }
+//osa:he27db1cbfe6d

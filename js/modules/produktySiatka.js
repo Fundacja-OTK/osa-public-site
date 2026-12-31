@@ -1,22 +1,22 @@
-// Produkty → „Edytuj w tabeli” (#/produkty/siatka?…): edycja wielu produktów jak w arkuszu, z wklejaniem bloku z Excela.
-// Przepływ: wczytanie (products:list z filtrami z adresu, ≤ 200 wierszy → bulk:select grid = bieżące wartości) → edycja (Enter / Tab / strzałki,
-// Ctrl+V blok od zaznaczonej komórki, Ctrl+D wypełnij w dół, Ctrl+Z cofnij) → „Podgląd zmian” (bulk:preview, przed → po) → „Zapisz zmiany”
-// (bulk:start + bulk:step: tempo, audyt, błędy per produkt) → „Cofnij tę partię” (bulk:undo, 7 dni). Logika bez DOM: lib/gridPaste.js.
-// Pola: EAN, waga, wymiary (domyślnie) + tytuł i opis SEO („Kolumny ▾”). Ceny, VAT i nazwa celowo poza siatką (ryzyko pomyłki przy wklejaniu).
-// Siatka to edytor, nie lista — świadome odstępstwo od core/listView.js (docs/list-view.md). Ładowana tylko na tej trasie (produkty.js → SUB).
-// Treść z komórek i schowka trafia do DOM wyłącznie przez value / textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkGrid.test.js).
-import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { batchLabel } from './masowePartia.js?v=56c844f7';
-import * as G from '../lib/gridPaste.js?v=56c844f7';
+
+
+
+
+
+
+
+import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { batchLabel } from './masowePartia.js?v=h862aba14f289';
+import * as G from '../lib/gridPaste.js?v=h0b3835e95f63';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;
 const COLS_KEY = 'osa-grid-cols';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// Parametry listy produktów przenoszone w adresie (te same nazwy co products:list; link buduje produkty.js → gridHref); reszta adresu jest ignorowana
+
 const Q = { q: 's', searchIn: 's', stock: 's', lowBelow: 'n', visible: 'b', photo: 'b', categoryId: 's', producerId: 's', whId: 's', location: 's',
   weightFrom: 'n', weightTo: 'n', qtyFrom: 'n', qtyTo: 'n', priceFrom: 'n', priceTo: 'n', promo: 's', availabilityId: 's', compare: 'b', stockWhId: 's', issue: 's', compl: 's', missing: 's', sort: 's', dir: 's' };
 const SEO_HINT = /^seo|^html_/;
@@ -88,12 +88,12 @@ function toggleCol(st, key) {
   const on = st.cols.includes(key);
   if (on && st.cols.length === 1) { flash('', 'Zostaw co najmniej jedną kolumnę do edycji.'); return; }
   st.cols = G.FIELDS.filter(k => (k === key ? !on : st.cols.includes(k)));
-  try { localStorage.setItem(COLS_KEY, JSON.stringify(st.cols)); } catch (e) { /* bez pamięci przeglądarki */ }
+  try { localStorage.setItem(COLS_KEY, JSON.stringify(st.cols)); } catch (e) {  }
   st.act.c = Math.min(st.act.c, st.cols.length - 1); st.sel = null;
   paint(st);
 }
 
-// ─── Rysowanie ─────────────────────────────────────────────────────────────
+
 
 function paint(st) {
   const info = st.total > st.rows.length
@@ -176,7 +176,7 @@ function paintBar(st) {
         title: busy ? 'Trwa zapisywanie' : s.fields ? 'Pokaż każdą zmianę (przed → po) i zapisz w Selly' : 'Najpierw zmień coś w tabeli' }, 'Podgląd zmian…')));
 }
 
-// ─── Edycja ────────────────────────────────────────────────────────────────
+
 
 function apply(st, cells) {
   const entry = [];
@@ -249,7 +249,7 @@ function onKey(st, ev) {
   const r = Number(t.dataset.r), c = Number(t.dataset.c), mod = ev.ctrlKey || ev.metaKey, key = st.cols[c];
   if (mod && (ev.key === 'z' || ev.key === 'Z') && !ev.shiftKey) {
     if (t.value === G.showValue(key, st.rows[r].cur[key])) { ev.preventDefault(); undoLast(st); }
-    return;   // w trakcie pisania w komórce: zwykłe cofanie pola tekstowego
+    return;
   }
   if (mod && (ev.key === 'd' || ev.key === 'D')) {
     ev.preventDefault();
@@ -306,7 +306,7 @@ function onPaste(st, ev) {
   paintBar(st);
 }
 
-// ─── Podgląd i zapis ───────────────────────────────────────────────────────
+
 
 async function preview(st) {
   const active = document.activeElement;
@@ -358,10 +358,10 @@ async function run(st, id) {
   paintBar(st);
 }
 
-/** Po zakończonej partii: świeże wartości z kopii panelu dla zapisanych wierszy; wiersze z błędem zostają z wpisaną wartością. */
+ 
 async function afterDone(st) {
   let problems = [];
-  try { problems = (await api('bulk:get', { batchId: st.batch.id, only: 'problems' })).items || []; } catch (e) { /* lista problemów niedostępna */ }
+  try { problems = (await api('bulk:get', { batchId: st.batch.id, only: 'problems' })).items || []; } catch (e) {  }
   st.problems = problems;
   const bad = new Set(problems.map(p => String(p.id)));
   try {
@@ -370,7 +370,7 @@ async function afterDone(st) {
     const fresh = new Map((data.rows || []).map(p => [String(p.id), G.rowFrom(p)]));
     st.rows = st.rows.map(r => (bad.has(r.id) || !fresh.has(r.id) ? r : fresh.get(r.id)));
     st.undo = [];
-  } catch (e) { /* zostaje bieżący stan */ }
+  } catch (e) {  }
   paint(st);
 }
 
@@ -406,3 +406,4 @@ function confirmUndo(st, b) {
     try { const r = await api('bulk:undo', { batchId: b.id }); st.batch = r.batch; st.problems = null; paintBatch(st); run(st, b.id); } catch (e) { st.err = e.message; paintBatch(st); }
   });
 }
+//osa:hf8eaa91d6779

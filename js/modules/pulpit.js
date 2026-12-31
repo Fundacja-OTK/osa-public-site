@@ -1,17 +1,17 @@
-// Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
-// z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=56c844f7';
-import { api, ctx, writeMark } from '../core/client.js?v=56c844f7';
-import { liveRefresh } from '../core/liveRefresh.js?v=56c844f7';
-import { canSee } from '../lib/panelAuth.js?v=56c844f7';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=56c844f7';
+
+
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx, writeMark } from '../core/client.js?v=h05b4f10cf3f5';
+import { liveRefresh } from '../core/liveRefresh.js?v=hacfa82e81662';
+import { canSee } from '../lib/panelAuth.js?v=h488890f2f920';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=h33770af17ca7';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
-const SEASON_KEY = 'osa-pulpit-season';   // { hide: true } = kafle sezonu schowane (ustawienie tej przeglądarki)
+const SEASON_KEY = 'osa-pulpit-season';
 const TODO_DEF = { unpaidDays: 3, lowStock: 5 };
-// Jedna sekcja zamiast dwóch: pozycja listy „Dziś do zrobienia”, którą pokazuje już kafel sezonu, nie powtarza się na liście (kafle = skróty).
-// Przełącznik: false = dawny układ (lista pełna obok kafli). Gdy kafli nie widać (schowane / brak uprawnień), pozycja zostaje na liście.
+
+
 const TODO_DEDUP = true;
 const TODO_TILE = { unpaid: 'plSUnpaid' };
 const zl = v => money(v) + ' zł';
@@ -40,13 +40,13 @@ const QUICK = [
 
 let root = null, seq = 0, mode = 'value', live = null, touchedAt = 0, lastData = null;
 const touchHosts = new WeakSet();
-// Kafel „Zadania w tle” (tylko administrator): puls crona z health:get (Worker lib/jobPulse.js); pobierany najwyżej co 5 min (ocena stanu co 10 min)
+
 const JOBS_EVERY_MS = 5 * 60 * 1000;
 let jobs = null, jobsAt = 0, backup = null;
 function loadJobs() {
   if (!(ctx.boot && ctx.boot.isAdmin)) return Promise.resolve();
   if (jobs && Date.now() - jobsAt < JOBS_EVERY_MS) return Promise.resolve();
-  return api('health:get', {}).then(h => { jobs = h && h.jobs ? h.jobs : null; backup = (h && h.backup) || null; jobsAt = Date.now(); }).catch(() => { /* kafel po prostu się nie pokaże */ });
+  return api('health:get', {}).then(h => { jobs = h && h.jobs ? h.jobs : null; backup = (h && h.backup) || null; jobsAt = Date.now(); }).catch(() => {  });
 }
 function jobsTile() {
   if (!jobs || !Array.isArray(jobs.rows) || !(ctx.boot && ctx.boot.isAdmin)) return null;
@@ -56,7 +56,7 @@ function jobsTile() {
     'Synchronizacja, samosprawdzenie 05:30, strażnik SpeedMail, automat cen, obserwator Selly, zdjęcia, uzgadnianie. O problemie przychodzi e-mail; szczegóły w „Stan systemu” (tylko administrator).', '#/zgloszenia-osa');
 }
 
-/** Kafel tylko w czasie awarii Apps Script / wysyłki e-maili (administrator). */
+ 
 function backupTile() {
   if (!backup || !(ctx.boot && ctx.boot.isAdmin)) return null;
   return tile('plBackup', backup.exec ? 'Serwer zapasowy' : 'E-maile z panelu', [el('span', { class: 'pl-big' }, '!'), el('span', { class: 'pl-unit' }, backup.exec ? 'nie działa' : 'nie wychodzą')],
@@ -64,7 +64,7 @@ function backupTile() {
     'Działa dalej: ' + backup.works + '. Nie działa: ' + backup.broken + '. Szczegóły w „Stan systemu” (tylko administrator).', '#/zgloszenia-osa');
 }
 
-/** Progi „Dziś do zrobienia” zapamiętane w przeglądarce (z domyślnymi i w dozwolonych granicach). */
+ 
 export function todoSettings() {
   const v = store(TODO_KEY) || {};
   const n = (x, lo, hi, d) => { const k = Math.floor(Number(x)); return Number.isFinite(k) ? Math.min(hi, Math.max(lo, k)) : d; };
@@ -72,13 +72,13 @@ export function todoSettings() {
 }
 const shiftDay = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
 
-/** Okres listy za licznikiem z 60 dni — bez niego lista pokazywała też starsze zamówienia (5 na kaflu, 8 na liście). */
+ 
 const since = d => (d && d.today ? '&from=' + shiftDay(d.today, -59) : '');
 
-/**
- * Tryb zapasowy: pulpit z najnowszych zamówień (najwyżej 400 z 30 dni). → [zdania] do paska nad kaflami ([] = pełne dane z bazy panelu).
- * noPrev: serwer zapasowy nie liczy poprzednich 30 dni — „0” to brak danych, a nie brak zamówień.
- */
+
+
+
+
 export function backupNote(d) {
   if (!d || !d.degraded) return [];
   return ['Serwer zapasowy: liczby z ostatnich 30 dni, bez porównania z poprzednim okresem.', ...(d.partial ? ['Zamówień było więcej, niż zapas może pobrać — sumy i liczniki są ZANIŻONE.'] : [])];
@@ -116,7 +116,7 @@ function tiles(d) {
     jobsTile(), backupTile());
 }
 
-// ─── Wykres słupkowy (SVG) ──────────────────────────────────────────────────
+
 
 function niceMax(v) {
   if (v <= 0) return 1;
@@ -125,17 +125,17 @@ function niceMax(v) {
 }
 
 function chart(d, m) {
-  const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;   // telefon: mniejszy układ współrzędnych = większe napisy osi
+  const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
   const W = narrow ? 380 : 720, H = narrow ? 230 : 250, L = 56, R = 8, T = 10, B = 28, iw = W - L - R, ih = H - T - B, step = narrow ? 10 : 5;
   const vals = d.days.map(x => (m === 'value' ? x.value : x.count));
-  const withCost = m === 'value' && costShown() && d.days.some(x => x.cost);   // koszt zakupu w słupku wartości (chartCost.js)
+  const withCost = m === 'value' && costShown() && d.days.some(x => x.cost);
   const max = niceMax(Math.max(...vals, ...(withCost ? d.days.map(x => costValue(x.cost)) : []), 0));
   const fmt = m === 'value' ? zl0 : v => String(Math.round(v));
   const s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'pl-svg', role: 'img', 'aria-label': 'Wykres sprzedaży z ostatnich 30 dni' });
-  const flat = !vals.some(v => v > 0);   // brak sprzedaży: sama linia zera (bez wymyślonej skali)
+  const flat = !vals.some(v => v > 0);
   for (let i = 0, last = null; i <= (flat ? 0 : 4); i++) {
     const y = T + ih - ih * i / 4, label = fmt(max * i / 4);
-    if (label === last) continue;   // ta sama etykieta po zaokrągleniu (np. 1, 1, 1 przy 1–3 zamówieniach) — nie powtarzamy linii
+    if (label === last) continue;
     last = label;
     s.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'pl-grid' }), svg('text', { x: L - 6, y: y + 4, class: 'pl-axis', 'text-anchor': 'end' }, label));
   }
@@ -180,7 +180,7 @@ function chartCard(d) {
       el('a', { class: 'pl-more', href: '#/raporty', title: 'Raporty sprzedaży: sprzedaż w czasie, produkty, klienci, regiony' }, 'Raporty sprzedaży ›')), legend, body);
 }
 
-// ─── Listy ──────────────────────────────────────────────────────────────────
+
 
 function todoCard(d) {
   const rows = d.byStatus.length ? d.byStatus.map(s => el('a', { class: 'pl-row pl-todo', href: '#/zamowienia?status=' + encodeURIComponent(s.statusId) + since(d), 'data-status': s.statusId,
@@ -189,9 +189,9 @@ function todoCard(d) {
   return el('section', { class: 'card pl-card', id: 'plTodo' }, el('div', { class: 'pl-head' }, el('h2', { class: 'tip', title: 'Zamówienia z ostatnich 60 dni w statusach, które jeszcze nie są zamknięte (poza wysłanymi, zrealizowanymi, anulowanymi i zwrotami).' }, 'Otwarte zamówienia wg statusu')), ...rows);
 }
 
-// ─── Dziś do zrobienia ─────────────────────────────────────────────────────
 
-/** Opis pozycji: tekst, podpowiedź (co dokładnie liczy liczba) i adres listy z zastosowanym filtrem. */
+
+ 
 export function todoItem(it, d) {
   const st = encodeURIComponent(it.statusId || '');
   const t = d.todo || {};
@@ -217,7 +217,7 @@ function todayCard(d) {
   const onTiles = TODO_DEDUP && !seasonHidden() ? new Set(seasonTiles(d).filter(x => sees(x.section)).map(x => x.id)) : new Set();
   const items = ((d.todo && d.todo.items) || []).filter(it => !onTiles.has(TODO_TILE[it.key])).map(it => ({ it, v: todoItem(it, d) })).filter(x => x.v);
   const cfg = todoSettings();
-  // Każde ustawienie: pole + krótki opis pod spodem (co zmienia i gdzie to widać) — bez zgadywania z samego tooltipa
+
   const num = (id, label, tip, key, lo, hi, hint) => el('div', { class: 'pl-set-row' },
     el('label', { class: 'pl-set' }, el('span', { class: 'tip', title: tip }, label),
       el('input', { type: 'number', id, min: String(lo), max: String(hi), value: String(cfg[key]), inputmode: 'numeric', title: tip,
@@ -244,16 +244,16 @@ function todayCard(d) {
     ...rows, opts);
 }
 
-// ─── Sezon — co czeka ──────────────────────────────────────────────────────
-// Kafle z liczbami z dashboard:get → season (Worker liczy z kopii D1, bez Selly; cache wg znacznika zamówień). Każdy kafel to link
-// <a href> do listy z gotowym filtrem. Kafel widzi tylko osoba z dostępem do listy docelowej (ta i tak sprawdza uprawnienia na serwerze).
+
+
+
 
 const seasonHidden = () => !!(store(SEASON_KEY) || {}).hide;
 const sees = section => canSee({ perms: (ctx.boot && ctx.boot.perms) || [], admin: !!(ctx.boot && ctx.boot.isAdmin) }, section);
 const nf = n => Number(n || 0).toLocaleString('pl-PL');
 const qs = o => Object.entries(o).filter(([, v]) => v !== '' && v != null).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 
-/** Opisy kafli sezonu: [{ id, label, count, unit, sub, tip, href, section }] — czysta funkcja (dane z serwera + ustawienia). */
+ 
 export function seasonTiles(d) {
   const s = d.season;
   if (!s) return [];
@@ -288,14 +288,14 @@ export function seasonTiles(d) {
       tip: 'Produkty SpeedMail z alertem stanu (jak „Do uwagi” w Wysyłka SpeedMail → Stan): stop = nie ma już towaru, czerwony = zapas na mniej dni niż próg albo poniżej minimum, żółty = rozważ dosyłkę, przedsprzedaż = zlecono ponad próg % towaru. Progi ustawiasz w SpeedMail → Ustawienia.' });
   }
   if (s.price && s.price.auto) {
-    const p = s.price, w = p.wait || 0, n = p.total != null ? p.total : p.paused + p.review;   // total: bez powtórzeń (starszy serwer: suma)
+    const p = s.price, w = p.wait || 0, n = p.total != null ? p.total : p.paused + p.review;
     const stop = p.blocked ? (p.blocked === 'off' ? 'przełączanie wyłączone' : p.blocked === 'gate' ? 'przełączanie czeka na potwierdzenie' : 'przełączanie WSTRZYMANE') : '';
     out.push({ id: 'plSPrice', label: 'Kontrola cen', count: n, unit: ['produkt', 'produkty', 'produktów'], section: 'produkty',
       sub: n || stop ? [stop, p.paused ? 'wstrzymane / błąd: ' + p.paused : '', w ? 'panel ponawia / w kolejce: ' + w : '', p.review ? 'do zatwierdzenia: ' + p.review : ''].filter(Boolean).join(' · ') : 'automat bez uwag',
       href: '#/ustalanie-cen' + (p.paused || w ? '?auto=paused' : p.review ? '?auto=review' : ''),
       tip: 'Produkty z automatyczną zmianą cen okresów (' + p.auto + '), które wymagają uwagi: wstrzymane lub z błędem (ktoś zmienił cenę ręcznie w Selly, błąd zapisu, inny VAT), ponawiane i czekające w kolejce (panel dokończy sam) albo do zatwierdzenia (ustawienia kalkulatora zmieniły się po zapisie cen). Kliknij, by otworzyć „Ustalanie cen” z tym filtrem.' });
   }
-  // Przełączanie cen okresów (Worker: modules/priceHurt.js hurtNotices): zapowiedź na jutro, potem potwierdzenie albo alarm (czerwony)
+
   const ps = s.periodSwitch;
   if (ps && ps.pre) {
     const m = Object.keys(ps.pre.months || {}).join(', ');
@@ -360,11 +360,11 @@ function quick() {
   return el('nav', { class: 'pl-quick', 'aria-label': 'Skróty do najczęściej używanych ekranów' }, ...QUICK.map(([id, t, tip]) => el('a', { class: 'pl-q', href: '#/' + id, title: tip }, t)));
 }
 
-// ─── Moduł ──────────────────────────────────────────────────────────────────
+
 
 function render(d) {
   lastData = d;
-  const opts = document.getElementById('plTodoOpts'), wasOpen = !!(opts && opts.open);   // rozwinięte „Ustawienia” zostają rozwinięte po odświeżeniu
+  const opts = document.getElementById('plTodoOpts'), wasOpen = !!(opts && opts.open);
   root.replaceChildren(...[
     el('div', { class: 'pl-top' }, live ? live.node : el('span', { class: 'muted tip', title: 'Dane z ostatniej synchronizacji z Selly' }, 'Dane z synchronizacji: ' + syncedLabel(d.syncedMs))),
     backupNote(d).length ? el('div', { class: 'notice warn', id: 'plBackup', role: 'status' }, backupNote(d).join(' ')) : null,
@@ -374,16 +374,16 @@ function render(d) {
   if (wasOpen) { const o = document.getElementById('plTodoOpts'); if (o) o.open = true; }
 }
 
-/**
- * Powrót na pulpit: gdy w tej karcie nic od tego czasu nie zapisano, a dane mają mniej niż 5 min — poprzedni widok zostaje i odświeża się w tle;
- * po zapisie (np. zmiana statusu) — zwykłe wczytanie, żeby nie pokazać starych liczb.
- */
-let shown = null;   // { at, mark } ostatniego narysowania
+
+
+
+
+let shown = null;
 const canKeep = host => !!shown && host.childElementCount > 0 && shown.mark === writeMark() && Date.now() - shown.at < 5 * 60e3;
-/** kind: { background | manual } — odświeżenie bez ekranu wczytywania i z zachowaniem przewinięcia (core/liveRefresh.js). */
+ 
 function load(kind = {}) {
   const my = ++seq, quiet = !!(kind.background || kind.manual), mark = writeMark();
-  if (!quiet) { shown = null; root.replaceChildren(loadingBox('Wczytywanie pulpitu…')); }
+  if (!quiet) { shown = null; root.replaceChildren(el('div', { class: 'pl-top', 'aria-hidden': 'true' }), loadingBox('Wczytywanie pulpitu…')); }
   return Promise.all([api('dashboard:get', todoSettings()), loadJobs()]).then(([d]) => {
     if (my !== seq || !root) return;
     if (live) live.loaded(d.stamp);
@@ -392,7 +392,7 @@ function load(kind = {}) {
     shown = { at: Date.now(), mark };
     if (quiet && Math.abs(window.scrollY - y) > 1) window.scrollTo(window.scrollX, y);
   }).catch(err => {
-    if (my !== seq || !root || quiet) return;   // w tle: zostaje poprzedni widok
+    if (my !== seq || !root || quiet) return;
     root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', id: 'plError' },
       el('div', { class: 'pl-err-text' }, isUnavailable(err) ? 'Pulpit potrzebuje backendu Cloudflare — ten serwer go nie obsługuje.' : 'Nie udało się wczytać pulpitu: ' + err.message),
       el('div', { class: 'pl-err-hint' }, isUnavailable(err) ? 'Pozostałe ekrany działają — wybierz je z menu.' : 'Twoje dane są bezpieczne — to tylko podgląd. Spróbuj ponownie za chwilę; pozostałe ekrany otworzysz z menu.'),
@@ -407,7 +407,7 @@ export default {
   mount(el0) {
     root = el0;
     mode = store(MODE_KEY) === 'count' ? 'count' : 'value';
-    // Świeżość: znacznik wersji zamówień co 30 s (pulpit w tle najwyżej co 2 min — kilka zapytań agregujących), powrót do karty, „Odśwież”
+
     if (!live) live = liveRefresh({ id: 'pl', reload: kind => load(kind), bgGapMs: 120000,
       busy: () => !root || Date.now() - touchedAt < 5000 || !!(document.activeElement && root.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) });
     if (!touchHosts.has(el0)) { touchHosts.add(el0); for (const t of ['pointerdown', 'keydown']) el0.addEventListener(t, () => { touchedAt = Date.now(); }, true); }
@@ -416,3 +416,4 @@ export default {
   },
   unmount() { seq++; root = null; if (live) live.stop(); },
 };
+//osa:h6cc6648cb29b

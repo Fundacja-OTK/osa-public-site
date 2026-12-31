@@ -1,10 +1,10 @@
-// Karta zamówienia → zwijana sekcja „Meta (Selly)”: pary klucz–wartość zapisane przy zamówieniu przez automatyzacje Selly i integracje API
-// (panel Selly ich nie pokazuje). Tylko odczyt: orders:sellyMeta (Worker → GET /api/orders/{id}/meta), pobierane dopiero po rozwinięciu
-// sekcji albo kliknięciu „Odśwież” — nie przy każdym otwarciu karty (limit zapytań Selly). Wartości to niezaufany tekst: tylko el() / textContent, obcięte.
-import { el, loadingBox } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
 
-const SHOW = 200;   // znaków wartości w komórce; całość (≤ 2000 z serwera) w tooltipie
+
+
+import { el, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+
+const SHOW = 200;
 const TYPE_NAMES = { int: 'liczba całkowita', float: 'liczba', string: 'tekst', bool: 'tak / nie', json: 'JSON (dane złożone)' };
 const short = (s, n) => (s.length > n ? s.slice(0, n) + '…' : s);
 
@@ -20,8 +20,8 @@ function table(meta) {
         m.value === '' ? el('span', { class: 'muted' }, '(pusta)') : short(m.value, SHOW) + (m.cut && m.value.length <= SHOW ? '…' : '')))))));
 }
 
-/** Wypełnia treść sekcji „Meta (Selly)” (powłoka sekcji: orderMetaCard w zamowieniaKarta.js; ten plik wczytywany przy pierwszym rozwinięciu).
- *  Pierwsze wywołanie = jedno zapytanie; „Odśwież” = kolejne. */
+
+
 export function fillOrderMeta(C, body) {
   let loading = false;
   const load = async () => {
@@ -42,3 +42,4 @@ export function fillOrderMeta(C, body) {
   };
   return load();
 }
+//osa:hfec1d6c1af00

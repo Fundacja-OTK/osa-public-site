@@ -1,30 +1,30 @@
-// Skanowanie kodów — jeden arkusz „Skanuj” dla całego panelu (pasek powłoki na telefonie / tablecie, pozycja w palecie Ctrl+K)
-// i wspólny silnik aparatu dla modułów (Tryb magazynowy, kompletacja). Trzy drogi wpisania kodu, zawsze wszystkie dostępne:
-//  1) aparat — BarcodeDetector + getUserMedia (Android Chrome / Edge / Samsung; wykrywane wyłącznie cechą, nigdy po User-Agencie);
-//  2) czytnik-klawiatura (USB / Bluetooth) — `wedge`: szybka seria znaków zakończona Enterem;
-//  3) wpisanie ręczne — pole w arkuszu (iPhone / iPad i Firefox nie mają BarcodeDetector: przycisk aparatu znika, pole dostaje fokus).
-// Bezpieczeństwo: kod przycinany do 64 znaków i znaków [\w\-/ .] (`cleanCode`) przed użyciem w adresie (encodeURIComponent);
-// do DOM tylko przez el() / textContent; nic nie logujemy (numer listu przewozowego to pośrednio dane klienta).
-// Strumień aparatu zawsze zatrzymywany: zamknięcie, Esc, zmiana trasy, ukrycie karty (visibilitychange).
-import { el, flash } from './ui.js?v=56c844f7';
-import { go } from './router.js?v=56c844f7';
-import { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify } from './shortcuts.js?v=56c844f7';
-// Czytnik-klawiatura, czyszczenie kodu i ikona są w core/shortcuts.js (ładowany przy starcie) — ten plik powłoka wczytuje dopiero przy skanie.
+
+
+
+
+
+
+
+
+import { el, flash } from './ui.js?v=hcbe944f0c1e4';
+import { go } from './router.js?v=h33e912fb8931';
+import { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify } from './shortcuts.js?v=h7d66b8be4ab6';
+
 export { MAX_CODE, WEDGE_GAP, WEDGE_MIN, cleanCode, looksLikeCode, wedge, scanIcon, gtinOk, classify };
 
-export const REPEAT_MS = 1500;          // keepOpen: ten sam kod nie częściej niż co 1,5 s
+export const REPEAT_MS = 1500;
 export const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'];
 export const NO_CAMERA = 'Ta przeglądarka nie skanuje kodów — wpisz kod ręcznie albo użyj czytnika';
 const NO_CAMERA_LONG = 'Ta przeglądarka nie skanuje kodów aparatem (np. iPhone, iPad, Firefox). Wpisz kod poniżej albo zeskanuj go czytnikiem kodów podłączonym do urządzenia.';
 
-// ─── Czyste funkcje (testy jednostkowe) ────────────────────────────────────────────────────────
 
 
-/** Klucz porównania EAN: bez zer wiodących (EAN-13 „0…” = UPC-A; GTIN-14 „00…” = EAN-13), ale zawsze ≥ 8 cyfr. */
+
+ 
 export const eanKey = v => String(v == null ? '' : v).trim().replace(/^0+(?=\d{8})/, '');
-/** Ten sam towar? (porównanie po obcięciu zer wiodących) */
+ 
 export const sameEan = (a, b) => { const x = eanKey(a); return /^\d{8,14}$/.test(x) && x === eanKey(b); };
-/** Bramka powtórzeń dla keepOpen: true = przepuść; ten sam kod w ciągu `ms` od poprzedniego przepuszczonego = false. */
+ 
 export function repeatGuard(ms, now) {
   const clock = now || (() => Date.now());
   let last = '', at = -Infinity;
@@ -37,13 +37,13 @@ export function repeatGuard(ms, now) {
 }
 
 
-// ─── Aparat ─────────────────────────────────────────────────────────────────────────────────────
 
-/** Czy można skanować aparatem (BarcodeDetector + getUserMedia)? Wyłącznie po cechach przeglądarki. */
+
+ 
 export const scanSupported = () => typeof window !== 'undefined' && 'BarcodeDetector' in window &&
   !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
-/** Czytelny komunikat po nieudanym uruchomieniu aparatu (bez treści technicznej). */
+ 
 export function cameraError(e) {
   const s = e ? (e.name || '') + ' ' + (e.message || '') : '';
   if (/NotAllowed|Permission|Security/i.test(s)) return 'Brak zgody na użycie aparatu — zezwól na aparat w ustawieniach przeglądarki albo wpisz kod ręcznie.';
@@ -60,23 +60,23 @@ async function detectorFor(formats) {
   } catch (e) { return new window.BarcodeDetector(); }
 }
 
-/**
- * Silnik aparatu w podanym <video>: uruchamia tylną kamerę, co 250 ms szuka kodu, oddaje go przez onCode (oczyszczony).
- * keepOpen = po kodzie skanuje dalej (ten sam kod najwyżej co 1,5 s); inaczej zatrzymuje się po pierwszym.
- * onState({ state: 'starting' | 'ready' | 'error' | 'stopped', msg?, torch? }) — torch(on) tylko, gdy aparat ma latarkę.
- * Zwraca { close } — zatrzymuje strumień (bezpieczne wielokrotnie).
- */
+
+
+
+
+
+
 export function cameraScan({ video, onCode, onState, keepOpen, formats }) {
   const st = { dead: false, stream: null, timer: 0 };
-  const emit = s => { if (onState) { try { onState(s); } catch (e) { /* widok zamknięty */ } } };
+  const emit = s => { if (onState) { try { onState(s); } catch (e) {  } } };
   const pass = repeatGuard(REPEAT_MS);
   function close() {
     const was = !st.dead;
     st.dead = true; clearInterval(st.timer);
-    if (st.stream) for (const t of st.stream.getTracks()) { try { t.stop(); } catch (e) { /* ok */ } }
+    if (st.stream) for (const t of st.stream.getTracks()) { try { t.stop(); } catch (e) {  } }
     st.stream = null;
-    try { video.pause(); } catch (e) { /* ok */ }
-    try { video.srcObject = null; } catch (e) { /* ok */ }
+    try { video.pause(); } catch (e) {  }
+    try { video.srcObject = null; } catch (e) {  }
     if (was) emit({ state: 'stopped' });
   }
   (async () => {
@@ -87,10 +87,10 @@ export function cameraScan({ video, onCode, onState, keepOpen, formats }) {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       if (st.dead) { for (const t of stream.getTracks()) t.stop(); return; }
       st.stream = stream; video.srcObject = stream;
-      try { const pr = video.play(); if (pr && pr.catch) pr.catch(() => { /* automatyczne odtwarzanie zablokowane — podgląd i tak działa po dotknięciu */ }); } catch (e) { /* ok */ }
+      try { const pr = video.play(); if (pr && pr.catch) pr.catch(() => {  }); } catch (e) {  }
       const track = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
-      let caps = null; try { caps = track && track.getCapabilities ? track.getCapabilities() : null; } catch (e) { /* brak */ }
-      const torch = caps && caps.torch ? on => track.applyConstraints({ advanced: [{ torch: !!on }] }).catch(() => { /* aparat odmówił */ }) : null;
+      let caps = null; try { caps = track && track.getCapabilities ? track.getCapabilities() : null; } catch (e) {  }
+      const torch = caps && caps.torch ? on => track.applyConstraints({ advanced: [{ torch: !!on }] }).catch(() => {  }) : null;
       emit({ state: 'ready', msg: 'Skieruj aparat na kod kreskowy.', torch });
       let busy = false;
       st.timer = setInterval(async () => {
@@ -101,11 +101,11 @@ export function cameraScan({ video, onCode, onState, keepOpen, formats }) {
           const hit = codes && codes.find(c => c && c.rawValue);
           const code = hit ? cleanCode(hit.rawValue) : '';
           if (code && !st.dead && (!keepOpen || pass(code))) {
-            try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ok */ }
+            try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {  }
             if (!keepOpen) close();
             onCode(code);
           }
-        } catch (e) { /* klatka bez obrazu — próbujemy dalej */ }
+        } catch (e) {  }
         busy = false;
       }, 250);
     } catch (e) {
@@ -117,10 +117,10 @@ export function cameraScan({ video, onCode, onState, keepOpen, formats }) {
   return { close };
 }
 
-// ─── Co zrobić z kodem bez modułu (arkusz z powłoki / palety, czytnik na dowolnym ekranie) ──────────────
 
-/** Nawigacja wg rodzaju kodu: EAN → Tryb magazynowy; numer zamówienia → karta (orders:resolve) albo lista; list przewozowy → lista
- *  zamówień (szuka też w numerach przesyłek); reszta → paleta Ctrl+K z tym tekstem. */
+
+
+
 export async function routeCode(raw) {
   const c = classify(raw);
   if (!c.value) return;
@@ -128,29 +128,29 @@ export async function routeCode(raw) {
   if (c.kind === 'ean') { go('/produkty/tryb-magazynowy?q=' + q); return; }
   if (c.kind === 'order') {
     try {
-      const { api } = await import('./client.js?v=56c844f7');   // leniwie: czyste funkcje tego pliku działają bez przeglądarki (testy)
+      const { api } = await import('./client.js?v=h05b4f10cf3f5');
       const r = await api('orders:resolve', { q: c.value });
       if (r && r.found && r.id != null) { go('/zamowienia/' + encodeURIComponent(String(r.id))); return; }
       flash('', 'Nie znaleziono zamówienia o numerze ' + c.value + ' — pokazuję wyszukiwanie.', 'error');
-    } catch (e) { /* brak sieci / uprawnień — zwykłe wyszukiwanie */ }
+    } catch (e) {  }
     go('/zamowienia?q=' + q);
     return;
   }
   if (c.kind === 'parcel') { go('/zamowienia?q=' + q); return; }
-  const { openPalette } = await import('./palette.js?v=56c844f7');
+  const { openPalette } = await import('./palette.js?v=hc041ece836c7');
   openPalette(c.value);
 }
 
-// ─── Arkusz „Skanuj” ────────────────────────────────────────────────────────────────────────────
-
-let sheet = null;   // { close, deliver } — bieżący arkusz
 
 
-/**
- * Otwiera arkusz skanowania. onCode(code) — co zrobić z kodem (domyślnie routeCode); keepOpen — arkusz zostaje po kodzie
- * (moduły zbierające serię kodów); host — wstaw w ten element zamiast okna na cały ekran; formats — formaty BarcodeDetector.
- * Zwraca { close }.
- */
+let sheet = null;
+
+
+
+
+
+
+
 export function openScan(opts) {
   const o = opts || {};
   closeScan();
@@ -200,10 +200,10 @@ export function openScan(opts) {
       } });
     me.close = h.close;
   }
-  function deliver(code, manual) {   // aparat ma własną bramkę powtórzeń (cameraScan); wpis ręczny / czytnik — zawsze
+  function deliver(code, manual) {
     if (dead || !code) return;
     if (!keepOpen) close();
-    try { onCode(code); } catch (e) { /* błąd modułu nie zamyka arkusza w trybie serii */ }
+    try { onCode(code); } catch (e) {  }
     if (keepOpen && !dead) { setMsg('Zeskanowano: ' + code); if (manual) input.focus(); }
   }
   function onVis() { if (document.hidden && engine) { stopCam(); video.hidden = true; bCam.hidden = false; setMsg('Aparat wyłączony (karta była w tle) — dotknij „Włącz aparat” albo wpisz kod.'); } }
@@ -226,11 +226,12 @@ export function openScan(opts) {
   return { close };
 }
 
-/** Zamyka bieżący arkusz (jeśli jest). */
+ 
 export function closeScan() { if (sheet) sheet.close(); }
 
-/** Kod z czytnika-klawiatury: do otwartego arkusza (np. moduł zbiera serię), inaczej nawigacja wg rodzaju kodu. */
+ 
 export function handleWedgeCode(code) {
-  if (document.querySelector('[aria-modal="true"]:not(#scanSheet)')) return;   // otwarte inne okno — nie przeszkadzamy
+  if (document.querySelector('[aria-modal="true"]:not(#scanSheet)')) return;
   if (sheet) sheet.deliver(code); else routeCode(code);
 }
+//osa:h820d39402abd

@@ -1,23 +1,23 @@
-// Wspólne okno potwierdzenia (obietnica → true / false). Zastępuje window.confirm i własne kopie okien „podgląd przed zapisem”.
-//   const ok = await confirmDialog({ title: 'Usunąć?', body: 'Tego nie można cofnąć.', confirmLabel: 'Usuń', danger: true });
-// Dostępność: role=dialog (przy danger — alertdialog), aria-modal, aria-labelledby/-describedby, pułapka Tab, Esc = anuluj,
-// kliknięcie tła = anuluj, fokus wraca do elementu, który otworzył okno. Treść wyłącznie przez el()/textContent.
-import { el } from './ui.js?v=56c844f7';
 
-let cur = null;   // { finish } — jedno okno naraz (nowe anuluje poprzednie)
+
+
+
+import { el } from './ui.js?v=hcbe944f0c1e4';
+
+let cur = null;
 let seq = 0;
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Tekst z akapitami: pusta linia = nowy akapit, pojedyncze \n = łamanie wiersza (white-space: pre-line w CSS). */
+ 
 const paragraphs = text => String(text).split(/\n{2,}/).map(t => el('p', { class: 'cf-msg' }, t));
 
-/**
- * o: { title, body?: Node|string, items?: (Node|string)[], confirmLabel?, cancelLabel?, danger?, id?, write?, focus?: 'ok'|'cancel',
- *      typed?: { text, label }   — okno zamyka się dopiero po wpisaniu tekstu (np. ID przy usuwaniu),
- *      onConfirm?: async ({ close, fail }) => {}   — praca przy otwartym oknie; wyjątek / fail(msg) = błąd w oknie, okno zostaje }
- * id: id okna; przyciski dostają id+'Ok' / id+'Cancel' (selektory testów). Zwraca Promise<boolean> z metodą close().
- */
+
+
+
+
+
+
 export function confirmDialog(o) {
   if (cur) cur.finish(false);
   const id = o.id || 'osaConfirm';
@@ -77,7 +77,7 @@ export function confirmDialog(o) {
     else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
   };
   document.addEventListener('keydown', onKey, true);
-  // tło poza oknem jest nieaktywne (Tab i czytnik nie wychodzą poza okno); toasty zostają dostępne
+
   const inerted = [...document.body.children].filter(n => n.id !== 'toasts' && !n.hasAttribute('inert') && !/^(SCRIPT|STYLE|LINK)$/.test(n.tagName));
   for (const n of inerted) n.setAttribute('inert', '');
   document.body.append(wrap);
@@ -87,5 +87,6 @@ export function confirmDialog(o) {
   return result;
 }
 
-/** Skrót dla dawnego window.confirm(tekst): ten sam tekst, okno zamiast natywnego. opts: title, confirmLabel, danger, id… */
+ 
 export const askConfirm = (message, opts) => confirmDialog({ title: 'Potwierdź', body: message, ...opts });
+//osa:hf025088611f5

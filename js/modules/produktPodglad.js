@@ -1,16 +1,16 @@
-// Okno „podgląd zmian przed zapisem” dla karty produktu, wariantów i ustawień magazynów (było → będzie, potwierdzenie).
-// Jedno okno naraz; Esc / „Wróć do edycji” zamyka bez zapisu. Opcjonalnie wymaga wpisania tekstu (np. ID przy usuwaniu).
-import { el, plural, money } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+
+
+import { el, plural, money } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
 
 const short = (v, max = 120) => { const s = v == null || v === '' ? '—' : String(v); return s.length > max ? s.slice(0, max - 1) + '…' : s; };
 
-// ─── Ryzykowna cena: jedno okno ze wszystkimi ostrzeżeniami (serwer odmówił zapisu i podał listę: detail.kind 'priceRisk') ───
+
 const NAMES = { price: 'Cena sklepowa', quantity: 'Stan', purchase_price: 'Cena zakupu', vat: 'Stawka VAT', paid_price: 'Zapłacono', delivery_price: 'Koszt dostawy', payment_price: 'Koszt płatności', discount_price: 'Rabat na zamówienie' };
 const PRICE_NAME = f => NAMES[f] || 'Cena hurtowa, poziom ' + String(f).slice(-1);
 const zl = v => money(v) + ' zł';
 const shownAs = (f, v) => (f === 'quantity' ? Number(v) + ' szt.' : f === 'vat' ? Number(v) + '%' : zl(v));
-/** Ryzyka zapisu jednym kliknięciem (serwer: quickGate w shared/failover.js): tytuł okna i skutek. */
+ 
 const QUICK_RISK = {
   empty: ['Stan spadnie do 0?', 'Klienci nie kupią produktu, chyba że sklep pozwala sprzedawać mimo braku.'],
   free: ['Cena zakupu 0 zł?', 'Marża w raportach będzie zawyżona.'],
@@ -18,7 +18,7 @@ const QUICK_RISK = {
   money: ['Zmienić kwotę w zamówieniu?', ''],
 };
 export const riskItems = e => { const d = e && e.detail; return d && d.kind === 'priceRisk' && Array.isArray(d.items) && d.items.length ? d.items : null; };
-/** Zgoda dla serwera: dokładnie to, co było w oknie. */
+ 
 export const riskParams = items => { const z = items.filter(i => i.why === 'zero').map(i => i.field), r = items.filter(i => i.why !== 'zero').map(i => i.field + ':' + i.why);
   return { ...(z.length ? { confirmZero: z } : {}), ...(r.length ? { confirmRisk: r } : {}) }; };
 function riskWhy(i) {
@@ -31,9 +31,9 @@ function riskWhy(i) {
   const t = Math.round(Math.max(i.to / i.from, i.from / i.to));
   return 'Około ' + t + ' razy ' + (i.to > i.from ? 'drożej' : 'taniej') + ' niż teraz. Sprawdź, czy przecinek jest w dobrym miejscu.';
 }
-/**
- * groups: [{ name?, items, was?: { pole: kwota teraz } }] (jeden wpis = jeden produkt) → Promise<boolean>. Najgroźniejsze u góry: 0 zł, podwójny rabat, poniżej minimum, duża zmiana.
- */
+
+
+
 export function askRisk(groups, o = {}) {
   const RANK = { zero: 0, double: 1, unknown: 1, empty: 1, below: 2, free: 2, jump: 3, vat: 3, money: 3 };
   const rows = groups.flatMap(g => [...new Set(g.items.map(i => i.field))].map(f => { const it = g.items.filter(i => i.field === f).sort((a, b) => RANK[a.why] - RANK[b.why]);
@@ -47,9 +47,9 @@ export function askRisk(groups, o = {}) {
       el('div', { class: 'risk-price' }, r.f === 'discount_group_id' ? el('strong', null, 'Grupa rabatowa nr ' + r.it[0].to + ' i ceny poziomów 1–3') : [PRICE_NAME(r.f) + ': ', r.was != null && r.was !== '' ? [el('span', { class: 'pk-before' }, shownAs(r.f, r.was)), ' → '] : null, el('strong', null, shownAs(r.f, r.it[0].to))]),
       r.it.map(i => el('div', { class: 'risk-why' }, riskWhy(i))))), rows.length > 30 ? el('li', null, '… i ' + (rows.length - 30) + ' więcej') : null) });
 }
-/** Pola, które zmieniły się w Selly po otwarciu karty (serwer odmówił zapisu jednym kliknięciem) — lista nazw albo null. */
+ 
 export const changedInSelly = e => { const d = e && e.detail; return d && d.kind === 'changed' ? d.fields || [] : null; };
-/** Zapis z jednym oknem przy ryzyku: send(zgoda) → wynik; null = użytkownik wrócił do poprawiania. was: ceny sprzed zmiany (do okna). */
+ 
 export async function saveWithRisk(send, o = {}) {
   let ok = {};
   for (let i = 0; ; i++) {
@@ -62,19 +62,19 @@ export async function saveWithRisk(send, o = {}) {
   }
 }
 
-/** Automat cen okresów a ręczna zmiana ceny — jedno zdanie do paska zapisu (bez okna). n = liczba produktów (0 = „ten produkt”). */
+ 
 export const autoPriceHint = n => el('span', { class: 'save-bar-auto' }, el('strong', null, (n ? n + ' ' + plural(n, 'produkt ma', 'produkty mają', 'produktów ma') : 'Ten produkt ma') + ' automatyczne ceny okresów. '),
   'Po ręcznej zmianie panel przestanie je przełączać. ', el('a', { href: '#/ustalanie-cen', title: 'Kalkulator policzy i zapisze ceny wszystkich okresów — wtedy automat działa dalej' }, 'Zmień w kalkulatorze'));
 
-/** Ostrzeżenie: cena wpisana ręcznie w produktach z planem cen okresów. n = liczba produktów (0 = „ten produkt”). */
+ 
 export const autoPriceNote = n => el('p', null, el('strong', null, (n ? n + ' ' + plural(n, 'produkt ma', 'produkty mają', 'produktów ma') : 'Ten produkt ma') + ' automatyczne ceny okresów. '),
   'Panel uzna nową cenę za wpisaną ręcznie: na początku kolejnego okresu nie zmieni jej na cenę z planu i wyśle e-mail. Żeby ceny okresów dalej się przełączały, ',
   el('a', { href: '#/ustalanie-cen', title: 'Ustalanie cen: kalkulator policzy i zapisze ceny wszystkich okresów' }, 'zmień cenę w kalkulatorze'), '.');
 
-/**
- * o: { id, title, intro?, warn? (węzeł — ostrzeżenie nad tabelą), rows: [{ label, before, after }], note?, okLabel, danger?, write?, confirmText?, confirmLabel?, onOk: async (close, fail) => {} }
- * fail(msg) pokazuje błąd w oknie i odblokowuje przycisk (okno zostaje otwarte).
- */
+
+
+
+
 export function previewModal(o) {
   const rows = o.rows || [];
   const table = rows.length ? el('div', { class: 'table-wrap pk-diff-wrap' }, el('table', { class: 'pk-diff', id: o.id + 'Diff' },
@@ -86,10 +86,11 @@ export function previewModal(o) {
     onConfirm: ({ close, fail }) => o.onOk(close, fail) });
 }
 
-/** Wartość do pokazania w podglądzie: tak/nie, tekst z listy wyboru, długość opisu HTML. */
+ 
 export function shownValue(kind, v, input) {
   if (kind === 'check' || kind === 'meta-check') return v ? 'tak' : 'nie';
   if (kind === 'select' && input && input.options) { const o = [...input.options].find(x => x.value === String(v)); return o && v !== '' ? o.textContent : '—'; }
   if (kind === 'html') return v ? String(v).length + ' znaków HTML' : '(pusto)';
   return v;
 }
+//osa:hd251aa952b65

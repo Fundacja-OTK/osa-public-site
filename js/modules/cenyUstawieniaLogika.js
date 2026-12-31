@@ -1,13 +1,13 @@
-// Ustawienia kalkulatora cen — czysta logika edycji kopii roboczej (bez DOM, bez importów przeglądarkowych; testy jednostkowe).
-// Widok: modules/cenyUstawienia.js.
-import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=56c844f7';
+
+
+import { PRICE, PRICE_SELLY } from '../lib/priceCore.js?v=h10dc10ad1137';
 
 export const MAX_FILE = 60 * 1024;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const clone = x => JSON.parse(JSON.stringify(x));
 export const SECTION = { costs: 'Koszty i zysk', packages: 'Pakiety', customers: 'Rodzaje klientów', months: 'Rodzaje miesięcy i wyprzedaż', advanced: 'Zaawansowane' };
 
-/** Sposób odczytu pola: [skala, jednostka błędu]. */
+ 
 const PARSERS = {
   percent: t => PRICE.parsePercentBp(t),
   money: t => PRICE.parseMoney(t),
@@ -27,18 +27,18 @@ const loadErrorText = (r) => ({
   invalid: 'Plik zawiera niepoprawne wpisy — nic nie zostało zmienione: ' + (r.details || []).slice(0, 5).map(d => String(d).slice(0, 120)).join('; '),
 }[r.error] || 'Nie udało się wczytać pliku.');
 
-/** Przenosi wartość z ścieżki typu „packages.2.discountBp”. */
+ 
 function walk(root, parts) {
   let o = root;
   for (let i = 0; i < parts.length - 1; i++) { o = o == null ? null : o[parts[i]]; }
   return o;
 }
 
-/**
- * Czysta logika edycji kopii roboczej (bez DOM).
- * Kopia robocza = config + mapping (rodzaj klienta → pole ceny w Selly). Pola tekstowe z nieczytelną wartością trzymamy w `bad`
- * (ścieżka → { text, msg }), dopóki użytkownik jej nie poprawi; do konfiguracji trafiają tylko poprawne liczby.
- */
+
+
+
+
+
 export function editState(config, mapping) {
   const norm = (cfg, m) => PRICE_SELLY.checkMapping(m || PRICE_SELLY.defaultMapping(cfg), cfg).mapping;
   const base = clone(config);
@@ -65,7 +65,7 @@ export function editState(config, mapping) {
       const p = path.split('.');
       if (p[1] === 'levelBasis') st.mapping.levelBasis = value === 'net' ? 'net' : 'gross';
       else if (p[1] === 'customers' && p[2]) st.mapping.customers[p[2]] = String(value || '');
-      // mapping.off.<id>: rodzaj klienta domyślnie WYŁĄCZONY w kalkulacjach (true) — produkt może go włączyć przełącznikiem przy cenniku
+
       else if (p[1] === 'off' && p[2]) { const cur = (st.mapping.off || []).filter(x => x !== p[2]); if (value) cur.push(p[2]); if (cur.length) st.mapping.off = cur; else delete st.mapping.off; }
       else if (p[1] === 'saleDays' && /^(?:[0-9]|1[01])$/.test(p[2] || '') && Number.isInteger(value) && value >= 1 && value <= 31) { st.mapping.saleDays[p[2]] = value; delete st.bad[path]; }
       return;
@@ -86,8 +86,8 @@ export function editState(config, mapping) {
     if (path === 'ui.discountInput') { for (const k of Object.keys(st.bad)) if (/discountBp$|factorBp$/.test(k)) delete st.bad[k]; }
   };
 
-  /** Pole liczbowe z tekstu: kind = percent | money | int | multiplier; to = (liczba) → wartość w konfiguracji albo komunikat. */
-  /** Dzień startu wyprzedaży w miesiącu m (0–11) w kopii roboczej; brak wpisu (kalendarz zmieniony) = domyślny (styczeń 7, reszta 1). */
+ 
+ 
   st.saleDay = m => { const v = st.mapping.saleDays && st.mapping.saleDays[String(m)]; return Number.isInteger(v) ? v : (m === 0 ? PRICE_SELLY.DEFAULT_SALE_DAY : 1); };
   const saleMap = (days, cal) => Object.fromEntries(PRICE_SELLY.saleStarts(cal, {}).map(x => [x.m, days && Number.isInteger(days[String(x.m)]) ? days[String(x.m)] : (x.m === 0 ? PRICE_SELLY.DEFAULT_SALE_DAY : 1)]));
   st.setField = (path, kind, text, to) => {
@@ -141,12 +141,12 @@ export function editState(config, mapping) {
   }
 
   st.reset = () => {
-    st.config = PRICE.cloneConfig(PRICE_SELLY.SELLY_DEFAULT_CONFIG);   // „Domyślne ustawienia cennika” zgodne z Selly (jak wbudowany profil „Domyślny”)
+    st.config = PRICE.cloneConfig(PRICE_SELLY.SELLY_DEFAULT_CONFIG);
     st.mapping = clone(PRICE_SELLY.defaultMapping(st.config));
     st.bad = {};
   };
 
-  /** Wstawia konfigurację zgodną z Selly (PRICE_SELLY.compatConfig: wyprzedaż od kosztu → zwykły okres z procentem); przypisania pól Selly bez zmian. */
+ 
   st.applyCompat = config => { st.config = PRICE.cloneConfig(config); st.bad = {}; };
 
   st.loadFile = text => {
@@ -156,7 +156,7 @@ export function editState(config, mapping) {
     const old = st.mapping.customers, customers = {};
     for (const c of r.config.customers) customers[c.id] = own(old, c.id) ? old[c.id] : '';
     st.config = r.config;
-    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDays: st.mapping.saleDays, ...(st.mapping.off ? { off: st.mapping.off.filter(x => own(customers, x)) } : {}) };   // plik = sama konfiguracja (format otk-price-helper); ustawienia Selly zostają
+    st.mapping = { customers, levelBasis: st.mapping.levelBasis, saleDays: st.mapping.saleDays, ...(st.mapping.off ? { off: st.mapping.off.filter(x => own(customers, x)) } : {}) };
     st.bad = {};
     return { ok: true, migratedFrom: r.migratedFrom };
   };
@@ -173,7 +173,7 @@ export function editState(config, mapping) {
   };
   st.dirty = () => st.sections().length > 0 || Object.keys(st.bad).length > 0;
 
-  /** Błędy i ostrzeżenia: teksty zbiorcze + błędy per pole (byPath) + ostrzeżenia per pole (warnByPath). */
+ 
   st.issues = () => {
     const errors = [], warnings = [], byPath = {}, warnByPath = {};
     let list = [];
@@ -187,12 +187,12 @@ export function editState(config, mapping) {
     for (const [p, b] of Object.entries(st.bad)) { byPath[p] = b.msg; errors.push(b.msg + ' (' + pathName(p) + ')'); }
     const m = PRICE_SELLY.checkMapping(st.mapping, st.config);
     errors.push(...m.errors); warnings.push(...m.warnings);
-    // jedna „Wyprzedaż”: zapis usuwa zwykły „Wyprzedaż” nieużyty w kalendarzu z WYPRZEDAŻĄ od kosztu; powtórzone nazwy zakładek = błąd (serwer sprawdza to samo)
+
     try {
       const td = PRICE_SELLY.tidyPeriods(st.config);
       warnings.push(...td.changes.map(x => x.replace(/^Usunięto/, 'Przy zapisie zniknie')));
       for (const i of PRICE_SELLY.periodNameIssues(td.config)) { errors.push(i.text); if (!byPath[i.path]) byPath[i.path] = i.text; }
-    } catch { /* błędy budowy zgłasza validateConfig */ }
+    } catch {  }
     return { errors, warnings, byPath, warnByPath };
   };
   function pathName(p) {
@@ -208,10 +208,10 @@ export function editState(config, mapping) {
 
 
 export const PROFILE_NAME_MAX = 60;
-/**
- * Walidacja nazwy konfiguracji (profilu): zwraca tekst błędu albo '' gdy nazwa jest poprawna.
- * Nazwa 1–60 znaków (po obcięciu spacji), unikalna bez rozróżniania wielkości liter; selfId = profil, którego nazwę zmieniamy (jego własna nazwa nie jest duplikatem).
- */
+
+
+
+
 export function profileNameError(name, profiles, selfId) {
   const n = String(name == null ? '' : name).trim();
   if (!n) return 'Podaj nazwę konfiguracji.';
@@ -222,9 +222,10 @@ export function profileNameError(name, profiles, selfId) {
   return dup ? 'Konfiguracja o takiej nazwie już istnieje — wybierz inną.' : '';
 }
 
-/** Nazwa pliku eksportu: bezpieczna dla systemu plików (bez znaków specjalnych i separatorów ścieżek). */
+ 
 export function exportFileName(profileName) {
   const slug = String(profileName || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   return 'kalkulator-cen-ustawienia' + (slug ? '-' + slug : '') + '.json';
 }
+//osa:h545346e13faa

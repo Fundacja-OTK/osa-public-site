@@ -1,7 +1,6 @@
-/* Wysyłka SpeedMail (#/speedmail) — dopełnienie wspólnych klocków (tabele, chipy, panel filtrów, okna) */
+
 #modSm .sm-fresh { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 #modSm .sm-segs { margin-top: var(--s3); }
-/* Pasek zaznaczenia: wspólny przyklejony dolny pasek (.save-bar.lv-bar); szczegóły stanu pod akcjami, przy długich — przewijane w pasku */
 #modSm .sm-picks { margin-top: var(--s3); }
 #modSm td.sm-items, #modSm td.sm-why { min-width: 200px; max-width: 420px; }
 #modSm td .ord-st { margin-left: 6px; }
@@ -26,14 +25,12 @@
 @media (max-width: 640px) {
   #modSm td.sm-items, #modSm td.sm-why { min-width: 160px; }
 }
-/* laptop (1366 px): „Kto pakuje” mieści się bez przewijania; dalsze kolumny — po przewinięciu (cień przy ostatniej kolumnie) */
 @media (min-width: 1100px) and (max-width: 1500px) {
   #smTable :is(th, td) { padding-left: 6px; padding-right: 6px; }
   #modSm td.sm-items { min-width: 165px; }
   #modSm #smTable td.sm-client { max-width: 110px; overflow-wrap: anywhere; }
   #modSm #smTable td.sm-stock { min-width: 8em; }
 }
-/* „Towar w SM”: jeden produkt w wierszu, zawijanie zamiast wielokropka, kolor tylko na liczbie */
 #modSm td.sm-stock { min-width: 9.5em; max-width: 17em; }
 #modSm .sm-have { display: grid; gap: 1px; line-height: 1.3; }
 #modSm .sm-ln { overflow-wrap: anywhere; }
@@ -41,7 +38,6 @@
 #modSm .sm-bysel { margin-left: 0; }
 #modSm th .sm-selnote { display: inline; margin-left: 4px; font-size: var(--fs-xs); color: var(--accent); visibility: hidden; }
 #modSm th .sm-selnote.on { visibility: visible; }
-/* „Razem ze stanu SpeedMail”: pozycje zawijają się między sobą (separator w ::before — miejsce łamania poza pozycją), siatka nie szersza niż pasek */
 #modSm .sm-bar, #modSm .sm-sel { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 #modSm .sm-use { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px; min-width: 0; }
 #modSm .sm-use-i { white-space: nowrap; max-width: 100%; }
@@ -62,15 +58,11 @@
   #modSm td.sm-stock { min-width: 8em; }
   #modSm .sm-use-i { white-space: normal; }
 }
-
 #modSm .sm-sel-det { margin-top: var(--s2); }
 #modSm .sm-sel-det summary { cursor: pointer; font-weight: 600; }
 #modSm .sm-det-h { margin-top: var(--s2); font-weight: 600; }
 #modSm .sm-det { margin: var(--s1) 0 0; padding-left: 1.2em; }
 #modSm .sm-det li { margin: 2px 0; }
-
-/* Pasek zaznaczenia: domyślnie JEDNA linia (liczby · ostrzeżenie o brakach · akcje); reszta w panelu rozwijanym w górę („Szczegóły ▴”).
-   Pasek stoi w układzie pod tabelą (sticky), więc koniec listy nigdy nie jest nim zasłonięty. */
 #modSm .sm-bar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding: 8px var(--s3); }
 #modSm .sm-bar-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
 #modSm .sm-bar-line > * { flex: none; }
@@ -81,15 +73,12 @@
 #modSm .sm-bar-panel { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; border-bottom: 1px solid var(--border); min-width: 0; }
 #modSm .sm-bar-panel[hidden] { display: none; }
 #modSm .sm-bar-sec2 { display: none; }
-/* Braki: wyraźny stan ostrzeżenia (kolory z tokenów — jasny i ciemny motyw), znaczek w linii paska, podświetlone wiersze */
 #modSm .sm-bar.sm-bar-warn { border-color: var(--warn-border); border-top: 3px solid var(--warn); }
-/* znaczek braków = mały przycisk drugorzędny (rozmiar z systemu przycisków); tu tylko skracanie tekstu i barwa stanu ostrzeżenia z tokenów */
 #modSm .sm-warn-badge { flex: 0 1 auto; min-width: 2.75em; max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
 #modSm .sm-short { margin-bottom: 4px; padding: 6px var(--s2); background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); border-radius: var(--r2); font-weight: 600; overflow-wrap: anywhere; }
 #modSm .sm-short-ico { font-size: 1.15em; }
 #modSm tr.sm-row-short > td { background: var(--warn-soft); }
 #modSm tr.sm-row-short > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
-/* Okno potwierdzenia — zwykłe okno modalne nad stroną */
 #modSm .sm-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--s4); background: var(--scrim); }
 #modSm .sm-modal > .ord-dialog { width: min(640px, 100%); max-height: calc(100vh - 2 * var(--s4)); overflow-y: auto; margin: 0; }
 @media (max-width: 1180px) {
@@ -109,8 +98,6 @@
   #modSm .sm-bar.open .sm-bar-sec > * { flex: 1 1 auto; }
   #modSm .sm-bar-sec2 { display: flex; }
 }
-/* Wspólny pasek zakładek Magazynów i Wysyłki SpeedMail (#magnav, #magLedgerNav, #smNav): zwarte zakładki-linki jak rodzaj raportu —
-   szerokość wg nazwy (bez łamania w dwie linie), link do innego ekranu osobno na końcu (.wh-aside), nie jako zakładka. */
 .viewnav.wh-views { flex-wrap: wrap; align-items: center; }
 .viewnav.wh-views a { flex: 0 1 auto; white-space: nowrap; font-size: var(--fs-md); padding: 7px var(--s3); }
 .viewnav.wh-views a.wh-aside { margin-left: auto; color: var(--accent); font-weight: 600; font-size: var(--fs-sm); }
@@ -120,7 +107,6 @@
   #smNav.wh-views a, #magnav.wh-views a { flex: 1 1 auto; white-space: normal; }
   .viewnav.wh-views a.wh-aside { flex: 1 1 100%; margin-left: 0; }
 }
-/* Ustawienia SpeedMail (wzorzec ustawień raportu): pytania na pierwszym planie, reszta w „Więcej opcji” z grupami wg intencji */
 #modSm .sm-now { display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: baseline; margin-top: var(--s2); font-size: var(--fs-sm); }
 #modSm .sm-now-l { color: var(--muted); }
 #modSm .sm-q { margin: 0 0 var(--s3); }
@@ -138,60 +124,36 @@
 #modSm .sm-switches { display: grid; gap: 4px; }
 #modSm .sm-prodtools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; justify-content: space-between; margin: var(--s2) 0; }
 #modSm .sm-setbar { box-shadow: var(--shadow); }
-
-/* Telefon i tablet — fala 2 (docs/ui-audit-2026-11.md → „Telefon i tablet — fala 2”): Pulpit, Magazyny, SpeedMail, Faktury zamówień, Przesyłki.
-   Wzór: Zamówienia (base.css → „Zamówienia — telefon i tablet”). Zasady: zakładki i sortowanie w jednym przewijanym rzędzie, karty zwarte
-   („etykieta nad wartością” w 2–3 kolumnach), cele dotyku 44 px na telefonie i 40–44 px na tablecie z dotykiem, brak przewijania strony w poziomie. */
-
-/* ── Telefon (≤ 640 px) ── */
 @media (max-width: 640px) {
-  /* zakładki ekranu (Magazyny, SpeedMail): jeden rząd przewijany palcem zamiast kilku wierszy */
   :is(#magnav, #magLedgerNav, #smNav).viewnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
   :is(#magnav, #magLedgerNav, #smNav).viewnav::-webkit-scrollbar { display: none; }
   :is(#magnav, #magLedgerNav, #smNav).viewnav > :is(a, button:not(.stick-toggle)) { flex: 0 0 auto; display: inline-flex; align-items: center; white-space: nowrap; }
   :is(#magnav, #magLedgerNav, #smNav).viewnav > a.wh-aside { margin-left: 0; flex: 0 0 auto; }
-
-  /* sortowanie kart: jeden przewijany rząd */
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards > thead > tr { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards > thead > tr::-webkit-scrollbar { display: none; }
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards > thead > tr > th { flex: 0 0 auto; white-space: nowrap; }
-
   main.content summary { min-height: 44px; box-sizing: border-box; padding-top: 10px; padding-bottom: 10px; }
   input[type=file] { min-height: 44px; padding-top: 10px; }
   main.content td a.ord-no, main.content td a.cell-name, main.content td[data-label] > a, #smBody td a { display: inline-flex; align-items: center; min-height: 44px; }
-
-  /* Pulpit: plakietka trendu może się zawinąć zamiast wychodzić poza kafelek */
   .pl-trend { white-space: normal; max-width: 100%; }
-
-  /* Karty „etykieta nad wartością” w kolumnach: wspólna część */
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:not(:first-child):not(.c) { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 3px 0; }
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr { display: grid; column-gap: var(--s3); align-items: start; }
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:first-child:not(.c), :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td.c + td { grid-column: 1 / -1; }
   :is(#invTable, #shipTable, #magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td::before { font-size: 11px; }
-
-  /* Faktury: 2 kolumny; nabywca, status i działania na całą szerokość */
   #invTable.lv-cards.lv-table > tbody > tr { grid-template-columns: 1fr 1fr; }
   #invTable.lv-cards.lv-table > tbody > tr > td:is([data-label="Nabywca"], [data-label="Działania"]) { grid-column: 1 / -1; }
   #invTable.lv-cards.lv-table > tbody > tr > td[data-label="Działania"] { display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s2); }
   #invTable.lv-cards.lv-table > tbody > tr > td[data-label="Działania"]::before { content: none; }
   #invTable.lv-cards.lv-table > tbody > tr > td[data-label="Działania"] > * { flex: 1 1 120px; }
-
-  /* Magazyny — Stany i Porównanie: stany magazynów jako kafelki po 3 w rzędzie */
   :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr { display: flex; flex-wrap: wrap; }
   :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:not(:first-child):not(.c) { flex: 1 1 72px; }
   :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:first-child:not(.c), :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td.c + td { flex: 1 1 100%; padding-right: 96px; }
   :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:last-child:not(:first-child) { position: absolute; top: 0; right: 0; flex: none; padding: 0; }
   :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td:last-child > a { display: inline-flex; align-items: center; min-height: 44px; }
   :is(#magStTable, #magCmpTable).lv-cards.lv-table > tbody > tr > td.n { font-size: var(--fs-md); }
-
-  /* Przesyłki: 2 kolumny; odbiorca, paczkomat, przesyłka i akcje na całą szerokość */
   #shipTable.lv-cards.lv-table > tbody > tr { grid-template-columns: 1fr 1fr; }
   #shipTable.lv-cards.lv-table > tbody > tr > td:is([data-label="Odbiorca"], [data-label="Paczkomat"], [data-label="Akcje"], [data-label="Przesyłka"]) { grid-column: 1 / -1; }
   #shipTable.lv-cards.lv-table > tbody > tr > td[data-label="Akcje"]::before { content: none; }
-
-  /* SpeedMail */
-
-  /* SpeedMail → Zamówienia: karty wspólnej listy (table.lv-cards — base/09-flow.css); tu tylko to, co własne */
   #smTable.lv-cards > tbody > tr > td.c + td { font-size: var(--fs-lg); font-weight: 700; }
   #smTable.lv-cards > tbody > tr > td:is(.sm-items, .sm-why, .sm-stock) { min-width: 0; max-width: none; }
   #smTable.lv-cards > tbody > tr#smMore > td { display: block; }
@@ -200,8 +162,6 @@
   #modSm .sm-picks > .spacer { display: none; }
   #modSm .seg, #modSm .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
-
-/* ── Tablet z dotykiem (od 641 px): cele dotyku 40–44 px w modułach fali 2 ── */
 @media (min-width: 641px) and (pointer: coarse) {
   :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) { --ctl-h: 44px; --ctl-h-sm: 40px; }
   :is(#mod-pulpit, #mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) :is(.chip, .pl-seg, .pl-more, summary, .live-btn, .pg-btn, .seg button, .stick-toggle, .viewnav :is(a, button), .small-btn, button.small, .ghost.small) { min-height: 40px; }
@@ -213,8 +173,6 @@
   :is(#mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) input[type=checkbox] { width: 20px; height: 20px; }
   :is(#mod-magazyny, #mod-speedmail, #mod-przesylki, #invRoot) td.c { padding-top: 12px; padding-bottom: 12px; }
 }
-
-/* Zgłoszenia 2026-12: filtry komentarzy, kolumna „Klient”, informacja o płatności z komentarza, status zlecenia, okno anulowania */
 #modSm .sm-fcm { display: flex; flex-direction: column; gap: 6px; }
 #modSm .sm-client .cell-sub { font-size: var(--fs-xs); color: var(--muted); }
 #modSm .sm-paynote { margin-left: 4px; white-space: nowrap; }
@@ -223,13 +181,9 @@
 #modSm .sm-drift { margin-left: 4px; }
 #modSm .sm-dlg-st { display: flex; align-items: center; gap: 6px; margin-top: var(--s2); }
 #modSm #smDlgStatus { width: 100%; margin-top: 4px; }
-
-/* ═══ (dawniej css/magazyny-telefon.css — dołączone tu, żeby start panelu nie pobierał osobnego pliku) ═══ */
-/* Magazyny na telefonie: inwentaryzacja i „Zmień stan”. Pole liczby z − / + (44 px), szukanie przyklejone u góry. */
 .mag-step { display: inline-flex; align-items: stretch; gap: var(--s1); max-width: 100%; }
 .mag-step-in { width: 90px; text-align: center; }
 .mag-step-btn { min-width: 36px; padding: 0 var(--s2); font-weight: 700; }
-
 @media (max-width: 640px) {
   .mag-step { display: flex; width: 100%; }
   .mag-step-in { flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; }
@@ -239,8 +193,6 @@
   #magBody .lv-toolbar input[type=search], #magBody .lv-toolbar input[type=text] { width: 100%; }
   #magInvTable td:has(> .mag-step) { display: block; }
 }
-
-/* Magazyny → Spis z natury (modules/magazynySpis.js): sumy na ekranie + arkusz A4 do podpisu (body.stk-printing) */
 .stk-grid { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s3); }
 .stk-sum { border-collapse: collapse; min-width: 280px; }
 .stk-sum caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
@@ -264,8 +216,6 @@
   .stk-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 18mm 12mm; margin-top: 16mm; break-inside: avoid; }
   .stk-sign .stk-line { border-bottom: 1px solid #000; height: 12mm; margin-bottom: 2pt; }
 }
-
-/* Magazyny (modules/magazyny*.js) — dopracowanie (fala 8); ekran nie ma własnego pliku CSS, więc reguły są przy wspólnym pasku zakładek */
 #mod-magazyny .toolbar > label { display: inline-flex; align-items: center; gap: var(--s2); }
 .mg-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s4); margin: var(--s2) 0 0; }
 .mg-legend b { font-weight: 700; color: var(--text); }
@@ -275,6 +225,5 @@
   .mg-legend { flex-direction: column; }
   #mod-magazyny .row > button.primary, #mod-magazyny .row > button.secondary { flex: 1 1 auto; }
 }
-
-/* Przerwa bazy panelu: zostaje tylko to, co serwer zapasowy umie zapisać (plik paczki i „przesłane”) */
 #modSm.sm-zapas [data-write-section]:not(#smBatchSent) { display: none; }
+/*osa:h2d25a29f79bf*/

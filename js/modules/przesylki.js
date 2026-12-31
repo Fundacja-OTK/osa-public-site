@@ -1,26 +1,26 @@
-// Moduł „Przesyłki”: kolejka „Do nadania” per przewoźnik (InPost, DPD, DHL, Orlen Paczka, UPS — listy przez API; Furgonetka,
-// Rohlig Suus, Poczta Polska — „Utwórz przesyłkę” / „Prześlij do bufora” formularzem panelu Selly, jak robi to Selly), przewoźnik i zakres
-// jako przełączniki, pasek „Następny krok” (utwórz listy → pobierz etykiety → oznacz wysłane) z jedną akcją główną, parametry w „Więcej ▾”,
-// filtry / strony / sortowanie w adresie oraz przypisanie sposobów dostawy (#/przesylki/ustawienia).
-// Części: przesylkiStan.js (stan, przewoźnicy, krok dnia), przesylkiKolejka.js (tabela, filtry), przesylkiParametry.js (parametry listu),
-// przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
-// Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
-// shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx, canWriteSection } from '../core/client.js?v=56c844f7';
-import { cachedRead } from '../core/cache.js?v=56c844f7';
-import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=56c844f7';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=56c844f7';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=56c844f7';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=56c844f7';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=56c844f7';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=56c844f7';
-import { deadlineFor, statusName } from './przesylkiStan.js?v=56c844f7';
-import { readyRows } from './przesylkiKontrola.js?v=56c844f7';
-import { sortByPickup } from './przesylkiZegar.js?v=56c844f7';
-import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=56c844f7';
+
+
+
+
+
+
+
+
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx, canWriteSection } from '../core/client.js?v=h05b4f10cf3f5';
+import { cachedRead } from '../core/cache.js?v=hc09e746af806';
+import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=h5a47c44ed148';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=hb54ebf8abf26';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=h40c01a623d5a';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=h1f7bc7fde7bc';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=h44cadd39283d';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=h2d5b8c390663';
+import { deadlineFor, statusName } from './przesylkiStan.js?v=h5a47c44ed148';
+import { readyRows } from './przesylkiKontrola.js?v=hd601b7e2272b';
+import { sortByPickup } from './przesylkiZegar.js?v=hb96f0342dc4e';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=ha8849587a687';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -33,7 +33,7 @@ async function ensureMeta() {
   if (S.meta) return true;
   if (S.metaLoading) return false;
   S.metaLoading = true; S.metaErr = null;
-  // przewoźnicy i nazwy statusów równolegle (dawniej jedno po drugim); nazwy z pamięci karty, gdy przed chwilą była otwarta lista zamówień
+
   const names = S.ordMeta ? null : cachedRead('orders:meta', {}, { personal: true }).catch(() => null);
   try { S.meta = await api('shipping:meta'); } catch (e) { S.metaErr = e; }
   if (S.meta && names) S.ordMeta = await names;
@@ -41,8 +41,8 @@ async function ensureMeta() {
   return !!S.meta;
 }
 
-// ─── Powłoka: przewoźnik jako przełącznik (linki), ustawienia obok ──────────
-// Tytuł ekranu = nagłówek strony („Przesyłki — do nadania”); nad kolejką nie powtarzamy go — przewoźnika widać w przełączniku.
+
+
 
 function build() {
   const u = S.ui;
@@ -60,7 +60,7 @@ function renderSegs() {
   const tabs = [
     ...couriers().map(c => [c.key, seg(c.key, c.name, 'Kolejka do nadania przez ' + c.name + ' — listy przewozowe tworzysz stąd (przez integrację w Selly). Liczba = zamówienia bez etykiety.', S.counts[c.key])]),
     ...shownManuals().map(c => [c.key, seg(c.key, c.name, c.name + ': kolejka zamówień do nadania; przesyłkę tworzymy formularzem panelu Selly (jak przycisk w Selly — ten przewoźnik nie ma tego w API Selly)', S.counts[c.key])])];
-  // zakładki wg najbliższego odbioru kuriera (tylko przewoźnicy z ustawioną godziną; reszta w dotychczasowej kolejności)
+
   const byKey = new Map(tabs);
   S.ui.segs.replaceChildren(
     ...sortByPickup(tabs.map(t => t[0]), pickupCfg(), Date.now()).map(k => byKey.get(k)),
@@ -68,7 +68,7 @@ function renderSegs() {
   S.ui.setLink.setAttribute('aria-current', S.view === 'ustawienia' ? 'page' : 'false');
 }
 
-/** Zakładka „W drodze” (tylko gdy backend ją zna — shipping:meta.watch; zapasowy backend nie ma dziennika przesyłek). */
+ 
 function watchSeg() {
   if (!S.meta || S.meta.watch === undefined) return '';
   const n = S.meta.watch;
@@ -79,14 +79,14 @@ function watchSeg() {
 }
 S.refreshSegs = () => renderSegs();
 
-// ─── Pasek „Następny krok”: utwórz listy → pobierz etykiety → oznacz wysłane ───
-// Stan dnia (co nadano dziś w tej przeglądarce) — przesylkiStan.js; jedna akcja główna, a gdy coś zaznaczono — akcja główna jest na dolnym pasku.
+
+
 
 function renderStep() {
   const box = document.getElementById('shipStep'), key = S.view;
   if (!box || !isCarrier(key) || !S.lv) return;
   const m = manualOf(key), lv = S.lv, day = dayState(key, !!m), waiting = Number(S.counts[key]) || 0;
-  if (S.meta && !(S.meta.deliveries || []).some(d => d.courier === key)) {   // brak przypisanych dostaw: nie pokazujemy kroków ani „Wszystko nadane”
+  if (S.meta && !(S.meta.deliveries || []).some(d => d.courier === key)) {
     box.className = 'ship-next unconfigured';
     box.replaceChildren(el('div', { class: 'ship-next-row' }, el('p', { class: 'ship-next-txt', id: 'shipUnconf' }, 'Nie skonfigurowano — przypisz sposoby dostawy do ' + courierName(key) + ', żeby zamówienia trafiły do kolejki. '),
       el('div', { class: 'ship-next-act' }, el('a', { class: 'btn-secondary', href: '#/przesylki/ustawienia', title: 'Przypisz sposoby dostawy ze sklepu do przewoźników' }, 'Ustawienia przewoźników'))));
@@ -136,14 +136,14 @@ function renderStep() {
 }
 S.refreshStep = () => renderStep();
 
-/** „Protokół nadania…” (drugorzędny): tylko gdy backend zwraca godziny odbioru (shipping:meta.pickup) — zapasowy backend nie ma dziennika przesyłek. */
+ 
 function protocolBtn(key) {
   if (!S.meta || S.meta.pickup === undefined) return null;
   return el('button', { type: 'button', class: 'secondary', id: 'shipProtoBtn', title: 'Wydruk protokołu nadania dla kuriera: paczki utworzone w panelu w wybranym dniu (numery zamówień i listów), z polami na podpis',
     onclick: () => startProtocol(key) }, 'Protokół nadania…');
 }
 
-// ─── „Więcej ▾”: parametry listu przewozowego (przewoźnicy z API) ────────────
+
 
 function moreButton(key, box) {
   const badge = el('span', { class: 'ord-n', hidden: true });
@@ -155,15 +155,15 @@ function moreButton(key, box) {
   return btn;
 }
 
-// ─── Kolejka jednego przewoźnika ────────────────────────────────────────────
 
-/** Lista kolejki jednego przewoźnika (wspólny core/listView.js; adres `#/przesylki/<przewoźnik>?…`). Budowana raz, potem tylko `mount(query)`. */
+
+ 
 function lvFor(key) {
   if (S.lvs[key]) return S.lvs[key];
   const name = courierName(key), m = manualOf(key);
   const dlg = el('div', { id: 'shipDlg' }), hint = el('div', { id: 'shipScopeHint' }), note = el('div', { id: 'shipNote' });
   const step = el('section', { id: 'shipStep', class: 'ship-next', 'aria-label': 'Następny krok' });
-  new MutationObserver(() => renderStep()).observe(dlg, { childList: true });   // otwarte okno ma własne akcje — pasek kroku wtedy bez przycisków
+  new MutationObserver(() => renderStep()).observe(dlg, { childList: true });
   const pBox = m ? null : el('div', { id: 'shipParamsBox', class: 'ship-params-box', hidden: true });
   const more = m ? null : moreButton(key, pBox);
   if (pBox) pBox.append(paramsPanel(key, n => more.setBadge(n)));
@@ -173,7 +173,7 @@ function lvFor(key) {
     intro: [m ? el('div', { class: 'notice info', id: 'shipManualNote', role: 'note' }, manualNote(key, name),
       m.native ? [' ', el('a', { href: '#/' + m.native, title: 'Podgląd listy przesyłek ' + name + ' z Selly w panelu' }, 'Podgląd przesyłek ' + name + ' →')] : null) : null].filter(Boolean),
     columns: columns(key), defaultSort: { key: 'date', dir: 'asc' }, sizes: SIZES, defaultSize: DEF_SIZE,
-    memQ: true,   // fraza (dane osób) tylko w pamięci karty, nie w adresie — docs/list-view.md
+    memQ: true,
     search: { fields: SHIP_SEARCH_IN, placeholder: 'Szukaj: numer, nazwisko, miasto, paczkomat, nr przesyłki', label: 'Szukaj w kolejce',
       tip: 'Szuka w numerze zamówienia, imieniu i nazwisku odbiorcy, firmie, mieście, kodzie pocztowym, paczkomacie, numerze przesyłki i sposobie dostawy' },
     views: { storeKey: 'osa-ship-views-' + key, dropQ: true, example: 'np. Rano — InPost', presets: SHIP_VIEWS },
@@ -188,12 +188,12 @@ function lvFor(key) {
     errorBox: (e, retry) => el('div', { class: 'empty error' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.message || 'Nie udało się pobrać kolejki.'),
       el('div', null, el('button', { type: 'button', class: 'secondary', id: 'shipRetry', onclick: retry }, 'Spróbuj ponownie'))),
     load: async st => {
-      if (st.dl === 'risk') { const d = deadlineFor(key); if (!d || d.level === 'ok') return { rows: [], total: 0 }; }   // „Zagrożone terminem”: status jest wspólny dla przewoźnika — bez zapytania, gdy nic nie zagraża
+      if (st.dl === 'risk') { const d = deadlineFor(key); if (!d || d.level === 'ok') return { rows: [], total: 0 }; }
       const r = await api('shipping:queue', queueParams(st, key, st.q ? lv.searchIn() : null));
       S.note = r.note || (r.warnCapped ? 'Filtr „Z ostrzeżeniami” sprawdził 500 najstarszych zamówień kolejki — zawęź datę lub status, aby zobaczyć resztę.' : ''); if (Array.isArray(r.countsDrift)) S.drift = r.countsDrift; S.scope = r.scope || ''; S.mapped = r.mapped;
       S.ready = r.ready || null;
       let rows, total;
-      if (r.total == null) {   // zapas / starszy backend: cała kolejka naraz
+      if (r.total == null) {
         const v = localPage(r.rows || [], st, lv.searchIn());
         rows = v.rows; total = v.total; S.counts[key] = v.waiting;
       } else {
@@ -212,10 +212,10 @@ function lvFor(key) {
   S.lvs[key] = lv;
   return lv;
 }
-/**
- * Okno tworzenia przesyłki dla zamówienia wskazanego w adresie (?create=<id>, z karty zamówienia): tylko gdy jest w wczytanej kolejce tego przewoźnika
- * i nie ma jeszcze numeru przesyłki; przewoźnik bez API — gdy formularz jest potwierdzony; inaczej zostaje sama kolejka z wyszukanym zamówieniem.
- */
+
+
+
+
 function openPendingCreate(key, d) {
   const p = S.pendingCreate;
   if (!p || p.view !== key || S.view !== key) return;
@@ -228,14 +228,14 @@ function openPendingCreate(key, d) {
 const driftText = () => (S.drift || []).length ? 'Liczniki zakładek były nieaktualne i zostały poprawione: ' + S.drift.map(d => courierName(d.courier) + ' ' + d.shown + ' → ' + d.actual).join(', ') + '. Odśwież widok, jeśli coś się nie zgadza.' : '';
 const syncNote = () => { const n = document.getElementById('shipNote'); if (n) n.replaceChildren(S.note ? el('div', { class: 'notice warn', role: 'status' }, S.note) : '', driftText() ? el('div', { class: 'notice info', role: 'status', id: 'shipDrift', title: 'Kontrola liczników: zakładki pokazywały inną liczbę niż świeży odczyt kopii zamówień' }, driftText()) : ''); };
 
-// ─── Zakres kolejki: przypisane do przewoźnika / wszystkie (jak w Selly) ───────
+
 function scopeSwitch(name) {
   return segmented({ id: 'shipScope', label: 'Które zamówienia pokazać', key: 'scope', cls: 'ship-scope', value: '',
     options: [['mapped', 'Tylko przypisane', 'Tylko zamówienia ze sposobem dostawy przypisanym do ' + name + ' w „Ustawieniach przewoźników”'],
       ['all', 'Wszystkie', 'Wszystkie zamówienia, jak na ekranie przewoźnika w Selly — każde można nadać przez ' + name]],
     onChange: v => S.lv.set({ scope: v }) });
 }
-/** Jedno zdanie nad listą: jaki zakres statusów widać. Domyślny — krótki opis (szczegóły w tooltipie); „wszystkie statusy” — uwaga z powrotem. */
+ 
 function scopeLine() {
   const Q = S.Q || {}, r = S.ready;
   if (Q.label && Q.label !== 'none') return '';
@@ -256,11 +256,11 @@ function syncScope() {
     el('a', { href: '#/przesylki/ustawienia', title: 'Przypisz sposoby dostawy do przewoźników — wtedy „Przypisane” pokaże kolejkę tego przewoźnika' }, 'Ustawienia przewoźników →')) : '');
 }
 
-// ─── Ustawienia przewoźników ────────────────────────────────────────────────
 
-// Wzorzec ustawień raportu: najpierw jedno pytanie („Co jeszcze nie ma przewoźnika?” — to wymaga działania), potem przewoźnicy jako zwijane grupy
-// z listą ich sposobów dostawy (przegląd „co gdzie trafia” bez długiej tabeli). Zmiana wyboru nie przerysowuje ekranu — wiersz dostaje znacznik,
-// a stopka liczy niezapisane zmiany. Zapis jednym przyciskiem (shipping:setMap — tylko zmienione przypisania).
+
+
+
+
 function renderSettings(msg) {
   const dels = (S.meta && S.meta.deliveries) || [];
   const orig = new Map(dels.map(d => [String(d.id), d.courier || '']));
@@ -326,7 +326,7 @@ function renderOther(key) {
     o.more ? [' ', el('a', { href: o.more.href, class: 'btn-link', id: 'shipOtherMore', title: o.more.tip }, o.more.link)] : null));
 }
 
-// ─── Trasa ──────────────────────────────────────────────────────────────────
+
 
 async function mountRoute() {
   const my = ++S.routeSeq, u = S.ui;
@@ -351,17 +351,17 @@ async function mountRoute() {
     w.mount(S.routeQuery);
     return;
   }
-  // Ten sam przewoźnik, inne filtry / strona: lista tylko czyta nowy adres (wyszukiwarka nie traci fokusu)
+
   const lv = lvFor(view);
   S.lv = lv; S.sel = lv.selection; S.ui.dlg = lv.ship.dlg;
   if (!lv.node.isConnected) S.ui.body.replaceChildren(lv.node);
   registerListKeys({ screen: 'przesylki', table: 'shipTable', select: true, extra: [{ keys: ['r'], label: 'R', desc: 'Odśwież kolejkę', id: 'shipReload' },
     { keys: ['u'], label: 'U', desc: 'Utwórz listy przewozowe dla zaznaczonych (otwiera potwierdzenie)', id: 'shipCreate' }, { keys: ['l'], label: 'L', desc: 'Pobierz etykiety (po utworzeniu listów)', id: 'shipLabels' }] });
-  // jednorazowo z karty zamówienia („Utwórz list przewozowy”): ?create=<id zamówienia> — po wczytaniu kolejki otwiera okno tworzenia tego zamówienia
+
   const cq = S.routeQuery && S.routeQuery.get ? String(S.routeQuery.get('create') || '') : '';
   S.pendingCreate = /^\d{1,12}$/.test(cq) ? { view, id: cq } : null;
   lv.mount(S.routeQuery);
-  if (S.pendingCreate && lv.rows && lv.rows.length) openPendingCreate(view, { rows: lv.rows });   // dane z pamięci podręcznej — już wczytane
+  if (S.pendingCreate && lv.rows && lv.rows.length) openPendingCreate(view, { rows: lv.rows });
   const insp = lv.state.inspect;
   if (insp && manualOf(view) && manualOf(view).inspect && ctx.boot && ctx.boot.isAdmin) { lv.state.inspect = ''; startInspect({ id: insp }); }
 }
@@ -376,8 +376,9 @@ export default {
     if (!S.root) { S.root = el0; build(); }
     S.route = (params && params.parts && params.parts[0]) || '';
     S.routeQuery = params && params.query;
-    if (!S.clockTimer) S.clockTimer = setInterval(() => { renderPickup(); if (S.meta) renderSegs(); }, 30000);   // zegar odbioru: odliczanie co 30 s
+    if (!S.clockTimer) S.clockTimer = setInterval(() => { renderPickup(); if (S.meta) renderSegs(); }, 30000);
     mountRoute();
   },
   unmount() { S.seq++; S.routeSeq++; clearInterval(S.clockTimer); S.clockTimer = null; if (S.lv) S.lv.stop(); if (S.wlv) S.wlv.stop(); },
 };
+//osa:h8e8b49036aad

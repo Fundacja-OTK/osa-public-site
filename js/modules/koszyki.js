@@ -1,8 +1,8 @@
-// Porzucone koszyki (Selly ?a=carts) — natywny ekran tylko do odczytu: lista z filtrami (sklep, klient, sortowanie), produkty i dane z Selly.
-// Dane właścicieli koszyków są pokazane tak jak w Selly zalogowanemu użytkownikowi; linki do klienta i zamówienia prowadzą do panelu OSA.
-import { createNative } from './sellyNative.js?v=56c844f7';
 
-/** Link z Selly (?a=klienci.*&id= / ?a=zamowienia.*&id=) → trasa panelu OSA; inne linki zostają linkami do Selly. */
+
+import { createNative } from './sellyNative.js?v=h7b70cb5d1e50';
+
+ 
 export function panelLink(href) {
   let u; try { u = new URL(href); } catch (e) { return null; }
   const a = u.searchParams.get('a') || '', id = u.searchParams.get('id') || '';
@@ -24,3 +24,4 @@ export default createNative({
     'Dane ogólne': 'Klient (jeśli był zalogowany) i dane kontaktowe z koszyka — widoczne tak jak w Selly',
   },
 });
+//osa:hb7866b66a50a

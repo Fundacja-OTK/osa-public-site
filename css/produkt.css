@@ -1,4 +1,4 @@
-/* Karta produktu i dodawanie produktu (modules/produktKarta.js). Klasy pk-* — bez słów, które blokery reklam wycinają. */
+
 .pk-card { padding-top: var(--s3); }
 .pk-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: var(--s3); scrollbar-width: thin; }
 .pk-tab { flex: none; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; font-size: var(--fs-sm); padding: 5px 10px; cursor: pointer; border-radius: var(--r1) var(--r1) 0 0; }
@@ -11,7 +11,7 @@
 .pk-wide, .pk-grid > details, .pk-grid > .pk-note { grid-column: 1 / -1; }
 .pk-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pk-f input[type=text], .pk-f input[type=number], .pk-f input[type=url], .pk-f input[type=search], .pk-f select, .pk-f textarea { width: 100%; }
-.pk-l { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* etykieta pola zawsze w jednej linii (pełna w tytule — core/ui.js), żeby pola w wierszu miały kontrolki na tej samej wysokości */
+.pk-l { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-hint { font-size: var(--fs-xs); color: var(--muted); }
 .pk-net { color: var(--muted); }
 .pk-was { display: block; color: var(--warn); font-weight: 600; }
@@ -31,7 +31,6 @@
 .pk-code { font: var(--fs-sm) ui-monospace, SFMono-Regular, Consolas, monospace; min-height: 6em; }
 .pk-prevhead { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); margin-top: var(--s2); }
 .pk-preview { border: 1px dashed var(--border-strong); border-radius: var(--r2); padding: var(--s3); background: var(--surface-2); max-height: 360px; overflow: auto; overflow-wrap: anywhere; }
-/* treść opisu (z Selly / od dostawcy) nie może wyjść poza pole podglądu ani nakryć panelu: bez pozycjonowania, malowanie tylko w polu */
 .pk-preview { position: relative; contain: paint; }
 .pk-preview * { position: static !important; max-width: 100%; }
 .pk-preview img { max-width: 100%; height: auto; }
@@ -53,7 +52,6 @@
 .pk-chip { display: inline-flex; gap: 6px; align-items: center; background: var(--accent-soft); color: var(--text); border-radius: var(--r-pill); padding: 3px 10px; font-size: var(--fs-sm); text-decoration: none; }
 .pk-vin { width: 100%; min-width: 60px; } .pk-vin.n { max-width: 90px; } .pk-vin.w { min-width: 110px; }
 .pk-actions { display: inline-flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-/* Podgląd zmian przed zapisem (js/modules/produktPodglad.js), warianty i magazyny (produktWarianty.js, produktMagazyny.js) */
 .pk-diff { width: 100%; }
 .pk-diff td { vertical-align: top; overflow-wrap: anywhere; }
 .pk-before { color: var(--muted); text-decoration: line-through; }
@@ -64,8 +62,6 @@
 .pk-vpair { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) auto; gap: var(--s2); align-items: center; }
 #whTable .ord-st { font-size: var(--fs-xs); }
 @media (max-width: 640px) { .pk-feat { grid-template-columns: 1fr; } .pk-tab { padding: 8px 10px; } .pk-vpair { grid-template-columns: 1fr 1fr auto; } .pk-vpair select { min-width: 0; } }
-
-/* Zakładki z ekranów Selly (produktZakladki.js) */
 .pz-group { border: 1px solid var(--border); border-radius: var(--radius, 8px); margin: 0 0 var(--s3); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .pz-group legend { font-weight: 600; padding: 0 var(--s1); }
 .pz-group .field.check { display: flex; align-items: center; gap: var(--s2); }
@@ -78,15 +74,10 @@
 .pz-items li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); border-bottom: 1px solid var(--border); padding: 2px 0; }
 .pz-items li.pz-gone > span { text-decoration: line-through; opacity: .6; }
 .pz-add { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
-
-/* ─── Widok „Ceny” produktu: „Kto ile płaci” + kalkulator (modules/cenyWidok.js). Tylko tokeny z base.css; przyciski mają klasy systemowe. ─── */
 .pk-ceny > .pk-sec { margin-top: var(--s5); }
 .pk-links { margin: var(--s2) 0 0; padding-left: var(--s5); display: grid; gap: var(--s1); }
-/* Układ */
 .cw-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); min-width: 0; }
 .cw-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-/* Nagłówek kalkulatora (tytuł, cofnij / ponów, Widok ▾, Więcej ▾; w ustawieniach „← Kalkulator”) zostaje pod górnym paskiem przy przewijaniu.
-   --cw-head-h (cenyWidok.js) przesuwa niżej pasek „Zapisz ustawienia” i margines przewijania pól, żeby nic nie chowało się pod nagłówkiem. */
 .cw-head { position: sticky; top: var(--top-h, 56px); z-index: 16; background: var(--surface); padding: var(--s2) 0; margin: calc(-1 * var(--s2)) 0; }
 .cw-head.cw-stuck { box-shadow: calc(-1 * var(--s4)) 0 0 var(--surface), var(--s4) 0 0 var(--surface), 0 8px 12px -10px rgba(0, 0, 0, .35); border-bottom: 1px solid var(--border); }
 .cw-root :is(button, input, select, a, summary, [tabindex]) { scroll-margin-top: calc(var(--cw-head-h, 0px) + var(--s2)); }
@@ -119,8 +110,6 @@
 .cw-hint { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 .cw-small { font-size: var(--fs-xs); color: var(--muted); }
 .notice.cw-small { padding: var(--s1) var(--s2); }
-
-/* Krok 1: pola */
 .cw-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--s3); }
 .cw-in { display: grid; gap: var(--s1); align-content: start; min-width: 0; }
 .cw-in-l { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
@@ -133,8 +122,6 @@
 .cw-in-sm { font-size: var(--fs-sm); }
 .cw-in-sm .cw-in-l { font-size: var(--fs-xs); }
 .cw-in-sm select, .cw-in-sm input { width: auto; min-height: 30px; font-size: var(--fs-sm); }
-
-/* Krok 2: podsumowanie */
 .cw-sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 @media (min-width: 700px) { .cw-sums { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .cw-sums { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
@@ -148,8 +135,6 @@
 .cw-issue-list { display: grid; gap: var(--s2); }
 .cw-issues { margin: 0; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .cw-bad { color: var(--no); font-weight: 700; }
-
-/* Plakietki (te same tła co statusy komórek) */
 .cw-badge { display: inline-block; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; white-space: nowrap; background: var(--surface-2); color: var(--muted); border: 1px solid transparent; }
 .cw-b-anchor { background: var(--ok-soft); color: var(--ok); }
 .cw-b-sale { background: var(--sale-soft); color: var(--sale); }
@@ -157,8 +142,6 @@
 .cw-b-override, .cw-b-warn, .cw-b-flex { background: var(--warn-soft); color: var(--warn); }
 .cw-b-error { background: var(--no-soft); color: var(--no); }
 .cw-b-max { background: transparent; color: var(--warn); border-color: var(--warn-border); }
-
-/* Krok 3: macierz */
 .cw-mx { display: grid; gap: var(--s3); min-width: 0; container-type: inline-size; }
 .cw-mx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .cw-mx-bar .cw-scroll { min-width: 0; flex: 0 1 auto; }
@@ -175,7 +158,6 @@
 .cw-where { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 .cw-where.cw-off { font-style: italic; opacity: .8; }
 .cw-matrix td.cw-cell { padding: 0; min-width: 96px; }
-/* Zebra z base.css (tr:nth-child(even) > td) przykrywała tło statusu co drugi wiersz — statusy macierzy mają pierwszeństwo */
 .cw-matrix tbody tr:nth-child(n) > td.cw-st-ok { background: transparent; }
 .cw-matrix tbody tr:nth-child(n) > td.cw-st-anchor { background: var(--ok-soft); }
 .cw-matrix tbody tr:nth-child(n) > td.cw-st-sale { background: var(--sale-soft); }
@@ -183,7 +165,6 @@
 .cw-matrix tbody tr:nth-child(n) > td.cw-st-error { background: var(--no-soft); }
 td.cw-sale-anchor { box-shadow: inset 0 0 0 2px var(--sale); }
 .cw-sa { color: var(--sale); font-size: var(--fs-xs); }
-/* Zakładka „Wyprzedaż”: kropka w kolorze wyprzedaży — znacznik, nie wygląd aktywnej zakładki */
 .cw-sale-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--sale); vertical-align: 1px; }
 .seg button[aria-pressed=true] .cw-sale-dot { box-shadow: 0 0 0 1.5px var(--accent-text); }
 .cw-sale-note { padding: var(--s2) var(--s3); border-radius: var(--r2); border: 1px solid var(--sale); border-left-width: 4px; background: var(--sale-soft); color: var(--text); font-size: var(--fs-sm); }
@@ -194,7 +175,6 @@ td.cw-sale-anchor { box-shadow: inset 0 0 0 2px var(--sale); }
   .cw-matrix .cw-now { white-space: normal; }
 }
 @media (min-width: 641px) {
-  /* stały układ kolumn: przy przeciąganiu / wpisywaniu tabela nie przelicza szerokości od treści (szybciej i bez skakania kolumn) */
   .cw-matrix { width: 100%; }
   .cw-mx > .cw-scroll { contain: layout paint; }
   .cw-matrix .cw-btn { padding: clamp(4px, .7cqi, 10px) clamp(8px, 1cqi, 14px); min-height: clamp(44px, 4.6cqi, 64px); }
@@ -224,28 +204,23 @@ input.cw-over { color: var(--accent-strong); font-style: italic; }
 td.cw-sel { box-shadow: inset 0 0 0 2px var(--accent); }
 tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
 .cw-now { display: block; padding: 0 var(--s2) var(--s1); font-size: var(--fs-xs); color: var(--muted); text-align: right; white-space: nowrap; }
-/* „Teraz w Selly” w pustym stanie: ceny w jednej linii zawijanej, bez separatorów (wcześniej bloki rozdzielone kropkami) */
 #cwNowLine { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s3); }
 #cwNowLine .cw-now { display: inline; padding: 0; text-align: left; white-space: normal; }
 .cw-now.cw-same { color: var(--ok); }
 .cw-now.cw-diff { color: var(--warn); font-weight: 700; }
 .cw-now.cw-unk { font-style: italic; }
-/* Znaczki „co jest w Selly” — jeden system (cenyFormat.js MARKS): zgodne / ustawi się samo = zielone, do zapisania = bursztyn pogrubiony, brak = bursztyn, nieznane = szare kursywą */
 .cw-now.cw-k-none { color: var(--warn); font-style: normal; }
 .cw-now.cw-k-wait { color: var(--muted); font-style: italic; }
 .cw-now.tip { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
-/* Jedna linia stanu okresów nad kalkulatorem */
 .cw-periods { margin: 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); font-size: var(--fs-sm); color: var(--text); line-height: 1.5; }
 .cw-per-l { color: var(--muted); }
 .cw-per-warn { color: var(--warn); }
-/* Legenda „Co oznaczają znaczki?” (zwijana) */
 .cw-legend-box { border-top: 1px solid var(--border); }
 .cw-marks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s3); margin: 0; align-items: baseline; }
 .cw-marks dt, .cw-marks dd { margin: 0; }
 .cw-marks dd { font-size: var(--fs-xs); color: var(--muted); }
 .cw-marks .cw-now { display: inline; padding: 0; text-align: left; cursor: help; }
 .cw-swipe, .cw-phone-only { display: none; }
-/* wiersz, którego cen Selly nie naliczy (minimalna ilość w zamówieniu) — zostaje w kalkulacji, przygaszony */
 .cw-matrix tr.cw-nosale td { opacity: .55; }
 .cw-editing { padding: var(--s1) var(--s2); text-align: right; }
 .cw-edit, .cw-amt { width: 6.5em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -253,8 +228,6 @@ tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--a
 .cw-edit-unit { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .cw-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .cw-legend-hint { font-size: var(--fs-xs); color: var(--muted); }
-
-/* Rabaty kwotowe */
 .cw-amounts { display: grid; gap: var(--s2); }
 .cw-amounts-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .cw-fold-btn { all: unset; cursor: pointer; font-weight: 700; color: var(--text); }
@@ -263,9 +236,6 @@ tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--a
 .cw-amt-t td, .cw-amt-t th { vertical-align: top; }
 .cw-amt-real { font-size: var(--fs-xs); color: var(--muted); }
 .cw-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-
-/* Krok 4: Selly */
-/* Krok 4 i niżej: jedna linia podsumowania, uwagi tylko gdy dotyczą, reszta w zwijanych sekcjach (bez ramek w ramkach) */
 .cw-selly { display: grid; gap: var(--s2); }
 .cw-selly-sum { margin: 0; font-size: var(--fs-md); line-height: 1.55; }
 .cw-selly-sum strong { font-variant-numeric: tabular-nums; }
@@ -279,14 +249,12 @@ tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--a
 .cw-alert-t { flex: 1 1 260px; min-width: 0; }
 .cw-why { color: var(--muted); font-size: var(--fs-xs); cursor: help; white-space: nowrap; }
 .cw-why:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
-/* Rodzaje klientów przy cenniku (włącz / wyłącz dla produktu) + „Bez sprzedaży pojedynczych sztuk” */
 .cw-kinds { display: grid; gap: var(--s1); margin-bottom: var(--s3); padding-bottom: var(--s3); border-bottom: 1px solid var(--border); }
 .cw-kinds .spacer { flex: 1 1 auto; }
 .cw-kinds .cw-hint { margin: 0; }
 .cw-kinds .linkbtn, .cw-bar-warn, .cw-problems .linkbtn { font-size: var(--fs-sm); }
 .cw-kinds .chip[aria-pressed=true]::before { content: "✓"; margin-right: 5px; }
 .chip.cw-kind-off { color: var(--muted); border-style: dashed; text-decoration: line-through; }
-/* Krok 4: jedno miejsce na uwagi („Do sprawdzenia przed zapisem”) */
 .cw-problems { display: grid; gap: var(--s2); margin: var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
 .cw-problems.warn { border-color: var(--warn-border); background: var(--warn-soft); }
 .cw-problems:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -298,7 +266,6 @@ tr.cw-sel > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--a
 .cw-api-links { display: inline-flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }
 .cw-bar-warn { color: var(--warn); font-weight: 600; white-space: nowrap; }
 .cw-bar-warn[hidden] { display: none; }
-/* Tabela „teraz → po zapisie” rozwinięta: podsumowanie nie powtarza cen z tabeli */
 .cw-selly:has(#cwFoldDiff[open]) .cw-sum-prices, #cwFoldDiff[open] > summary .cw-acc-s { display: none; }
 .cw-prob-h { display: flex; align-items: baseline; gap: var(--s2); font-size: var(--fs-sm); }
 .cw-prob-h .spacer { flex: 1 1 auto; }
@@ -344,8 +311,6 @@ p.cw-acc-b { display: block; }
 .cw-diff-t .cw-err td { color: var(--no); }
 .cw-plan { margin: var(--s2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s1); font-size: var(--fs-xs); color: var(--muted); }
 .cw-plan li::before { content: "·"; display: inline-block; width: 1.2em; font-weight: 700; }
-
-/* Krok 5: wszystkie kombinacje */
 .cw-tbl { display: grid; gap: var(--s2); min-width: 0; }
 .cw-tbl-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); }
 .cw-tbl-scroll { max-height: 480px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r2); }
@@ -361,8 +326,6 @@ p.cw-acc-b { display: block; }
 .cw-ep-note { flex-basis: 100%; }
 .cw-ep-strong { font-weight: 700; }
 .cw-ep-note { display: block; font-size: var(--fs-xs); color: var(--warn); white-space: normal; }
-
-/* Panel „Skąd ta cena?” */
 .cw-drawer { position: fixed; top: var(--top-h, 56px); right: 0; bottom: 0; z-index: 45; width: min(440px, 100vw); overflow-y: auto; padding: var(--s4); background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-pop); display: grid; gap: var(--s3); align-content: start; }
 .cw-drawer-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .cw-drawer-h h2, .cw-drawer-h h3 { margin: 0; }
@@ -382,8 +345,6 @@ p.cw-acc-b { display: block; }
 .cw-step-note td { color: var(--muted); font-size: var(--fs-xs); font-style: italic; border-bottom: 0; }
 .cw-step-strong { font-weight: 700; }
 @media (min-width: 1280px) { .cw-root.cw-has-drawer { padding-right: 456px; } }
-
-/* Pasek zapisu (wspólny .save-bar z base.css: sticky, tło, cień) */
 .cw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .cw-save-dlg { display: grid; gap: var(--s2); }
 .cw-save-dlg p { margin: 0; }
@@ -394,19 +355,13 @@ p.cw-acc-b { display: block; }
 .cw-keep-pop { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; width: min(420px, 86vw); padding: var(--s3); background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r2); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); }
 .cw-keep-pop .cw-plan { margin: 0; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .cw-status { font-size: var(--fs-xs); color: var(--muted); }
-
-/* Płynność: rozmycie tła (backdrop-filter z base.css na każdym th i na pasku zapisu) przelicza się przy każdym przerysowaniu macierzy —
-   tu tła są nieprzezroczyste, więc rozmycie nic nie daje, a kosztuje klatki przy przeciąganiu i wpisywaniu. */
 .cw-root th, .cw-drawer th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cw-okline { color: var(--muted); font-size: var(--fs-sm); padding: var(--s2) 0; }
 .cw-okline[hidden] { display: none; }
 .cw-actions.save-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
-
-/* Przeciąganie wartości */
 body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .cw-scrub-target { cursor: ew-resize; touch-action: none; }
 .cw-scrub-label { position: fixed; z-index: 2000; padding: 1px 6px; border-radius: var(--r1); background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight: 600; pointer-events: none; white-space: nowrap; }
-
 @media (max-width: 900px) {
   .cw-drawer { top: auto; left: 0; right: 0; width: auto; max-height: 75vh; border-left: 0; border-top: 1px solid var(--border); border-radius: var(--r3) var(--r3) 0 0; }
 }
@@ -414,7 +369,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-card, .cw-settings, .cw-pro { padding: var(--s3); }
   .cw-pro { padding-top: 0; padding-bottom: 0; }
   .cw-head-tools { flex-wrap: wrap; }
-  /* tytuł i wybór konfiguracji zawsze w jednym rzędzie (lista się zwęża), żeby przyklejony nagłówek miał najwyżej 2 rzędy także przy szerszej czcionce */
   .cw-prof { flex: 1 1 110px; }
   .cw-prof select { width: 100%; max-width: none; }
   .cw-acc > summary { min-height: 44px; align-items: center; }
@@ -426,14 +380,12 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-acc-b { padding-left: 0; }
   .cw-more > .cw-accs { margin-left: 0; }
   .cw-step-r { flex-basis: 100%; justify-content: flex-start; }
-  /* Cennik na telefonie: przewijanie w bok z przyklejoną kolumną „Pakiet”; w komórce sama cena za sztukę, żeby mieściły się 2 kolumny klientów */
   .cw-matrix { width: max-content; }
   .cw-matrix th[scope=row], .cw-matrix .cw-corner { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--border-strong); white-space: normal; max-width: 92px; }
   .cw-matrix td.cw-cell { min-width: 96px; }
   .cw-matrix thead th { white-space: normal; }
   .cw-matrix thead .cw-where, .cw-matrix td .cw-now { max-width: 80px; margin-left: auto; }
   .cw-matrix th[scope=row] .cw-where { max-width: 72px; }
-  /* „tylko kalkulacja” przy pakietach jest w legendzie — w wąskiej kolumnie zostają tylko oznaczenia, które coś zmieniają (→ Selly, ograniczenia sprzedaży) */
   .cw-matrix th[scope=row] .cw-where.cw-off:not(.cw-lim) { display: none; }
   .cw-matrix :is(.cw-l1, .cw-l2) :is(.cw-pkg-sep, .cw-pkg) { display: none; }
   .cw-matrix .cw-now { white-space: normal; }
@@ -447,11 +399,10 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-periods { padding: var(--s2); }
   .cw-btn { min-height: 44px; }
   .cw-edit, .cw-amt, .cw-in input, .cw-in select { min-height: 44px; }
-  /* pasek zapisu kalkulatora: jedna linia (stan + główny przycisk); „Zapamiętaj kalkulację” pod „⋯” */
   .cw-actions { flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 8px var(--s3); }
   .cw-actions .cw-status { flex: 1 1 0; min-width: 0; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .cw-actions > .spacer { display: none; }
-  .cw-actions:has(.cw-bar-warn:not([hidden])) > .cw-status { display: none; }   /* jedna linia: uwaga ważniejsza niż opis stanu */
+  .cw-actions:has(.cw-bar-warn:not([hidden])) > .cw-status { display: none; }
   .cw-actions:has(.cw-bar-brief:not([hidden])) > .cw-status { display: none; }
   .cw-actions > .cw-bar-brief { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: var(--fs-xs); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
   .cw-brief-l { display: none; }
@@ -464,8 +415,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cw-actions.open > .cw-bar-extra { display: flex; }
   .cw-bar-extra > button { width: 100%; min-height: 44px; }
 }
-
-/* Ceny → Ustawienia kalkulatora (modules/cenyUstawienia.js). Tylko tokeny z base.css; przyciski mają klasy systemowe. */
 .cu-root { display: block; }
 .cu-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); position: sticky; top: calc(var(--top-h, 56px) + var(--cw-head-h, 0px)); z-index: 15; background: var(--surface); padding: var(--s2) 0; }
 .cu-bar[hidden] { display: none; }
@@ -495,7 +444,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .cu-sec > button { margin-top: var(--s2); }
 .cu-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s2); }
 .cu-rl { min-width: 14em; font-size: var(--fs-sm); }
-/* kreator „Przełącz okresy na Selly” (cenyZgodnosc.js) */
 .cu-wiz { margin-top: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s2) var(--s3); background: var(--surface-2); }
 .cu-wiz > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-md); }
 .cu-steps { list-style: none; margin: var(--s3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
@@ -519,8 +467,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
   .cu-rl { min-width: 0; width: 100%; }
   .cu-bar { position: static; }
 }
-
-/* ── Lista produktów (modules/produkty.js): klasy pl-* ─────────────────────────────────────────── */
 .pl-nav { margin-top: 0; margin-bottom: var(--s3); }
 .pl-table td { vertical-align: middle; }
 .pl-thumb { flex: none; display: block; line-height: 0; }
@@ -531,7 +477,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .pl-codes .big-id::before { content: '#'; color: var(--muted); font-weight: 400; }
 .pl-codes .tag { margin: 0; }
 .pl-table .inl.name { width: 100%; min-width: 200px; text-overflow: ellipsis; }
-/* nazwa wygląda jak tekst, dopóki się jej nie dotknie — mniej ramek w wierszu; pozostałe pola mają ramkę (widać, że są do poprawiania) */
 .pl-table .inl.name:not(:focus):not(:hover):not(.dirty) { border-color: transparent; background: transparent; }
 .pl-table .inl.loc { width: 112px; }
 .pl-table .inl.pl-w { width: 78px; }
@@ -546,7 +491,6 @@ body.cw-scrubbing { cursor: ew-resize; user-select: none; -webkit-user-select: n
 .pl-act-main { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .pl-act-main:hover { text-decoration: underline; }
 .pl-more { position: relative; display: inline-block; }
-/* „⋯” w wierszu = systemowy przycisk `secondary small icon` (css/base/08-buttons.css); tu tylko kwadrat w rozmiarze małym i większy znak */
 button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); font-size: 18px; line-height: 1; }
 .pl-more-btn[aria-expanded="true"] { background: var(--hover); }
 .pl-more-pop .menu-item { display: flex; align-items: center; gap: var(--s2); text-decoration: none; white-space: nowrap; }
@@ -556,16 +500,13 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pl-vis { white-space: nowrap; }
 .pl-vis.off .sw-text { color: var(--no); font-weight: 600; }
 .pl-vis.dirty .sw-text { background: var(--warn-soft); box-shadow: 0 0 0 3px var(--warn-soft); border-radius: var(--r1); }
-/* tablet i wąski laptop: ciaśniejsze komórki, żeby tabela mieściła się bez przewijania w bok */
 @media (min-width: 641px) and (max-width: 1440px) {
   .pl-act-txt { display: none; }
   .pl-table .inl.name { min-width: 150px; }
   .pl-table .inl.loc { width: 88px; }
   .pl-table :is(td, th) { padding-left: var(--s2); padding-right: var(--s2); }
 }
-/* pole kwoty rośnie z treścią: cena siedmiocyfrowa widoczna w całości */
 .pl-table .inl.num { field-sizing: content; width: auto; min-width: 96px; max-width: 130px; }
-/* tablet w pionie (768–1024 px): węższe pola, działania 2 × 2, opis przełącznika pod nim — cała tabela mieści się bez przewijania w bok */
 @media (min-width: 641px) and (max-width: 1024px) {
   .pl-table .inl.name { min-width: 110px; }
   .pl-table .inl.num { min-width: 70px; }
@@ -577,7 +518,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pl-table .pl-thumb .thumb-l { width: 40px; height: 40px; }
   .pl-table .prow { gap: var(--s2); }
 }
-/* telefon: wiersz = karta (core/listView.js → .lv-cards); pola na całą szerokość, wygodne cele dotyku */
 @media (max-width: 640px) {
   .pl-nav { position: sticky; top: 0; z-index: 5; }
   .pl-table .inl, .pl-table .inl.loc, .pl-table .inl.pl-w, .pl-table .inl.num { width: 100%; min-width: 0; max-width: none; text-align: left; }
@@ -586,7 +526,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pl-table .pl-wl { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
   .pl-table .pl-ship { width: 100%; }
   .pl-table .pl-miss { min-height: 32px; display: inline-flex; align-items: center; }
-  /* karta zwarta: produkt na całą szerokość, pola w dwóch kolumnach (etykieta nad wartością), działania jednym rzędem na dole */
   table.lv-cards.pl-table > tbody > tr:not(.lv-empty) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s3); align-items: start; }
   table.lv-cards.pl-table.lv-table > tbody > tr:not(.lv-empty) > td { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 4px 0; }
   table.lv-cards.pl-table > tbody > tr > td:first-child, table.lv-cards.pl-table > tbody > tr > td:last-child, table.lv-cards.pl-table > tbody > tr > td.empty { grid-column: 1 / -1; }
@@ -594,12 +533,8 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   table.lv-cards.pl-table > tbody > tr > td:last-child::before { content: none; }
   .pl-table .pl-dims { white-space: normal; font-size: var(--fs-xs); }
   .pl-table .pl-vis { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); }
-  /* „W sklepie” w jednym rzędzie: etykieta po lewej, przełącznik obok (zamiast osobnej linii z pustą prawą kolumną) */
   table.lv-cards.pl-table.lv-table > tbody > tr > td:has(.pl-vis) { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s3); padding: 0; }
 }
-
-/* ── „Co nie gra” (modules/produktyCoNieGra.js): klasy pcg-* — edytuj tylko między znacznikami ── */
-/*PCG-BEGIN*/
 .pcg { display: block; }
 .pcg-help { margin: var(--s2) 0 var(--s3); font-size: var(--fs-sm); color: var(--muted); }
 .pcg-help > summary { cursor: pointer; font-weight: 600; color: var(--text); min-height: 30px; display: flex; align-items: center; }
@@ -618,7 +553,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pcg-lv-info { background: var(--surface-2); color: var(--muted); }
 .pcg-tools { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
 .pcg-tools:empty { display: none; }
-/* pasek „Rodzaje uwag”: plakietki-linki (.chip) z licznikiem; wybrany rodzaj zawęża listę */
 .pcg-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin: var(--s3) 0 var(--s2); }
 .pcg-kind { display: inline-flex; align-items: center; gap: var(--s1); text-decoration: none; white-space: nowrap; }
 .pcg-cur { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
@@ -637,11 +571,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pcg-tools a { width: 100%; justify-content: center; }
 }
 }
-/*PCG-END*/
-
-/* ── Tryb magazynowy (modules/produktyMagazyn.js): klasy pwm-* — edytuj tylko między znacznikami ── */
-/*PWM-BEGIN*/
-/* praca przy regale: przyciski systemowe (primary / secondary) w większym rozmiarze — przez tokeny wysokości, bez własnych reguł przycisków */
 .pwm { max-width: 720px; margin: 0 auto; padding-bottom: var(--s3); --ctl-h: 48px; --ctl-h-sm: 48px; }
 .pwm-top { display: grid; gap: var(--s3); }
 .pwm-seg { display: flex; width: 100%; }
@@ -728,9 +657,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pwm-search .pwm-btn { flex: 1 1 100%; }
   .pwm-search .pwm-lab + .pwm-btn { flex: 0 0 auto; }
 }
-/*PWM-END*/
-
-/* ── Karta produktu: pola wymagane, kroki tworzenia, odpowiednik i „co nie gra” (modules/produktKarta.js) ── */
 .pk-req { color: var(--no); font-weight: 700; }
 .pk-virtual .pk-req.ship, .pk-later .pk-req.later { display: none; }
 .pk-new { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
@@ -765,8 +691,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pk-photos { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .pk-feat, .pk-vpair { grid-template-columns: 1fr; }
 }
-
-/* Karta produktu — redesign: nagłówek, sekcje, grupy pól */
 .pk-root { min-width: 0; }
 .pk-tabs[hidden], .pk-head > :empty { display: none; }
 .pk-root .pk-hero-main h2, .pk-ids, .pk-fact-a, .pk-sectitle, .pk-navi { overflow-wrap: anywhere; }
@@ -795,7 +719,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pk-auto.bad { background: var(--no-soft); color: var(--no); border-color: transparent; }
 .pk-auto:hover { text-decoration: underline; }
 :is(.pk-navi, .pk-thumb, .pk-fact-a, .pk-auto):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* pasek „co nie gra”: zwarty, stała wysokość */
 .pk-status { grid-template-columns: minmax(0, 1fr); margin: 0; gap: var(--s2); border-left: 3px solid var(--border-strong); min-height: 44px; align-content: center; }
 .pk-status.has-wazne { border-left-color: var(--no); }
 .pk-status.ok { border-left-color: var(--ok); }
@@ -807,7 +730,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pk-ref-more { border-top: 1px solid var(--border); padding-top: var(--s2); margin-top: var(--s1); display: grid; gap: var(--s2); }
 .pk-ref-more[hidden] { display: none; }
 .pk-ref-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-/* układ: nawigacja sekcji + treść */
 .pk-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .pk-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: var(--s3); }
 .pk-navi { display: block; padding: 8px 10px; border-radius: var(--r1); border-left: 3px solid transparent; color: var(--text); text-decoration: none; cursor: pointer; }
@@ -825,7 +747,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pk-main, .pk-panels { min-width: 0; }
 .pk-backbar { display: none; }
 .pk-sectitle { font-size: var(--fs-md); }
-/* formularze: grupy i wiersze pól */
 .pk-form { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .pk-grp { display: grid; gap: var(--s3); min-width: 0; }
 .pk-grp > h3 { margin: 0; font-size: var(--fs-md); font-weight: 700; padding-bottom: var(--s1); border-bottom: 1px solid var(--border); }
@@ -842,7 +763,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 @keyframes pk-flash { 0%, 70% { outline-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); } 100% { outline-color: transparent; box-shadow: 0 0 0 0 transparent; } }
 .pk-flash { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r1); animation: pk-flash 2.4s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .pk-flash { animation: none; box-shadow: none; } }
-/* tablet i wąskie: nawigacja poziomo */
 @media (max-width: 979px) {
   .pk-layout { display: block; }
   .pk-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--s2); padding-bottom: var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--border); }
@@ -870,7 +790,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pk-root:not(.pk-creating) .pk-navi-s { display: block; }
   .pk-root:not(.pk-creating):not(.pk-open) .pk-main { display: none; }
   .pk-root:not(.pk-creating).pk-open .pk-head, .pk-root:not(.pk-creating).pk-open .pk-nav { display: none; }
-  /* pasek „← Sekcje” pod górnym paskiem panelu (top: 0 chował go pod nim); --pk-bar-h = jego wysokość: przycisk 44 px + odstępy + ramka */
   .pk-root:not(.pk-creating).pk-open { --pk-bar-h: calc(44px + 2 * var(--s2) + 1px); }
   .pk-root:not(.pk-creating).pk-open .cw-head { top: calc(var(--top-h, 56px) + var(--pk-bar-h)); }
   .pk-root:not(.pk-creating).pk-open .cw-root :is(button, input, select, a, summary, [tabindex]) { scroll-margin-top: calc(var(--top-h, 56px) + var(--pk-bar-h) + var(--cw-head-h, 0px) + var(--s2)); }
@@ -881,12 +800,10 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pk-root.pk-creating .pk-nav { flex-wrap: nowrap; overflow-x: auto; }
   .pk-root.pk-creating .pk-navi { flex: none; }
 }
-/* edytor pakietów własnych produktu (cenyWidok.js packageEditor) */
 .cw-pkged-t .cw-pkged-in { width: 6.5em; text-align: right; }
 .cw-diff-t.cw-pkged-t { width: auto; margin-bottom: var(--s2); }
 #cwGroupT .cw-l2 { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .cw-pkged-t td, .cw-pkged-t th { padding: 2px 6px; }
-/* pakiety w macierzy (cenyCennik.js packHead / packBar): liczba sztuk do kliknięcia, „×” usuń, „+ Dodaj pakiet” pod tabelą */
 .cw-pk { display: flex; align-items: center; gap: 2px; }
 .cw-pk-q { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
 .cw-pk-ed { display: flex; align-items: center; gap: 4px; }
@@ -894,10 +811,8 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .cw-pk-in { width: 5.5em; text-align: right; }
 .cw-pk-bar { align-items: center; margin-top: var(--s1); }
 @media (max-width: 640px) {
-  .cw-pk-q, .cw-pk-in { min-height: 44px; min-width: 44px; }   /* „×” i „+ Dodaj pakiet” to przyciski systemu (44 px na telefonie) */
+  .cw-pk-q, .cw-pk-in { min-height: 44px; min-width: 44px; }
 }
-
-/* Karta produktu, telefon: nawigacja w jednym rzędzie (← Lista · ‹ · › · Więcej) zamiast trzech; „dane z:” ukryte (data synchronizacji jest też na liście) */
 @media (max-width: 640px) {
   .pk-top { flex-wrap: nowrap; gap: var(--s2); }
   .pk-top .pk-synced { display: none; }
@@ -909,14 +824,10 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pk-top .pk-actions { margin-left: auto; }
   .pk-top #prodBack { margin-left: 0; padding: 0 12px; }
 }
-
-/* Karta produktu — telefon/tablet, poprawki (feat/pk-mobile) */
-/* pasek „← Sekcje”: sekcja + nazwa edytowanego produktu (ucinana) */
 .pk-backtxt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
 .pk-backtxt > .pk-sectitle, .pk-backname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .pk-backname { font-size: var(--fs-xs); color: var(--muted); }
 .pk-backthumb { flex: none; width: 36px; height: 36px; border-radius: var(--r1); object-fit: cover; border: 1px solid var(--border); }
-/* formularze z ekranów Selly (Opcje sprzedaży, Płatności i dostawa, GPSR, Wymiary, Dodatkowe): etykieta nad polem, checkbox z lewej */
 .pz-group, .pz-fields { display: grid; gap: var(--s3) var(--s4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); min-width: 0; }
 .pz-group { border: 0; border-radius: 0; padding: 0; margin: 0 0 var(--s4); }
 .pz-fields { margin: var(--s2) 0 var(--s3); }
@@ -929,7 +840,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 :is(.pz-group, .pz-fields) > .field.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--s2); min-height: var(--ctl-h); cursor: pointer; }
 :is(.pz-group, .pz-fields) > .field.check > span:first-child { color: var(--text); font-weight: 400; font-size: var(--fs-md); }
 :is(.pz-group, .pz-fields) > .field.check > input { margin: 0; flex: none; width: 20px; height: 20px; }
-/* zdjęcia: pole pliku i adresu jak reszta kontrolek */
 .pk-upload input[type=file] { flex: 1 1 260px; min-width: 0; max-width: 100%; box-sizing: border-box; min-height: var(--ctl-h); padding: 3px; font: inherit; font-size: var(--fs-sm); color: var(--muted);
   background: var(--field-bg); border: 1px dashed var(--border-strong); border-radius: var(--r1); cursor: pointer; }
 .pk-upload input[type=file]::file-selector-button { font: 600 var(--fs-sm)/1.2 var(--font); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong);
@@ -944,7 +854,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pk-upload > * { flex: 1 1 100%; }
   .pk-upload input[type=file], .pk-upload input[type=url] { min-height: 44px; }
   .pk-upload input[type=file]::file-selector-button { min-height: 36px; }
-  /* zdjęcie: zwarta karta poziomo — miniatura z lewej, opis, blokada i akcje w jednym rzędzie (cele 44 px) */
   .pk-photos { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .pk-photo { grid-template-columns: 72px minmax(0, 1fr); column-gap: var(--s2); row-gap: 4px; }
   .pk-photo > :is(img, .pk-noimg) { grid-row: 1 / span 4; font-size: var(--fs-xs); text-align: center; }
@@ -958,7 +867,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pk-photo-act > .pk-ph-main::before { content: '★'; font-size: 18px; }
   :is(.pz-group, .pz-fields) > .field.check { min-height: 44px; }
   :is(.pz-group, .pz-fields) > .field > :is(input:not([type=checkbox]), select) { min-height: 44px; }
-  /* tabele „Stany w magazynach” i „Warianty” jako karty: nazwa jako nagłówek, pola w 2 kolumnach (etykieta nad polem), akcje w rzędzie */
   .table-wrap:has(> table.pk-cards) { overflow: visible; max-height: none; border: 0; background: none; box-shadow: none; border-radius: 0; }
   table.pk-cards, table.pk-cards > tbody { display: block; width: 100%; min-width: 0; }
   table.pk-cards > thead { display: none; }
@@ -979,13 +887,10 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   table.pk-cards > tbody > tr > td.n { align-items: stretch; }
   table.pk-cards > tbody > tr > td.n:not(:has(input)) { font-variant-numeric: tabular-nums; }
   table.pk-cards .pk-vmove button { min-width: 44px; min-height: 44px; }
-  /* pozycja wariantu: pole i strzałki w jednym rzędzie, na całą szerokość karty (Domyślny i Promocja zostają obok siebie) */
   table.pk-cards > tbody > tr > td[data-label="Pozycja"] { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px var(--s2); }
   table.pk-cards > tbody > tr > td[data-label="Pozycja"]::before { flex: 1 1 100%; }
   table.pk-cards > tbody > tr > td[data-label="Pozycja"] > input { flex: 1 1 80px; width: auto; }
 }
-
-/* Karta produktu — szlif (feat/pk-polish): nazwa edytowana w nagłówku, ikona braku zdjęcia, jeden pasek zapisu naraz */
 .cw-bar-extra { display: contents; }
 @media (min-width: 641px) { .cw-actions > .cw-bar-more { display: none; } }
 .pk-root:has(> #prodCardBar:not([hidden])) #cwActions { position: static; }
@@ -1001,14 +906,10 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pk-thumb-none { color: var(--muted); display: block; }
 .pk-thumb:hover .pk-thumb-none { color: var(--text); }
 @media (max-width: 640px) { .pk-title-edit { opacity: 1; min-width: 44px; min-height: 44px; } .pk-title-in { min-height: 44px; } }
-
-/* Grupy rabatowe (modules/grupyRabatowe.js): edytor progów; „Wczytaj gotową grupę…” w kalkulatorze (cenyWidok.js) */
 .gr-ed .gr-cell { white-space: nowrap; }
 .gr-ed .gr-cell select { width: auto; margin-right: 2px; }
 .gr-ed .gr-cell input { width: 5.5em; }
 .cw-group-pick { max-width: 100%; min-width: 0; }
-
-/* Wskaźnik kompletności produktu (lista, „Co nie gra”): pasek + procent */
 .kmp { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; cursor: help; }
 .kmp-bar { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .kmp-bar i { display: block; height: 100%; background: var(--muted); }
@@ -1021,8 +922,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pcg-ready small { color: var(--muted); }
 .pk-score { font-weight: 700; font-size: var(--fs-xs); color: var(--muted); cursor: help; }
 .pcg-sec { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); margin-left: var(--s2); white-space: nowrap; }
-
-/* ─── Edycja w tabeli (#/produkty/siatka, modules/produktySiatka.js) ─── */
 .sg-wrap { max-height: 70vh; overflow: auto; }
 .sg-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .sg-table td.sg-c { padding: 2px 4px; position: relative; min-width: 92px; }
@@ -1057,8 +956,6 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .sg-in { height: 44px; }
   .sg-bar-act { margin-left: 0; width: 100%; }
 }
-
-/* Import produktów z pliku (#/produkty/import, modules/produktyImport.js) */
 .pi-step { margin-top: var(--s4); display: grid; gap: var(--s2); }
 .pi-step h3 { margin: 0; }
 .pi-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -1074,8 +971,7 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 .pi-err, .pi-errn { color: var(--danger, #b42318); }
 .pi-row.pi-missing td, .pi-row.pi-same td { color: var(--muted); }
 .pi-bar { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
-
-/* Podgląd zapisu karty: potwierdzenie ceny 0 zł (każda cena osobno) */
 .pi-loaded .pi-intro, .pi-actions[hidden] { display: none; }
 .pi-loaded .wp-drop { padding: var(--s2); min-height: 0; }
 .pi-loaded .wp-drop > div { display: none; }
+/*osa:h9094a6efb530*/

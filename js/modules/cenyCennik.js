@@ -1,18 +1,18 @@
-// Kalkulator cen — krok 3 „Cennik” i krok „Szczegóły”: macierz pakiet × rodzaj klienta (PriceMatrix oryginału) z edycją w komórce, przeciąganiem
-// prawym przyciskiem i klawiaturą, macierz rabatów kwotowych (AmountMatrix), tabela wszystkich kombinacji (PriceTable), edytowalna cena
-// (EditablePrice) i panel „Skąd ta cena?” z edytorem ceny za sztukę / za pakiet (Breakdown + PriceEditor). Sam widok: stan i zapisy ma cenyWidok.js
-// (obiekt V: S — stan, list(), rowOf(), cfg(), data(), act — zmiany, constrain, scrub, selly(row)). Treść tylko przez el() / textContent.
-import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=56c844f7';
-import { T } from './cenyTeksty.js?v=56c844f7';
-import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=56c844f7';
-import { startScrub, nudged, scrubStep, scrubField } from './cenyScrub.js?v=56c844f7';
-import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, markNode, marksLegend } from './cenyFormat.js?v=56c844f7';
+
+
+
+
+import { PRICE as P, PRICE_SELLY as PS } from '../lib/priceCore.js?v=h10dc10ad1137';
+import { T } from './cenyTeksty.js?v=h89ddbd718c59';
+import { el, segmented, toggleSwitch, sortMark } from '../core/ui.js?v=hcbe944f0c1e4';
+import { startScrub, nudged, scrubStep, scrubField } from './cenyScrub.js?v=h9b99b9b38146';
+import { R, zl, num, zlRat, pct, bpPct, amountOff, moneyOff, pctOff, scrubMoney, t, stepLabel, paramText, parseError, monthLabel, customerLabel, qtyLabel, badge, STATUS_TIP, markNode, marksLegend } from './cenyFormat.js?v=he10228fe793c';
 
 const STATUSES = ['anchor', 'sale', 'override', 'error'];
 const PACK_TIP = 'Selly nie przechowuje cen pakietów przy produkcie — rabat ilościowy daje grupa rabatowa. Ten próg zostaje w kalkulacji: jest wyłączony w sekcji „Rabaty za ilość” albo zapis grup czeka na sprawdzenie przez administratora.';
 const PACK_TIP_ON = 'Ten próg trafia do Selly jako próg grupy rabatowej produktu (sekcja „Rabaty za ilość”): od tej liczby sztuk klient płaci tę cenę za sztukę.';
 const SALE_ANCHOR_TIP = 'Kotwica wyprzedaży: najgłębsza kombinacja pakiet × klient — ma dokładnie minimum wyprzedaży, pozostałe ceny wyprzedażowe są od niej wyższe wg rabatów';
-/** Wyprzedaż liczy się od kosztu, nie od ceny bazowej — objaśnienie nad tabelą (jak „Minimum wyprzedaży” w ustawieniach oryginału). */
+ 
 function saleInfo(list, cfg) {
   const fee = cfg.fees.percentBp > 0;
   return el('div', { class: 'cw-sale-note', id: 'cwSaleInfo' },
@@ -24,18 +24,18 @@ function saleInfo(list, cfg) {
 const tipSpanC = (text, title) => el('span', { class: 'tip', title }, text);
 const moneyErr = v => (!v.ok ? parseError(v) : v.value <= 0n ? T.issues.costNonPositive : '');
 
-/** „o 4,51 zł (20,00 %) taniej niż cena bazowa 22,57 zł” — jak cena detaliczna miesiąca ma się do ceny bazowej. */
+ 
 export function retailRelation(list, retail) {
   if (retail.belowTop === 0n) return T.matrix.relationEqual;
   const above = retail.belowTop < 0n;
   return t(above ? 'matrix.relationAbove' : 'matrix.relationBelow', { amount: zl(above ? -retail.belowTop : retail.belowTop), pct: pct(above ? R.rat(-retail.belowTopPct.n, retail.belowTopPct.d) : retail.belowTopPct), top: zl(list.topPrice) });
 }
 
-/**
- * Cena, która po kliknięciu zamienia się w pole (Enter / wyjście z pola = zastosuj, Esc = anuluj); prawy przycisk + przeciągnięcie zmienia ją płynnie.
- * o: { id, value, overridden, onCommit(value | undefined, note?), constrain?(v) → { value, note? }, scrub?: { begin, set(v, start), cancel, end, mode(start) }, note?, strong? }
- */
-/** Otwarte pole ceny / liczby sztuk: przeciąganie prawym przyciskiem zmienia wpisaną wartość (zapis jak zwykle: Enter albo wyjście z pola = jeden krok cofania). */
+
+
+
+
+ 
 const scrubPrice = inp => scrubField(inp, { parse: x => { const r = P.parseMoney(x); return r.ok ? r.value : null; }, format: v => P.formatMoneyInput(v, 'pl'), min: 1n, onValue: v => { inp.value = P.formatMoneyInput(v, 'pl'); } });
 const scrubQty = inp => scrubField(inp, { parse: x => { const r = P.parseInteger(x); return r.ok ? r.value : null; }, format: v => String(v), min: 2n, onValue: v => { inp.value = String(v); } });
 export function editablePrice(o) {
@@ -79,8 +79,8 @@ export function editablePrice(o) {
   return box;
 }
 
-// ─── Macierz cen (pakiet × rodzaj klienta dla jednego typu miesiąca) ─────────
-/** Tekst komórki w wybranym widoku: [linia główna, linia pomocnicza]; pkg = wartość całego pakietu. */
+
+ 
 function cellText(V, row, implicit, retail, retailKey) {
   const S = V.S, pkg = v => (implicit ? null : v);
   if (S.view === 'price' || row.key === retailKey) {
@@ -107,8 +107,8 @@ function rowScrub(V, row) {
   };
 }
 
-/** Nagłówek wiersza pakietu w macierzy: liczba sztuk (klik → pole do zmiany) i „×” (usuń pakiet). Operacje: V.act.pkg* (cenyWidok.js pkgOps —
- *  te same co edytor „Rabaty za ilość”, zmieniają pakiety własne produktu). */
+
+
 function packHead(V, qty) {
   const S = V.S;
   if (!V.act.pkgEdit) return el('span', { class: 'cw-tier' }, qtyLabel(BigInt(qty)));
@@ -126,7 +126,7 @@ function packHead(V, qty) {
     el('button', { type: 'button', class: 'ghost small cw-pk-x', id: 'cwPkDel_' + qty, title: 'Usuń pakiet „od ' + qty + ' szt.” z kalkulacji tego produktu (można cofnąć; w Selly zmieni się dopiero po zapisie)', 'aria-label': 'Usuń pakiet od ' + qty + ' szt.',
       onclick: () => V.act.pkgDel(qty) }, '×'));
 }
-/** Pod macierzą: „+ Dodaj pakiet”, „Cofnij” po usunięciu pakietu i komunikat walidacji pakietów. */
+ 
 function packBar(V, list) {
   const S = V.S, n = list.tiers.filter(x => !x.implicit).length, full = n >= (V.maxPacks || 20);
   return el('div', { class: 'cw-opts cw-pk-bar', id: 'cwMxPkgBar' },
@@ -152,7 +152,7 @@ export function priceMatrix(V) {
   const head = el('tr', null, el('th', { scope: 'col', class: 'cw-corner', title: 'Pakiet = liczba sztuk w jednym zamówieniu, od której obowiązuje cena' }, T.matrix.package),
     custs.map(c => {
       const f = mapping.customers[c.id];
-      const offK = (mapping.off || []).includes(c.id);   // rodzaj wyłączony dla produktu (detaliczny zostaje w cenniku jako podstawa rabatów)
+      const offK = (mapping.off || []).includes(c.id);
       const tip = offK ? 'Rodzaj klienta wyłączony dla tego produktu („Rodzaje klientów” nad cennikiem): cena jest liczona jako podstawa rabatów, ale kalkulator nie zapisuje ceny sklepowej w Selly.' : f ? 'Cena 1 szt. dla tego rodzaju klienta trafia w Selly do pola „' + V.fieldLabel(f) + '”.' : 'Selly ma cenę sklepową i 3 poziomy cenowe — ten rodzaj klienta nie ma swojego pola, więc zostaje w kalkulacji (i w eksporcie). Rabat takiego klienta ustawia się w karcie klienta w Selly (Poziom cen → Indywidualny rabat). Zmienisz to w Ustawieniach → Rodzaje klientów.';
       return el('th', { scope: 'col', title: tip }, el('span', { class: 'cw-cust' }, c.label.pl), el('span', { class: 'cw-where tip' + (f ? '' : ' cw-off') }, f ? '→ Selly: ' + (f === 'price' ? 'cena sklepowa' : 'poziom ' + f.slice(-1)) : offK ? 'wyłączony — bez zapisu' : 'tylko kalkulacja'));
     }));
@@ -162,7 +162,7 @@ export function priceMatrix(V) {
       tier.implicit ? el('span', { class: 'cw-where tip', title: 'Ten wiersz trafia do Selly: cena 1 szt. dla rodzajów klientów z polem w Selly (bieżący typ miesiąca)' }, '→ Selly')
         : V.packInSelly && V.packInSelly(tier.qty) ? el('span', { class: 'cw-where tip', title: PACK_TIP_ON }, '→ Selly: grupa')
         : el('span', { class: 'cw-where cw-off tip', title: PACK_TIP }, 'tylko kalkulacja'),
-      // ograniczenie sprzedaży w Selly (minimalna ilość / przyrost z karty produktu): wiersz zostaje, z oznaczeniem i wyjaśnieniem
+
       lim ? el('span', { class: 'cw-where cw-lim tip' + (lim.off ? ' cw-off' : ''), title: lim.tip }, lim.short) : null),
     custs.map((c, ci) => {
       const row = byKey.get(P.rowKey(tier.qty, c.id, S.month)), key = row.key;
@@ -195,7 +195,7 @@ export function priceMatrix(V) {
     custs.length > 1 ? el('p', { class: 'cw-hint cw-swipe', id: 'cwSwipe', 'aria-hidden': 'true' }, '← przesuń tabelę w bok, żeby zobaczyć: ' + custs.slice(1).map(c => c.label.pl).join(', ') + ' →') : null,
     V.act.pkgAdd ? packBar(V, list) : null,
     S.cellNote ? el('div', { class: 'notice warn cw-small', id: 'cwCellNote', role: 'status' }, S.cellNote) : null,
-    // Jedna zwijana legenda: znaczki „w Selly”, kolory komórek, co jest w komórce, co trafia do Selly i obsługa (mysz / klawiatura)
+
     el('details', { class: 'cw-acc cw-legend-box', id: 'cwLegend', open: S.legendOpen ? true : null, ontoggle: ev => { S.legendOpen = ev.target.open; } },
       el('summary', { id: 'cwLegendS', title: 'Objaśnienie znaczków pod cenami (✓ w Selly, ✓ ustawi panel, Selly zmieni, różni się, brak w Selly), kolorów komórek i obsługi tabeli' },
         el('span', { class: 'cw-acc-t' }, 'Co oznaczają znaczki?'), el('span', { class: 'cw-acc-s' }, 'znaczki pod cenami · kolory komórek · obsługa tabeli')),
@@ -224,8 +224,8 @@ function cellKeys(V, ev, r, c, row) {
   else if (ev.key === 'Escape' && V.S.sel) { ev.preventDefault(); ev.stopPropagation(); V.act.select(''); }
 }
 
-// ─── Rabaty kwotowe (tryb „kwotowe” w ustawieniach) ──────────────────────────
-/** Faktyczna obniżka każdej komórki od ceny detalicznej miesiąca — tylko gdy elastyczny cennik ściska ceny. */
+
+ 
 function actualAmounts(list, cfg) {
   const out = new Map();
   if (!list.flex.active && !list.flex.saleActive) return out;
@@ -251,7 +251,7 @@ export function amountMatrix(V) {
       onchange: () => { const v = P.parseMoney(inp.value); if (!v.ok) { inp.value = P.formatMoneyInput(a.gr, 'pl'); V.act.note('Nie zmieniono rabatu: ' + parseError(v).toLowerCase() + ' (np. 1,50).'); return; } V.act.setAmount(k, v.value === a.auto ? undefined : v.value); } });
     scrubField(inp, { parse: x => { const r = P.parseMoney(x); return r.ok ? r.value : null; }, format: v => P.formatMoneyInput(v, 'pl'), hintText: T.scrub.hint + ' Z Ctrl: rabaty wszystkich pakietów tego rodzaju klienta naraz.',
       group: { label: c.label.pl + ' — wszystkie pakiety',
-        // „1 szt.” klienta detalicznego (podstawa, rabat 0) nie przesuwa się razem z pakietami
+
         members: () => list.tiers.map(x => P.amountKey(x.qty, c.id)).filter(x => x !== P.amountKey(1n, cfg.customers[0].id)).map(x => ({ key: x, input: V.root.querySelector('[data-amount="' + CSS.escape(x) + '"]'), value: am.cells[x].gr })).filter(x => x.input),
         onEnd: xs => V.act.setAmounts(Object.fromEntries(xs.map(x => { const key = x.input.dataset.amount; return [key, x.value === am.cells[key].auto ? undefined : x.value]; }))) } });
     let sub = null;
@@ -279,7 +279,7 @@ export function amountMatrix(V) {
         el('tbody', null, list.tiers.map(tier => el('tr', null, el('th', { scope: 'row', title: qtyLabel(tier.qty, tier.implicit) }, qtyLabel(tier.qty, tier.implicit)), custs.map(c => cell(tier, c)))))))) : null);
 }
 
-// ─── Szczegóły: wszystkie kombinacje (te same wiersze co eksport) ────────────
+
 export const COLUMNS = [
   ['qty', r => R.rat(r.qty), r => String(r.qty)], ['customer', null, (r, cfg) => customerLabel(cfg, r.customerId)], ['month', null, (r, cfg) => monthLabel(cfg, r.month)],
   ['netUnit', r => R.rat(r.netUnit)], ['grossUnit', r => R.rat(r.grossUnit), r => num(r.grossUnit)], ['netTotal', r => R.rat(r.netTotal), r => num(r.netTotal)], ['grossTotal', r => R.rat(r.grossTotal), r => num(r.grossTotal)],
@@ -294,7 +294,7 @@ const COL_TIP = { qty: 'Pakiet: od ilu sztuk w zamówieniu obowiązuje cena', cu
 export function priceTable(V) {
   const S = V.S, list = V.list(), cfg = V.cfg();
   const cols = COLUMNS.filter(c => c[0] !== 'feeUnit' || cfg.fees.percentBp > 0);
-  const shown = new Set(PS.shownMonthIds(cfg)), all = V.rows().filter(r => shown.has(r.month));   // bez zastąpionej WYPRZEDAŻY od kosztu (jedna „Wyprzedaż”)
+  const shown = new Set(PS.shownMonthIds(cfg)), all = V.rows().filter(r => shown.has(r.month));
   let rows = all.filter(r => (!S.tblMonth || r.month === S.tblMonth) && (!S.tblCust || r.customerId === S.tblCust));
   if (S.tblSort) { const col = COLUMNS.find(c => c[0] === S.tblSort.col), dir = S.tblSort.dir; if (col && col[1]) rows = [...rows].sort((a, b) => R.cmp(col[1](a), col[1](b)) * dir); }
   const sel = (id, label, value, opts, on) => el('label', { class: 'cw-in cw-in-sm' }, el('span', { class: 'cw-in-l' }, label),
@@ -319,7 +319,7 @@ export function priceTable(V) {
           : el('td', { class: numOf ? 'n' : null }, k === 'status' ? badge(text(r, cfg), r.status === 'ok' ? '' : r.status, STATUS_TIP[r.status]) : text(r, cfg))))))))));
 }
 
-// ─── „Skąd ta cena?” — wyliczenie wybranej kombinacji + zmiana ceny za sztukę / za pakiet ───
+
 function priceEditor(V, list, row, cfg) {
   const S = V.S, pack = S.editorMode === 'package' && row.qty > 1n;
   const shown = pack ? row.netTotal : row.netUnit;
@@ -370,8 +370,8 @@ function priceEditor(V, list, row, cfg) {
     el('p', { class: 'cw-hint', id: 'cwEdHint' }, S.individual ? T.edit.individualHint : list.flex.requested ? T.edit.shiftLinkedHint : row.month === P.SALE ? T.edit.shiftSaleHint : T.edit.shiftHint));
 }
 
-/** Panel boczny (na telefonie arkusz od dołu). Zwraca null, gdy nic nie wybrano. */
-/** Wyliczenie ceny krok po kroku (koszt → minimum → rabaty → cena) — w panelu „Skąd ta cena?” i w strefie „Dla zaawansowanych”. */
+ 
+ 
 export function stepsTable(V, row, id) {
   const STRONG = ['netUnit', 'netOverride', 'base', 'floor', 'unitCost'];
   let steps = [];
@@ -383,7 +383,7 @@ export function breakdownDrawer(V) {
   const S = V.S, list = V.list(), row = S.sel && list ? V.rowOf(S.sel) : null;
   if (!row) return null;
   const cfg = V.cfg();
-  const sy0 = row.qty === 1n ? V.selly(row) : null, sy = sy0 && !sy0.kind && !sy0.tip ? sy0 : null;   // inne okresy (harmonogram): stan tylko w komórce z opisem
+  const sy0 = row.qty === 1n ? V.selly(row) : null, sy = sy0 && !sy0.kind && !sy0.tip ? sy0 : null;
   return el('aside', { class: 'cw-drawer', id: 'cwDrawer', role: 'complementary', 'aria-label': T.breakdown ? T.breakdown.title : 'Skąd ta cena?', onkeydown: ev => { if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); ev.stopPropagation(); V.act.select(''); } } },
     el('div', { class: 'cw-drawer-h' }, el('h3', null, 'Skąd ta cena?'), el('span', { class: 'spacer' }),
       el('button', { type: 'button', class: 'ghost small', id: 'cwDrawerClose', 'data-kbd': 'Esc', title: 'Zamknij wyliczenie', 'aria-label': 'Zamknij', onclick: () => V.act.select('') }, '×')),
@@ -393,13 +393,13 @@ export function breakdownDrawer(V) {
     stepsTable(V, row, 'cwSteps'));
 }
 
-/** Polska liczba mnoga: 1 cena, 2–4 ceny, 5 cen (12–14 cen). */
+ 
 export const cenLabel = n => n + ' ' + (n === 1 ? 'cena' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'ceny' : 'cen');
 const signedZl = gr => (gr > 0 ? '+' : gr < 0 ? '−' : '') + zl(Math.abs(gr));
-/**
- * Licznik ręcznych zmian w słowach użytkownika (PS.overrideSummary): liczba zmienionych cen cennika i skąd się wzięły —
- * jedna edycja w trybie domyślnym przesuwa cały cennik, więc „1 zmiana” byłaby myląca. → { text, tip }
- */
+
+
+
+
 export function overridesText(sum) {
   const cells = sum.cells || sum.entries, how = [];
   if (sum.shiftGr) how.push('przesunięcie cennika ' + signedZl(sum.shiftGr));
@@ -415,10 +415,11 @@ export function overridesText(sum) {
   return { text: t('details.overrides', { count: cenLabel(cells) }) + (how.length ? ' (' + how.join(', ') + ')' : ''), tip };
 }
 
-/** Przełączniki kroku „Szczegóły”: edycja indywidualna i licznik ręcznych zmian (sum = PS.overrideSummary albo null). */
+ 
 export function detailsTools(V, sum) {
   const o = sum && sum.entries > 0 ? overridesText(sum) : null;
   return [toggleSwitch({ id: 'cwIndividual', label: T.edit.individually, checked: V.S.individual, tip: 'Wyłączone (domyślnie): zmiana jednej ceny przesuwa cały cennik zgodnie z rabatami. Włączone: zmienia się tylko ta jedna kombinacja.', onChange: v => V.act.setIndividual(v) }),
     o ? el('button', { type: 'button', class: 'secondary small', id: 'cwResetAll', title: o.tip, onclick: () => V.act.resetOverrides() },
       o.text + ' · ' + T.details.resetOverrides) : null];
 }
+//osa:h0111110efd50

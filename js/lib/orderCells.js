@@ -1,61 +1,61 @@
-// Wspólne komórki wierszy zamówień — lista Zamówienia (modules/zamowienia.js) i Wysyłka SpeedMail → Zamówienia (modules/speedmailZam.js)
-// wyglądają tak samo: produkty (zdjęcia w 3 rozmiarach, symbol, cena, wartość, rabat), komentarze w kolorach rodzaju,
-// wyróżnione formy dostawy i płatności. Treść z Selly tylko przez el() / textContent. Czysta logika i komórki w jednym pliku (mniej plików do wczytania list).
-import { el, money, cnt, thumb, store } from '../core/ui.js?v=56c844f7';
 
 
-// ─── Czysta logika (bez DOM; testy: tests/unit/orderView.test.js) ───
+
+import { el, money, cnt, thumb, store } from '../core/ui.js?v=hcbe944f0c1e4';
+
+
+
 const num = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 const r2 = v => Math.round(v * 100) / 100;
 
-/**
- * Pozycje z wiersza listy: itemsJson (n nazwa, q ilość, ph zdjęcie, s symbol, pr cena jedn. brutto, b cena przed rabatem, v wartość)
- * albo — starszy backend — tekst „nazwa × ilość • …”.
- */
+
+
+
+
 export function parseItems(r) {
   try {
     const a = JSON.parse((r && r.itemsJson) || '');
     if (Array.isArray(a) && a.length) return a.map(x => ({ n: x.n, q: num(x.q), ph: x.ph, s: x.s || '', pr: num(x.pr), b: num(x.b), v: num(x.v) }));
-  } catch (e) { /* brak danych strukturalnych */ }
+  } catch (e) {  }
   return String((r && r.productsText) || '').split(' • ').filter(Boolean).map(t => { const m = t.match(/^(.*) × (\d+)$/); return m ? { n: m[1], q: Number(m[2]) } : { n: t, q: null }; });
 }
-/** Cena jednostkowa brutto: z pozycji albo wartość / ilość. */
+ 
 export function unitPrice(x) {
   if (x.pr != null) return x.pr;
   return x.v != null && x.q ? r2(x.v / x.q) : null;
 }
-/** Wartość pozycji brutto: z pozycji albo cena × ilość. */
+ 
 export function lineValue(x) {
   if (x.v != null) return x.v;
   const p = unitPrice(x);
   return p != null && x.q != null ? r2(p * x.q) : null;
 }
-/** Rabat w % (0–100, jedno miejsce po przecinku) z ceny przed rabatem; null = brak rabatu / brak danych. */
+ 
 export function discountPct(x) {
   const p = unitPrice(x);
   if (x.b == null || !(x.b > 0) || p == null || p >= x.b) return null;
   return Math.round((1 - p / x.b) * 1000) / 10;
 }
 
-// Poziomy cen klienta jak w Selly (klient detaliczny / hurtowy poziom 1–3). Nazwy można zmienić w ustawieniach listy (sklep).
+
 export const PRICE_LEVELS = ['Klient detaliczny', 'Klient hurtowy – poziom 1', 'Klient hurtowy – poziom 2', 'Klient hurtowy – poziom 3'];
-/** Nazwy poziomów: własne sklepu (niepuste) → nazwy z Selly (ekran producenci.marze, `selly`) → domyślne. */
+ 
 export function levelNames(custom, selly) {
   const c = Array.isArray(custom) ? custom : [], s = Array.isArray(selly) ? selly : [];
   const pick = (a, i) => (typeof a[i] === 'string' && a[i].trim() ? a[i].trim().slice(0, 60) : '');
   return PRICE_LEVELS.map((d, i) => pick(c, i) || pick(s, i) || d);
 }
-/** Nazwa poziomu cen klienta (0–3) albo '' (brak klienta / nieznany poziom). */
+ 
 export function priceLevelName(level, custom, selly) {
   if (level === '' || level == null) return '';
   const n = Number(level);
   return Number.isInteger(n) && n >= 0 && n < PRICE_LEVELS.length ? levelNames(custom, selly)[n] : '';
 }
 
-// Opcje widoku listy (Kolumny ▾ → „Widok”): rozmiar zdjęć i dodatki w kolumnie „Zamówione produkty”. Zapis w localStorage modułu.
-export const PHOTO_SIZES = { off: 0, s: 48, m: 72, l: 112 };   // px; te same wartości w css/zamowienie-nowe.css (.ord-items.ph-s|m|l)
+
+export const PHOTO_SIZES = { off: 0, s: 48, m: 72, l: 112 };
 export const VIEW_DEFAULTS = { photo: 's', symbol: false, price: false, value: false, disc: false };
-/** Opcje z pamięci przeglądarki → poprawny obiekt (nieznane / błędne wartości = domyślne). `thumbsOff` — stare ustawienie „bez zdjęć”. */
+ 
 export function normView(v, thumbsOff) {
   const o = v && typeof v === 'object' ? v : {};
   const out = { ...VIEW_DEFAULTS, photo: thumbsOff ? 'off' : VIEW_DEFAULTS.photo };
@@ -64,12 +64,12 @@ export function normView(v, thumbsOff) {
   return out;
 }
 
-// ─── Kolory komentarzy ───
-// Kolory komentarzy zamówienia (lista Zamówienia, Wysyłka SpeedMail, karta zamówienia): każdy rodzaj ma własny kolor,
-// żeby się nie zlewały. Domyślne kolory = tokeny CSS (--cm-client / --cm-internal / --cm-groups, czytelne w jasnym i ciemnym motywie).
-// Ustawienie sklepu (administrator, D1 — orders:prefsSave, w orders:meta jako `prefs.colors`) i własne tej przeglądarki (localStorage)
-// nadpisują je zmiennymi --cm-*-u na <html>. Tekst zawsze w kolorze tekstu motywu — kolor = pasek po lewej i lekkie tło.
-// Bez zależności (testowalne w Node): applyCommentColors dostaje element z `style.setProperty`.
+
+
+
+
+
+
 
 export const COMMENT_TYPES = [
   { key: 'client', label: 'Komentarz klienta', short: 'Klient', icon: '💬', tip: 'Komentarz wpisany przez klienta przy składaniu zamówienia' },
@@ -77,29 +77,29 @@ export const COMMENT_TYPES = [
   { key: 'groups', label: 'Notatki dla grup administratorów', short: 'Grupy', icon: '👥', tip: 'Notatki widoczne dla wybranych grup administratorów Selly' },
 ];
 export const COMMENT_KEYS = COMMENT_TYPES.map(t => t.key);
-/** Wartości startowe próbnika (odpowiadają tokenom jasnego motywu). */
+ 
 export const DEFAULT_COLORS = { client: '#2f6f9f', internal: '#b06a00', groups: '#7b4fa3' };
 export const USER_COLORS_KEY = 'osa-cm-colors';
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Tylko znane rodzaje i kolory #rrggbb (małe litery); reszta pominięta. */
+ 
 export function normColors(obj) {
   const out = {};
   if (obj && typeof obj === 'object' && !Array.isArray(obj)) for (const k of COMMENT_KEYS) if (typeof obj[k] === 'string' && HEX.test(obj[k].trim())) out[k] = obj[k].trim().toLowerCase();
   return out;
 }
-/** Kolory obowiązujące: domyślne motywu ← sklepu ← własne użytkownika (puste = motyw). */
+ 
 export function effectiveColors(shop, user) {
   return { ...normColors(shop), ...normColors(user) };
 }
-/** Ustawia (albo usuwa) zmienne --cm-<rodzaj>-u na elemencie (zwykle document.documentElement) — CSSOM, zgodne z CSP. */
+ 
 export function applyCommentColors(colors, root) {
   const r = root || (typeof document !== 'undefined' ? document.documentElement : null);
   if (!r || !r.style) return;
   const c = normColors(colors);
   for (const k of COMMENT_KEYS) { if (c[k]) r.style.setProperty('--cm-' + k + '-u', c[k]); else r.style.removeProperty('--cm-' + k + '-u'); }
 }
-/** Komentarze zamówienia z wiersza listy / zamówienia Selly → [{ key, text }] w stałej kolejności, bez pustych. */
+ 
 function groupLabel(r) {
   const ids = String((r && (r.groupNoteIds || r.id_group_notes)) || '').split(/[,;\s]+/).filter(Boolean);
   if (!ids.length) return null;
@@ -112,10 +112,10 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash
   aogon: 'ą', Aogon: 'Ą', cacute: 'ć', Cacute: 'Ć', eogon: 'ę', Eogon: 'Ę', lstrok: 'ł', Lstrok: 'Ł', nacute: 'ń', Nacute: 'Ń',
   oacute: 'ó', Oacute: 'Ó', sacute: 'ś', Sacute: 'Ś', zacute: 'ź', Zacute: 'Ź', zdot: 'ż', Zdot: 'Ż' };
 const cp = n => (n > 0 && n <= 0x10FFFF && !(n >= 0xD800 && n <= 0xDFFF) ? String.fromCodePoint(n) : '');
-/**
- * Komentarz z Selly bywa HTML-em (edytor w panelu Selly: <p>, <br>, &oacute;…) → zwykły tekst: znaczniki usunięte (treść <script>/<style> razem z nimi),
- * akapity i <br> = nowa linia, encje zdekodowane. Wynik trafia do textContent / title — nigdy do innerHTML (bezpieczne z założenia).
- */
+
+
+
+
 export function htmlToText(s) {
   let t = String(s == null ? '' : s);
   if (!/[<&]/.test(t)) return t.trim();
@@ -140,8 +140,8 @@ export function commentsOf(r) {
 }
 export const typeOf = key => COMMENT_TYPES.find(t => t.key === key) || null;
 
-// ─── Komórki (DOM) ───
-/** Jeden komentarz: pasek i tło w kolorze rodzaju (lib/orderCells.js), ikona + krótka etykieta, tekst przycięty do 3 linii (całość w tooltipie). */
+
+ 
 export function commentNote(key, text, opts, groups) {
   const t = typeOf(key);
   if (!t || !text) return null;
@@ -149,45 +149,45 @@ export function commentNote(key, text, opts, groups) {
     el('span', { class: 'cm-h' }, t.icon + ' ' + t.short + ':'), el('span', { class: 'cm-t' }, text),
     groups ? el('span', { class: 'tag tip', title: groups.tip }, groups.text) : null);
 }
-/** Komentarze jeden pod drugim (`keys` — tylko te rodzaje); `extra` = dodatkowe węzły (np. numer przesyłki). */
+ 
 export function commentsCell(r, keys, extra) {
   const list = commentsOf(r).filter(c => !keys || keys.includes(c.key));
   return el('div', { class: 'ord-info-cell' }, list.map(c => commentNote(c.key, c.text, null, c.groups)), ...(extra || []));
 }
-/** Kolumny „po jednej na rodzaj” (wybierane w Kolumny ▾): definicje komórek dla listView. */
+ 
 export const commentColumns = (opts) => COMMENT_TYPES.map(t => ({
   key: 'cm_' + t.key, label: t.label, def: false, tipHeader: true, tip: t.tip + (opts && opts.tipSuffix ? opts.tipSuffix(t.key) : ''),
   unavailable: opts && opts.unavailable ? opts.unavailable(t.key) : '',
   cell: r => commentsCell(r, [t.key]),
 }));
 
-/** Forma dostawy — plakietka z ikoną ciężarówki (ten sam wygląd na wszystkich listach). */
+ 
 export function deliveryTag(name, price) {
   if (!name) return null;
   const p = Number(price) ? ' · ' + money(price) + ' zł' : '';
   return el('span', { class: 'ord-tag dlv', title: 'Forma dostawy: ' + name + (p ? ' (koszt ' + money(price) + ' zł)' : '') },
     el('span', { class: 'ord-tag-i', 'aria-hidden': 'true' }, '🚚'), name + p);
 }
-/** Forma płatności — plakietka z ikoną karty (inny kolor niż dostawa). */
+ 
 export function paymentTag(name) {
   if (!name) return null;
   return el('span', { class: 'ord-tag pay', title: 'Forma płatności: ' + name },
     el('span', { class: 'ord-tag-i', 'aria-hidden': 'true' }, '💳'), name);
 }
 
-/**
- * Zamówione produkty: po trzech pozycjach reszta zwinięta („+ N więcej” rozwija WSZYSTKIE pozycje, „Zwiń” wraca do trzech).
- * o: { view (lib/orderCells.js normView), photo(x) → adres zdjęcia, onMore(r) — gdy wiersz nie ma reszty pozycji (np. otwórz kartę), title?,
- *      open?(r) → czy rozwinięte na starcie (np. „Rozwiń wszystkie” listy), onToggle?(r, open) — zapamiętanie wyboru przez moduł,
- *      zoom? — miniatury ze zdjęciem można powiększyć (photoZoom niżej: najechanie / dotknięcie) }
- */
+
+
+
+
+
+
 export function itemsCell(r, o) {
   const v = o.view, items = r.items || parseItems(r), total = Number(r.itemCount) || items.length;
   const px = PHOTO_SIZES[v.photo] || 0;
   const pic = x => {
-    const t = thumb(o.photo ? o.photo(x) : '', x.n, px); t.classList.add('thumb-s');   // rozmiar: .ord-items.ph-s|m|l
+    const t = thumb(o.photo ? o.photo(x) : '', x.n, px); t.classList.add('thumb-s');
     if (o.zoom && t.tagName === 'IMG') {
-      // title pusty: podpowiedź całej listy (tekst produktów) nie zasłania powiększenia
+
       t.classList.add('ph-zoom'); t.tabIndex = 0; t.title = ''; t.setAttribute('role', 'button'); t.setAttribute('aria-label', 'Powiększ zdjęcie: ' + (x.n || 'produkt')); t.dataset.zoomName = x.n || '';
     }
     return t;
@@ -203,8 +203,8 @@ export function itemsCell(r, o) {
   };
   const li = x => el('li', null, px ? pic(x) : null,
     el('span', { class: 'it-main' }, el('span', { class: 'nm' }, x.n), ' ', x.q != null ? el('span', { class: 'q' }, '× ' + x.q) : null, extras(x)));
-  const hidden = Math.max(0, total - 3), inRow = items.length > 3;   // inRow: wiersz niesie pozycje ponad trzy (da się rozwinąć na miejscu)
-  const missing = Math.max(0, total - items.length);                  // pozycje, których wiersz nie ma (starszy backend / bezpiecznik rozmiaru)
+  const hidden = Math.max(0, total - 3), inRow = items.length > 3;
+  const missing = Math.max(0, total - items.length);
   let open = hidden > 0 && inRow && !!(o.open && o.open(r));
   const ul = el('ul', { class: 'ord-items ph-' + v.photo, title: o.title || r.productsText || null });
   const btn = (cls, text, title, fn) => el('li', { class: 'it-ctl' }, el('button', { type: 'button', class: cls, title, 'aria-expanded': inRow ? String(open) : null, onclick: ev => { ev.stopPropagation(); fn(); } }, text));
@@ -225,7 +225,7 @@ export function itemsCell(r, o) {
   return ul;
 }
 
-/** Kontrolki „Widok” do menu Kolumny ▾ (rozmiar zdjęć + dodatki przy produktach). o: { id, view(), set(patch) } → węzeł. */
+ 
 export function viewControls(o) {
   const v = o.view();
   const size = el('select', { id: o.id + 'Photo', 'aria-label': 'Zdjęcia produktów', title: 'Rozmiar miniatur zdjęć przy produktach w kolumnie „Zamówione produkty”',
@@ -244,32 +244,32 @@ export function viewControls(o) {
     chk('disc', 'Rabat %', 'Procent rabatu na pozycję — gdy cena sprzedaży jest niższa od ceny przed rabatem'));
 }
 
-// Kolory komentarzy: ustawienia sklepu (orders:meta / sm:init → prefs) + własne tej przeglądarki → zmienne CSS na <html>
+
 let shopPrefs = {};
 export const shopPrefsNow = () => shopPrefs;
-/** Po wczytaniu orders:meta albo sm:init (prefs) i po zmianie ustawień (bez argumentu = tylko ponowne nałożenie). */
+ 
 export function applyPrefs(prefs) {
   if (prefs) shopPrefs = prefs;
   applyCommentColors(effectiveColors(shopPrefs.colors, store(USER_COLORS_KEY)));
 }
 
-// ─── Powiększenie miniatury produktu ───
-// Powiększenie miniatury produktu (jak w Selly): najechanie myszą pokazuje większe zdjęcie obok miniatury, dotknięcie / klik / Enter
-// przypina je (kolejne dotknięcie gdziekolwiek, Esc albo przewinięcie zamyka). Jedno okienko na całą stronę.
-// Bez nowych żądań przy wejściu na ekran: duże zdjęcie to ten sam adres co miniatura (już w pamięci przeglądarki) i jest wstawiane
-// dopiero w chwili pokazania. Bez innerHTML; adres tylko https / http (sprawdza go już thumb()).
+
+
+
+
+
 
 const SEL = 'img.ph-zoom';
 let pop = null, img = null, cap = null, note = null, anchor = null, pinned = false, timer = 0;
-// odporność na przerysowanie listy (np. odświeżenie na żywo): ostatnia pozycja myszy, położenie miniatury przy pokazaniu,
-// obserwator DOM aktywny tylko wtedy, gdy okienko jest widoczne
+
+
 let px = -1, py = -1, shownAt = null, mo = null, tracking = false, orphan = 0, pending = null;
 const track = ev => { if (ev.pointerType === 'mouse') { px = ev.clientX; py = ev.clientY; } };
 const under = () => { if (px < 0) return null; const e = document.elementFromPoint(px, py); return e && e.closest ? e.closest(SEL) : null; };
 
-// Miniatura, do której było przypięte okienko, zniknęła z DOM (lista przerysowana): przenieś okienko na jej nowy odpowiednik —
-// najechanie: miniatura pod kursorem; przypięte: ta sama fotografia i nazwa najbliżej dawnego miejsca. Odświeżenie bywa dwuetapowe (najpierw
-// pusta / ładująca się lista, potem wiersze), więc brak odpowiednika daje chwilę (1,5 s) na kolejne przerysowanie, dopiero potem zamyka.
+
+
+
 function relink() {
   if (!anchor || anchor.isConnected) return;
   const src = anchor.getAttribute('src'), name = anchor.dataset.zoomName || '';
@@ -296,14 +296,14 @@ function ensure() {
   img.addEventListener('load', () => { note.hidden = true; img.hidden = false; place(); });
   img.addEventListener('error', () => { img.hidden = true; note.hidden = false; note.textContent = 'Nie udało się wczytać zdjęcia.'; });
   document.body.append(pop);
-  // zamknięcie: Esc, przewinięcie / zmiana rozmiaru, klik poza miniaturą (przypięte)
+
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); hide(); } }, true);
-  // przewinięcie zamyka tylko wtedy, gdy miniatura naprawdę się przesunęła (zdarzenie „scroll” innego pojemnika albo spóźnione po przewinięciu do
-  // miniatury przed najechaniem nie zamyka właśnie otwartego zdjęcia)
+
+
   window.addEventListener('scroll', () => { if (!pop.hidden && !orphan && moved()) hide(true); }, { capture: true, passive: true });
   window.addEventListener('resize', () => hide());
   document.addEventListener('pointerdown', ev => { if (!pop.hidden && pinned && !(ev.target.closest && (ev.target.closest(SEL) || ev.target.closest('#phZoom')))) hide(); }, true);
-  // dotyk: przypięte okienko łapie dotknięcie i się zamyka (bez „przebicia” kliknięcia do wiersza pod spodem)
+
   pop.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); hide(); });
 }
 
@@ -320,7 +320,7 @@ function place() {
   shownAt = { top: r.top, left: r.left };
   const vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 10;
   const w = pop.offsetWidth, h = pop.offsetHeight;
-  // obok miniatury (prawa strona, a gdy brak miejsca — lewa); na wąskim ekranie pod / nad miniaturą, wyśrodkowane
+
   let left = r.right + gap, top = r.top + r.height / 2 - h / 2;
   if (left + w > vw - 8) left = r.left - gap - w;
   if (left < 8) { left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)); top = r.bottom + gap; if (top + h > vh - 8) top = r.top - gap - h; }
@@ -353,21 +353,21 @@ function hide(keepTimer) {
   anchor = null; shownAt = null;
 }
 
-/** Włącza powiększanie miniatur `.ph-zoom` wewnątrz `root` (delegacja zdarzeń — działa także po przerysowaniu listy). Zwraca funkcję zamykającą okienko. */
+ 
 export function photoZoom(root) {
   const hit = ev => (ev.target && ev.target.closest ? ev.target.closest(SEL) : null);
-  // pozycja myszy na całej stronie (jeden słuchacz; samo przypisanie liczb) — kursor poza listą też się liczy
+
   if (!tracking) { tracking = true; document.addEventListener('pointermove', track, { capture: true, passive: true }); document.addEventListener('pointerover', track, { capture: true, passive: true }); }
   root.addEventListener('pointerover', ev => {
-    if (ev.pointerType === 'mouse' && pinned && hit(ev) && !(anchor && anchor.isConnected)) hide();   // przypięcie do miniatury, której już nie ma, nie blokuje najechania
+    if (ev.pointerType === 'mouse' && pinned && hit(ev) && !(anchor && anchor.isConnected)) hide();
   });
-  // najechanie = ruch myszy po miniaturze (pointermove), nie samo „pointerover”: Chrome zgłasza „over” także wtedy, gdy lista przesunie się
-  // pod nieruchomym kursorem (rozwinięcie / zwinięcie wiersza, odświeżenie) — wtedy zdjęcie nie wyskakuje samo
+
+
   root.addEventListener('pointermove', ev => {
     const t = hit(ev);
     if (!t || ev.pointerType !== 'mouse' || pinned || pending === t || (anchor === t && pop && !pop.hidden)) return;
-    // krótka zwłoka: przejazd kursorem po liście nie miga zdjęciami; potem miniatura, która JEST pod kursorem (lista mogła się w tym czasie
-    // przerysować albo przewinąć — wtedy nowy odpowiednik albo nic)
+
+
     clearTimeout(timer); pending = t;
     timer = setTimeout(() => { pending = null; const c = under(); if (c && !pinned) show(c, false); }, 120);
   }, { passive: true });
@@ -376,7 +376,7 @@ export function photoZoom(root) {
     if (!t || ev.pointerType !== 'mouse' || pinned) return;
     clearTimeout(timer); pending = null; if (!anchor || anchor === t) hide();
   });
-  // klik / dotknięcie miniatury: przypnij albo zamknij — i nie otwieraj zamówienia (klik wiersza)
+
   root.addEventListener('click', ev => {
     const t = hit(ev);
     if (!t) return;
@@ -389,8 +389,9 @@ export function photoZoom(root) {
     ev.preventDefault(); ev.stopPropagation();
     if (pop && !pop.hidden && anchor === t) hide(); else show(t, true);
   }, true);
-  // opuszczenie fokusem zamyka; Chrome zgłasza „focusout” także przy usuwaniu miniatury z DOM (przerysowanie listy) — jeszcze przed usunięciem,
-  // więc decyzja chwilę później: miniatura nadal na stronie = prawdziwe opuszczenie, zniknęła = relink() przenosi okienko
+
+
   root.addEventListener('focusout', ev => { const t = hit(ev); if (t && anchor === t) setTimeout(() => { if (anchor === t && t.isConnected && document.activeElement !== t) hide(); }, 0); });
   return hide;
 }
+//osa:hb149c7cfe0d3

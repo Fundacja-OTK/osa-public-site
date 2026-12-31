@@ -1,13 +1,13 @@
-// „Dziennik zmian” (tylko administrator panelu): kto, kiedy i co zmienił przez panel OSA — odczyt tabeli audit z D1 (akcja audit:list).
-// Treść wpisu („Szczegóły”) to NIEZAUFANY tekst (pisany przez różne moduły, część z danymi wpisanymi przez ludzi): wyłącznie textContent
-// (el() / td), obcięta do DETAIL_MAX znaków; pełny tekst w podpowiedzi (atrybut title — też tekst). Stronicowanie kursorem (beforeId) — bez liczby wszystkich.
-import { el, isUnavailable } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
+
+
+
+import { el, isUnavailable } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
 
 export const DETAIL_MAX = 160;
 const DAY = 86400e3, RANGE_DEF_DAYS = 7, RANGE_MAX_DAYS = 92;
-// Grupa akcji = pierwszy człon wpisu (przed „:”) → nazwa dla człowieka. Nieznana grupa pokazuje się technicznie (sam człon).
+
 export const GROUPS = [
   ['auth', 'Logowanie'], ['grants', 'Zgody na zmiany'], ['emergency', 'Wejście awaryjne'], ['orders', 'Zamówienia'], ['invoices', 'Faktury'],
   ['clients', 'Klienci'], ['products', 'Produkty'], ['price', 'Ceny'], ['shipping', 'Przesyłki'], ['mag', 'Magazyny'], ['sm', 'SpeedMail'],
@@ -16,7 +16,7 @@ export const GROUPS = [
 ];
 const GROUP_NAME = Object.fromEntries(GROUPS);
 
-/** Wpis „orders:cardSave 123 status” → { token: 'orders:cardSave', group: 'orders', rest: '123 status' }. Czysta funkcja (testy jednostkowe). */
+ 
 export function splitAction(action) {
   const s = String(action == null ? '' : action);
   const sp = s.indexOf(' ');
@@ -24,17 +24,17 @@ export function splitAction(action) {
   const c = token.indexOf(':');
   return { token, group: c < 0 ? token : token.slice(0, c), name: c < 0 ? '' : token.slice(c + 1), rest };
 }
-/** Obcięcie niezaufanego tekstu do wyświetlenia (pełny tekst idzie do title). */
+ 
 export const clip = (s, n = DETAIL_MAX) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
 
-/** Dzień „RRRR-MM-DD” (czas lokalny) → ms początku / końca dnia; zły format → null. */
+ 
 function dayMs(v, end) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
   if (!m) return null;
   const t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (end ? 1 : 0)).getTime();
   return end ? t - 1 : t;
 }
-/** Filtry z adresu → zakres ms (domyślnie ostatnie 7 dni). */
+ 
 export function rangeOf(f, now) {
   const to = f.to ? dayMs(f.to, true) : null, from = f.from ? dayMs(f.from, false) : null;
   const toMs = to != null ? Math.min(to, now) : now;
@@ -48,7 +48,7 @@ const when = ms => {
 };
 const loginHref = login => '#/dziennik?login=' + encodeURIComponent(login);
 
-// Kursor stron: numer strony → beforeId (dla bieżących filtrów); strona 1 = od najnowszych
+
 const CUR = { key: '', at: { 1: null } };
 async function fetchPage(st) {
   const f = st.filters || {};
@@ -60,7 +60,7 @@ async function fetchPage(st) {
   if (f.prefix) base.prefix = String(f.prefix);
   const key = JSON.stringify(base);
   if (CUR.key !== key) { CUR.key = key; CUR.at = { 1: null }; }
-  // brak kursora dla tej strony (np. adres z ?page=3) — dochodzimy od najbliższej znanej strony
+
   let p = Math.max(1, Number(st.page) || 1), k = p;
   while (!(k in CUR.at)) k--;
   for (;;) {
@@ -73,9 +73,9 @@ async function fetchPage(st) {
 
 async function loginOptions() {
   const out = new Map();
-  try { for (const l of (await api('logins:list')).logins || []) if (l && l.login) out.set(l.login, l.login); } catch (e) { /* lista loginów pomocnicza */ }
+  try { for (const l of (await api('logins:list')).logins || []) if (l && l.login) out.set(l.login, l.login); } catch (e) {  }
   out.set('strażnik-selly', 'strażnik-selly (automat)');
-  const q = lv.state && lv.state.filters && lv.state.filters.login;   // login z linku „Co robił →” spoza listy
+  const q = lv.state && lv.state.filters && lv.state.filters.login;
   if (q && !out.has(q)) out.set(q, q);
   return [...out.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pl'));
 }
@@ -122,3 +122,4 @@ export default {
   },
   unmount() { lv.stop(); },
 };
+//osa:h5b617bc2f24f

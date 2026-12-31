@@ -1,14 +1,14 @@
-// Produkty a magazyny Selly:
-//  - karta produktu → zakładka „Magazyn”: stan i cena zakupu w każdym magazynie, przypięcie do nowego magazynu, odpięcie
-//    (PUT/POST/DELETE /api/products/{id}/warehouses[/{wh}] — products:setStock / stockAdd / stockRemove),
-//  - ekran #/produkty/magazyny: lista magazynów Selly z ustawieniami (domyślny, sprzedaż mimo braku, ukrywanie przy braku, czas dostawy),
-//    edycja i dodawanie (GET/POST/PUT /api/warehouses — products:warehouses / warehouseSave; zapis wymaga prawa do sekcji „Magazyny”),
-//  - usuwanie produktu (DELETE /api/products/{id} — products:delete, tylko administrator panelu).
-// Stan, cena zakupu i przypięcie: jedno kliknięcie albo Enter, wynik w wierszu; okno tylko przy ryzyku wskazanym przez serwer (stan spada do 0, cena zakupu 0 zł albo ≥ 5× inna).
-// Odpięcie, usuwanie i ustawienia magazynu: podgląd i potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
-import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=56c844f7';
+
+
+
+
+
+
+
+
+import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=hd251aa952b65';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const sellyRoute = route => ((ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK) + '?a=' + route;
@@ -17,7 +17,7 @@ const num = v => (v == null || v === '' || isNaN(Number(v)) ? '—' : String(Num
 const th = (label, tip, cls) => el('th', { class: cls || null }, el('span', { title: tip || label, class: tip && tip !== label ? 'tip' : null }, label));
 const STOCK_TIP = 'Stan zapisany w Selly dla tego produktu. Stan fizyczny prowadzi moduł Magazyny (ruchy: przyjęcia, wydania, inwentaryzacja) — tutaj poprawiasz tylko liczbę w Selly, bez zapisu ruchu.';
 
-/** '' = poprawna liczba ≥ 0 (albo puste, gdy allowEmpty). */
+ 
 export function checkAmount(v, label, { int = false, allowEmpty = false } = {}) {
   const s = String(v == null ? '' : v).trim();
   if (s === '') return allowEmpty ? '' : label + ': podaj liczbę.';
@@ -27,22 +27,22 @@ export function checkAmount(v, label, { int = false, allowEmpty = false } = {}) 
   return '';
 }
 
-/** Klawiatura w polach wiersza: Enter = przycisk zapisu, Esc = przywraca wartości z Selly (gdy coś zmieniono; bez zmian Esc działa jak wszędzie). */
+ 
 export const rowKeys = (btn, undo, dirty) => ev => {
   if (ev.isComposing) return;
   if (ev.key === 'Enter') { ev.preventDefault(); if (!btn.disabled) btn.click(); }
   else if (ev.key === 'Escape' && undo && dirty()) { ev.preventDefault(); ev.stopPropagation(); undo(); }
 };
 
-// ─── Karta produktu: stany w magazynach ────────────────────────────────────────────────────────
+
 export function stockPanel(o) {
   const { id, stock, stockError, warehouses, whName, reload, textVal } = o;
   const list = Array.isArray(stock) ? stock : [];
   const err = el('div', { class: 'pk-err', role: 'alert', hidden: true, id: 'prodStockErr' });
   const say = t => { err.textContent = t || ''; err.hidden = !t; };
   const done = (okMsg, close) => async () => { close(); flash('', okMsg); reload(); };
-  const table = () => document.querySelector('#prodStock[data-product="' + id + '"]');   // tylko karta TEGO produktu: spóźniony wynik nie trafia do wiersza innego (numery magazynów są wspólne)
-  /** Wynik w wierszu magazynu (także po odświeżeniu karty) i fokus tam, skąd poszedł zapis. */
+  const table = () => document.querySelector('#prodStock[data-product="' + id + '"]');
+ 
   const tell = (wid, text, bad, focus) => {
     const n = table() && table().querySelector('[data-done="' + wid + '"]');
     if (!n) { if (text) flash('', text, bad ? 'error' : undefined); return; }
@@ -53,7 +53,7 @@ export function stockPanel(o) {
     const wid = str(s.warehouse_id != null ? s.warehouse_id : s.id), name = s.name || whName(wid);
     const qty = el('input', { type: 'number', min: '0', step: '1', value: str(s.quantity == null ? 0 : s.quantity), 'aria-label': 'Nowy stan w magazynie ' + name, 'data-wh': wid, class: 'qty-in' });
     const pp = el('input', { type: 'number', min: '0', step: '0.01', value: s.purchase_price == null ? '' : str(s.purchase_price), 'aria-label': 'Cena zakupu w magazynie ' + name, 'data-pp': wid, class: 'qty-in', title: 'Cena zakupu (netto) tego produktu w tym magazynie — do liczenia marży' });
-    /** Co wpisano: { qty?, purchasePrice? } — tylko zmienione. */
+ 
     const typed = () => { const q1 = Number(qty.value), t = pp.value.trim(), p1 = t === '' ? '' : Number(t.replace(',', '.')), p0 = s.purchase_price == null || s.purchase_price === '' ? '' : Number(s.purchase_price);
       return { ...(q1 !== (Number(s.quantity) || 0) || qty.value.trim() === '' ? { qty: q1 } : {}), ...(p1 !== '' && p1 !== p0 ? { purchasePrice: p1 } : {}) }; };
     const mark = () => tr.classList.toggle('dirty-row', Object.keys(typed()).length > 0);
@@ -72,7 +72,7 @@ export function stockPanel(o) {
         if ('qty' in ch) { s.quantity = ch.qty; nowQ.textContent = num(ch.qty); }
         if ('purchasePrice' in ch) { s.purchase_price = ch.purchasePrice; nowP.textContent = money(ch.purchasePrice); }
         mark();
-        // w innym wierszu coś jeszcze wpisano: nie wczytujemy karty od nowa, żeby tego nie zgubić
+
         if (document.querySelector('#prodStock tr.dirty-row, #prodVariants tr.dirty-row') || !tr.isConnected) tell(wid, text, false, at); else await reload(false, () => tell(wid, text, false, at));
       } catch (e) {
         if (!changedInSelly(e)) { tell(wid, 'Nie udało się zapisać: ' + (e.message || 'błąd'), true); return; }
@@ -98,7 +98,7 @@ export function stockPanel(o) {
       el('td', { class: 'nw', 'data-label': 'Nowy stan' }, qty), el('td', { class: 'nw', 'data-label': 'Nowa cena zakupu' }, pp), el('td', { class: 'nw pk-vact' }, set, rm));
     return tr;
   });
-  // Przypięcie do magazynu, w którym produktu jeszcze nie ma
+
   const have = new Set(list.map(s => str(s.warehouse_id != null ? s.warehouse_id : s.id)));
   const free = (warehouses || []).filter(w => !have.has(str(w.id)));
   let addBox = null;
@@ -133,7 +133,7 @@ export function stockPanel(o) {
     el('div', { class: 'pk-note' }, 'Ustawienia magazynów (domyślny, sprzedaż mimo braku, ukrywanie przy braku, czas dostawy): ', el('a', { href: '#/produkty/magazyny', class: 'btn-link', id: 'prodWhSettingsLink', title: 'Lista magazynów Selly z ustawieniami — podgląd i edycja' }, 'Ustawienia magazynów →')));
 }
 
-// ─── Usuwanie produktu ─────────────────────────────────────────────────────────────────────────
+
 export function deleteProductDialog({ id, name, onDone }) {
   previewModal({ id: 'prodDelConfirm', title: 'Usunąć produkt „' + (name || id) + '”?', danger: true, write: 'produkty', okLabel: 'Usuń na stałe', confirmText: String(id),
     confirmLabel: 'Wpisz numer ID produktu (' + id + '), aby potwierdzić',
@@ -145,7 +145,7 @@ export function deleteProductDialog({ id, name, onDone }) {
     } });
 }
 
-// ─── Ekran #/produkty/magazyny: magazyny Selly z ustawieniami ──────────────────────────────────
+
 const WH_FIELDS = [
   ['name', 'Nazwa magazynu', 'text', 'Nazwa widoczna w panelu i (zależnie od szablonu) w sklepie'],
   ['position', 'Pozycja', 'int', 'Kolejność magazynu na listach (mniejsza = wyżej)'],
@@ -163,7 +163,7 @@ const WH_TEXTS = [
 ];
 const WH_LABEL = Object.fromEntries([...WH_FIELDS, ...WH_FLAGS, ...WH_TEXTS].map(x => [x[0], x[1]]));
 
-/** Walidacja formularza magazynu: '' albo komunikat. */
+ 
 export function checkWarehouse(f, creating) {
   if ((creating || 'name' in f) && !String(f.name || '').trim()) return 'Podaj nazwę magazynu.';
   if ('name' in f && String(f.name).length > 255) return 'Nazwa magazynu: maks. 255 znaków.';
@@ -198,7 +198,7 @@ export function warehousesScreen(box, o) {
     const rows = S.list.slice().sort((a, b) => {
       const x = a[S.sort], y = b[S.sort];
       const ex = x === '' || x == null, ey = y === '' || y == null;
-      if (ex !== ey) return ex ? 1 : -1;   // puste zawsze na końcu
+      if (ex !== ey) return ex ? 1 : -1;
       return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pl')) * S.dir;
     });
     const sortTh = (key, label, tip, numeric, cls) => {
@@ -275,3 +275,4 @@ export function warehousesScreen(box, o) {
     formHost.scrollIntoView({ block: 'nearest' });
   }
 }
+//osa:hd8cf2c04ec8d

@@ -1,6 +1,6 @@
-// Logika bez DOM dla „Konta i uprawnienia” (modules/konta.js): walidacja pól konta (ta sama co na serwerze — lib/sellyAccounts.js RULES;
-// serwer i tak rozstrzyga), obszary ryzykownych uprawnień, macierz uprawnień „moduły × grupy” z kopii panelu (perms:cached, bez zapytań do Selly).
-// Testy: tests/unit/kontaLogika.test.js.
+
+
+
 
 export const FIELDS = [
   { name: 'imie', label: 'Imię', max: 60, required: true },
@@ -17,9 +17,9 @@ const RE = {
   telefon: v => /^[\d +()\-/.]*$/.test(v), telefon2: v => /^[\d +()\-/.]*$/.test(v), GG: v => /^\d*$/.test(v),
   login: v => /^[A-Za-z0-9][A-Za-z0-9._@-]{2,59}$/.test(v),
 };
-export const PASS_MIN = 1;   // jak w Workerze: wymagania hasła rozstrzyga Selly
+export const PASS_MIN = 1;
 
-/** Błędy pól → { pole: komunikat } (puste = poprawne). creating: login + hasło + co najmniej jedna grupa. */
+ 
 export function validate(v, creating) {
   const err = {};
   const list = creating ? [{ name: 'login', label: 'Login', max: 60, required: true }, ...FIELDS] : FIELDS;
@@ -41,15 +41,15 @@ export function passProblem(p, p2) {
   if (p !== p2) return 'Hasła nie są takie same';
   return '';
 }
-/** Siła hasła (tylko podpowiedź): 0–3. */
+ 
 export function passStrength(p) {
   const s = String(p || '');
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(re => re.test(s)).length;
-  return s.length < 10 ? 0 :   // wskaźnik siły to tylko podpowiedź — nie blokuje (wymagania sprawdza Selly)
+  return s.length < 10 ? 0 :
   s.length >= 16 && kinds >= 3 ? 3 : kinds >= 3 || s.length >= 14 ? 2 : 1;
 }
 
-// ─── Uprawnienia: obszary ryzykowne ───────────────────────────────────────
+
 export const RISKS = [
   { id: 'konta', label: 'konta i uprawnienia', tip: 'Zarządzanie kontami administratorów, grupami i uprawnieniami — kto to ma, może nadać sobie i innym dowolny dostęp', re: /^(users|groups|actions)\./i },
   { id: 'usuwanie', label: 'usuwanie', tip: 'Trwałe usuwanie danych (zamówień, produktów, klientów…) — zwykle nie da się cofnąć', re: /(delete|usun|remove|kasuj|drop|truncate|purge)/i },
@@ -60,10 +60,10 @@ export const riskOf = key => RISKS.filter(r => r.re.test(String(key || '')));
 
 export const normText = s => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/**
- * Macierz z kopii panelu: groups [{ id, name }], cached { gid: { modules:[{ module, title }], pages:[{ module, rows:[{ key, desc, value }] }] } }.
- * → { modules: [{ module, title, rows: [{ key, desc, risk:[id], cells: { gid: 'Tak'|'Nie'|null } }], counts: { gid: { yes, known, total } } }], missing: [gid] }
- */
+
+
+
+
 export function buildMatrix(groups, cached) {
   const mods = new Map(), missing = [];
   for (const g of groups) {
@@ -91,9 +91,9 @@ export function buildMatrix(groups, cached) {
   }).sort((a, b) => a.title.localeCompare(b.title, 'pl'));
   return { modules, missing };
 }
-/** Różnią się grupy w tym wierszu (wśród grup ze znanym stanem). */
+ 
 export const rowDiffers = (r, gids) => new Set(gids.map(g => r.cells[g]).filter(v => v != null)).size > 1;
-/** Filtr macierzy: q (klucz, opis, moduł), risky (tylko obszary ryzykowne z „Tak” w którejś grupie), diff (tylko różnice). */
+ 
 export function filterMatrix(mx, gids, { q = '', risky = false, diff = false } = {}) {
   const nq = normText(q).trim();
   return mx.modules.map(m => {
@@ -103,9 +103,10 @@ export function filterMatrix(mx, gids, { q = '', risky = false, diff = false } =
     return rows.length ? { ...m, rows } : null;
   }).filter(Boolean);
 }
-/** Skrót uprawnień grupy (z serwera: summary[gid]) → tekst i lista obszarów ryzykownych z liczbą „Tak”. */
+ 
 export function summaryParts(s) {
   if (!s || !s.total) return null;
   const risky = RISKS.map(r => ({ ...r, n: (s.risky && s.risky[r.id]) || 0 })).filter(r => r.n);
   return { text: 'Tak: ' + s.yes + ' z ' + s.total + ' tras (' + s.modules + ' mod.)', risky, ms: s.ms || 0 };
 }
+//osa:h874457a051b6

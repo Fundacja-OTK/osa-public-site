@@ -1,4 +1,4 @@
-/* Dropshipping (js/modules/dropshipping.js) — karty, okna i przyciski wspólne z masowe.css / base.css */
+
 .ds-desc { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .ds-form { display: grid; gap: var(--s3); max-width: 560px; }
 .ds-form .field-inline { flex-direction: column; align-items: stretch; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
@@ -10,3 +10,4 @@
 .ds-results, .ds-queue { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .ds-q { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); width: 100%; }
 .ds-q-name { flex: 1 1 220px; }
+/*osa:hd08057438682*/

@@ -1,15 +1,12 @@
-/* Powłoka panelu: górny pasek, boczne menu (główne pozycje, zwijane grupy, szukanie w menu), nagłówek strony. */
+
 :root { --top-h: 56px; --sb-w: 232px; --sb-w-col: 64px; --fly-w: 300px; }
 [hidden] { display: none !important; }
-/* używane tylko w <html>: bez dziedziczenia zmiana wysokości pasków nie przelicza stylów wszystkich wierszy listy */
 @property --stick-h { syntax: '<length>'; inherits: false; initial-value: 0px; }
 html { scroll-padding-top: calc(var(--top-h) + var(--stick-h, 0px) + 8px); }
 body { background: var(--bg); }
 .app { min-height: 100vh; display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); grid-template-rows: var(--top-h) 1fr; }
 .sb-collapsed .app { grid-template-columns: var(--sb-w-col) minmax(0, 1fr); }
 .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-
-/* Górny pasek */
 .topbar { grid-column: 1 / -1; position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: var(--s3);
   padding: 0 var(--s4); background: var(--top-bg); color: var(--nav-text); }
 .brand { display: flex; align-items: center; gap: var(--s2); color: #fff; text-decoration: none; font-weight: 700; min-width: calc(var(--sb-w) - 2 * var(--s4)); }
@@ -33,7 +30,6 @@ body { background: var(--bg); }
 .tb-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 260px; display: grid; gap: var(--s2); padding: var(--s3);
   background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r2); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
 .tb-menu-label { margin-top: var(--s1); }
-/* Pigułka stanu sieci / kolejki zapisu (core/shell.js setupNet) */
 .tb-net { border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; }
 .tb-net-dot { width: 8px; height: 8px; border-radius: 50%; background: #e5a561; }
 .tb-net.is-off .tb-net-dot, .tb-net.is-bad .tb-net-dot { background: #e0705f; }
@@ -44,8 +40,6 @@ body { background: var(--bg); }
 .tb-net-name { font-weight: 600; overflow-wrap: anywhere; }
 .tb-net-acts { display: flex; gap: var(--s1); flex-wrap: wrap; }
 .navtoggle { display: none; font-size: 20px; }
-
-/* Boczne menu */
 .sidebar { position: sticky; top: var(--top-h); height: calc(100vh - var(--top-h)); z-index: 30; display: flex; flex-direction: column;
   background: var(--nav-bg); color: var(--nav-text); padding: var(--s3) var(--s2); }
 .modnav { flex: 1; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: visible; }
@@ -67,8 +61,6 @@ body { background: var(--bg); }
 .sb-collapsed .sb-text, .sb-collapsed .pin-list { display: none; }
 .sb-collapsed .sb-collapse { transform: rotate(180deg); align-self: center; }
 .sb-collapsed .sb-sec, .sb-collapsed .sb-label { justify-content: center; padding: 10px 0; }
-
-/* Menu główne (codzienna praca + przypięte) */
 .sb-main { display: flex; flex-direction: column; gap: 2px; }
 .sb-primary { display: grid; gap: 1px; margin-bottom: var(--s2); }
 .sb-row { display: flex; align-items: center; border-radius: var(--r2); min-width: 0; }
@@ -83,8 +75,6 @@ body { background: var(--bg); }
 .sb-item[aria-current=page] .ico { color: var(--nav-accent); opacity: 1; }
 .sb-item.ext .sb-text { opacity: .85; }
 .sb-more { padding: 10px 12px 4px; color: var(--nav-muted); font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .1em; text-transform: uppercase; border-top: 1px solid var(--nav-edge); cursor: help; }
-
-/* Grupy: zwijane w miejscu (stan pamiętany); w zwiniętym pasku (same ikony) — wysuwane obok */
 .sb-sec { font-size: var(--fs-md); padding: 8px 12px; }
 .grp-chev { margin-left: auto; opacity: .6; transition: transform var(--dur, .18s) var(--ease, ease); }
 .sb-sec[aria-expanded=true] .grp-chev { transform: rotate(90deg); }
@@ -108,10 +98,7 @@ a.off-now .sb-text:not(.fly-badge), a.off-now .fly-text { opacity: .6; }
 .sb-collapsed .fly-head { display: block; padding: 4px 12px 10px; font-weight: 700; }
 .sb-collapsed .sb-more { display: none; }
 .sb-collapsed .sb-item { justify-content: center; padding: 10px 0; }
-
 @media (prefers-reduced-motion: reduce) { .grp-chev { transition: none; } }
-
-/* Treść */
 main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(--s5) 56px; }
 .page-head { margin-bottom: var(--s3); }
 .page-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
@@ -121,8 +108,6 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
 .ph-tag { padding: 2px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .ph-soon { background: var(--info-soft); color: var(--link); }
 .ph-selly { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
-
-/* Telefon / wąskie okno: menu jako szuflada, sekcje rozwijane w miejscu */
 @media (max-width: 900px) {
   .app, .sb-collapsed .app { grid-template-columns: minmax(0, 1fr); }
   .navtoggle { display: inline-flex; }
@@ -140,14 +125,10 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
   .sb-collapsed .sb-item { justify-content: flex-start; padding: 8px 12px; }
   .sb-collapsed .grp-list { position: static; width: auto; box-shadow: none; margin: 0 0 6px 22px; padding: 2px 0 2px 6px; border-left: 1px solid var(--nav-edge); background: transparent; overflow: visible; }
   .sb-collapsed .fly-head { display: none; }
-
   main.content { padding: var(--s4) var(--s3) 56px; }
 }
-
-/* ═══ Design system — powłoka: szklany pasek boczny, poświata, ruch ═══ */
 .topbar { background: linear-gradient(180deg, color-mix(in srgb, var(--top-bg) 96%, #fff), var(--top-bg)); border-bottom: 1px solid var(--nav-edge); box-shadow: 0 6px 24px -14px rgba(0, 0, 0, .55); -webkit-backdrop-filter: saturate(1.3) blur(14px); backdrop-filter: saturate(1.3) blur(14px); }
 .brand { color: var(--nav-text); letter-spacing: -.01em; }
-/* Znak panelu (gwiazda prowadząca w pierścieniu światła, docs/brand.md) — wariant „lamplight”, bo pasek boczny jest ciemny w obu motywach */
 .brand-mark { filter: drop-shadow(0 0 6px rgba(var(--lamp), .35)); transition: transform .35s var(--ease), filter .35s var(--ease); }
 .brand:hover .brand-mark { transform: rotate(-8deg) scale(1.06); filter: drop-shadow(0 0 9px rgba(var(--lamp), .6)); }
 .tb-field input { transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
@@ -156,7 +137,6 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
 .avatar { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent)); color: var(--accent-text); }
 .tb-menu { background: var(--surface); box-shadow: var(--shadow-pop); }
 .tb-menu-label { font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .08em; text-transform: uppercase; }
-
 .sidebar { background: linear-gradient(180deg, color-mix(in srgb, var(--nav-bg) 92%, transparent), color-mix(in srgb, var(--nav-bg) 100%, #000 6%)); -webkit-backdrop-filter: saturate(1.3) blur(18px); backdrop-filter: saturate(1.3) blur(18px);
   border-right: 1px solid var(--nav-edge); box-shadow: 12px 0 40px -24px rgba(0, 0, 0, .65); }
 .sb-sec, .sb-label { position: relative; border: 1px solid transparent; transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
@@ -180,7 +160,6 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
 .fly-item[aria-current=page]::before { background: var(--nav-accent); box-shadow: 0 0 8px rgba(var(--lamp), .8); }
 .fly-badge { font-family: var(--mono); }
 .sb-collapse { transition: background-color var(--dur), color var(--dur), transform var(--dur) var(--ease); }
-
 .page-head h1 { font-weight: 800; letter-spacing: -.03em; }
 .crumbs { font-family: var(--mono); font-size: var(--fs-xs); letter-spacing: .02em; }
 .ph-tag { font-family: var(--mono); }
@@ -188,10 +167,7 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
   .sidebar { background: var(--nav-bg); }
   .sb-collapsed .grp-list { animation: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-right: 0; }
 }
-
 @media (max-width: 640px) { .sb-item { min-height: 44px; } }
-
-/* Przewoźnicy Przesyłek: zwijany blok w grupie „Sprzedaż” */
 .fly-sub { margin: 0; }
 .fly-sub-sum { cursor: pointer; list-style: none; padding: 6px 10px; color: var(--nav-muted); font-size: var(--fs-sm); border-radius: var(--r1); }
 .fly-sub-sum::-webkit-details-marker { display: none; }
@@ -200,24 +176,20 @@ main.content { max-width: none; margin: 0; min-width: 0; padding: var(--s5) var(
 .fly-sub-sum:hover { color: #fff; background: rgba(255, 255, 255, .07); }
 .fly-sub-row { margin-left: 12px; }
 @media (max-width: 900px) { .fly-sub-sum { min-height: 44px; display: flex; align-items: center; } .fly-sub-row .fly-item { min-height: 44px; } }
-
-/* Pomoc (#/pomoc) */
 .help-list { display: grid; gap: 8px; margin-top: 12px; }
 .help-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-decoration: none; color: inherit; }
 .help-page ol { padding-left: 22px; } .help-page li { margin: 6px 0; }
 .help-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #helpSearch { width: 100%; max-width: 420px; }
-
-/* Telefon: górny pasek zawsze w jednym wierszu (menu, znak, szukaj, skanuj, pomoc, zgłoś, konto; po 44 px, od 360 px szerokości) */
 @media (max-width: 640px) {
   .topbar { gap: 2px; padding: 0 var(--s2); }
   .topbar .tb-right { flex-wrap: nowrap; gap: 2px; min-width: 0; }
   .topbar :is(.tb-btn, .brand) { flex: none; padding: 0; }
   .topbar .brand { flex: 0 1 44px; justify-content: center; min-width: 30px; }
   .topbar #userBtn .caret { display: none; }
-  /* pigułka sieci / kolejki zapisów jest ważniejsza niż znak i pomoc: gdy ją widać, one znikają */
   .topbar:has(#tbNet:not([hidden])) :is(.brand, #tbHelp) { display: none; }
   .topbar .tb-netbox { min-width: 0; }
   .topbar .tb-net { padding: 0 var(--s2); max-width: 100%; }
   .topbar #tbNetText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/*osa:h9d3946566dd9*/

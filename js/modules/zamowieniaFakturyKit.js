@@ -1,12 +1,12 @@
-// Faktury zamówień — wspólne elementy karty zamówienia i listy „Faktury”: status, edycja rozliczenia (było → będzie), wydruk, link do wystawienia w Selly.
-// Backend: orders:invoices (faktury zamówienia z Selly), orders:invoiceUpdate (zapis rozliczenia — wspólna logika shared/failover.js).
-// Numer, daty, sprzedawca, nabywca i pozycje faktury NIE są tu edytowalne: zapis odsyła je do Selly bez zmian.
-import { gateWrite, el, flash, money, htmlEsc } from '../core/ui.js?v=56c844f7';
-import { dateInput } from '../core/datepicker.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { previewBox } from './zamowieniaKarta.js?v=56c844f7';
 
-/** Stany faktury w Selly (OrderInvoice.status_id): [nazwa, ton plakietki, wyjaśnienie]. */
+
+
+import { gateWrite, el, flash, money, htmlEsc } from '../core/ui.js?v=hcbe944f0c1e4';
+import { dateInput } from '../core/datepicker.js?v=hd76c3ab167c0';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { previewBox } from './zamowieniaKarta.js?v=h77664662bc60';
+
+ 
 export const INV_STATUS = {
   1: ['rozliczona', 'ok', 'Faktura w całości zapłacona (rozliczona)'],
   2: ['nierozliczona', 'warn', 'Faktura czeka na zapłatę'],
@@ -21,13 +21,13 @@ const day = v => (v ? String(v).slice(0, 10) : '');
 const plDay = v => { const d = day(v); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : d; };
 const newOpId = () => 'inv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
-/** Numer faktury jak w Selly: prefiks + numer + sufiks. */
+ 
 export function invNumber(inv) {
   if (!inv) return '';
   const suf = inv.sufiks != null && inv.sufiks !== '' ? inv.sufiks : inv.sufix;
   return [inv.prefix, inv.number, suf].filter(x => x != null && x !== '').join('') || (inv.invoice_id != null ? '#' + inv.invoice_id : '—');
 }
-/** Wartość brutto: order_values albo suma pozycji (netto + VAT). */
+ 
 export function invValue(inv) {
   if (inv && inv.order_values !== '' && inv.order_values != null && isFinite(Number(inv.order_values))) return r2(Number(inv.order_values));
   const items = (inv && inv.items) || [];
@@ -37,28 +37,28 @@ export function invStatusPill(statusId) {
   const st = INV_STATUS[Number(statusId)];
   return st ? el('span', { class: 'ord-st ' + st[1], title: st[2] }, st[0]) : el('span', { class: 'muted' }, '—');
 }
-/** Po terminie: nierozliczona / częściowo i termin płatności minął. */
+ 
 export function isOverdue(statusId, deadline) {
   const d = day(deadline);
   return [2, 3].includes(Number(statusId)) && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < new Date().toLocaleDateString('en-CA');
 }
 
-/** Link do wystawienia faktury w Selly dla zamówienia (ekran „Utworzenie faktury do zamówienia”). */
+ 
 export function issueUrl(adminUrl, orderId) { return adminUrl + '?a=zamowienia.fakturaVAT&id=' + encodeURIComponent(orderId); }
 
-// ─── Edycja rozliczenia ─────────────────────────────────────────────────────
 
-/**
- * Formularz rozliczenia faktury → podgląd „było → będzie” → zapis w Selly.
- * o: { orderId, inv (pełna faktura z Selly), key (unikalny w stronie), onSaved(wynik), onClose() }
- */
+
+
+
+
+
 export function invoiceEditor({ orderId, inv, key, onSaved, onClose }) {
   const k = String(key || inv.invoice_id);
   const box = el('div', { class: 'inv-edit', id: 'invEdit-' + k, role: 'region', 'aria-label': 'Rozliczenie faktury ' + invNumber(inv) });
   const value = invValue(inv);
   const orig = { status_id: String(inv.status_id == null ? '' : inv.status_id), paid: fmtIn(inv.paid), payment_deadline: day(inv.payment_deadline),
     payment_method: String(inv.payment_method == null ? '' : inv.payment_method), attention: String(inv.attention == null ? '' : inv.attention) };
-  const opId = newOpId();   // jeden klucz na otwarty formularz: powtórka po zerwanym połączeniu nie zapisze drugi raz
+  const opId = newOpId();
 
   if (Number(inv.status_id) === 4) {
     box.append(el('div', { class: 'notice', role: 'status' }, 'Ta faktura jest anulowana — jej rozliczenia nie zmienia się w panelu OSA (tylko w panelu Selly).'),
@@ -123,14 +123,14 @@ export function invoiceEditor({ orderId, inv, key, onSaved, onClose }) {
       } });
     box.replaceChildren(prev);
   });
-  const actions = el('div', { class: 'ord-actions' }, cancel, next);   // główna akcja ostatnia (docs/ui-system.md)
+  const actions = el('div', { class: 'ord-actions' }, cancel, next);
   box.append(form, actions);
   return box;
 }
 
-// ─── Wydruk ─────────────────────────────────────────────────────────────────
 
-/** HTML wydruku faktury z danych Selly (wszystkie wartości escapowane). Dane sprzedawcy pochodzą z samej faktury w Selly. */
+
+ 
 export function invoicePrintHtml(inv, { orderNumber } = {}) {
   const e = v => htmlEsc(v == null ? '' : String(v));
   const m = v => (v == null || v === '' || !isFinite(Number(v)) ? '' : money(v));
@@ -167,21 +167,21 @@ export function invoicePrintHtml(inv, { orderNumber } = {}) {
     '<div class="ip-foot">Wydruk z danych faktury zapisanej w Selly (panel OSA). Oryginalny wydruk — w panelu Selly.</div></div>';
 }
 
-/** Drukuje fakturę w tej samej karcie (bez okien i zewnętrznych zasobów); „Zapisz jako PDF” w oknie drukowania daje plik PDF. */
+ 
 export function printInvoice(inv, opts) {
   document.getElementById('invPrint')?.remove();
   const host = el('div', { id: 'invPrint', class: 'inv-print' });
-  host.innerHTML = invoicePrintHtml(inv, opts);   // wszystkie wartości przeszły przez htmlEsc
+  host.innerHTML = invoicePrintHtml(inv, opts);
   document.body.append(host);
   document.body.classList.add('inv-printing');
   const done = () => { document.body.classList.remove('inv-printing'); host.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   const prevTitle = document.title;
-  document.title = 'Faktura ' + invNumber(inv).replace(/[\\/:*?"<>|]+/g, '-');   // nazwa pliku przy „Zapisz jako PDF”
+  document.title = 'Faktura ' + invNumber(inv).replace(/[\\/:*?"<>|]+/g, '-');
   try { window.print(); } finally { document.title = prevTitle; setTimeout(() => { if (document.body.classList.contains('inv-printing') && !matchMedia('print').matches) done(); }, 1000); }
 }
 
-/** Przycisk „Drukuj / PDF” dla faktury (getInv może pobrać pełną fakturę z Selly). */
+ 
 export function printButton(id, getInv, opts) {
   const b = el('button', { type: 'button', class: 'small-btn secondary', id, title: 'Drukuje fakturę z danych zapisanych w Selly. W oknie drukowania wybierz „Zapisz jako PDF”, aby pobrać plik.' }, 'Drukuj / PDF');
   b.addEventListener('click', async () => {
@@ -192,3 +192,4 @@ export function printButton(id, getInv, opts) {
   });
   return b;
 }
+//osa:h07ce40b8edec

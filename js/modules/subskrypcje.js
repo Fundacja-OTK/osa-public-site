@@ -1,20 +1,20 @@
-// Subskrypcje — pozycje (Selly ?a=subskrypcje, karta subskrypcje.subskrypcja) — natywny ekran na sesji Selly użytkownika: lista subskrypcji z filtrami
-// i karta z pozycjami: ilość i komentarz każdej pozycji (jedno kliknięcie, „było → będzie” w pasku zapisu, e-mail do klienta wyłączony), dodanie pozycji (Worker subs:itemAdd,
-// ofertyPozycje.js — wyszukiwarka karty Selly, opId), usunięcie pozycji i całej subskrypcji (tylko administrator, tylko przycisk pokazany przez Selly, potwierdzenie).
-// Dane klienta, status, płatność, dostawa i cykl subskrypcji edytuje dotychczasowy widok „Subskrypcje” (API).
-// Tworzenie subskrypcji: Selly nie ma formularza (subskrypcja powstaje z zamówienia produktu-subskrypcji) — panel też nie tworzy.
-import { createNative, sellyCall } from './sellyNative.js?v=56c844f7';
-import { panelLink } from './koszyki.js?v=56c844f7';
-import { el, flash } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+
+
+
+
+
+import { createNative, sellyCall } from './sellyNative.js?v=h7b70cb5d1e50';
+import { panelLink } from './koszyki.js?v=hb7866b66a50a';
+import { el, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
 
 const ITEM = /^(ilosc|komentarz)(\d{1,9})$/;
 const SCREEN = 'subskrypcje-pozycje';
 
-/** Pozycje karty (z pól ilosc<n>): numer, nazwa z Selly (etykieta pola), ilość. */
+ 
 const positionsOf = d => (d.fields || []).map(f => { const m = /^ilosc(\d{1,9})$/.exec(f.name || ''); return m ? { n: m[1], name: String(f.label || '').slice(0, 120), qty: String(f.value == null ? '' : f.value) } : null; }).filter(Boolean);
 
-/** Usuwanie pozycji (administrator): przycisk aktywny tylko przy pozycjach, przy których Selly pokazuje własny przycisk usuwania (d.deletable). */
+ 
 function positionsDelete({ id, d, admin, reload }) {
   const del = new Set((d.deletable || []).map(String));
   const pos = positionsOf(d);
@@ -56,7 +56,7 @@ export default createNative({
     effect: true, body: id => 'Subskrypcja nr ' + id + ' zniknie z Selly i nie utworzy już zamówień; zamówienia, które utworzyła, zostają. Żeby ją tylko zatrzymać, wystarczy status „Anulowane”. Tego nie da się cofnąć z panelu.' },
   recordExtra: o => {
     const host = el('div', { id: 'subExtra' }, positionsDelete(o));
-    import('./ofertyPozycje.js?v=56c844f7').then(m => host.append(m.offerAddBox(o, 'sub'))).catch(() => {});
+    import('./ofertyPozycje.js?v=h447de73ad894').then(m => host.append(m.offerAddBox(o, 'sub'))).catch(() => {});
     return host;
   },
   labelOf: f => { const m = ITEM.exec(f.name); return m ? (m[1] === 'ilosc' ? 'Ilość' : 'Komentarz') + ' — pozycja ' + m[2] + (f.label ? ' (' + String(f.label).slice(0, 50) + ')' : '') : /^notatki_grupy\[/.test(f.name) ? 'Widzi grupa: ' + (f.label && f.label !== f.name ? f.label : f.name.replace(/\D/g, '')) : null; },
@@ -70,3 +70,4 @@ export default createNative({
     'Informacje dodatkowe': 'Okres, następna data i inne dane subskrypcji wg Selly',
   },
 });
+//osa:hb46591d0372e

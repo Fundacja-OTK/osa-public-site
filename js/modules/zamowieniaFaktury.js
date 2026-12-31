@@ -1,19 +1,19 @@
-// Lista „Faktury” (#/zamowienia/faktury): faktury ze wszystkich zamówień na wspólnym `core/listView.js` — wyszukiwarka, panel filtrów (stan rozliczenia,
-// okres, zakres uzupełniania), sortowanie po stronie bazy, eksport, wydruk i rozliczenie. Selly API nie ma listy faktur sklepu, więc lista czyta kopię
-// w bazie panelu (orders:invoiceList), a przycisk „Uzupełnij z Selly” sprawdza porcjami zamówienia jeszcze niesprawdzone (orders:invoiceScan; po jednym
-// zapytaniu do Selly na zamówienie, z przerwami i bezpiecznikiem limitu API). „Do wystawienia”: zamówienia z dokumentem „faktura” bez faktury
-// (orders:invoiceTodo) — wystawianie formularzem Selly po jednym albo partią ≤ BATCH_MAX z jednym potwierdzeniem (fakturaWystaw.js; numerację prowadzi Selly).
-// Faktura zbiorcza: przycisk pojawia się, gdy zaznaczone ≥ 2 zamówienia tego samego nabywcy (buyerKey z serwera) i Strażnik włączył formularz zbiorczy.
-// Usuwanie faktury: tylko administrator (wiersz → „Więcej ▾” → „Usuń fakturę…”; serwer: invoices:delete z numerem do potwierdzenia).
-import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, menuButton, sellyLink, syncedLabel, flash, sortTh } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=56c844f7';
-const BATCH_MAX = 10;   // = fakturaWystaw.BATCH_MAX (moduł wczytywany leniwie przy wystawianiu)
-const wystaw = () => import('./fakturaWystaw.js?v=56c844f7');
+
+
+
+
+
+
+
+import { el, gateWrite, money, cnt, plural, segmented, downloadMenuButton, menuButton, sellyLink, syncedLabel, flash, sortTh } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { INV_STATUS, invStatusPill, isOverdue, invoiceEditor, printButton } from './zamowieniaFakturyKit.js?v=h07ce40b8edec';
+const BATCH_MAX = 10;
+const wystaw = () => import('./fakturaWystaw.js?v=h5b4cf25259d3');
 
 const NOUN = ['faktura', 'faktury', 'faktur'];
-const PAUSE_MS = 4000;   // przerwa między porcjami „Uzupełnij z Selly” (≤ 15 zapytań / 4 s — z zapasem pod limitem Selly ~500/min)
+const PAUSE_MS = 4000;
 const STATES = [
   ['', 'Wszystkie', 'Wszystkie faktury z okresu'],
   ['open', 'Do zapłaty', 'Nierozliczone i częściowo rozliczone'],
@@ -25,7 +25,7 @@ const V = { box: null, visible: false, built: false, ui: {}, data: null, scan: n
 const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const plDay = v => { const d = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : d; };
-/** Bieżące filtry listy (stan z adresu) w postaci parametrów API; zakres uzupełniania domyślnie = zamówienia z dokumentem „faktura”. */
+ 
 const Q = () => {
   const s = V.lv && V.lv.state, f = (s && s.filters) || {};
   return { q: (s && s.q) || '', from: f.from || '', to: f.to || '', state: f.state || '', scope: f.scope || 'faktura', sort: (s && s.sort) || 'date', dir: (s && s.dir) || 'desc' };
@@ -33,7 +33,7 @@ const Q = () => {
 const params = () => { const p = Q(); const sin = V.lv && p.q ? V.lv.searchIn() : null; return sin ? { ...p, searchIn: sin } : p; };
 const reload = () => { V.exportTable = null; if (V.lv) V.lv.reload(); };
 
-/** Pokazuje / chowa listę faktur w kontenerze modułu Zamówienia (jak showNewOrder). */
+ 
 export function showInvoices(host, on) {
   if (!V.box && !on) return null;
   if (!V.box) { V.box = el('div', { id: 'invRoot', class: 'inv-root' }); host.append(V.box); }
@@ -42,7 +42,7 @@ export function showInvoices(host, on) {
   if (!V.built) build();
   const q = new URLSearchParams((location.hash.split('?')[1] || '').split('#')[0]);
   V.lv.mount(q);
-  if (q.get('todo') === '1' && V.todo && !V.todo.box.open) V.todo.box.open = true;   // z pulpitu („Bez faktury”): od razu rozwinięta lista do wystawienia
+  if (q.get('todo') === '1' && V.todo && !V.todo.box.open) V.todo.box.open = true;
   return V.box;
 }
 
@@ -53,10 +53,10 @@ function build() {
     onclick: () => runScan(true) }, 'Sprawdź ponownie cały okres');
   u.cover = el('div', { id: 'invCoverage', class: 'inv-cover' });
   u.sum = el('div', { id: 'invSum', class: 'muted small inv-sum' });
-  u.edit = el('div', { id: 'invEditHost' });   // formularz rozliczenia / korekty wybranej faktury (nad tabelą)
+  u.edit = el('div', { id: 'invEditHost' });
   u.dl = downloadMenuButton('invExport', () => V.exportTable || { columns: [], rows: [], file: 'faktury', sheet: 'Faktury' }, 'ordToast', false,
     { label: 'Eksport', cls: 'secondary', title: 'Pobierz faktury z bieżącymi filtrami (wszystkie strony) jako Excel lub CSV' });
-  // Eksport pobiera wszystkie strony z bazy panelu przed otwarciem menu (bez zapytań do Selly)
+
   u.dl.querySelector('button').addEventListener('click', ev => { if (!V.exportTable || V.exportKey !== JSON.stringify(params())) { ev.stopImmediatePropagation(); prepareExport(ev.currentTarget); } }, true);
   const col = (key, label, tip, x = {}) => ({ key, label, tip, ...x });
   V.lv = listView({
@@ -80,7 +80,7 @@ function build() {
     ],
     defaultSort: { key: 'date', dir: 'desc' }, sizes: [25, 50, 100, 200], defaultSize: 50, sizeStore: 'osa-inv-size',
     rowId: r => String(r.invoiceId), rowAttrs: r => ({ 'data-inv': r.invoiceId, 'data-order': r.orderId }),
-    memQ: true,   // fraza (dane osób) tylko w pamięci karty, nie w adresie — docs/list-view.md
+    memQ: true,
     search: { fields: [{ key: 'number', label: 'numer faktury', tip: 'Numer faktury (prefiks + numer + sufiks)' }, { key: 'order', label: 'numer zamówienia', tip: 'Numer zamówienia, z którego jest faktura' }, { key: 'buyer', label: 'nabywca', tip: 'Firma albo imię i nazwisko z danych do faktury' }],
       placeholder: 'Szukaj: numer faktury, nr zamówienia, nabywca…', label: 'Szukaj faktur',
       tip: 'Szuka w numerze faktury, numerze zamówienia i nazwie nabywcy (firma albo imię i nazwisko)' },
@@ -110,7 +110,7 @@ function onData(d) { V.data = d; V.exportTable = null; coverage(); renderSum(); 
 function onSync() {
   const q = Q(), T = V.todo;
   V.ui.seg.set(q.state);
-  if (T && T.loaded && T.key !== q.from + '|' + q.to) loadTodo();   // okres zmieniony — „Zamówienia bez faktury” liczone dla nowego okresu
+  if (T && T.loaded && T.key !== q.from + '|' + q.to) loadTodo();
 }
 function emptyBox(st, filtered) {
   const d = V.data || {};
@@ -124,7 +124,7 @@ function renderSum() {
     ' · ', el('span', { class: 'tip', id: 'invDue', title: 'Wartość minus zapłacono — dla faktur nierozliczonych i częściowo rozliczonych' }, 'do zapłaty ' + money(d.sumDue) + ' zł'));
 }
 
-/** Akcje wiersza: wydruk, rozliczenie (formularz nad tabelą); w „Więcej ▾”: korekta (administrator, gdy włączona przez Strażnika Selly) i usunięcie. */
+ 
 function rowActions(r) {
   const host = V.ui.edit;
   const close = () => host.replaceChildren();
@@ -146,12 +146,12 @@ function rowActions(r) {
     } catch (e) { flash('ordToast', 'Nie udało się pobrać faktury: ' + (e.message || 'błąd')); }
     finally { editBtn.disabled = false; }
   });
-  // Rzadkie działania administratora (korekta, usunięcie) — w menu „Więcej ▾”, żeby wiersz mieścił się bez przewijania, a „Usuń” nie stało przy każdej fakturze
+
   const more = [];
   if (Number(r.statusId) !== 4 && kindOn('correction')) more.push({ id: 'invCorr-' + r.invoiceId, label: 'Korekta…', desc: 'in minus, z podglądem zmian',
     title: 'Tylko administrator: korekta „in minus” tej faktury (mniejsza ilość albo kwota pozycji) formularzem Selly — z podglądem zmian na każdej pozycji',
     run: async () => { const { issuePanel } = await wystaw(); show(issuePanel({ orderId: r.orderId, kind: 'correction', invoiceId: r.invoiceId, onDone: res => { if (!res || !res.unconfirmed) close(); reload(); }, onClose: close })); } });
-  // usunięcie: tylko administrator panelu (serwer sprawdza to samo, numer faktury wpisany w oknie, odmowa dla KSeF / wFirma)
+
   let deleting = false;
   if (Number(r.statusId) !== 4 && ctx.boot && ctx.boot.isAdmin) more.push({ id: 'invDel-' + r.invoiceId, label: 'Usuń fakturę…', desc: 'najpierw ostrzeżenie i wpisanie numeru',
     title: 'Tylko administrator: usuwa fakturę w Selly przyciskiem, który Selly pokazuje na karcie zamówienia. Najpierw ostrzeżenie i wpisanie numeru faktury. Faktur przekazanych do KSeF / wFirma panel nie usuwa.',
@@ -164,14 +164,14 @@ function rowActions(r) {
       } catch (e) { flash('ordToast', 'Nie udało się usunąć faktury: ' + (e.message || 'błąd'), 'error'); }
       finally { deleting = false; }
     } });
-  const onlyCorr = more.length === 1 && more[0].id.startsWith('invCorr-');   // sama korekta = wymaga prawa „Wystawianie faktur” (jak dawny przycisk)
+  const onlyCorr = more.length === 1 && more[0].id.startsWith('invCorr-');
   const moreBtn = more.length ? menuButton({ id: 'invMore-' + r.invoiceId, label: 'Więcej ', cls: 'small-btn secondary', items: () => more, write: onlyCorr ? 'faktury' : undefined,
     title: 'Rzadsze działania dla tej faktury (tylko administrator): ' + more.map(m => m.label.replace('…', '')).join(', ').toLowerCase() }) : null;
   return el('td', { class: 'nw inv-acts' }, el('div', { class: 'inv-acts-in' }, printButton('invPrint-' + r.invoiceId, getInv, { orderNumber: r.orderNumber }), editBtn, moreBtn));
 }
 
-// ─── Zamówienia bez faktury (do wystawienia) ─────────────────────────────────
-// Paragon / faktura wFirma / korekta: przyciski tylko dla rodzajów włączonych przez Strażnika Selly (invoices:forms; korekta — administrator)
+
+
 const kindsOf = () => api('invoices:forms', {}).then(r => (r && r.kinds) || {}).catch(() => ({}));
 const kindOn = k => !!(V.kinds && V.kinds[k] && V.kinds[k].enabled);
 function todoCard() {
@@ -187,7 +187,7 @@ function todoCard() {
 async function loadTodo() {
   const T = V.todo;
   try {
-    const [r, kinds] = await Promise.all([api('orders:invoiceTodo', { from: Q().from, to: Q().to }), kindsOf()]);   // wiersze z buyerKey (skrót nabywcy, bez NIP)
+    const [r, kinds] = await Promise.all([api('orders:invoiceTodo', { from: Q().from, to: Q().to }), kindsOf()]);
     V.kinds = kinds;
     T.rows = r.rows || []; T.total = r.total || 0; T.all = r.all == null ? T.total : r.all; T.loaded = true; T.key = Q().from + '|' + Q().to;
     T.sel = new Set([...T.sel].filter(id => T.rows.some(x => x.orderId === id)));
@@ -196,7 +196,7 @@ async function loadTodo() {
 }
 function renderTodo() {
   const T = V.todo;
-  // licznik = kafel „Bez faktury” na pulpicie (to samo zapytanie, bez okresu); przy filtrze okresu dopisek, ile z nich jest w okresie
+
   const ranged = T.all !== T.total;
   T.count.textContent = '(' + T.all + (ranged ? ', w okresie ' + T.total : '') + ')';
   T.count.title = ranged ? 'Wszystkie zamówienia bez faktury (tyle samo co kafel „Bez faktury” na pulpicie); w okresie z filtrów listy: ' + T.total
@@ -207,14 +207,14 @@ function renderTodo() {
     return;
   }
   const panelHost = el('div', { id: 'invTodoIssueHost' });
-  const msg = el('span', { class: 'muted small', id: 'invTodoMsg', role: 'status' }, T.note || '');   // wynik ostatniej partii przetrwa odświeżenie listy
+  const msg = el('span', { class: 'muted small', id: 'invTodoMsg', role: 'status' }, T.note || '');
   T.note = '';
   const batch = gateWrite(el('button', { type: 'button', class: 'secondary small-btn', id: 'invTodoBatch',
     title: 'Wystawia faktury dla zaznaczonych zamówień (najwyżej ' + BATCH_MAX + ' naraz): najpierw podgląd każdej, potem jedno potwierdzenie z listą i kwotami' }, 'Wystaw zaznaczone…'), 'faktury');
   const mailTip = 'Selly wyśle klientom wystawione faktury na adresy z zamówień. Domyślnie wyłączone — faktury tylko powstają w Selly.';
   const mailCb = el('input', { type: 'checkbox', id: 'invTodoEmail', title: mailTip });
   const mailLbl = el('label', { class: 'check', title: mailTip }, mailCb, el('span', { class: 'tip', title: mailTip }, ' Wyślij faktury klientom e-mailem'));
-  // faktura zbiorcza: tylko gdy formularz włączony (Strażnik) i zaznaczone ≥ 2 zamówienia jednego nabywcy (rozstrzyga i tak serwer)
+
   const zbTip = 'Jedna faktura dla zaznaczonych zamówień tego samego nabywcy (formularz Selly „Faktura zbiorcza”): najpierw podgląd z kwotą, potem jedno potwierdzenie';
   const zb = gateWrite(el('button', { type: 'button', class: 'secondary small-btn', id: 'invTodoZb', title: zbTip, hidden: true }, 'Wystaw fakturę zbiorczą…'), 'faktury');
   const sameBuyer = () => { const keys = new Set(T.rows.filter(x => T.sel.has(x.orderId)).map(x => x.buyerKey || '')); return T.sel.size >= 2 && keys.size === 1 && !keys.has(''); };
@@ -263,7 +263,7 @@ function renderTodo() {
     });
     const one = gateWrite(el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodoIssue-' + x.orderId, title: 'Podgląd faktury przygotowanej przez Selly i wystawienie po potwierdzeniu',
       onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, onDone: doneOne, onClose: () => panelHost.replaceChildren() })); } }, 'Wystaw…'), 'faktury');
-    // wystawienie bez potwierdzenia w Selly: zamiast „Wystaw…” — „Sprawdź…” (podgląd = sam odczyt; serwer i tak nie wystawi drugiego dokumentu)
+
     const check = x.unconfirmedMs ? el('button', { type: 'button', class: 'small-btn secondary', id: 'invTodoCheck-' + x.orderId,
       title: 'Dokument wystawiony z panelu nie był jeszcze widoczny w Selly. Sprawdza w Selly ponownie (sam odczyt) — nie wystawia drugiego dokumentu.',
       onclick: async () => { const { issuePanel } = await wystaw(); panelHost.replaceChildren(issuePanel({ orderId: x.orderId, onDone: doneOne, onClose: () => panelHost.replaceChildren() })); } }, 'Sprawdź…') : null;
@@ -278,7 +278,7 @@ function renderTodo() {
   const th = (t, tip, key) => (key ? sortTh({ label: t, tip, tipHeader: true, sort: key, firstDir: key === 'date' ? 'desc' : 'asc' }, T, (k, d) => { T.sort = k; T.dir = d; keepNote(); renderTodo(); })
     : el('th', null, el('span', { title: tip || t, class: tip ? 'tip' : null }, t)));
   const keepNote = () => { T.note = msg.textContent; };
-  // „zaznacz wszystkie”: najwyżej BATCH_MAX (limit partii) — pierwsze z bieżącej kolejności
+
   const allTip = 'Zaznacz zamówienia do wystawienia partią (najwyżej ' + BATCH_MAX + ' naraz — pierwsze z listy) albo odznacz wszystkie';
   const all = el('input', { type: 'checkbox', id: 'invTodoAll', 'aria-label': 'Zaznacz wszystkie (najwyżej ' + BATCH_MAX + ')', title: allTip });
   all.addEventListener('change', () => {
@@ -369,3 +369,4 @@ async function prepareExport(btn) {
     btn.click();
   } catch (e) { flash('ordToast', 'Nie udało się przygotować eksportu: ' + (e.message || 'błąd')); btn.disabled = false; }
 }
+//osa:hbf1927d2f806

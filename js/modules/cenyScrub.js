@@ -1,13 +1,13 @@
-// Kalkulator cen: przeciąganie wartości prawym przyciskiem myszy (port scrub.ts bez Reacta).
-// W prawo = więcej, w lewo = mniej (ruch pionowy ignorowany), jeden krok na STEP_PX pikseli, dziesięć z Shiftem.
-// Etykieta przy kursorze pokazuje ustawianą wartość; Esc anuluje. Menu kontekstowe blokujemy tylko, gdy był ruch
-// (zwykłe prawe kliknięcie nadal je otwiera). Moduł nie dotyka window / document przy imporcie.
 
-import { T } from './cenyTeksty.js?v=56c844f7';
+
+
+
+
+import { T } from './cenyTeksty.js?v=h89ddbd718c59';
 
 const STEP_PX = 3;
 
-// Wykonuje zmianę i trzyma `el` w tym samym miejscu ekranu (komunikaty nad nim nie odsuwają edytowanej wartości).
+
 export function keepInPlace(el, change) {
   const before = el && el.isConnected ? el.getBoundingClientRect().top : undefined;
   change();
@@ -16,15 +16,15 @@ export function keepInPlace(el, change) {
   if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
 }
 
-let dragging = false;   // czy trwa przeciąganie (reszta UI może się wtedy nie ruszać)
-let dragId = 0;         // numer bieżącego przeciągania (historia scala jego zmiany w jeden krok)
+let dragging = false;
+let dragId = 0;
 export const isScrubbing = () => dragging;
 export const scrubId = () => (dragging ? dragId : undefined);
 
-let finishActive;       // zakończenie aktywnego przeciągania — naraz tylko jedno
+let finishActive;
 
-// handlers: { onSteps(steps, start), onCancel?(), label?(steps, start) → string, onEnd?() }; start = { ctrl }.
-// Zwraca false dla innych przycisków niż prawy.
+
+
 export function startScrub(e, handlers) {
   if (e.button !== 2) return false;
   e.preventDefault();
@@ -53,7 +53,7 @@ export function startScrub(e, handlers) {
   };
 
   const move = ev => {
-    // Puszczenie przycisku można przegapić (menu, puszczenie poza oknem): kończymy, gdy prawy nie jest wciśnięty.
+
     if ((ev.buttons & 2) === 0) return finish();
     pending += ev.clientX - lastX;
     lastX = ev.clientX;
@@ -73,7 +73,7 @@ export function startScrub(e, handlers) {
     if (moved) showLabel(ev.clientX, ev.clientY);
   };
   const blockMenu = ev => { if (moved) ev.preventDefault(); };
-  // Przestaje zmieniać wartość (po Esc menu zostaje zablokowane do puszczenia przycisku); onEnd raz.
+
   const stopTracking = () => {
     window.removeEventListener('mousemove', move);
     window.removeEventListener('keydown', key, true);
@@ -84,7 +84,7 @@ export function startScrub(e, handlers) {
     if (ended) return;
     ended = true;
     const was = dragging;
-    // Wstrzymane aktualizacje (komunikaty) nadrabiają teraz, nie ruszając wartości.
+
     keepInPlace(target, () => { dragging = false; if ((was || moved) && handlers.onEnd) handlers.onEnd(); });
   };
   const finish = () => {
@@ -92,14 +92,14 @@ export function startScrub(e, handlers) {
     stopTracking();
     window.removeEventListener('mouseup', up);
     window.removeEventListener('blur', finish);
-    // W Windows zdarzenie menu następuje po mouseup.
+
     setTimeout(() => window.removeEventListener('contextmenu', blockMenu, { capture: true }), 0);
   };
   const up = ev => { if (ev.button === 2) finish(); };
   const key = ev => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
-    ev.stopPropagation();   // Esc kończy tylko przeciąganie — nie zamyka widoku (np. ustawień) pod spodem
+    ev.stopPropagation();
     if (handlers.onCancel) keepInPlace(target, handlers.onCancel);
     moved = true;
     stopTracking();
@@ -113,14 +113,14 @@ export function startScrub(e, handlers) {
   return true;
 }
 
-// start + steps × unit, nie mniej niż min.
+
 export function nudged(start, steps, unit, min) {
   const v = start + BigInt(steps) * unit;
   return v < min ? min : v;
 }
 
-// Krok przeciągania wartości: ok. 0,1 % wartości, zaokrąglony w dół do 1, 2 lub 5 × 10ⁿ,
-// co najmniej min (i wielokrotność min, np. wielkości opakowania).
+
+
 export function scrubStep(value, min = 1n) {
   const abs = value < 0n ? -value : value;
   const target = abs / 1000n;
@@ -131,10 +131,10 @@ export function scrubStep(value, min = 1n) {
   return step < min ? min : step - (step % min);
 }
 
-// Pole tekstowe z liczbą: przeciąganie prawym przyciskiem (port DecimalField z oryginału).
-// o: { parse(text) → bigint | null, format(bigint) → string, min = 0n, max?, unit = 1n, fallback?, onValue?(v), onEnd?(), hint = true, hintText? }
-// group (opcjonalnie): { members() → [{ input, value }], label, onEnd([{ input, value }]) } — Ctrl + prawy przycisk przesuwa wszystkie te pola o tę samą wartość.
-// Domyślnie wartość trafia do pola i zdarzenia 'input' (bąbelkowe); po przeciągnięciu — jedno 'change', jeśli wartość się zmieniła.
+
+
+
+
 export function scrubField(input, o) {
   const min = o.min === undefined ? 0n : o.min, unit = o.unit === undefined ? 1n : o.unit;
   const fire = name => input.dispatchEvent(new Event(name, { bubbles: true }));
@@ -172,3 +172,4 @@ export function scrubField(input, o) {
   });
   return input;
 }
+//osa:h9b99b9b38146

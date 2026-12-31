@@ -1,17 +1,17 @@
-// Zwroty i reklamacje („sprawy” klientów) — lista na core/listView.js i karta (sprawyKarta.js, wczytywana przy otwarciu) na natywnych ekranach Selly:
-// serwer główny czyta i zapisuje Selly sesją zalogowanego użytkownika (native:read / native:save / native:create / native:delete — docs/selly-embed.md).
-// Lista: Selly podaje po 20 wpisów na stronę; filtry statusu i pola „Szukaj w Selly” idą do Selly, wyszukiwarka (składnia matchSearch), daty i sortowanie
-// działają na wczytanych wpisach („Wczytaj kolejne z Selly” dobiera następną stronę — każda to jedno żądanie do Selly). Zapisane widoki: w tej przeglądarce.
-import { el, store, menuButton, norm, statusPill } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import { panelLink } from './koszyki.js?v=56c844f7';
 
-/** Ton plakietki statusu sprawy z nazwy (Selly podaje tylko nazwę): do zrobienia = warn, w toku = acc, trzeba oddać pieniądze = bad, zamknięte = ok / neutral. */
+
+
+
+import { el, store, menuButton, norm, statusPill } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=h7b70cb5d1e50';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import { panelLink } from './koszyki.js?v=hb7866b66a50a';
+
+ 
 export function caseTone(name) {
   const n = norm(name);
   if (/anul|odrzuc/.test(n)) return 'neutral';
@@ -21,14 +21,14 @@ export function caseTone(name) {
   if (/przyjet|trakcie|realizacji/.test(n)) return 'acc';
   return 'neutral';
 }
-/** Następny krok dla statusu: { text, to? } (to = RegExp nazwy statusu docelowego, po norm()). */
+ 
 export function nextStep(steps, status) {
   const n = norm(status);
   return (steps || []).find(s => s.when.test(n)) || null;
 }
 
-// ─── Zapisane widoki (filtry listy jako tekst zapytania adresu; localStorage tej przeglądarki) ───
-// bez frazy i pól z danymi osób (memQ / mem — także w widokach zapisanych przed tą zmianą: nazwisko nie zostaje w localStorage ani w podpowiedzi menu)
+
+
 export const VIEW_DROP = ['page', 'q', 'nazwisko', 'email'];
 export const viewQs = qs => { const p = new URLSearchParams(String(qs || '').replace(/^\?/, '')); for (const k of VIEW_DROP) p.delete(k); return p.toString(); };
 export function cleanViews(raw) {
@@ -37,7 +37,7 @@ export function cleanViews(raw) {
 }
 export const addView = (views, name, qs) => { const nm = String(name || '').trim().slice(0, 60); return nm ? [...views.filter(v => v.name.toLowerCase() !== nm.toLowerCase()), { name: nm, qs: viewQs(qs) }].slice(-30) : views; };
 
-/** Wiersze listy Selly → obiekty (kolumny rozpoznane po nagłówkach z cfg.heads: [[klucz, RegExp nagłówka]]). Wiersz bez linku do karty jest pomijany. */
+ 
 export function mapRows(d, heads) {
   const idx = {};
   (d.headers || []).forEach((h, i) => { for (const [k, re] of heads) if (idx[k] == null && re.test(h)) idx[k] = i; });
@@ -50,18 +50,18 @@ export function mapRows(d, heads) {
   });
 }
 
-/**
- * cfg: { id (ekran panelu = ekran natywny), p (prefiks id elementów), title, noun: [1, 2–4, 5+], a (trasa listy Selly), recordRoute, statusLabel,
- *   heads, columns: [klucze], server: [{ key, param, label, tip, select?, mem? }] (filtry wysyłane do Selly; mem = dane osobowe, poza adresem), steps, links, create?, intro, card: { … } (sprawyKarta.js) }
- */
+
+
+
+
 export function createCases(cfg) {
   const route = '/' + cfg.id, P = cfg.p;
   const S = { key: null, rows: [], pages: 0, want: 1, sellyPages: 1, statusOpts: null, serverOpts: {} };
-  let host = null, listBox = null, cardBox = null, cardMod = null, cardSeq = 0, entered = true;   // entered: wejście z innego ekranu → lista z Selly od nowa (powrót z karty — z pamięci)
+  let host = null, listBox = null, cardBox = null, cardMod = null, cardSeq = 0, entered = true;
   const VIEWS = 'osa-views-' + cfg.id;
   const views = () => cleanViews(store(VIEWS));
 
-  /** Parametry dla Selly z filtrów listy (status → s[], pola „Szukaj w Selly”). */
+ 
   const sellyQuery = st => {
     const q = {};
     if (st.filters.status) q['s[]'] = [st.filters.status];
@@ -107,7 +107,7 @@ export function createCases(cfg) {
     status: { key: 'status', label: 'Status', sort: true, tip: 'Etap obsługi (kolor: żółty — do zrobienia, brązowy — w toku, czerwony — oddać pieniądze, zielony — zamknięte)', cell: pill },
   };
 
-  // ─── Pasek: widoki, powiązane ekrany, Selly ───
+
   const viewsMenu = menuButton({ id: P + 'Views', label: 'Widoki', cls: 'secondary', title: 'Zapisane zestawy filtrów tej listy (w tej przeglądarce): otwórz, zapisz bieżący, usuń',
     items: () => {
       const vs = views();
@@ -134,7 +134,7 @@ export function createCases(cfg) {
     headActions: [...navLinks, sellyBtn, newBtn].filter(Boolean),
     columns: cfg.columns.map(k => COLS[k]),
     defaultSort: null, sizes: [20, 50, 100], defaultSize: 50, fresh: false,
-    memQ: true,   // fraza (nazwiska, e-maile klientów) i pola `mem` tylko w pamięci karty — nie w adresie / historii przeglądarki / zapisanych widokach
+    memQ: true,
     search: { placeholder: cfg.searchPlaceholder, tip: 'Szuka we wczytanych wpisach: numer, klient, produkt, zamówienie, status.' },
     local: { searchFields: r => [r.number, r.client, r.products, r.product, r.order, r.status, r.date],
       match: (r, st) => (!st.filters.od || (r.day && r.day >= st.filters.od)) && (!st.filters.do || (r.day && r.day <= st.filters.do)) },
@@ -173,10 +173,10 @@ export function createCases(cfg) {
   async function showCard(part, query) {
     const my = ++cardSeq;
     listBox.hidden = true; cardBox.hidden = false;
-    if (!cardMod) cardMod = await import('./sprawyKarta.js?v=56c844f7');
+    if (!cardMod) cardMod = await import('./sprawyKarta.js?v=hf899047bf1c9');
     if (my !== cardSeq || !host) return;
-    const backHref = () => { try { return lv.hrefOf(); } catch (e) { return '#' + route; } };   // wejście wprost na kartę: lista bez stanu
-    cardMod.showCaseCard(cardBox, { ...cfg, route, backHref, invalidate: () => { S.key = null; } }, part, query, () => my === cardSeq && !!host);   // invalidate: po zapisie lista pobierze Selly od nowa
+    const backHref = () => { try { return lv.hrefOf(); } catch (e) { return '#' + route; } };
+    cardMod.showCaseCard(cardBox, { ...cfg, route, backHref, invalidate: () => { S.key = null; } }, part, query, () => my === cardSeq && !!host);
   }
 
   return {
@@ -197,3 +197,4 @@ export function createCases(cfg) {
     unmount() { entered = true; cardSeq++; lv.stop(); if (cardMod && cardMod.leave) cardMod.leave(); host = null; },
   };
 }
+//osa:hdb3e6dab277a

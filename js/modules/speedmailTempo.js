@@ -1,13 +1,13 @@
-// „Wysyłka SpeedMail” → zakładka Tempo sprzedaży (sekcja 8 specyfikacji): sprzedaż narastająco wobec prognozy dla produktów SpeedMail
-// (zestawy rozbite na składniki, np. korony z licencji), sygnał „szybciej / wolniej niż prognoza o > próg %”, dla wybranego produktu wykres
-// i liczby: prognoza sezonu, sprzedane, brak towaru wobec prognozy. Prognozy i kształt krzywej wpisuje administrator w Ustawieniach.
-// Porównanie z poprzednimi sezonami (sm:history — dane z D1, bez Selly): domyślnie poprzedni sezon; w zwiniętym „Porównanie” wybrany rok,
-// średnia z kilku lat albo bez porównania (adres: cmp = rok | avg (+ a, b) | none). Wyrównanie: ten sam dzień i miesiąc rok wcześniej.
-import { el, sortTh, statusPill } from '../core/ui.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { tile } from './raportyKit.js?v=56c844f7';
-import { lineChart } from './raportyLata.js?v=56c844f7';
-import { S, SM, nf, dmy, notice, prodOf, freshBar, loadError, skeleton, fold } from './speedmailKit.js?v=56c844f7';
+
+
+
+
+
+import { el, sortTh, statusPill } from '../core/ui.js?v=hcbe944f0c1e4';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { tile } from './raportyKit.js?v=h5db16d10bcc0';
+import { lineChart } from './raportyLata.js?v=h59ddddc7d56b';
+import { S, SM, nf, dmy, notice, prodOf, freshBar, loadError, skeleton, fold } from './speedmailKit.js?v=h0739fece8fbc';
 
 const SIG = { fast: ['szybciej', 'warn', 'Sprzedaż wyprzedza prognozę o więcej niż próg — rozważ dodruk albo (po 15.12) zmianę ceny'], slow: ['wolniej', 'bad', 'Sprzedaż jest poniżej prognozy o więcej niż próg'],
   ok: ['zgodnie', 'ok', 'Sprzedaż mieści się w progu wokół prognozy'], none: ['brak prognozy', 'neutral', 'Nie wpisano prognozy sezonu dla tego produktu (Ustawienia → Produkty SpeedMail)'] };
@@ -101,7 +101,7 @@ export function viewPace() {
 }
 
 const SEASON_TIP = 'Sezon = ten sam zakres dat co w tym roku (Ustawienia → Tempo sprzedaży), przesunięty o rok wstecz; rok = rok początku sezonu.';
-/** Krzywa porównawcza z adresu: domyślnie poprzedni sezon; cmp = rok | avg (a, b) | none. → { pick, label, values, years, skipped } | null */
+ 
 function compareOf(Q, H, key) {
   if (!H || Q.cmp === 'none') return null;
   const years = H.seasons.map(x => x.year);
@@ -115,7 +115,7 @@ function compareOf(Q, H, key) {
   return Object.assign({ pick, label }, SM.histCurve(H, key, pick));
 }
 
-/** Zwinięte „Porównanie”: z którym sezonem (albo średnią lat) zestawić tegoroczną sprzedaż. */
+ 
 function compareCtl(Q, H, cmp, cur) {
   if (!H) {
     if (S.loading.hist) return el('p', { class: 'muted small', id: 'smPaceCmpWait', role: 'status' }, el('span', { class: 'spinner' }), ' wczytuję sprzedaż z poprzednich sezonów…');
@@ -162,3 +162,4 @@ function chart(cfg, cur, today, cmp) {
   return [lineChart({ labels: days.map(d => d.slice(8, 10) + '.' + d.slice(5, 7)), series, fmt: int, id: 'smPaceChart', titleOf: i => dmy(days[i]),
     aria: 'Sprzedaż narastająco i prognoza: ' + cur.name, partial: k >= 0 ? { k, label: 'dziś', note: 'Dzisiejszy dzień jeszcze trwa — sprzedaż z dziś jest niepełna' } : null }), legend];
 }
+//osa:hc0e0cf612636

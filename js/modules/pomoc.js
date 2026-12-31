@@ -1,16 +1,16 @@
-// Moduł „Pomoc” (#/pomoc, #/pomoc/<strona>): krótkie instrukcje dla osób nietechnicznych z polem szukania. Treść: pomocTresci.js (statyczne dane).
-// Skróty klawiszowe są generowane z rejestru (core/shortcuts.js), nie przepisane. Cała treść przez el() (textContent), linki tylko #/….
-import { el, norm } from '../core/ui.js?v=56c844f7';
-import { shortcuts, GOTO } from '../core/shortcuts.js?v=56c844f7';
-import { itemById } from '../core/nav.js?v=56c844f7';
-import { PAGES } from './pomocTresci.js?v=56c844f7';
+
+
+import { el, norm } from '../core/ui.js?v=hcbe944f0c1e4';
+import { shortcuts, GOTO } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { itemById } from '../core/nav.js?v=h3a9e32041be8';
+import { PAGES } from './pomocTresci.js?v=h7d5fc5be28dd';
 
 const S = { root: null, q: '' };
 const safeHref = h => (typeof h === 'string' && /^#\/[\w/-]*$/.test(h) ? h : '#/pomoc');
 const hay = p => norm([p.title, p.lead, p.words, p.steps.join(' ')].join(' '));
 const matches = (p, q) => norm(q).split(/\s+/).filter(Boolean).every(w => hay(p).includes(w));
 
-/** Skróty z rejestru: globalne + skróty ekranów już otwartych w tej sesji (reszta pojawia się po wejściu na ekran lub w oknie „?”). */
+ 
 function shortcutBlock() {
   const rows = (title, list) => (list.length ? el('div', { class: 'hlp-sec' }, el('h4', null, title),
     el('dl', null, list.map(e => [el('dt', null, el('kbd', null, String(e.label))), el('dd', null, e.desc)]))) : null);
@@ -54,3 +54,4 @@ export default {
   mount(host, params) { S.root = host; render((params && params.parts && params.parts[0]) || ''); },
   unmount() { S.root = null; },
 };
+//osa:h85c90f2cead7

@@ -1,23 +1,23 @@
-// Import klientów z pliku CSV — czysta logika (bez DOM i bez sieci; działa w przeglądarce i w Node).
-// Plik zawiera dane osobowe, więc jest czytany WYŁĄCZNIE w przeglądarce: nic stąd nie jest wysyłane ani logowane.
-// Do serwera panelu trafiają tylko: lista adresów e-mail (sprawdzenie duplikatów, clients:emailsExist — odczyt kopii, bez Selly)
-// i — dopiero po potwierdzeniu — pojedyncze, sprawdzone rekordy (clients:create z kluczem idempotencji opId).
-// Parser CSV, kodowanie i nagłówki: wspólne z importem wpłat (wplatyCsv.js). Walidatory: wspólne z formularzem klienta (klienciValid.js).
-import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature } from './wplatyCsv.js?v=56c844f7';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=56c844f7';
+
+
+
+
+
+import { decodeBytes, detectSeparator, parseCsv, normHeader, headerSignature } from './wplatyCsv.js?v=h451a668d9547';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=ha32319391e15';
 
 export { headerSignature };
-export const MAX_ROWS = 1000;                // jeden import; większe pliki — podziel (przy limicie API to i tak ~35 minut)
+export const MAX_ROWS = 1000;
 export const MAX_BYTES = 5 * 1024 * 1024;
-export const EMAILS_PER_CHECK = 500;         // clients:emailsExist przyjmuje najwyżej 500 adresów naraz
-// Tempo zapisu: Selly ma ~500 zapytań/min wspólne dla całego panelu i synchronizacji. Dodanie klienta = 1–2 zapytania (POST + ewentualny
-// odczyt rekordu), zmiana grupy = 1–2 (PUT + ewentualny odczyt). Przerwy poniżej trzymają import ≤ ~60, a zmianę grup ≤ ~100 zapytań/min.
+export const EMAILS_PER_CHECK = 500;
+
+
 export const IMPORT_GAP_MS = 2000;
 export const GROUP_GAP_MS = 1200;
-export const MAX_FAILS_IN_ROW = 3;           // tyle błędów z rzędu = wstrzymanie (np. limit API, wylogowanie, awaria) — reszta czeka na „Wznów”
+export const MAX_FAILS_IN_ROW = 3;
 
 const L = s => normHeader(s);
-/** Pola importu: klucz pola klienta w Selly (jak w clients:create), etykieta, wymagane, limit długości, nazwy kolumn rozpoznawane automatycznie. */
+ 
 export const FIELDS = [
   { key: 'first_name', label: 'Imię', req: 1, max: 100, names: ['imie', 'first name', 'firstname', 'imie klienta', 'given name'] },
   { key: 'last_name', label: 'Nazwisko', req: 1, max: 100, names: ['nazwisko', 'last name', 'lastname', 'surname', 'nazwisko klienta', 'family name'] },
@@ -43,14 +43,14 @@ export const REQUIRED = FIELDS.filter(f => f.req).map(f => f.key);
 const BY_KEY = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 export const labelOf = k => (BY_KEY[k] ? BY_KEY[k].label : k);
 
-// ─── Plik → wiersze ─────────────────────────────────────────────────────────
+
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const isEmail = v => EMAIL_RE.test(String(v || '').trim());
 
-/**
- * Bajty pliku → { encoding, separator, hasHeader, headers, rows, signature, truncated }. opts: { separator?, hasHeader? (true/false; brak = rozpoznaj) }.
- * Nagłówek rozpoznany, gdy pierwszy wiersz nie zawiera adresu e-mail, a któryś z kolejnych zawiera (albo nazwy kolumn pasują do pól).
- */
+
+
+
+
 export function parseClientsFile(bytes, opts = {}) {
   const { text, encoding } = decodeBytes(bytes);
   const separator = opts.separator || detectSeparator(text);
@@ -73,7 +73,7 @@ function findField(header) {
   return FIELDS.find(f => f.names.includes(h)) || null;
 }
 
-/** Zawartość kolumny — podpowiedź pola dla kolumn bez rozpoznanej nazwy (e-mail, kod pocztowy, NIP, telefon). */
+ 
 function sniff(rows, i) {
   const vals = rows.slice(0, 60).map(r => String(r[i] == null ? '' : r[i]).trim()).filter(Boolean);
   if (vals.length < 2) return null;
@@ -85,7 +85,7 @@ function sniff(rows, i) {
   return null;
 }
 
-/** Mapowanie: indeks kolumny → klucz pola ('' = pomiń). Najpierw nazwy kolumn, potem zawartość; każde pole najwyżej raz. */
+ 
 export function autoMapping(headers, rows) {
   const map = headers.map(() => ''), used = new Set();
   headers.forEach((h, i) => { const f = findField(h); if (f && !used.has(f.key)) { map[i] = f.key; used.add(f.key); } });
@@ -94,24 +94,24 @@ export function autoMapping(headers, rows) {
     const k = sniff(rows, i);
     if (k && !used.has(k)) { map[i] = k; used.add(k); }
   });
-  // jedna kolumna „imię i nazwisko” zamiast dwóch — tylko gdy brak osobnych
+
   if (used.has('full_name') && used.has('first_name') && used.has('last_name')) map[map.indexOf('full_name')] = '';
   return map;
 }
 
-/** Brakujące wymagane pola przy danym mapowaniu (imię + nazwisko mogą pochodzić z jednej kolumny). */
+ 
 export function missingRequired(map) {
   const has = new Set(map.filter(Boolean));
   return REQUIRED.filter(k => !has.has(k) && !((k === 'first_name' || k === 'last_name') && has.has('full_name')));
 }
 
-// ─── Wiersze → rekordy (walidacja) ──────────────────────────────────────────
+
 const YES = /^(1|tak|t|yes|y|true|x|prawda|zgoda)$/i;
 
-/**
- * Rekordy do dodania. opts: { country (domyślne państwo), groupId (grupa dla wszystkich; kolumna „Grupa” ma pierwszeństwo) }.
- * → [{ line (numer wiersza w pliku, od 1), fields, errors: [tekst], name, email }]
- */
+
+
+
+
 export function buildRecords(parsed, map, opts = {}) {
   const firstLine = parsed.hasHeader ? 2 : 1;
   return parsed.rows.map((r, n) => {
@@ -144,10 +144,10 @@ export function buildRecords(parsed, map, opts = {}) {
   });
 }
 
-/**
- * Podgląd importu (bez żadnego zapisu): status każdego rekordu i podsumowanie.
- * existing: { email → ID klienta } (z clients:emailsExist). Status: 'new' | 'invalid' | 'exists' (już w sklepie) | 'dupFile' (powtórzony w pliku).
- */
+
+
+
+
 export function classify(records, existing) {
   const seen = new Map(), ex = existing || {};
   for (const r of records) {
@@ -166,7 +166,7 @@ export function summary(records) {
   return s;
 }
 
-/** Adresy do sprawdzenia w kopii klientów (bez duplikatów, porcjami po EMAILS_PER_CHECK). */
+ 
 export function emailChunks(records) {
   const all = [...new Set(records.filter(r => r.email && !r.errors.length).map(r => r.email))];
   const out = [];
@@ -176,23 +176,23 @@ export function emailChunks(records) {
 
 export const STATUS_TEXT = { new: 'do dodania', invalid: 'błędne dane', exists: 'już w sklepie', dupFile: 'powtórzony w pliku', done: 'dodany', failed: 'nie udało się', running: 'dodaję…' };
 
-/** Raport błędów (CSV): wiersze, których nie dodano, z powodem i oryginalnymi kolumnami pliku. */
+ 
 export function errorReport(parsed, records) {
   const first = parsed.hasHeader ? 2 : 1;
   const bad = records.filter(r => r.status !== 'done' && r.status !== 'new');
   return [['Wiersz pliku', 'Status', 'Powód', ...parsed.headers], ...bad.map(r => [String(r.line), STATUS_TEXT[r.status] || r.status, r.reason || '', ...parsed.headers.map((_, i) => String(parsed.rows[r.line - first][i] == null ? '' : parsed.rows[r.line - first][i]))])];
 }
 
-/** Wzór pliku: same nagłówki (bez danych). */
+ 
 export const templateRows = () => [['Imię', 'Nazwisko', 'E-mail', 'Telefon', 'Adres', 'Kod pocztowy', 'Miejscowość', 'Państwo', 'Firma', 'NIP', 'Newsletter', 'Notatka']];
 
-// ─── Wykonanie po kolei, z przerwami (wspólne: import i masowa zmiana grupy) ──────────────────
+
 const realSleep = ms => new Promise(r => setTimeout(r, ms));
 
-/**
- * Wykonuje work(item) po kolei, z przerwą gapMs między zapisami. Zatrzymuje się na żądanie (shouldStop) albo po MAX_FAILS_IN_ROW
- * błędach z rzędu (paused: true). onItem(item, result|null, error|null, index). → { done: [...], failed: [{ item, error }], rest: [...], paused, stopped }.
- */
+
+
+
+
 export async function runThrottled(items, work, o = {}) {
   const gap = o.gapMs == null ? IMPORT_GAP_MS : o.gapMs, sleep = o.sleep || realSleep, maxFails = o.maxFails || MAX_FAILS_IN_ROW;
   const done = [], failed = [];
@@ -214,5 +214,6 @@ export async function runThrottled(items, work, o = {}) {
   return { done, failed, rest: [], paused: false, stopped: false };
 }
 
-/** Klucz idempotencji jednego rekordu (powtórka po zerwanym połączeniu nie tworzy drugiego klienta). */
+ 
 export const opIdFor = (runId, line) => 'cli-imp-' + runId + '-' + line;
+//osa:h5158ebaf8270

@@ -1,6 +1,6 @@
-// Dane orszaków („OSA”) z notatki klienta: pasek filtrów, oznaczenia (badge) i helpery wspólne dla modułów Zamówienia i Klienci.
-import { el, store, multiSelect } from './ui.js?v=56c844f7';
-import { postcodeWojewodztwo } from '../lib/noteParser.js?v=56c844f7';
+
+import { el, store, multiSelect } from './ui.js?v=hcbe944f0c1e4';
+import { postcodeWojewodztwo } from '../lib/noteParser.js?v=h0474ccb0f2f1';
 
 export const NONE = '__none';
 const WOJ_NAMES = {
@@ -11,7 +11,7 @@ const WOJ_NAMES = {
 };
 export const wojLabel = key => WOJ_NAMES[key] || key || '';
 
-// ─── Adres ↔ parametry listy ────────────────────────────────────────────────
+
 
 export const OSA_KEYS = ['woj', 'kind', 'title', 'tag'];
 export function readOsa(g) { return { woj: g('woj'), kind: g('kind'), title: g('title'), tag: g('tag'), tagAll: g('tagall') === '1', nodata: g('nodata') === '1', lic: g('lic') === '1' }; }
@@ -32,7 +32,7 @@ export function osaParams(Q) {
 export const osaActive = Q => OSA_KEYS.some(k => Q[k]) || !!Q.lic;
 export const OSA_CLEAR = { woj: '', kind: '', title: '', tag: '', tagAll: false, nodata: false, lic: false };
 
-// ─── Widoczność oznaczeń („Pokaż:”) ─────────────────────────────────────────
+
 
 export const BADGE_KINDS = [
   { k: 'woj', label: 'woj.', tip: 'Województwo z notatki klienta' },
@@ -47,22 +47,22 @@ export function applyBadgePrefs(prefs = badgePrefs()) {
   for (const b of BADGE_KINDS) document.body.classList.toggle('osa-hide-' + b.k, !prefs[b.k]);
 }
 
-// ─── Oznaczenia w wierszach ─────────────────────────────────────────────────
+
 
 const tagList = tags => String(tags || '').split(',').map(s => s.trim()).filter(Boolean);
 const badge = (kind, text, title, onPick) => el('button', { type: 'button', class: 'osa-badge osa-badge--' + kind, title: title + (onPick ? '\n\nKliknij, aby filtrować tą wartością' : ''), onclick: onPick || null }, text);
 
-/** Województwo klienta zamówienia: z notatki, a gdy brak — przybliżenie z kodu pocztowego dostawy. */
+ 
 export function licenseWoj(r) {
   if (r.wojKey) return { key: r.wojKey, label: wojLabel(r.wojKey), approx: false };
   const k = postcodeWojewodztwo(r.postcode, r.country || 'PL');
   return k ? { key: k, label: wojLabel(k), approx: true } : null;
 }
 
-/** Klucz tytułu do filtra: z listy tytułów (facets), a gdy nie ma — znormalizowany tekst. */
+ 
 const titleKey = (F, t) => { const l = String(t).toLowerCase(), f = F && (F.titles || []).find(x => String(x.label || x.key).toLowerCase() === l); return f ? f.key : l; };
 
-/** Zestaw oznaczeń dla wiersza listy. setFilter(patch) ustawia filtr klikniętą wartością; license: czy pokazywać oznaczenie licencji (zamówienia). */
+ 
 export function osaBadges(r, setFilter, license, facets) {
   const out = [];
   const src = 'Źródło: notatka klienta.';
@@ -79,7 +79,7 @@ export function osaBadges(r, setFilter, license, facets) {
   return out.length ? el('div', { class: 'osa-badges' }, out) : null;
 }
 
-/** Wartości do eksportu. */
+ 
 export const osaExport = r => ({ woj: r.wojKey ? wojLabel(r.wojKey) : (r.woj || ''), kind: r.kind || '', title: r.orszakTitle || '', tags: tagList(r.tags).join(', ') });
 export function licenseExport(r) {
   if (!Number(r.hasLicense)) return '';
@@ -87,19 +87,19 @@ export function licenseExport(r) {
   return w ? w.label + (w.approx ? ' (z kodu pocztowego)' : '') : 'brak woj.';
 }
 
-/** Pary do dl() dla sekcji „Orszak (z notatki)”. r — wiersz listy (z polami OSA). */
+ 
 export function osaDetailPairs(r) {
   const lab = osaExport(r), tip = 'Z notatki klienta';
   return [['Województwo', lab.woj, tip], ['Rodzaj podmiotu', lab.kind, tip], ['Tytuł orszaku', lab.title, tip], ['Miejscowość', r.town || '', tip],
     ['Tagi', tagList(r.tags).map(t => '#' + t).join(' '), tip]];
 }
 
-// ─── Pasek filtrów ──────────────────────────────────────────────────────────
 
-/**
- * o: { prefix, withLicense, getQ(), apply(patch), facets() → facets | null }
- * Zwraca { node, sync() }. sync() odświeża listy wyboru i stan kontrolek z getQ().
- */
+
+
+
+
+
 export function osaBar(o) {
   const id = n => o.prefix + n;
   const mkMs = (suffix, field, all, short, noun, tip) => multiSelect({ id: id(suffix), all, short, noun, tip, onChange: csv => o.apply({ [field]: csv }) });
@@ -109,7 +109,7 @@ export function osaBar(o) {
   const title = mkMs('Title', 'title', 'Wszystkie tytuły orszaku', 'Tytuł', 'Tytuł orszaku', 'Tylko klienci z wybranymi tytułami orszaku — można zaznaczyć kilka; wyszukiwarka na liście pomaga znaleźć tytuł. „— bez danych —” pokazuje klientów bez tytułu.');
   const nodata = el('input', { type: 'checkbox', id: id('NoData'), onchange: ev => o.apply({ nodata: ev.target.checked }) });
   const nodataL = el('label', { class: 'osa-chk', id: id('NoDataL') }, nodata, ' pokaż bez danych');
-  // tryb „wszystkie wybrane tagi” — tylko tam, gdzie lista go obsługuje (Klienci: o.tagMode)
+
   const tagAll = el('input', { type: 'checkbox', id: id('TagAll'), onchange: ev => o.apply({ tagAll: ev.target.checked }) });
   const tagAllL = o.tagMode ? el('label', { class: 'osa-chk', id: id('TagAllL'), title: 'Gdy zaznaczysz kilka tagów: pokaż tylko klientów, którzy mają je WSZYSTKIE (domyślnie — któregokolwiek z nich)' }, tagAll, ' wszystkie tagi') : null;
   const lic = el('input', { type: 'checkbox', id: id('Lic'), onchange: ev => o.apply({ lic: ev.target.checked }) });
@@ -122,7 +122,7 @@ export function osaBar(o) {
     BADGE_KINDS.filter(b => b.k !== 'lic' || o.withLicense).map(b => el('label', { class: 'osa-chk', title: b.tip },
       el('input', { type: 'checkbox', 'data-pref': b.k, checked: prefs[b.k], onchange: ev => { const p = badgePrefs(); p[b.k] = ev.target.checked; store(BKEY, p); applyBadgePrefs(p); } }), ' ' + b.label)));
   viewBtn.onclick = () => { view.hidden = !view.hidden; viewBtn.setAttribute('aria-expanded', String(!view.hidden)); viewBtn.textContent = view.hidden ? 'Widok ▾' : 'Widok ▴'; };
-  // plain: wiersz w zwykłym panelu „Filtry” (Zamówienia) — bez wyróżnionego paska i napisu „★ OSA”
+
   const star = o.plain ? el('span', { class: 'label tip', title: 'Dane z notatki klienta w sklepie: województwo, rodzaj podmiotu, tytuł orszaku i tagi. Liczby to liczba klientów.' }, 'Orszak') : el('span', { class: 'osa-star tip', title: 'Filtry z notatki klienta w sklepie: województwo, rodzaj podmiotu, tytuł orszaku i tagi. Liczby to liczba klientów.' }, '★ OSA');
   const node = el('div', { class: o.plain ? 'osa-inline' : 'osa-bar', id: id('Bar') },
     el('div', { class: 'osa-row' }, star, woj.node, kind.node, title.node, tag.node, tagAllL, nodataL, licL, clear, viewBtn), view);
@@ -145,3 +145,4 @@ export function osaBar(o) {
   }
   return { node, sync };
 }
+//osa:h337e3cdee931

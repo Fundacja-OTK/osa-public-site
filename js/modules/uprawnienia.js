@@ -1,19 +1,19 @@
-// Moduł „Uprawnienia” (Konto i administracja; tylko administrator panelu): edytor uprawnień grup administratorów Selly.
-// Otwarcie grupy: kopia panelu (perms:cached, D1 — bez zapytań do Selly) od razu; moduły starsze niż 6 h / brakujące — z Selly w tle, kilka wywołań naraz.
-// Dane i zapis: formularze Selly na sesji Selly zalogowanego użytkownika (Worker: perms:groups / perms:cached / perms:read / perms:save → modules/permsEditor.js,
-// silnik shared/sellyNative.js). Selly sam egzekwuje swoje prawa. Nie zmienia członkostwa grup ani kont. Logika: modules/uprawnieniaLogika.js.
-// Trasy: #/uprawnienia (lista grup), #/uprawnienia/<id grupy> (edytor).
-import { el, flash, loadingBox, debounce, plural, menuButton } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import * as L from './uprawnieniaLogika.js?v=56c844f7';
 
-const CHUNK = 2;            // stron modułów na wywołanie (≤ PERM_MAX_MODULES w silniku; mało = lekkie wywołania Workera, szybkie pierwsze wyniki)
-const PARALLEL = 5;         // wywołań naraz (każde w swoim limicie zapytań i CPU Workera; budżet Selly P1 pilnuje serwer)
-const PAGE_TTL = 6 * 3600e3;          // kopia strony modułu starsza niż 6 h → odświeżenie w tle
-const LIST_TTL = 7 * 24 * 3600e3;     // lista modułów grupy zmienia się rzadko — tydzień
-const PAUSE_MS = 250;       // przerwa między zapisami modułów
+
+
+
+
+import { el, flash, loadingBox, debounce, plural, menuButton } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import * as L from './uprawnieniaLogika.js?v=he149f139edba';
+
+const CHUNK = 2;
+const PARALLEL = 5;
+const PAGE_TTL = 6 * 3600e3;
+const LIST_TTL = 7 * 24 * 3600e3;
+const PAUSE_MS = 250;
 const S = { root: null, seq: 0, groups: null, gid: '', model: null, modulesMs: 0, job: null, filter: 'all', q: '', pendingQ: '', open: new Set(), saving: false, ui: null, raf: 0 };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -27,7 +27,7 @@ addLeaveGuard(h => (S.saving ? 'Trwa zapis uprawnień w Selly — opuszczenie ek
 addLeaveGuard(h => (dirty() && String(h || '').split('?')[0] !== '#/uprawnienia/' + S.gid ? 'Masz niezapisane zmiany uprawnień grupy. Opuścić ekran bez zapisywania w Selly?' : null));
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
 
-/** Wywołanie akcji → data albo wyjątek z komunikatem (błąd serwera, odmowa, błąd silnika; przy konflikcie — świeża strona modułu w `page`). */
+ 
 async function call(action, params) {
   let r;
   try { r = await api(action, params); } catch (e) { throw Object.assign(new Error(e.message || 'błąd serwera'), { code: e.code }); }
@@ -35,8 +35,8 @@ async function call(action, params) {
   return r && r.data !== undefined ? r.data : r;
 }
 
-// ─── Odczyt z Selly: kilka wywołań naraz, po CHUNK modułów, wyniki od razu w modelu ───────────────
-/** job: { queue, total, done, error, waiting, prioritize(m), stop(), promise }. onPage(moduł) po każdej stronie, onProgress(job). */
+
+ 
 function startLoad(model, modules, onPage, onProgress) {
   const job = { queue: [...new Set(modules)], total: 0, done: 0, error: null, waiting: '', stopped: false, fails: 0 };
   job.total = job.queue.length;
@@ -62,7 +62,7 @@ function startLoad(model, modules, onPage, onProgress) {
   return job;
 }
 
-/** Cała grupa (np. źródło „Jak inna grupa”): kopia panelu + odczyt z Selly tylko brakujących / starych modułów. */
+ 
 async function loadGroupFull(gid, onProgress) {
   const c = await call('perms:cached', { groupId: gid });
   let modules = c.modules;
@@ -77,7 +77,7 @@ async function loadGroupFull(gid, onProgress) {
   return model;
 }
 
-// ─── Lista grup ───────────────────────────────────────────────────────────
+
 async function showGroups() {
   const my = ++S.seq;
   S.root.replaceChildren(toolbar('Wybierz grupę, której uprawnienia chcesz zobaczyć lub zmienić.'), el('div', { class: 'card', id: 'peGroups' }, loadingBox('Pobieram grupy z Selly…')));
@@ -94,7 +94,7 @@ function groupList(current) {
     el('a', { href: '#/uprawnienia/' + g.id, class: 'chip', 'aria-current': g.id === current ? 'page' : null, title: 'Uprawnienia grupy „' + g.name + '”' }, g.name,
       g.users == null ? null : el('span', { class: 'ord-n tip', title: 'Liczba kont administratorów w tej grupie (wg Selly)' }, ' · ' + n(g.users, 'konto', 'konta', 'kont'))))));
 }
-// Część widoku „Konta i uprawnienia” (modules/konta.js): te same zakładki Konta / Grupy, powrót do karty grupy
+
 function toolbar(sub) {
   return el('div', { class: 'pe-top' }, el('nav', { class: 'viewnav kt-tabs', 'aria-label': 'Konta i uprawnienia', id: 'peTabs' },
     el('a', { href: '#/admini', title: 'Konta administratorów Selly: dane, grupy, blokada' }, 'Konta'),
@@ -108,7 +108,7 @@ function errBox(text, retry) {
   return el('div', { class: 'empty error' }, text, retry ? el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie')) : null);
 }
 
-// ─── Edytor grupy: kopia panelu od razu, odczyt z Selly w tle ──────────────────
+
 async function showGroup(gid) {
   const my = ++S.seq;
   if (S.model && S.model.groupId === gid) { renderEditor(); return; }
@@ -118,7 +118,7 @@ async function showGroup(gid) {
   try {
     const c = await call('perms:cached', { groupId: gid });
     if (my !== S.seq) return;
-    if (!S.groups && c.groups) S.groups = c.groups;   // nazwy grup z kopii (lista grup odświeża się na ekranie #/uprawnienia)
+    if (!S.groups && c.groups) S.groups = c.groups;
     if (!S.groups) call('perms:groups', {}).then(d => { S.groups = d.groups || []; if (S.model && my === S.seq) renderEditor(); }).catch(() => {});
     if (c.modules && c.modules.length) {
       S.model = L.buildModel(gid, c.modules, c.pages || []); S.modulesMs = c.modulesMs || 0;
@@ -127,7 +127,7 @@ async function showGroup(gid) {
       else { const stale = L.staleModules(S.model, Date.now(), PAGE_TTL); if (stale.length) liveLoad(stale); }
       return;
     }
-    const meta = await call('perms:read', { groupId: gid });   // pierwsze otwarcie: lista modułów z Selly, strony w tle
+    const meta = await call('perms:read', { groupId: gid });
     if (my !== S.seq) return;
     S.model = L.buildModel(gid, meta.modules || [], []); S.modulesMs = meta.ms || Date.now();
     renderEditor();
@@ -138,15 +138,15 @@ async function showGroup(gid) {
   }
 }
 
-/** Odczyt modułów z Selly w tle (sekcje wypełniają się w miarę nadchodzenia stron). */
+ 
 function liveLoad(modules) {
   if (S.job) S.job.stop();
   const my = S.seq, model = S.model;
   S.job = startLoad(model, modules, mod => { if (my === S.seq && S.model === model) scheduleRefresh(mod); }, () => { if (my === S.seq && S.model === model) renderState(); });
-  renderState();   // „wczytano 0/N” od razu, nie dopiero po pierwszej odpowiedzi Selly
+  renderState();
   S.job.promise.then(() => { if (my === S.seq && S.model === model && S.ui) { renderState(); renderRo(); } });
 }
-/** ↻ Odśwież z Selly: lista modułów (gdy listToo) i wszystkie strony; zmiany w edytorze zostają. */
+ 
 async function refreshLive(listToo) {
   const my = S.seq, model = S.model;
   if (listToo) {
@@ -162,7 +162,7 @@ async function refreshLive(listToo) {
   liveLoad(model.modules.map(m => m.module));
   scheduleRefresh();
 }
-/** Odświeżenie widoku po nadejściu stron: tylko sekcje tych modułów (reszta — także pole szukania i kliknięte wiersze — zostaje); mod pominięty = całość. */
+ 
 const pendingMods = new Set();
 let pendingAll = false;
 function scheduleRefresh(mod) {
@@ -197,7 +197,7 @@ function renderState() {
     onclick: () => refreshLive(true) }, '↻ Odśwież z Selly'));
   S.ui.state.replaceChildren(...parts);
 }
-/** Rozwinięcie niewczytanego modułu: najpierw on (w trwającym odczycie albo osobno). */
+ 
 function wantModule(mod) {
   if (mod.loaded) return;
   if (S.job && !S.job.stopped && !S.job.error && S.job.queue.includes(mod.module)) S.job.prioritize(mod.module);
@@ -321,7 +321,7 @@ function renderBar() {
     el('button', { type: 'button', class: 'primary', id: 'peReview', onclick: reviewDialog, title: 'Pokazuje „było → będzie” dla każdego modułu przed zapisem w Selly' }, 'Przejrzyj i zapisz…'));
 }
 
-// ─── Okna: podgląd zmian + zapis, kopiowanie z innej grupy ───────────────────
+
 function modal(title, body, actions) {
   const wrap = el('div', { class: 'nat-modal', id: 'peModal' }, el('div', { class: 'nat-dialog card pe-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     el('h3', null, title), body, el('div', { class: 'nat-actions nat-dlg-actions' }, ...actions)));
@@ -354,10 +354,10 @@ function reviewDialog() {
         if (d.verified) { if (!d.page) L.markSaved(S.model, x.module); res.push({ x, ok: true }); cell.textContent = ' · ✓ zapisano i sprawdzono'; cell.className = 'pe-res ok'; }
         else { res.push({ x, ok: false, msg: 'Selly nie potwierdziło: ' + (d.mismatches || []).length + ' poz.' }); cell.textContent = ' · ⚠ zapisano, ale ponowny odczyt pokazuje inne wartości (' + (d.mismatches || []).length + ') — wczytaj grupę ponownie'; cell.className = 'pe-res warn'; }
       } catch (e) {
-        if (e.page) L.applyPage(S.model, e.page, e.ms || Date.now());   // konflikt: aktualny stan z Selly, zamiary użytkownika zostają
+        if (e.page) L.applyPage(S.model, e.page, e.ms || Date.now());
         res.push({ x, ok: false, conflict: e.code === 'conflict', msg: e.message });
         cell.textContent = ' · ✗ ' + e.message; cell.className = 'pe-res bad';
-        if (['login', 'denied', 'budget', 403].includes(e.code)) break;   // sesja, odmowa Selly, limit zapytań — kolejne moduły też by nie przeszły
+        if (['login', 'denied', 'budget', 403].includes(e.code)) break;
       }
       if (x !== ch[ch.length - 1]) await sleep(PAUSE_MS);
     }
@@ -404,10 +404,11 @@ export default {
     S.root = root;
     if (!isAdmin()) { S.root.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Edytor uprawnień jest dostępny tylko dla administratora panelu.'))); return; }
     const id = (params && params.parts && params.parts[0]) || '';
-    const q = params && params.query && params.query.get('q');   // z macierzy uprawnień (konta.js): trasa / moduł do wyszukania
+    const q = params && params.query && params.query.get('q');
     if (q && /^\d{1,12}$/.test(id)) { S.pendingQ = String(q).slice(0, 120); if (S.model && S.model.groupId === id) { S.q = S.pendingQ; S.pendingQ = ''; } }
     if (!/^\d{1,12}$/.test(id)) S.gid = '';
-    if (/^\d{1,12}$/.test(id)) showGroup(id); else { S.model = null; showGroups(); }   // zmiany porzucone dopiero po potwierdzeniu strażnika wyjścia
+    if (/^\d{1,12}$/.test(id)) showGroup(id); else { S.model = null; showGroups(); }
   },
-  unmount() { S.seq++; if (S.job) S.job.stop(); S.job = null; S.model = null; S.saving = false; },   // wyjście potwierdzone strażnikiem = zmiany porzucone
+  unmount() { S.seq++; if (S.job) S.job.stop(); S.job = null; S.model = null; S.saving = false; },
 };
+//osa:h3340e6d1adb0

@@ -1,18 +1,18 @@
-// Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
-// etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=56c844f7';
-import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=56c844f7';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=56c844f7';
-import { gateBox } from './przesylkiKontrola.js?v=56c844f7';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=56c844f7';
+
+
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=haa40d5a7d028';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=h257de1aec697';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=h5a47c44ed148';
+import { gateBox } from './przesylkiKontrola.js?v=hd601b7e2272b';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=h40c01a623d5a';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));
 
-/** Ponowienie NIEPEWNYCH: nigdy główny przycisk ani część „Ponów nieudane” — dopiero po sprawdzeniu w Selly i potwierdzeniu, czym grozi druga próba. */
+ 
 function forceButton({ id, n, text, run, write }) {
   return el('button', { type: 'button', class: 'ghost small-btn', write, id, title: 'Panel nie mógł sam sprawdzić tych pozycji. Pokaże jedno pytanie, bo druga próba może kosztować albo wysłać drugi e-mail.', onclick: async ev => {
     const b = ev.currentTarget || ev.target;
@@ -20,23 +20,23 @@ function forceButton({ id, n, text, run, write }) {
   } }, 'Ponów niepewne (' + n + ')…');
 }
 
-/** Lista statusów do wyboru z podpowiedzią „Nadane”. */
+ 
 function statusSelect(id, label, tip) {
   const s = el('select', { id, 'aria-label': label, title: tip }, statuses().map(x => el('option', { value: String(x.id) }, x.name)));
   const g = sentStatusGuess(); if (g) s.value = g;
   return s;
 }
 
-/**
- * Wynik partii (listy przez API i przesyłki formularzem Selly): liczby OK / odrzucone, odrzucone z powodem (link do zamówienia),
- * utworzone (zwinięte), jedna akcja główna — „Ponów nieudane”, a bez błędów „Pobierz etykiety”; niżej status udanych.
- * o: { key, title, okWord, done: [{ id, tracking }], failed: [{ id, error }], retry(ids), retryTip, recheck?(ids),
- *      force?(ids) + forceText (ponowienie niepewnych po potwierdzeniu — gdy nie ma recheck), labels: bool, pendingNote, close }
- */
+
+
+
+
+
+
 export function resultView(box, o) {
-  // „niepewne”: list utworzony bez numeru / etykiety w odczycie zwrotnym albo błąd po wysłaniu żądania — nie ponawiamy tworzenia, tylko „Sprawdź ponownie” (GET)
+
   const allFailed = o.failed, uncFail = allFailed.filter(f => f.uncertain), failed = allFailed.filter(f => !f.uncertain);
-  const again = failed.filter(f => f.code !== 'cancelled');   // anulowanemu serwer odmówi zawsze — ponawianie nic nie da
+  const again = failed.filter(f => f.code !== 'cancelled');
   const uncDone = o.done.filter(d => d.state === 'uncertain'), done = o.done;
   const unc = [...uncFail.map(f => ({ id: f.id, why: f.error })), ...uncDone.map(d => ({ id: d.id, why: d.tracking ? 'jest numer przesyłki, ale Selly nie zwraca etykiety' : 'brak numeru przesyłki w zamówieniu' }))];
   const stSel = statusSelect('shipNewStatus', 'Nowy status', 'Status, który ustawimy zamówieniom z udaną akcją (podpowiadamy „Nadane”)');
@@ -76,23 +76,23 @@ export function resultView(box, o) {
       el('label', { class: 'field-inline', title: 'Ustaw wybrany status dla zamówień, którym akcja się udała (podpowiadamy status z „Nadane” w nazwie)' }, 'Status udanych', stSel),
       el('button', { type: 'button', class: 'secondary', write: ['przesylki', 'zamowienia'], id: 'shipSetStatus', title: 'Zmienia status w Selly (może uruchomić powiadomienia dla klientów, jeśli tak skonfigurowano status)',
         onclick: ev => setStatusDone(box, done.map(d => String(d.id)), stSel.value, ev.target) }, 'Zmień status udanych')) : null);
-  // Wynik (z „Ponów nieudane”) nie może zostać pod przyklejonym dolnym paskiem zaznaczonych — przy wyższej stronie (np. uwaga nad kolejką) przyciski lądowały pod nim
+
   if (box.scrollIntoView) box.scrollIntoView({ block: (box.offsetHeight || 0) < innerHeight * 0.6 ? 'center' : 'start' });
 }
 
-// ─── Tworzenie listów (przewoźnicy z API) ───────────────────────────────────
 
-/** rows: jedno zamówienie z przycisku w wierszu albo (domyślnie) zaznaczone bez numeru przesyłki. */
+
+ 
 export function startCreate(given) {
   const host = S.ui.dlg, key = S.view, rows = (given || [...S.sel.values()]).filter(r => !r.tracking), name = courierName(key);
   if (manualOf(key) || !rows.length) return;
   const box = el('div', { class: 'card ord-dialog', role: 'dialog', 'aria-label': 'Tworzenie listów przewozowych' });
   host.replaceChildren(box);
-  const doneAll = new Map();   // id → { tracking, state }
-  const failedAll = new Map(); // id → { id, error, uncertain }
+  const doneAll = new Map();
+  const failedAll = new Map();
   const close = () => host.replaceChildren();
 
-  // Zamówienia, które nie powinny dostać płatnego listu (anulowane, nieopłacone, już wysłane, ⚠), są pomijane; liczby i powody widać tutaj
+
   const gate = gateBox(rows, () => paint(), !!given && rows.length === 1);
   const title = el('h3', { id: 'shipDlgTitle' }), notes = el('div');
   const go = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipConfirm', onclick: () => { const ids = gate.rows().map(r => String(r.id)); if (ids.length) run(ids); } });
@@ -133,7 +133,7 @@ export function startCreate(given) {
     for (const chunk of chunks) {
       const p = { courier: key, orderIds: chunk, params };
       if (key === 'inpost') {
-        // Paczkomat odbiorcy integracja Selly bierze z zamówienia — wysyłamy tylko poprawione (Worker zapisze je w zamówieniu)
+
         const per = {};
         for (const id of chunk) { const r = rows.find(x => String(x.id) === id) || (S.lv ? S.lv.rows : []).find(x => String(x.id) === id); const v = r ? lockerChange(r) : null; if (v) per[id] = { locker: v }; }
         if (Object.keys(per).length) p.perOrder = per;
@@ -147,16 +147,16 @@ export function startCreate(given) {
         for (const id of chunk) if (!seen.has(id)) failed.push({ id, error: 'brak potwierdzenia z serwera — sprawdź w Selly, czy list nie powstał', uncertain: true });
         noteMade(key, ok);
       } catch (e) {
-        // 400 = serwer odrzucił żądanie przed wysłaniem do Selly (np. za długie pole): list na pewno nie powstał
+
         const refused = e.code === 400;
         for (const id of chunk) failed.push({ id, error: (e.message || 'błąd połączenia') + (refused ? '' : ' — sprawdź w Selly, czy list nie powstał'), uncertain: !refused });
       }
       handled += chunk.length;
       bar.value = handled; label.textContent = 'Tworzę: ' + handled + ' z ' + ids.length;
     }
-    // serwer nie tworzy drugiego listu, gdy zamówienie ma już numer przesyłki (np. poprzednia próba przerwana po utworzeniu listu)
+
     if (existing) flash('', cnt(existing, 'zamówienie miało', 'zamówienia miały', 'zamówień miało') + ' już list przewozowy — nie utworzono drugiego (pokazujemy istniejący numer).');
-    // bez numeru / potwierdzenia: panel sam czyta zamówienia z Selly (nic nie tworzy), zanim pokaże wynik
+
     const open = [...failedAll.values()].filter(f => f.uncertain).map(f => f.id).concat([...doneAll].filter(([, v]) => v.state === 'uncertain').map(([id]) => id));
     if (open.length) { label.textContent = 'Sprawdzam w Selly listy bez potwierdzenia (' + open.length + ')…'; await new Promise(r => setTimeout(r, 2500)); await recheck(open); return; }
     showResult();
@@ -171,7 +171,7 @@ export function startCreate(given) {
       retryTip: 'Spróbuj ponownie tylko dla zamówień odrzuconych (popraw je najpierw, np. paczkomat); niepewnych nie ponawiamy — użyj „Sprawdź ponownie”', labels: true, close });
   }
 
-  /** „Sprawdź ponownie”: odczyt z Selly (numer przesyłki + etykieta) bez tworzenia listu — serwer przy recheck nic nie zapisuje. */
+ 
   async function recheck(ids) {
     const btn = document.getElementById('shipRecheck'); if (btn) btn.disabled = true;
     for (let i = 0; i < ids.length; i += maxBatch()) {
@@ -187,9 +187,9 @@ export function startCreate(given) {
   }
 }
 
-// ─── Status ─────────────────────────────────────────────────────────────────
 
-/** Zmiana statusu zamówień z kolejki (np. „Nadane” po oddaniu paczek kurierowi; z paska „Następny krok” — właśnie nadanych). */
+
+ 
 export function startStatus(ids, title) {
   const host = S.ui.dlg;
   if (!ids.length) return;
@@ -208,13 +208,13 @@ export function startStatus(ids, title) {
   box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
 }
 
-export async function setStatusDone(box, ids, statusId, btn, call = api) {   // call: podmiana w teście
+export async function setStatusDone(box, ids, statusId, btn, call = api) {
   const batch = Math.max(1, Number(S.ordMeta && S.ordMeta.maxStatusBatch) || 50), key = S.view;
   btn.disabled = true;
   const bar = el('progress', { max: String(ids.length), value: '0', 'aria-label': 'Postęp zmiany statusu' });
   const label = el('div', { class: 'muted small', role: 'status', id: 'shipStatusRes' }, 'Zmieniam status: 0 z ' + ids.length);
   box.append(bar, label);
-  // wspólna zmiana statusu porcjami (lib/statusBatch.js): rozróżnia odrzucone od niepewnych — ponowienie niepewnego mogłoby wysłać klientowi drugi e-mail
+
   const r = await setStatusInChunks(call, ids, statusId, { batch, onProgress: n => { bar.value = n; label.textContent = 'Zmieniam status: ' + n + ' z ' + ids.length; } });
   const bad = r.failed.filter(f => !f.uncertain).map(f => f.id), unsure = r.failed.filter(f => f.uncertain).map(f => f.id);
   const list = x => ' (' + x.slice(0, 10).map(numOf).join(', ') + (x.length > 10 ? ' …' : '') + ') ';
@@ -230,7 +230,7 @@ export async function setStatusDone(box, ids, statusId, btn, call = api) {   // 
   S.lv.reload();
 }
 
-// ─── Etykiety ───────────────────────────────────────────────────────────────
+
 
 function b64Bytes(b64) {
   const bin = atob(String(b64 || '').replace(/\s+/g, '')), a = new Uint8Array(bin.length);
@@ -238,7 +238,7 @@ function b64Bytes(b64) {
   return a;
 }
 
-// Format partii etykiet: 'pdf' (domyślnie — jeden plik, jeden wydruk) albo 'zip' (osobne pliki); wybór pamiętany w tej przeglądarce.
+
 const FMT_KEY = 'osa-ship-lblfmt';
 function labelFmt(v) {
   if (v === undefined) return store(FMT_KEY) === 'zip' ? 'zip' : 'pdf';
@@ -246,7 +246,7 @@ function labelFmt(v) {
   return v;
 }
 
-/** Zapis partii (>1) w wybranym formacie; jeden PDF niemożliwy → ZIP z jawnym powodem. Bez żądań do serwera. */
+ 
 function saveBatch(files, fmt, key) {
   const base = 'etykiety-' + key + '-' + today(), n = files.length;
   let reason = '';
@@ -262,7 +262,7 @@ function saveBatch(files, fmt, key) {
   return { fmt: 'zip', reason };
 }
 
-/** Komunikat po pobraniu partii: co dostałeś + zawsze druga postać (z pobranych już danych, bez ponownego pobierania). */
+ 
 function labelNotice(files, res, key) {
   const old = document.getElementById('shipLblFmt'); if (old) old.remove();
   const swap = to => () => { labelFmt(to); labelNotice(files, saveBatch(files, to, key), key); };
@@ -274,10 +274,10 @@ function labelNotice(files, res, key) {
         el('button', { type: 'button', class: 'ghost small-btn', id: 'shipLblAsZip', title: 'Zapisz te same etykiety jako osobne pliki PDF w archiwum ZIP (bez ponownego pobierania). Zapamiętamy ten wybór na następne razy.', onclick: swap('zip') }, 'Pobierz jako ZIP')]
       : ['Etykiety (' + n + ') w archiwum ZIP (osobne pliki). ',
         el('button', { type: 'button', class: 'ghost small-btn', id: 'shipLblAsPdf', title: 'Zapisz te same etykiety jako jeden plik PDF (bez ponownego pobierania). Zapamiętamy ten wybór na następne razy.', onclick: swap('pdf') }, 'Pobierz jako jeden PDF')];
-  // S.ui.dlg to stały kontener okien listy — „okno otwarte” = ma treść (pusty kontener blokowałby pasek kroku, przesylki.js)
+
   const host = S.ui.dlg && S.ui.dlg.isConnected && S.ui.dlg.childElementCount ? S.ui.dlg : null;
   if (host) { host.append(el('div', { class: 'notice' + (res.reason ? ' warn' : ''), role: 'status', id: 'shipLblFmt' }, ...body)); return; }
-  // bez okna (pasek kroku, lista): komunikat z przyciskiem w obszarze toastów; znika po 15 s (stoi, gdy kursor / fokus na nim)
+
   const toasts = document.getElementById('toasts');
   if (!toasts) return;
   const t = el('div', { class: 'toast-item ship-lbl-toast' + (res.reason ? ' err' : ''), role: 'status', id: 'shipLblFmt' }, ...body);
@@ -290,7 +290,7 @@ function labelNotice(files, res, key) {
   arm();
 }
 
-/** items: [{ id, tracking? }]. Jedna etykieta → PDF; więcej → jeden PDF (domyślnie) albo ZIP (wybór pamiętany; fmt wymusza i zapamiętuje). */
+ 
 export async function downloadLabels(items, btn, fmt) {
   const key = S.view;
   if (fmt) labelFmt(fmt);
@@ -310,7 +310,7 @@ export async function downloadLabels(items, btn, fmt) {
   if (btn) btn.disabled = false;
   const old = document.getElementById('shipLblRes'); if (old) old.remove();
   if (errors.length) {
-    // Wynik per zamówienie: które etykiety się nie pobrały + ponowienie tylko dla nich
+
     const host = S.ui.dlg && S.ui.dlg.isConnected ? S.ui.dlg : null;
     if (host) host.append(el('div', { class: 'notice warn', role: 'status', id: 'shipLblRes' },
       'Nie pobrano etykiet (' + errors.length + '): ' + errors.slice(0, 5).map(x => x.msg).join('; ') + (errors.length > 5 ? ' …' : '') + ' ',
@@ -323,3 +323,4 @@ export async function downloadLabels(items, btn, fmt) {
   if (files.length === 1) saveBlob(new Blob([files[0].data], { type: files[0].type }), files[0].name, 'Pobrano etykietę');
   else labelNotice(files, saveBatch(files, labelFmt(), key), key);
 }
+//osa:h1f7bc7fde7bc

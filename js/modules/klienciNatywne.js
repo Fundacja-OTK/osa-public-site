@@ -1,15 +1,15 @@
-// Klienci — dodatki karty przez natywne ekrany Selly (P6; shared/native/klienci.js, sesja Selly zalogowanego użytkownika):
-// status i data notatki (`klient-notatka`), rabaty wg producentów (`klient-rabaty-prod`, zmiana procentu istniejącego rabatu),
-// producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
-// (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
-// Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=56c844f7';
-import { guardForm } from '../core/dirty.js?v=56c844f7';
-import { ctx, api } from '../core/client.js?v=56c844f7';
-import { lazyFold } from './klienciExtra.js?v=56c844f7';
-import { nativeMargin } from './klienciForm.js?v=56c844f7';
+
+
+
+
+
+import { el, flash, sellyLink } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=h7b70cb5d1e50';
+import { guardForm } from '../core/dirty.js?v=h41ed22072945';
+import { ctx, api } from '../core/client.js?v=h05b4f10cf3f5';
+import { lazyFold } from './klienciExtra.js?v=hc62b828b53a8';
+import { nativeMargin } from './klienciForm.js?v=h088c993069a1';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -21,18 +21,18 @@ function control(f, prefix, label, tip) {
   return el('input', { ...common, type: f.type === 'date' ? 'date' : 'text', value: f.value, maxlength: '200', inputmode: /procent|rabat|wartosc|dni/.test(f.name) ? 'decimal' : null });
 }
 
-/** Zmienione pola formularza (tylko różne od stanu z Selly). */
+ 
 function collect(form, orig) {
   const ch = {};
   for (const i of form.querySelectorAll('[data-field]')) { const v = i.type === 'checkbox' ? (i.checked ? i.dataset.on : '') : i.value; if (v !== orig[i.dataset.field]) ch[i.dataset.field] = v; }
   return ch;
 }
 
-/**
- * Edycja kilku pól karty natywnej: { screen, id, prefix, labels, tips, title (okna potwierdzenia), onDone } → węzeł formularza.
- * fields = pola edytowalne z odczytu (view:'record'); zapis tylko zmienionych, `expect` = stan z chwili odczytu (konflikt, gdy ktoś zmienił w Selly).
- * Konflikt / niepotwierdzony zapis: formularz wczytuje aktualne wartości, a wpisane zostają (again → restoreForm). fieldPrefix: przedrostek id pól (domyślnie prefix).
- */
+
+
+
+
+
 export function nativeEditor(fields, opts, again) {
   const { screen, id, prefix, fieldPrefix = prefix, labels = {}, tips = {}, title, onDone, warn } = opts;
   const orig = Object.fromEntries(fields.map(f => [f.name, f.value]));
@@ -65,7 +65,7 @@ export function nativeEditor(fields, opts, again) {
     if (!pre.data.diff.length) { msg.replaceChildren(el('div', { class: 'notice' }, 'Bez zmian — wartości są już takie w Selly.')); return; }
     const table = el('table', { id: prefix + 'Diff' }, el('thead', null, el('tr', null, el('th', { title: 'Pole w Selly' }, 'Pole'), el('th', { title: 'Wartość teraz w Selly' }, 'Było'), el('th', { title: 'Wartość po zapisie' }, 'Będzie'))),
       el('tbody', null, pre.data.diff.map(d => el('tr', null, el('td', null, labels[d.name] || d.label || d.name), el('td', { class: 'nat-before' }, d.beforeText || '—'), el('td', null, el('strong', null, d.afterText || '—'))))));
-    const margin = nativeMargin(pre.data);   // rabat wg producenta: ostrzeżenie o marży z serwera (ekran zawsze pyta — nie ma go w QUICK)
+    const margin = nativeMargin(pre.data);
     save.disabled = true;
     try { await saveOrAsk(pre, go => { confirmDialog({ id: prefix + 'Confirm', title, body: el('div', null, table, margin.node, (pre.data.warn || warn) ? el('p', { class: 'muted' }, pre.data.warn || warn) : null),
       confirmLabel: 'Zapisz w Selly', focus: 'cancel', onConfirm: ({ close }) => go(close) }); }, async (extra, close) => {
@@ -85,7 +85,7 @@ export function nativeEditor(fields, opts, again) {
   return wrap;
 }
 
-// ─── Status i data notatki ──────────────────────────────────────────────────
+
 
 const NOTE_LABELS = { notatki_status: 'Status notatki', notatki_data: 'Data notatki' };
 const NOTE_TIPS = { notatki_status: 'Otwarte = sprawa do załatwienia; zamknięte = załatwione. Lista „Notatki klientów” filtruje po tym statusie.', notatki_data: 'Data notatki w Selly (np. kiedy wróci sprawa)' };
@@ -104,7 +104,7 @@ export function noteStatusFold(id, sellyUrl) {
   });
 }
 
-// ─── Płatności przypisane do klienta i EORI ───────────────────────────────────
+
 
 const payName = f => (/\S/.test(f.label || '') && f.label !== f.name ? 'Przypisana płatność: ' + f.label : 'Przypisana płatność nr ' + f.name.replace(/\D/g, ''));
 export function clientPaymentsFold(id, sellyUrl) {
@@ -120,7 +120,7 @@ export function clientPaymentsFold(id, sellyUrl) {
   });
 }
 
-// ─── Rabaty wg producentów ──────────────────────────────────────────────────
+
 
 export function producerDiscountsFold(id, sellyUrl) {
   return lazyFold('cliProdDiscFold', 'Rabaty wg producentów', 'Rabat procentowy klienta dla produktów wybranych producentów — z Selly', async (body, reload) => {
@@ -129,7 +129,7 @@ export function producerDiscountsFold(id, sellyUrl) {
     const r = await sellyCall({ op: 'read', screen: 'klient-rabaty-prod', view: 'list', query: { id: String(id) } });
     if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliProdDiscErr' }, r.error || 'Nie udało się odczytać rabatów z Selly'), link); return; }
     const d = r.data, edit = el('div', { id: 'cliProdDiscEdit' });
-    /** Dodanie rabatu: pusty formularz z Selly (dla tego klienta) → wybór producenta i procentu → podgląd → potwierdzenie → zapis. */
+ 
     const addNew = async () => {
       edit.replaceChildren(el('p', { class: 'muted small' }, 'Pobieram formularz z Selly…'));
       const nw = await sellyCall({ op: 'read', screen: 'klient-rabaty-prod', view: 'new', query: { id: String(id) } });
@@ -165,7 +165,7 @@ export function producerDiscountsFold(id, sellyUrl) {
         el('div', { class: 'kf-grid' }, el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, 'Producent'), prod), el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl' }, 'Rabat (%)'), pct)), msg,
         el('div', { class: 'ord-actions' }, go, el('button', { type: 'button', class: 'ghost', onclick: () => edit.replaceChildren() }, 'Anuluj'))));
     };
-    /** Usunięcie rabatu (tylko administrator): podgląd (czy Selly pokazuje przycisk) → okno „Usuń” → native:delete z numerem klienta. */
+ 
     const removeRow = async row => {
       const pre = await sellyCall({ op: 'delete', screen: 'klient-rabaty-prod', id: row.delId, parent: String(id), dryRun: true });
       if (!pre.ok) { flash('', pre.error || 'Nie udało się przygotować usunięcia'); return; }
@@ -203,7 +203,7 @@ export function producerDiscountsFold(id, sellyUrl) {
   });
 }
 
-// ─── Subkonta klienta (odczyt listy z Selly + usuwanie: tylko administrator) ─
+
 
 export function subaccountsFold(id, sellyUrl) {
   return lazyFold('cliSubFold', 'Subkonta (z Selly)', 'Lista subkont tego klienta w Selly; usuwanie — tylko administrator, po potwierdzeniu', async (body, reload) => {
@@ -212,7 +212,7 @@ export function subaccountsFold(id, sellyUrl) {
     const r = await sellyCall({ op: 'read', screen: 'klient-subkonta', view: 'list', query: { id: String(id) } });
     if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliSubErr' }, r.error || 'Nie udało się odczytać subkont z Selly'), link); return; }
     const d = r.data, rows = d.rows || [];
-    /** Usunięcie subkonta (tylko administrator): podgląd (czy Selly pokazuje przycisk) → okno „Usuń” → native:delete z numerem klienta → odczyt kontrolny po stronie silnika. */
+ 
     const removeRow = async row => {
       const pre = await sellyCall({ op: 'delete', screen: 'klient-subkonta', id: row.delId, parent: String(id), dryRun: true });
       if (!pre.ok) { flash('', pre.error || 'Nie udało się przygotować usunięcia'); return; }
@@ -225,7 +225,7 @@ export function subaccountsFold(id, sellyUrl) {
           flash('', res.data && res.data.verified ? 'Subkonto usunięte w Selly' : 'Selly przyjęło usunięcie, ale nie potwierdziło — sprawdź w Selly'); reload();
         } });
     };
-    const keep = (d.headers || []).map((h, i) => i).filter(i => !/^dzia[łl]ani/i.test(String(d.headers[i]))), heads = keep.map(i => d.headers[i]);   // kolumny po indeksie (nagłówek działań może być w środku)
+    const keep = (d.headers || []).map((h, i) => i).filter(i => !/^dzia[łl]ani/i.test(String(d.headers[i]))), heads = keep.map(i => d.headers[i]);
     const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'cliSubTable', class: 'lv-table lv-cards' },
       el('thead', null, el('tr', null, heads.map(h => el('th', { title: h }, h)), admin ? el('th', { title: 'Działania' }, 'Działania') : null)),
       el('tbody', null, rows.map(row => el('tr', { 'data-id': row.delId || null }, keep.map((i, k) => el('td', { 'data-label': heads[k] }, (row.cells[i] || {}).text || '')),
@@ -237,17 +237,17 @@ export function subaccountsFold(id, sellyUrl) {
   });
 }
 
-// ─── Producenci zablokowani ─────────────────────────────────────────────────
+
 
 export function blockedProducersFold(id, sellyUrl) {
   return lazyFold('cliProdBlkFold', 'Producenci zablokowani', 'Producenci, których produktów klient nie widzi w sklepie — z Selly', async (body, reload) => {
     const link = sellyLink('Producenci w Selly ↗', sellyUrl + '?a=klienci.producenci&id=' + encodeURIComponent(id), 'Ten sam ekran w panelu Selly');
     const read = () => sellyCall({ op: 'read', screen: 'klient-producenci', view: 'record', id });
-    /** again: { was, picked } — konflikt: zaznaczenia zmienione przez użytkownika nakładamy na aktualną listę z Selly. */
+ 
     const draw = (r, again) => {
     if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliProdBlkErr' }, r.error || 'Nie udało się odczytać producentów z Selly'), link); return; }
     const pick = r.data.pick;
-    if (!r.data.canSave || !pick) {   // układ formularza inny niż oczekiwany: tylko podgląd tekstowy + link
+    if (!r.data.canSave || !pick) {
       const f = (r.data.fields || []).find(x => /^producenci_blokowani/.test(x.name));
       const names = f && f.value ? String(f.value).split(', ').filter(Boolean) : [];
       body.replaceChildren(names.length ? el('ul', { class: 'kf-list', id: 'cliProdBlkList' }, names.map(n => el('li', null, n)))
@@ -307,12 +307,12 @@ export function blockedProducersFold(id, sellyUrl) {
   });
 }
 
-// ─── Faktury ERP klienta (tylko podgląd) ─────────────────────────────────────
+
 
 const ERP_TIPS = { Numer: 'Numer faktury w systemie ERP', 'Data wystawienia': 'Kiedy faktura została wystawiona', Odbiorca: 'Odbiorca na fakturze', 'Data płatności': 'Termin płatności faktury',
   Kwota: 'Kwota faktury', 'Zapłacono': 'Ile klient już zapłacił', 'Do zapłaty': 'Ile zostało do zapłaty', Pozycje: 'Pozycje faktury', 'Przesyłka': 'Przesyłka powiązana z fakturą' };
 
-/** Faktury ERP jednego klienta: lista z Selly (`klienci-faktury-erp`, parametr id = klient). Faktury ERP zmienia system ERP — tu tylko podgląd. */
+ 
 export function erpInvoicesFold(id, sellyUrl) {
   return lazyFold('cliErpFold', 'Faktury ERP', 'Faktury klienta z systemu ERP podpięte w Selly — tylko podgląd', async body => {
     const link = sellyLink('Faktury ERP w Selly ↗', sellyUrl + '?a=klienci.erpInvoices&id=' + encodeURIComponent(id), 'Ten sam ekran w panelu Selly (wydruk, szczegóły faktury)');
@@ -329,17 +329,17 @@ export function erpInvoicesFold(id, sellyUrl) {
   });
 }
 
-// ─── Ekrany: Notatki klientów, Uprawnienia subkont ──────────────────────────
+
 
 const clientLink = href => {
   try { const u = new URL(href); const a = u.searchParams.get('a'), id = u.searchParams.get('id');
     return /^klienci\.(edit|view)$/.test(a || '') && /^\d{1,12}$/.test(id || '') ? { href: '#/klienci/' + id, tip: 'Otwiera kartę klienta w panelu OSA' } : null; } catch (e) { return null; }
 };
 
-/** Ekran natywny pod trasą #/klienci/<widok>[/<numer>]: jeden na sesję strony (lista i filtry w pamięci, jeden strażnik wyjścia), adresy jak w pozostałych ekranach natywnych. */
+ 
 const made = new Map();
 const once = (id, make) => { if (!made.has(id)) made.set(id, make()); return made.get(id); };
-let onScreen = null;   // { native, host } — widok teraz na ekranie
+let onScreen = null;
 export function leaveNative() { if (onScreen) onScreen.native.unmount(); onScreen = null; }
 function subView(box, { back, view, params, baseQuery, keep }, title, sub, native) {
   const at = { base: 'klienci/' + view, baseQuery, keep };
@@ -369,7 +369,7 @@ export const READ_VIEW_IDS = Object.keys(READ_VIEWS);
 export function renderReadView(box, { back, id, params }) {
   const v = READ_VIEWS[id];
   if (!v) return null;
-  // Ceny produktów: Selly pokazuje je tylko dla jednego klienta (klienci.produktyCeny?id=<klient>) — najpierw wybór klienta (numer w adresie widoku: ?klient=)
+
   let kl = '';
   if (id === 'ceny-produktow') {
     kl = (params && params.query && params.query.get('klient')) || '';
@@ -388,7 +388,7 @@ export function renderSubPerms(box, { back, params }) {
       labelOf: f => { const m = /^rules\[([^\]]+)\]\[(allowed|scope)\]$/.exec(f.name); return m ? m[1] + ' — ' + PERM_PART[m[2]] : ''; } })));
 }
 
-/** Wybór klienta przed listą cen (Selly nie ma widoku cen wszystkich klientów): wyszukiwanie w kopii panelu (clients:list) → link z ?klient=<numer>. */
+ 
 function clientChooser(box, back, v) {
   const out = el('div', { id: 'cliCenyPick', class: 'stack' });
   const inp = el('input', { type: 'search', id: 'cliCenyQ', placeholder: 'Nazwisko, firma, e-mail albo numer klienta', 'aria-label': 'Szukaj klienta', autocomplete: 'off' });
@@ -414,3 +414,4 @@ function clientChooser(box, back, v) {
   setTimeout(() => inp.focus(), 0);
   return null;
 }
+//osa:h1bc869b3001b

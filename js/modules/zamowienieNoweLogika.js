@@ -1,24 +1,24 @@
-// Logika formularza „Nowe zamówienie” bez DOM (testy: tests/unit/orderNew.test.js): sumy, walidacja, ciało orders:create, dane klienta → formularz.
+
 
 export const num = v => { const s = String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.'); return s === '' ? NaN : Number(s); };
 export const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
 export const fmtIn = v => (v == null || v === '' || !isFinite(Number(v)) ? '' : r2(v).toFixed(2).replace('.', ','));
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 
-/** Cena po rabacie procentowym (brutto za sztukę). */
+ 
 export const discounted = (price, pct) => r2(price * (1 - (Number(pct) || 0) / 100));
 
-/** Sumy zamówienia: pozycje, dostawa, opłata za płatność, rabat kwotowy → do zapłaty. */
+ 
 export function totals(items, { delivery = 0, payment = 0, discount = 0 } = {}) {
   const goods = r2(items.reduce((s, it) => s + discounted(num(it.price) || 0, num(it.disc) || 0) * (parseInt(it.qty, 10) || 0), 0));
   const d = isFinite(num(delivery)) ? num(delivery) : 0, p = isFinite(num(payment)) ? num(payment) : 0, x = isFinite(num(discount)) ? num(discount) : 0;
   return { goods, delivery: r2(d), payment: r2(p), discount: r2(x), total: Math.max(0, r2(goods + d + p - x)), qty: items.reduce((s, it) => s + (parseInt(it.qty, 10) || 0), 0) };
 }
 
-/**
- * Walidacja formularza przed wysłaniem: lista błędów [{ key, msg }] (key = id pola do podświetlenia).
- * f — pola formularza (teksty), items — pozycje [{ id, name, qty, price, disc, block? }] (block — powód blokady z wyboru wariantu, wyborProduktu.js).
- */
+
+
+
+
 export function validate(f, items) {
   const e = [];
   const need = (k, label) => { if (!String(f[k] || '').trim()) e.push({ key: k, msg: 'Uzupełnij pole „' + label + '”.' }); };
@@ -54,7 +54,7 @@ export function validate(f, items) {
   return e;
 }
 
-/** Ciało akcji orders:create (pola Selly + pozycje). Puste pola opcjonalne są pomijane. */
+ 
 export function payload(f, items) {
   const fields = {};
   const str = ['email', 'phone', 'ship_first_name', 'ship_last_name', 'ship_company', 'ship_address', 'ship_postcode', 'ship_city', 'client_comment', 'order_attention',
@@ -81,7 +81,7 @@ export function payload(f, items) {
   return { fields, products };
 }
 
-/** Dane klienta Selly (clients:get → client) → pola formularza zamówienia. */
+ 
 export function clientToForm(c, userId) {
   const s = v => (v == null ? '' : String(v));
   const out = {
@@ -95,3 +95,4 @@ export function clientToForm(c, userId) {
   };
   return out;
 }
+//osa:h83581641635c

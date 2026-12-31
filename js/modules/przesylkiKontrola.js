@@ -1,16 +1,16 @@
-// Przesyłki — kontrola przed utworzeniem PŁATNEGO listu: które zamówienia nie powinny dostać listu i dlaczego (anulowane, zrealizowane / wysłane,
-// przekazane do SpeedMail, nieopłacone, z niedopłatą, z ostrzeżeniem ⚠). W partii takie zamówienia są domyślnie pomijane; do wszystkich poza anulowanymi
-// można świadomie wrócić zaznaczeniem. Anulowanym listu odmawia też serwer (świeży status z Selly) — tu tylko mówimy o tym wcześniej.
-// Stan płatności: ta sama definicja co lista Zamówień (lib/payState.js).
-import { el, cnt } from '../core/ui.js?v=56c844f7';
-import { payInfo } from '../lib/payState.js?v=56c844f7';
 
-const CANCELLED = /anulowan|odrzucon/i;   // jak CANCELLED_RE serwera (worker/lib/orderChecks.js)
-// „nadane” / „nadana” tak, ale „do nadania” nie
+
+
+
+import { el, cnt } from '../core/ui.js?v=hcbe944f0c1e4';
+import { payInfo } from '../lib/payState.js?v=h7b888ba00e3f';
+
+const CANCELLED = /anulowan|odrzucon/i;
+
 const CLOSED = /wysłan|nadan(e|y|a)(?![a-ząćęłńóśźż])|zrealizowan|dostarczon|doręczon|odebran|zakończon|zwrot|zamknięt/i;
 const SPEEDMAIL = /speedmail/i;
 
-/** Powody pominięcia, w kolejności okna. hard = nie da się dołączyć. */
+ 
 export const REASONS = [
   { key: 'cancelled', hard: true, label: 'anulowane lub odrzucone', tip: 'Do anulowanego zamówienia list nie powstanie — odmawia go także serwer. Jeśli paczka ma jechać, najpierw zmień status zamówienia.' },
   { key: 'closed', label: 'zrealizowane, wysłane lub zwrócone', tip: 'Status mówi, że paczka już wyszła albo sprawa jest zamknięta — list byłby drugą przesyłką' },
@@ -20,13 +20,13 @@ export const REASONS = [
   { key: 'warn', label: 'z ostrzeżeniem ⚠', tip: '„Sprawdź przed nadaniem”: treść ostrzeżenia jest przy zamówieniu w kolejce' },
 ];
 
-/** Stan płatności wiersza kolejki. Starszy serwer bez `due` → wartość z dostawą. */
+ 
 export const rowPay = r => payInfo(r.paid, r.due != null ? r.due : r.total, r.payment);
-/** Nazwa statusu wiersza (`statusName` z serwera; gdy go brak, uzupełnia ją wczytanie kolejki w przesylki.js). */
+ 
 export const rowStatus = r => String(r.statusName || '');
 export const isCancelled = r => CANCELLED.test(rowStatus(r));
 
-/** Wszystkie powody (klucze REASONS), dla których zamówienie nie powinno dostać listu; pusta tablica = gotowe do nadania. */
+ 
 export function reasonsOf(r) {
   const st = rowStatus(r), pay = rowPay(r).state, out = [];
   if (CANCELLED.test(st)) out.push('cancelled');
@@ -37,23 +37,23 @@ export function reasonsOf(r) {
   return out;
 }
 
-/** Podział wierszy: allow = zbiór powodów, które użytkownik świadomie dołączył. → { ok, skipped, groups: [{ ...powód, rows }] } */
+ 
 export function splitRows(rows, allow = new Set()) {
   const why = new Map(rows.map(r => [r, reasonsOf(r)]));
   const pass = r => why.get(r).every(k => k !== 'cancelled' && allow.has(k));
   return { ok: rows.filter(pass), skipped: rows.filter(r => !pass(r)),
     groups: REASONS.map(x => ({ ...x, rows: rows.filter(r => why.get(r).includes(x.key)) })).filter(g => g.rows.length) };
 }
-/** Zamówienia gotowe do nadania bez dodatkowych pytań (liczba na przycisku „Utwórz listy (N)…”). */
+ 
 export const readyRows = rows => splitRows(rows).ok;
 
 const nums = rows => rows.slice(0, 8).map(r => r.number || r.id).join(', ') + (rows.length > 8 ? ' i ' + (rows.length - 8) + ' więcej' : '');
 
-/**
- * Sekcja okna potwierdzenia: ile zamówień pomijamy i dlaczego; przy powodach innych niż anulowanie — „dołącz mimo to”.
- * one = użytkownik wskazał jedno zamówienie z wiersza: samo ostrzeżenie ⚠ go nie wstrzymuje (świadomy wybór), tylko o nim przypominamy.
- * → { node (null, gdy nie ma o czym mówić), rows() — zamówienia do utworzenia }; onChange po każdej zmianie zaznaczenia.
- */
+
+
+
+
+
 export function gateBox(rows, onChange, one = false) {
   const allow = new Set(one ? ['warn'] : []), groups = splitRows(rows).groups;
   if (!groups.length) return { node: null, rows: () => rows };
@@ -75,3 +75,4 @@ export function gateBox(rows, onChange, one = false) {
   return { node: el('div', { class: 'notice warn', id: 'shipGate', role: 'group', 'aria-label': 'Zamówienia pominięte i powody' }, sum, el('ul', { class: 'ord-fails' }, groups.map(line))),
     rows: () => cur().ok };
 }
+//osa:hd601b7e2272b

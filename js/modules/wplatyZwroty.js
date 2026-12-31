@@ -1,15 +1,15 @@
-// Import wpłat → „Do zwrotu klientowi” (#/wplaty/zwroty) i sekcja „Zwroty na wyciągu” w Imporcie wpłat. Wczytywany dopiero na tej trasie
-// albo gdy wczytany wyciąg ma obciążenia (import() w wplaty.js).
-// Decyzja właściciela: zwrot jest tylko ODHACZANY w panelu (Worker: payments:refundMark / refundUndo, tabela pay_refunds) — pole „zapłacono”
-// w Selly się nie zmienia. Kolejka (payments:refundQueue): nadpłaty i zamówienia anulowane z „zapłacono” > 0, minus zwroty już odhaczone.
-// Do serwera idą tylko numery zamówień, kwoty (gr), data obciążenia i skrót pozycji wyciągu (SHA-256, bez treści) — wyciąg zostaje w przeglądarce.
-// Zwroty towaru i korekty faktur nie są jeszcze w tej liście (v1) — tylko link do „Zwroty i reklamacje”.
-import { el, money, plural, pageToolbar, flash, isUnavailable } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { matchRefunds } from './wplatyMatch.js?v=56c844f7';
-import { lineHashes } from './wplatyLedger.js?v=56c844f7';
+
+
+
+
+
+
+import { el, money, plural, pageToolbar, flash, isUnavailable } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { matchRefunds } from './wplatyMatch.js?v=h15881ba58ae8';
+import { lineHashes } from './wplatyLedger.js?v=hd7fd7a6ba859';
 
 const zlGr = g => money((Number(g) || 0) / 100) + ' zł';
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
@@ -23,13 +23,13 @@ const opId = () => 'rf-' + Date.now().toString(36) + '-' + Math.random().toStrin
 const who = r => [r.firstName, r.lastName].filter(Boolean).join(' ') || r.company || [r.shipFirstName, r.shipLastName].filter(Boolean).join(' ') || '—';
 const reasonPill = r => { const x = REASON[r.reason] || { label: r.reason, tone: 'neutral', tip: '' }; return el('span', { class: 'ord-st ' + x.tone + ' tip', title: x.tip }, x.label); };
 
-/** Pominięte pozycje: „seen” — obciążenie odhaczone wcześniej; „over” — w międzyczasie ktoś odhaczył zwrot i kwota przekroczyłaby pozostałą. */
+ 
 function skippedText(list) {
   const seen = list.filter(x => x.reason !== 'over').length, over = list.length - seen;
   return (seen ? ', pominięto ' + seen + ' (to obciążenie już odhaczono wcześniej)' : '')
     + (over ? ', pominięto ' + over + ' (kwota przekroczyłaby pozostałą do zwrotu — ktoś odhaczył zwrot w międzyczasie; odśwież listę)' : '');
 }
-/** Zapis porcjami (≤ 50) z osobnym opId na porcję; zwraca { done, skipped, failed }. */
+ 
 async function chunks(action, list, key, build) {
   const done = [], skipped = [], failed = [];
   for (let i = 0; i < list.length; i += BATCH) {
@@ -41,14 +41,14 @@ async function chunks(action, list, key, build) {
 }
 const failText = f => f.map(x => x.error).filter(Boolean).slice(0, 2).join('; ');
 
-// ─── Ekran „Do zwrotu klientowi” ────────────────────────────────────────
+
 const Q = { lv: null, cache: null, last: null, busy: false };
 
 function confirmMark(rows) {
   const items = rows.filter(r => r.leftGr > 0);
   if (!items.length || Q.busy) return;
   const sum = items.reduce((a, r) => a + r.leftGr, 0), n = items.length;
-  // jedno zamówienie: jednym kliknięciem (kwota jest w wierszu, obok „Cofnij”); kilka naraz: jedno okno z sumą
+
   const ask = n === 1 ? Promise.resolve(true) : confirmDialog({ id: 'rfConfirm', title: 'Odhaczyć zwrot w ' + n + ' ' + plural(n, 'zamówieniu', 'zamówieniach', 'zamówieniach') + '?', confirmLabel: 'Oznacz jako zwrócone', focus: 'cancel',
     body: el('div', null, el('p', null, 'Suma zwrotów: ', el('b', null, zlGr(sum)), '.'),
       el('p', { id: 'rfConfirmNote' }, 'Zwrot zostanie odhaczony tylko w panelu — kwota „zapłacono” w Selly się nie zmienia. Możesz to cofnąć.'),
@@ -63,7 +63,7 @@ function confirmMark(rows) {
       Q.lv.clearSelection(); Q.lv.reload();
     });
 }
-/** Cofnięcie zmienia tylko znacznik w panelu (zwrot można odhaczyć ponownie) — bez okna. */
+ 
 async function undoMark(ids) {
   if (!ids.length || Q.busy) return;
   Q.busy = true;
@@ -128,14 +128,14 @@ export function mountRefunds(root, query) {
 }
 export function unmountRefunds() { Q.cache = null; if (Q.lv) Q.lv.stop(); }
 
-// ─── Import wpłat: „Zwroty na wyciągu” ─────────────────────────────────
-// Obciążenia z wyciągu dopasowane do kolejki tą samą punktacją co wpłaty. Domyślnie zaznaczone tylko „pewne”. Lista bez stron i filtrów
-// (kilka pozycji w sekcji ekranu Importu — listView zajmuje już adres tej trasy).
+
+
+
 const W = { seq: 0, rows: [], result: null, busy: false, box: null };
 const LEVEL = { sure: ['pewne', 'ok', 'Kwota zgadza się z kwotą do zwrotu, a w tytule jest numer zamówienia albo odbiorca to klient z zamówienia. Zaznaczone domyślnie.'],
   probable: ['prawdopodobne', 'warn', 'Coś się zgadza, ale nie wszystko (np. sama kwota — może to być opłata bankowa). Sprawdź i zaznacz sam.'] };
 
-/** Sekcja w Imporcie wpłat; box = kontener #wpRefunds. Gdy wyciąg nie ma obciążeń pasujących do kolejki — nic nie pokazuje. */
+ 
 export async function paintImportRefunds(box, parsed, rules) {
   const my = ++W.seq; W.box = box; W.rows = []; W.result = null;
   if (!box) return;
@@ -143,7 +143,7 @@ export async function paintImportRefunds(box, parsed, rules) {
   const debits = parsed && !parsed.needsMapping ? parsed.debits || [] : [];
   if (!debits.length) return;
   let queue;
-  try { const d = await api('payments:refundQueue', { days: DAYS }); queue = (d && d.rows) || []; } catch (e) { return; }   // bez kolejki import wpłat działa jak dotąd
+  try { const d = await api('payments:refundQueue', { days: DAYS }); queue = (d && d.rows) || []; } catch (e) { return; }
   if (my !== W.seq || !queue.length) return;
   let hs = [];
   try { hs = await lineHashes(debits); } catch (e) { hs = []; }
@@ -232,3 +232,4 @@ async function undoImport() {
   render();
   flash(null, 'Cofnięto ' + u.done.length + ' z ' + ids.length + '.');
 }
+//osa:h0c2d2b0c8744

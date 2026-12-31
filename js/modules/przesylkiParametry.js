@@ -1,17 +1,17 @@
-// Przesyłki — parametry listu przewozowego wg przewoźnika (usługa, gabaryt, sposób nadania…): definicje, zapamiętanie w przeglądarce,
-// budowa parametrów dla shipping:create i panel ustawień schowany w „Więcej ▾” na pasku kolejki (wzorzec ustawień raportu).
-import { el, store, today, dateInput, segmented, toggleSwitch } from '../core/ui.js?v=56c844f7';
-import { courierName } from './przesylkiStan.js?v=56c844f7';
 
-// ─── Parametry listu wg przewoźnika ─────────────────────────────────────────
-// type: select | checks | flag | text | date; adv — schowane w „Więcej opcji”. Wartości: select/text/date → tekst, checks → tablica, flag → bool.
-// Domyślnie NIC nie wysyłamy (wartość '' = „wg ustawień integracji w Selly”): Selly bierze wtedy usługę, gabaryt, sposób nadania itd.
-// z konfiguracji integracji przewoźnika (Konfiguracja → Integracje). Nazwy parametrów są ze specyfikacji Selly API 1.10;
-// NIEZWERYFIKOWANE na żywym API (utworzenie listu kosztuje): dokładne WARTOŚCI opcji poniżej — przyjęte za API przewoźników
-// (InPost ShipX: inpost_locker_standard, small/medium/large, parcel_locker/pok/pop/branch/dispatch_order; DHL24: kody produktów,
-// ENVELOPE/PACKAGE/PALLET; DPD: TIME0930…), a formularze integracji w Selly (docs/selly-screens/configuration.integracja*.md)
-// pokazują tylko etykiety, np. „Kurier doręczenie 10:00 (courier_express_1000)”, „[AM] przesyłka krajowa” (DHL24: AH).
-// Potwierdzone etykietami Selly: DHL selectedDropOffType (REQUEST_COURIER / REGULAR_PICKUP), gabaryty A/B/C i skrytki S/M/L.
+
+import { el, store, today, dateInput, segmented, toggleSwitch } from '../core/ui.js?v=hcbe944f0c1e4';
+import { courierName } from './przesylkiStan.js?v=h5a47c44ed148';
+
+
+
+
+
+
+
+
+
+
 const o3 = (v, l, t) => [v, l, t];
 const BY_SELLY = o3('', 'wg ustawień integracji w Selly', 'Bez wskazania — obowiązuje ustawienie zapisane w konfiguracji integracji przewoźnika w Selly');
 export const PARAMS = {
@@ -63,10 +63,10 @@ export const PARAMS = {
   ],
 };
 
-// v2: wcześniejsze wersje zapamiętywały zgadnięte wartości domyślne (np. usługa, gabaryt) — teraz domyślnie „wg ustawień integracji”
+
 const PARAMS_KEY = 'osa-ship-params2-';
 const CACHE = {};
-// ─── Parametry: stan, zapamiętanie, budowa ──────────────────────────────────
+
 
 export function loadParams(key) {
   if (CACHE[key]) return CACHE[key];
@@ -106,11 +106,11 @@ export function paramsText(key) {
   return parts.join(' · ') || 'wg ustawień integracji w Selly';
 }
 
-// Panel parametrów (w „Więcej ▾” paska kolejki) wg wzorca ustawień raportu: jednym zdaniem, co obowiązuje (i ile zmieniono);
-// najczęstsze opcje z jednozdaniowym opisem, rzadsze w „Więcej opcji”. Zmiana opcji odświeża tylko podsumowanie (i licznik na przycisku).
+
+
 const isDef = (d, x) => (d.type === 'checks' ? !x.length : d.type === 'flag' ? !x === !d.def : d.type === 'date' ? !x : x === (d.def || ''));
 export const changedParams = (key, defs) => { const v = loadParams(key); return (defs || PARAMS[key] || []).filter(d => d.type !== 'date' && !isDef(d, v[d.key])).length; };
-const SEG_MAX = 5;   // lista z najwyżej tyloma krótkimi opcjami = przełącznik segmentowy
+const SEG_MAX = 5;
 const segLabel = o => (o[0] === '' ? 'jak w Selly' : o[1]);
 
 function paramField(key, d, changed) {
@@ -140,10 +140,10 @@ function paramField(key, d, changed) {
   return el('label', { class: 'ship-f ship-opt' }, el('span', { class: 'ord-f-l' }, d.label), inp, help);
 }
 
-/**
- * Panel „Parametry listu przewozowego” (`#shipParams`) — pokazuje go przycisk „Więcej ▾” paska kolejki. onChange(n) — po każdej zmianie
- * (n = liczba opcji różnych od ustawień integracji w Selly), żeby przycisk pokazał licznik.
- */
+
+
+
+
 export function paramsPanel(key, onChange) {
   const defs = PARAMS[key] || [], main = defs.filter(d => !d.adv), adv = defs.filter(d => d.adv);
   const sum = el('p', { class: 'ship-hint ship-params-sum', id: 'shipParamsSum' }), advCount = el('span', { class: 'sum' }), inner = el('div');
@@ -175,5 +175,6 @@ export function paramsPanel(key, onChange) {
   changed();
   return node;
 }
-/** InPost z usługą kurierską (wtedy brak paczkomatu nie jest błędem). */
+ 
 export const isCourierService = key => key === 'inpost' && /courier/.test(buildParams('inpost').service || '');
+//osa:h40c01a623d5a

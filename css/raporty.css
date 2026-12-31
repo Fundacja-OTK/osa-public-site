@@ -1,15 +1,11 @@
-/* Raporty sprzedaży (js/modules/raporty.js, raportyLata.js) — kolory z tokenów motywu (jasny / ciemny).
-   Konwencja kolorów: BIEŻĄCY okres = brązowy akcent (pełna linia / słupki), PORÓWNANIE = niebieski (--tone-2, linia przerywana). */
+
 .rp-card h2 { font-size: var(--fs-lg); margin: 0; line-height: 1.3; }
 .rp-card h3 { font-size: var(--fs-md); margin: 0 0 var(--s2); }
 .rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s3); min-height: 32px; }
 .rp-grow { flex: 1 1 auto; }
 .rp-card { margin-top: var(--s3); min-width: 0; }
 .rp-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); font-size: var(--fs-xs); margin: 0 0 var(--s2); }
-
-/* Pasek „co oglądasz” */
 .rp-summary { display: block; margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r2); box-shadow: var(--shadow-card); }
-/* przyklejanie i zwijanie: wspólna klasa stick-bar (base.css, shell.js) — pasek zostaje pod górnym paskiem na każdej szerokości */
 .rp-summary.stick-bar { margin-top: var(--s2); padding-top: var(--s2); }
 .rp-summary.stick-bar:not(.stick-collapsed) { padding-right: var(--s3); }
 .rp-summary.stick-bar > .stick-toggle { top: 4px; right: 6px; }
@@ -29,25 +25,17 @@
 .rp-busy { display: inline-flex; align-items: center; font-size: var(--fs-xs); }
 .rp-sumdetails { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--border); }
 .rp-sumdetails[hidden] { display: none; }
-/* Przeliczanie: stare wyniki zostają (przyciemnione, bez skoku układu), aż przyjdą nowe */
 #rpBody.rp-stale > * { opacity: .55; transition: opacity var(--dur) var(--ease); pointer-events: none; }
 [data-sec].chg { outline: 2px solid var(--accent-soft); outline-offset: 2px; border-radius: var(--r1); }
 [data-sec].flash { animation: rpflash 1.6s var(--ease); }
 @keyframes rpflash { 0%, 60% { background: var(--accent-soft); } 100% { background: transparent; } }
-
-/* Znaczniki kolorów: bieżący / porównanie */
 .rp-sw { display: inline-block; width: 18px; height: 0; border-top: 4px solid var(--accent); vertical-align: middle; flex: none; }
 .rp-sw.cmp { border-top: 3px dashed var(--tone-2); }
 .rp-swl { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: middle; flex: none; }
 .rp-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: var(--fs-sm); margin: var(--s2) 0; }
 .rp-legend .rp-sw { margin-right: 6px; }
-
-/* Zakładki rodzaju raportu (nawigacja — linki) */
 .rp-views { margin-top: var(--s3); overflow-x: auto; scrollbar-width: thin; }
 .rp-views a { flex: 1 0 auto; white-space: nowrap; font-size: var(--fs-md); padding: 7px var(--s3); }
-
-/* Ustawienia — wzorzec: docs/ui-system.md → „Wzorzec ustawień raportu”.
-   Dwa pytania zwykłym językiem (nagłówki .fp-sec h3), jedno „Więcej opcji” z grupami (.rp-grp), opisy jednozdaniowe (.rp-hint). */
 #rpSettings { gap: var(--s4); }
 #rpSettings .rp-stack { display: grid; gap: var(--s2); }
 #rpSettings [hidden], #rpSettings .fp-sec[hidden] { display: none; }
@@ -71,26 +59,21 @@
 .rp-opts-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); }
 .rp-reset { border-top: 1px solid var(--border); padding-top: var(--s3); display: grid; }
 .rp-sheet-head, .rp-backdrop { display: none; }
-/* Wąski ekran: ustawienia jako arkusz wysuwany od dołu (z tłem i przyciskiem „Gotowe”), raport zostaje pod spodem */
 @media (max-width: 979px) {
   #rpSettings { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; margin: 0 auto; max-width: 560px; max-height: 86vh; overflow: auto; overscroll-behavior: contain; background: var(--surface);
     border-radius: var(--r3) var(--r3) 0 0; box-shadow: var(--shadow-pop); padding: 0 var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); }
   #rpSettings .rp-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
   #rpSettings:not([hidden]) + .split-main + .rp-backdrop { display: block; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .4); }
 }
-
-/* Kafelki i różnice */
 .rp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s3); margin-top: var(--s3); }
 .rp-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r3); padding: var(--s4); box-shadow: var(--shadow-card); }
-.rp-tile-label { align-self: flex-start; } /* typografia: base.css (kafelki) */
+.rp-tile-label { align-self: flex-start; }
 .rp-big { overflow-wrap: anywhere; }
 .rp-prevline { font-size: var(--fs-xs); color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rp-delta { align-self: flex-start; display: inline-flex; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; background: var(--surface-2); max-width: 100%; font-variant-numeric: tabular-nums; }
 .rp-delta.up { color: var(--ok); background: var(--ok-soft); } .rp-delta.down { color: var(--no); background: var(--no-soft); }
 .rp-delta.flat, .rp-delta.off { color: var(--muted); font-weight: 500; }
 .rp-up { color: var(--ok); } .rp-down { color: var(--no); }
-
-/* Wykres */
 .rp-segs { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r1); overflow: hidden; margin-left: auto; }
 .rp-seg { border: 0; border-radius: 0; background: var(--surface); color: var(--text); padding: 6px 12px; font-size: var(--fs-sm); cursor: pointer; }
 .rp-seg + .rp-seg { border-left: 1px solid var(--border-strong); }
@@ -113,8 +96,6 @@
 .rp-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r1);
   box-shadow: var(--shadow-pop); padding: var(--s2) var(--s3); font-size: var(--fs-sm); pointer-events: none; white-space: nowrap; z-index: 2; max-width: 92vw; }
 .rp-tip-cmp { color: var(--tone-2); font-weight: 600; }
-
-/* Koszt zakupu w słupkach sprzedaży (chartCost.js — raporty i pulpit). Kreskowanie = koszt niepełny / nieznany. */
 .cc-bar { fill: var(--cost); pointer-events: none; }
 .cc-bar.part { stroke: var(--cost); stroke-width: 1.2; stroke-dasharray: 3 2; }
 .cc-bar.unk { stroke: var(--cost); stroke-width: 1; stroke-dasharray: 3 2; opacity: .55; }
@@ -128,8 +109,6 @@
 .cc-tip-sub { color: var(--muted); }
 .cc-tip-margin { font-weight: 600; }
 .cc-tip-warn { margin-top: 4px; color: var(--warn); font-size: 12px; max-width: 260px; white-space: normal; }
-
-/* Tabele */
 .rp-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .rp-wrap { max-height: 60vh; }
 .rp-vcell { position: relative; min-width: 150px; }
@@ -145,13 +124,9 @@
 tr.is-sel { background: var(--accent-soft); }
 .rp-spark { display: block; } .rp-spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; } .rp-spark circle { fill: var(--accent); }
 .rp-share { display: block; height: 4px; background: var(--surface-2); border-radius: 2px; margin-top: 3px; } .rp-share > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
-
-/* Mapa miesięcy */
 .rp-heat th, .rp-heat td { padding: 4px 6px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rp-heat tbody th { text-align: left; }
 .rp-hcell { font-weight: 600; } .rp-hzero { color: var(--muted); } .rp-hna { color: var(--muted); opacity: .6; } .rp-htotal { font-weight: 700; border-left: 2px solid var(--border-strong); }
-
-/* Wzrosty / spadki, karta produktu */
 .rp-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--s3); }
 .rp-movers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rp-movers li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
@@ -160,7 +135,6 @@ tr.is-sel { background: var(--accent-soft); }
 .rp-bars { display: grid; gap: var(--s2); }
 .rp-barrow { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .rp-bartrack { height: 12px; background: var(--surface-2); border-radius: 6px; overflow: hidden; } .rp-bartrack > div { height: 100%; border-radius: 6px; }
-
 @media (max-width: 600px) {
   .rp-segs { margin-left: 0; } .rp-big { font-size: 22px; }
   .rp-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
@@ -168,9 +142,6 @@ tr.is-sel { background: var(--accent-soft); }
   .rp-chip { font-size: var(--fs-xs); }
   .rp-head { gap: var(--s2); }
 }
-
-/* ── Zlecenie 2026-12-01 ─────────────────────────────────────────────────────
-   S5 powiększanie wykresu (okno na cały ekran), S1 warianty w wierszu produktu, S3 znaczek mnożnika sztuk, B2 pola dzień + miesiąc. */
 dialog.rp-zoom { width: min(96vw, 1500px); height: min(92vh, 900px); max-width: none; max-height: none; padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-lg, 12px); background: var(--surface); color: inherit; display: none; flex-direction: column; gap: var(--s2); }
 dialog.rp-zoom[open] { display: flex; }
 dialog.rp-zoom::backdrop { background: rgb(0 0 0 / .55); }
@@ -192,13 +163,9 @@ dialog.rp-zoom::backdrop { background: rgb(0 0 0 / .55); }
   dialog.rp-zoom { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
   .rp-subrow > td { padding-left: var(--s3); }
 }
-
-/* B2: tablet (dotyk, od 641 px) — przełączniki, przyciski wykresu i zakładki mają ≥ 40 px */
 @media (min-width: 641px) and (pointer: coarse) {
   #mod-raporty :is(.rp-seg, .chip, .rp-zoombtn, .rp-expand, .rp-chip, .rp-sumpart) { min-height: 40px; }
 }
-
-/* Raport dla zarządu (#/raporty/zarzad, modules/raportyZarzad.js): jedna strona A4 — na ekranie karta, w druku sam arkusz */
 .bd-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s3) 0; }
 .bd-sheet { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r3); padding: var(--s5, 24px); max-width: 960px; }
 .bd-head h2 { margin: 0; font-size: var(--fs-xl); }
@@ -236,3 +203,4 @@ dialog.rp-zoom::backdrop { background: rgb(0 0 0 / .55); }
   body.bd-printing #bdPrintHost .rp-delta { color: #000; }
   body.bd-printing #bdPrintHost .bd-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/*osa:h9b3dd2a13947*/

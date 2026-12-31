@@ -1,20 +1,20 @@
-// WYGENEROWANE z shared/speedmail.js przez scripts/sync-parser.sh — nie edytuj ręcznie.
 
-/**
- * Panel OSA — nadzór stanów SpeedMail (akcje sm:*): wspólna, czysta logika wg docs/speedmail-spec.md.
- * Źródło: shared/speedmail.js; kopie generuje scripts/sync-parser.sh — nie edytuj ich ręcznie:
- *   panel/worker/src/lib/speedmailLogic.js (moduł ES, Worker)   panel/app/js/lib/speedmailLogic.js (moduł ES, przeglądarka)
- * Bez wejścia/wyjścia i bez danych osobowych: zamówienie = { orderId, orderNumber, date, statusId, delivery, items: [{ productId, name, variant, qty }] }.
- * Testy (w tym testy akceptacyjne z sekcji 10 specyfikacji): tests/unit/speedmail.test.js.
- *
- * Pojęcia:
- *   produkt SM  — pozycja listy SpeedMail (klucz `key`); może mieć kilka ID w Selly (np. edycje 2026 i 2027) albo żadnego (gazety).
- *                 Ilości zawsze w jednostce produktu (sztuki; OrszaKrówki w kg). `per` = ile jednostek to 1 szt. sprzedana w Selly.
- *   rozbicie    — pozycja zamówienia (ID Selly), którą zamienia się na produkty SM (licencja → korony + śpiewniki + naklejki + gazety).
- *   opakowanie  — `pack` jednostek; w tabeli zleceń dla SM ilość = jednostki ÷ pack (wiązki, paczki).
- *   stan        = wysłane (sent) + dosyłki − zlecone + korekty (korekty ze znakiem: zwrot od klienta i anulowanie zlecenia +, uszkodzenie −,
- *                 inwentaryzacja ±) — sekcja 1 i 5 specyfikacji.
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 (() => {
   const fail = (status, message) => Object.assign(new Error(message), { status });
   const plain = s => String(s == null ? '' : s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -26,7 +26,7 @@
   const ddmm = d => String(d).slice(8, 10) + '.' + String(d).slice(5, 7);
   const nf = n => String(r3(n)).replace('.', ',');
 
-  // Rodzaje ruchów stanu SM (poza zleceniami): znak wpływu na stan. Inwentaryzacja = różnica po policzeniu (±).
+
   const MOVE_KINDS = {
     dosylka: { label: 'Dosyłka', sign: 1, tip: 'Towar dosłany do SpeedMail — zwiększa stan' },
     zwrot: { label: 'Zwrot od klienta', sign: 1, tip: 'Towar, który wrócił od klienta do SpeedMail — zwiększa stan' },
@@ -37,9 +37,9 @@
   const ORDERED = 'zlecone';
   const LIMITS = { products: 200, ids: 10, bundles: 100, parts: 20, couriers: 30, open: 30, points: 30, text: 120, orders: 500, moves: 200, note: 200, qty: 1e7, ship: 2000, refs: 50, cancelBatches: 20 };
 
-  // ─── Konfiguracja domyślna (sekcje 2, 3, 4, 6 i 8 specyfikacji) ─────────────────────────────────────────────
 
-  /** [klucz, nazwa, [ID Selly | [ID, przelicznik]], opakowanie, nazwa opakowania, jednostka, propozycja A, propozycja B, flagi] */
+
+ 
   const SEED = [
     ['korona', 'Korona OTK 2027', ['9003'], 150, 'paczka', 'szt.', 300000, 300000, 'P'],
     ['spiewnik-otk', 'Śpiewnik OTK 2027', ['9013'], 50, 'paczka', 'szt.', 120000, 120000, 'P'],
@@ -88,10 +88,10 @@
     ['8996', 'Chorągiewki – zestaw 150', [['flaga-afryka', 50], ['flaga-azja', 50], ['flaga-europa', 50]]],
   ];
 
-  /**
-   * Konfiguracja startowa z sekcji 4 specyfikacji. Ilości wysłane do SM (sent) i prognozy = 0 — wpisuje je właściciel;
-   * liczby z wariantów A / B specyfikacji są tylko PROPOZYCJĄ (propA / propB), wstawianą w ustawieniach jednym kliknięciem.
-   */
+
+
+
+
   function defaultConfig() {
     return {
       v: 1,
@@ -111,7 +111,7 @@
     };
   }
 
-  // ─── Walidacja konfiguracji (lista dozwolonych pól, typy, długości, limity) ───────────────────────────────
+
 
   const only = (o, keys, where) => {
     if (!o || typeof o !== 'object' || Array.isArray(o)) throw fail(400, 'Nieprawidłowe dane: ' + where + '.');
@@ -126,7 +126,7 @@
     return s;
   };
   const num = (v, where, { min = 0, max = LIMITS.qty, int = false } = {}) => {
-    const n = typeof v === 'string' ? Number(v.replace(/[\s ]/g, '').replace(',', '.') || NaN) : Number(v);   // „12 200” i „182,5” z formularza
+    const n = typeof v === 'string' ? Number(v.replace(/[\s ]/g, '').replace(',', '.') || NaN) : Number(v);
     if (typeof v === 'boolean' || v === '' || v === null || v === undefined || !isFinite(n) || n < min || n > max || (int && Math.floor(n) !== n)) {
       throw fail(400, 'Nieprawidłowa liczba: ' + where + ' (dozwolone ' + min + '–' + max + (int ? ', całkowita' : '') + ').');
     }
@@ -140,7 +140,7 @@
   };
   const sellyId = (v, where) => { const s = text(v, 12, where, true); if (!/^\d{1,12}$/.test(s)) throw fail(400, 'ID Selly musi być liczbą: ' + where + '.'); return s; };
 
-  /** Ustawienia z panelu → znormalizowana konfiguracja; błąd 400 z opisem po polsku. Nieznane pola są odrzucane. */
+ 
   function checkConfig(input) {
     const c = only(input, ['v', 'dates', 'couriers', 'locationWord', 'statuses', 'thresholds', 'file', 'pace', 'products', 'bundles'], 'ustawienia');
     const d = only(c.dates, ['smStart', 'presaleStart', 'lastHandover'], 'terminy');
@@ -204,9 +204,9 @@
     return { v: 1, dates, couriers, locationWord: text(c.locationWord, 40, 'słowo lokalizacji'), statuses, thresholds, file, pace, products, bundles };
   }
 
-  // ─── Indeks, rozbicia ────────────────────────────────────────────────────────────────────────────────
 
-  /** Indeks konfiguracji: prod (klucz → produkt), byId (ID Selly → { key, per }), bundles (ID Selly → składniki). */
+
+ 
   function index(cfg) {
     const prod = new Map(), byId = new Map(), bundles = new Map();
     for (const p of cfg.products || []) { prod.set(p.key, p); for (const x of p.ids || []) byId.set(String(x.id), { key: p.key, per: Number(x.per) || 1 }); }
@@ -214,14 +214,14 @@
     return { prod, byId, bundles, loc: plain(cfg.locationWord) };
   }
 
-  /**
-   * Pozycje zamówienia → zapotrzebowanie w produktach SM (jednostki produktu). Obsługuje zestaw rozbity przez Selly na składniki
-   * (zwykłe pozycje z ID produktów SM) i zestaw jako jedną linię (rozbicie z konfiguracji).
-   * → { need: { key: ilość }, unknown: [{ productId, name }], located: [{ productId, name }], presale, bundled, lines }
-   * lines = produkty RZECZYWIŚCIE zamówione (pozycje zamówienia po ID Selly — do filtra „Produkt”): klucz produktu SM dla zwykłej pozycji
-   *   i dla zestawu jednego produktu (pakiet 150 koron = korona); zestaw kilku produktów (licencja, pakiet sztandarów) = 'b:<ID zestawu>' —
-   *   jego składniki (korony, śpiewniki, gazety z licencji) NIE są pozycjami zamówienia.
-   */
+
+
+
+
+
+
+
+
   function explode(items, ix) {
     const need = {}, unknown = [], located = [], lines = new Set();
     let presale = false, bundled = 0;
@@ -242,11 +242,11 @@
     return { need, unknown, located, presale, bundled, lines: [...lines] };
   }
 
-  // ─── Statusy zleceń (zamówienie w paczce zleceń) ───────────────────────────────────────────────────────
-  // przygotowane → (pobranie / skopiowanie pliku paczki) pobrane → („Oznacz: przesłane do SpeedMail” albo „SpeedMail przyjął”) przesłane.
-  // przygotowane → (aktualizacja zlecenia po zmianie zamówienia w Selly) zmienione → pobrane → przesłane.
-  // Każde nieanulowane → anulowane (towar wraca na stan). „Zmienione” tylko przed pobraniem pliku: po pobraniu / przesłaniu
-  // SpeedMail może już mieć stare zlecenie — wtedy anuluj zlecenie i przekaż zamówienie ponownie.
+
+
+
+
+
   const ZL = {
     przygotowane: { label: 'przygotowane', cls: 'info', tip: 'Zlecenie zapisane w paczce; pliku paczki jeszcze nikt nie pobrał — można je zaktualizować albo anulować' },
     zmienione: { label: 'zmienione', cls: 'warn', tip: 'Zlecenie zaktualizowane po zmianie zamówienia w Selly (przed pobraniem pliku paczki)' },
@@ -254,7 +254,7 @@
     przeslane: { label: 'przesłane', cls: 'ok', tip: 'Paczkę oznaczono jako przesłaną do SpeedMail (albo SpeedMail ją przyjął) — zmiana tylko przez anulowanie i ponowne przekazanie' },
     anulowane: { label: 'anulowane', cls: 'bad', tip: 'Zlecenie anulowane po przekazaniu — towar wrócił na stan SpeedMail, zamówienia nie ma w pliku' },
   };
-  /** Status zlecenia: o = { cancelled, changedMs }, b = { fileMs, sentMs } (paczka). */
+ 
   function zlState(o, b) {
     if (o && o.cancelled) return 'anulowane';
     if (b && b.sentMs > 0) return 'przeslane';
@@ -262,18 +262,18 @@
     if (o && o.changedMs > 0) return 'zmienione';
     return 'przygotowane';
   }
-  /** Status całej paczki: przesłane / pobrane / przygotowane; anulowane, gdy wszystkie zlecenia anulowano. */
+ 
   function batchState(b) {
     if (b && b.orders > 0 && b.cancelled >= b.orders) return 'anulowane';
     return zlState(null, b);
   }
-  /** Czy dwa zapotrzebowania (klucz → ilość) są takie same (zamówienie zmienione po przekazaniu?). */
+ 
   function sameNeed(a, b) {
     const ka = Object.keys(a || {}).filter(k => a[k]), kb = Object.keys(b || {}).filter(k => b[k]);
     return ka.length === kb.length && ka.every(k => Math.abs(r3(a[k]) - r3((b || {})[k] || 0)) < 1e-9);
   }
 
-  // ─── Reguły przydziału (sekcja 3) ──────────────────────────────────────────────────────────────────────
+
 
   const REASONS = {
     ok: { rule: 0, label: 'spełnia reguły' },
@@ -292,22 +292,22 @@
   const isCourier = (cfg, name) => { const n = plain(name); return !!n && (cfg.couriers || []).some(c => plain(c) === n); };
   const names = (rows, max = 2) => rows.slice(0, max).map(r => r.name || ('#' + r.productId)).join(', ') + (rows.length > max ? ' (+' + (rows.length - max) + ')' : '');
 
-  /** Stan dostępny produktu: wysłane + dosyłki − zlecone + korekty. totals[key] = { dosylka, zlecone, zwrot, uszkodzenie, inwentaryzacja, anulowanie }. */
+ 
   function stockOf(p, t) {
     t = t || {};
     return r3((Number(p.sent) || 0) + (t.dosylka || 0) - (t.zlecone || 0) + (t.zwrot || 0) + (t.uszkodzenie || 0) + (t.inwentaryzacja || 0) + (t.anulowanie || 0));
   }
 
-  /**
-   * Decyzja dla każdego zamówienia: do SpeedMail („sm”) albo pakujemy sami („my”) z powodem (reguła 1–5). Zamówienia nie dzielimy.
-   * o: { cfg, today: 'RRRR-MM-DD', totals, marks: { orderId: { result: 'my' | 'sm', note } }, sent: { orderId: { no } } }
-   * Kolejność przydziału towaru: najpierw zamówienia oznaczone ręcznie „do SM”, potem od najstarszych.
-   * o.priority (lista / Set id zamówień — zaznaczone w panelu): te zamówienia dostają towar PIERWSZE (ręczne „do SM”, potem od najstarszych),
-   *   dopiero potem pozostałe w zwykłej kolejności. Tak samo liczy serwer w sm:batch (plan tylko na zamówieniach paczki), więc podgląd = przydział.
-   *   Wiersze zaznaczone mają `prio`, a niezaznaczone, którym towaru zabrakło dopiero przez zaznaczenie (bez niego „ok”) — `bySel`.
-   * → wiersze w kolejności wejścia: { o, result: 'sm' | 'my' | 'sent', code, rule, reason, manual, need, presale, waits, missing, stock: 'ok' | 'brak' | '',
-   *     canForce (czy wolno ręcznie przenieść do SM), batch, prio, bySel }
-   */
+
+
+
+
+
+
+
+
+
+
   function plan(orders, o) {
     const cfg = o.cfg, ix = index(cfg), today = String(o.today || '').slice(0, 10), marks = o.marks || {}, sent = o.sent || {};
     const avail = {};
@@ -319,7 +319,7 @@
       const set = (result, code, reason) => Object.assign(row, { result, code, rule: REASONS[code].rule, reason });
       if (sent[id]) { row.batch = sent[id].no; return set('sent', 'sent', 'Przekazane do SpeedMail w paczce nr ' + sent[id].no); }
       const hasNeed = Object.keys(ex.need).length > 0;
-      // Reguły 1–3 (bez stanu): pierwszy niespełniony warunek jest powodem
+
       let auto = null;
       if (!isCourier(cfg, ord.delivery)) auto = ['delivery', 'Dostawa „' + (ord.delivery || 'brak') + '” — do SpeedMail idą tylko: ' + (cour || '—')];
       else if (ex.located.length) auto = ['location', 'Produkt z lokalizacją: ' + names(ex.located)];
@@ -339,7 +339,7 @@
     });
     const lack = need => Object.keys(need).filter(k => need[k] > Math.max(0, avail[k] || 0) + 1e-9)
       .map(k => ({ key: k, name: ix.prod.get(k).name, unit: ix.prod.get(k).unit, lack: r3(need[k] - Math.max(0, avail[k] || 0)) }));
-    // Ile SM ma na każdy produkt zamówienia w chwili przydziału (przed odjęciem tego zamówienia) → r.have; zwraca braki
+
     const lackOf = r => { r.have = Object.keys(r.need).map(k => { const p = ix.prod.get(k) || {}; return { key: k, name: p.name || k, unit: p.unit || '', pack: p.pack || 1, packName: p.packName || '', need: r.need[k], have: r3(Math.max(0, avail[k] || 0)) }; }); return lack(r.need); };
     const take = need => { for (const k in need) avail[k] = r3((avail[k] || 0) - need[k]); };
     const lackText = miss => miss.slice(0, 3).map(x => x.name + ' (brakuje ' + nf(x.lack) + ' ' + x.unit + ')').join(', ') + (miss.length > 3 ? ' (+' + (miss.length - 3) + ')' : '');
@@ -357,16 +357,16 @@
       take(r.need);
       Object.assign(r, { result: 'sm', code: 'ok', rule: 0, stock: 'ok', reason: 'Spełnia reguły, towar jest w SpeedMail' + waitText(r) });
     };
-    // Bez zaznaczenia jedna tura; z zaznaczeniem najpierw zaznaczone (tak jak serwer liczy samą paczkę), potem reszta
+
     for (const first of sel ? [true, false] : [null]) {
       const turn = x => first === null || !!x.prio === first;
       for (const r of rows.filter(x => x.forced && turn(x)).sort(byDate)) serveForced(r);
       for (const r of rows.filter(x => x.eligible && turn(x)).sort(byDate)) serveEligible(r);
     }
-    // Zamówienia „my” z reguł 1–3 bez produktów spoza listy: informacyjnie, czy SM miałby na nie towar (po przydziale pozostałych)
+
     for (const r of rows) if (r.stock === '?') { r.missing = lackOf(r); r.stock = r.missing.length ? 'brak' : 'ok'; }
     if (sel) {
-      // Które niezaznaczone zamówienia straciły towar przez zaznaczenie: porównanie z planem bez zaznaczenia
+
       const was = new Map(plan(orders, Object.assign({}, o, { priority: null })).rows.map(r => [String(r.o.orderId), r.stock]));
       for (const r of rows) {
         if (r.prio || r.stock !== 'brak' || was.get(String(r.o.orderId)) !== 'ok') continue;
@@ -377,10 +377,10 @@
     return { rows, left: avail, sel };
   }
 
-  /**
-   * Suma zapotrzebowania wybranych wierszy wobec stanu SM: use (klucz → ilość), have (klucz → stan dostępny, tylko produkty z use),
-   * over (klucze, których zaznaczenie samo w sobie wyczerpuje ponad stan), lack (klucz → ile brakuje).
-   */
+
+
+
+
   function selectionUse(rows, selected, totals, cfg) {
     const use = {}, have = {}, lack = {};
     for (const r of rows) if (selected.has(String(r.o.orderId))) for (const k in r.need) use[k] = r3((use[k] || 0) + r.need[k]);
@@ -393,7 +393,7 @@
     return { use, over, have, lack };
   }
 
-  // ─── Stan i alerty (sekcje 5 i 6) ──────────────────────────────────────────────────────────────────────
+
 
   const LEVELS = {
     none: { label: 'brak danych', tone: 'neutral', tip: 'Nie wpisano jeszcze, ile tego produktu wysłano do SpeedMail' },
@@ -403,11 +403,11 @@
     stop: { label: 'stop', tone: 'bad', tip: 'W SpeedMail nie ma już tego produktu — zamówienia z nim zostają u nas' },
   };
 
-  /**
-   * Stan produktów SM z alertami. totals[key] = sumy rodzajów ruchów (+ zlecone7 = zlecone w ostatnich 7 dniach).
-   * Dni zapasu = stan ÷ średnia dzienna zleconych z 7 dni; dla przedsprzedaży przed startem wysyłki nie liczymy (zlecenia czekają) —
-   * zamiast tego alert, gdy zlecone > próg % towaru w SM.
-   */
+
+
+
+
+
   function stockRows(cfg, totals, today) {
     const t = cfg.thresholds, pre = String(today) < cfg.dates.presaleStart;
     return cfg.products.map(p => {
@@ -441,11 +441,11 @@
     });
   }
 
-  /**
-   * Ile kompletów (pakietów z rozbiciem na składniki) da się złożyć ze stanu SpeedMail: n = minimum po składnikach z floor(stan ÷ ilość w pakiecie);
-   * stan ujemny liczy się jak 0, brak produktu w stanie = 0. stockByKey: { klucz produktu: stan }. Tylko odczyt, bez zapytań.
-   * → [{ id, name, n, limit: { key, name, have, per } }] w kolejności ustawień (limit = składnik, który ogranicza; przy remisie pierwszy).
-   */
+
+
+
+
+
   function buildable(cfg, stockByKey) {
     const stock = stockByKey || {}, names = {};
     for (const p of (cfg && cfg.products) || []) names[p.key] = p.name;
@@ -463,18 +463,18 @@
     return out;
   }
 
-  // ─── Tabela zleceń dla SM (sekcja 7) ───────────────────────────────────────────────────────────────────
+
 
   const batchRef = (no, d) => 'SM-' + String(d).replace(/-/g, '') + '-' + String(no).padStart(3, '0');
-  /** Kolumny produktów w JEDNYM stałym układzie sezonu: wszystkie produkty SM wg kolejności z ustawień (także puste w tej paczce). */
+ 
   const tableProducts = cfg => cfg.products.slice().sort((a, b) => (a.pos - b.pos) || a.name.localeCompare(b.name, 'pl'));
 
-  /**
-   * Tabela zleceń (format downloadXlsx): jeden wiersz = jedno zamówienie, produkty w kolumnach, ilości w OPAKOWANIACH SM (jednostki ÷ opakowanie).
-   * orders: [{ orderNumber, date, need: { key: ilość }, ship? }]; batch: { no, day }. Dane klienta do wysyłki (ship: imię i nazwisko, firma, adres, telefon, e-mail)
-   * tylko z cfg.file.address — serwer dołącza je wyłącznie osobom z dostępem do Zamówień.
-   * → { file, sheet, columns, rows, partial: [{ orderNumber, name }] — niepełne opakowania (sygnał złego przelicznika) }
-   */
+
+
+
+
+
+
   const SHIP_COLS = [['name', 'Imię i nazwisko'], ['company', 'Firma'], ['street', 'Ulica i numer'], ['postcode', 'Kod pocztowy'], ['city', 'Miejscowość'], ['country', 'Kraj'], ['phone', 'Telefon'], ['email', 'E-mail']];
   function smTable(cfg, orders, batch) {
     const f = cfg.file || {}, prods = tableProducts(cfg), ref = batchRef(batch.no, batch.day);
@@ -499,9 +499,9 @@
       columns: lead.map(c => ({ header: c.header, type: c.type })).concat(prods.map(p => ({ header: p.col || p.name, type: 'number' }))), rows, partial, sum };
   }
 
-  // ─── Monitor tempa sprzedaży (sekcja 8) ────────────────────────────────────────────────────────────────
 
-  /** Jaka część prognozy sezonu powinna być sprzedana do dnia `d` (0–1): odcinkami liniowo przez punkty z ustawień. */
+
+ 
   function curveAt(cfg, d) {
     const pc = cfg.pace, pts = [{ day: pc.from, pct: 0 }].concat(pc.points || [], [{ day: pc.to, pct: 100 }]);
     const x = dayNum(d);
@@ -514,10 +514,10 @@
     return 1;
   }
 
-  /**
-   * Sprzedaż narastająco wobec prognozy. sales: [{ day, productId, qty }] (zestawy rozbijane na produkty SM).
-   * → [{ key, name, unit, presale, forecast, sold, expected, diffPct, signal: 'fast' | 'slow' | 'ok' | 'none', left, series: [{ day, cum }] }]
-   */
+
+
+
+
   function pace(cfg, sales, today) {
     const ix = index(cfg), perKey = new Map();
     const add = (key, d, q) => { let m = perKey.get(key); if (!m) { m = new Map(); perKey.set(key, m); } m.set(d, (m.get(d) || 0) + q); };
@@ -540,36 +540,36 @@
     });
   }
 
-  // ─── Poprzednie sezony: porównanie tempa i propozycje szczytów sprzedaży ──────────────────────────────
 
-  // years — ile poprzednich sezonów pobiera panel (domyślnie); maxYears — górna granica parametru akcji sm:history; win — długość okna szczytu (dni)
+
+
   const HIST = { years: 6, maxYears: 8, win: 7, top: 3, maxDays: 400 };
   const leap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  /** Ten sam dzień kalendarzowy k lat wcześniej (29.02 w roku nieprzestępnym → 28.02). */
+ 
   function shiftYear(d, k) {
     const y = Number(String(d).slice(0, 4)) - k, md = String(d).slice(5, 10);
     return String(y).padStart(4, '0') + '-' + (md === '02-29' && !leap(y) ? '02-28' : md);
   }
-  /** Sezony porównawcze: ten sam zakres dat (cfg.pace) 1…n lat wcześniej; year = rok początku sezonu. */
+ 
   function seasons(cfg, n) {
     const out = [], from = cfg.pace.from, to = cfg.pace.to;
     const m = Math.min(HIST.maxYears, Math.max(0, Math.floor(Number(n) || 0)));
     for (let k = 1; k <= m; k++) out.push({ year: Number(from.slice(0, 4)) - k, k, from: shiftYear(from, k), to: shiftYear(to, k) });
     return out;
   }
-  /** Dni bieżącego sezonu (od cfg.pace.from do cfg.pace.to, najwyżej HIST.maxDays). */
+ 
   function seasonDays(cfg) {
     const a = dayNum(cfg.pace.from), b = Math.min(dayNum(cfg.pace.to), a + HIST.maxDays - 1), out = [];
     for (let n = a; n <= b; n++) out.push(dayOf(n));
     return out;
   }
 
-  /**
-   * Agregat poprzednich sezonów wyrównany do dat bieżącego sezonu (ten sam dzień i miesiąc). Wejście z D1:
-   * sales [{ day, productId, qty }] (zestawy rozbijane jak w pace), orders [{ day, n }] — liczba zamówień z produktami SM danego dnia;
-   * list = seasons(cfg, n). → { from, to, n, seasons: [{ year, from, to, orders: [n na dzień], total, keys: { key: [ilość na dzień] } }] },
-   * tablice długości n, indeks i = dzień bieżącego sezonu from + i. Same liczby — bez danych zamówień.
-   */
+
+
+
+
+
+
   function historyAgg(cfg, sales, orders, list) {
     const ix = index(cfg), days = seasonDays(cfg), n = days.length;
     const out = { from: cfg.pace.from, to: days[n - 1], n, seasons: [] };
@@ -578,7 +578,7 @@
       days.forEach((d, i) => pos.set(shiftYear(d, s.k), i));
       const at = d => {
         if (d < s.from || d > s.to) return -1;
-        const i = pos.has(d) ? pos.get(d) : pos.get(addDays(d, -1));   // 29.02 roku przestępnego → dzień wcześniej
+        const i = pos.has(d) ? pos.get(d) : pos.get(addDays(d, -1));
         return i == null ? -1 : i;
       };
       const keys = {}, ord = new Array(n).fill(0);
@@ -600,11 +600,11 @@
   }
 
   const cumOf = arr => { let c = 0; return arr.map(v => (c = r3(c + v))); };
-  /**
-   * Krzywa porównawcza produktu: pick = { year } (jeden sezon) albo { a, b } (średnia sezonów a…b, rok początku). Sezony bez sprzedaży
-   * produktu są pomijane w średniej (produktu wtedy nie było albo miał inne ID w Selly).
-   * → { values: [narastająco] | null, years: [użyte, malejąco], skipped: [bez danych] } | null
-   */
+
+
+
+
+
   function histCurve(hist, key, pick) {
     if (!hist || !pick) return null;
     const one = pick.year != null, lo = one ? pick.year : Math.min(pick.a, pick.b), hi = one ? pick.year : Math.max(pick.a, pick.b);
@@ -617,14 +617,14 @@
     return { values, years: used.map(s => s.year).sort((x, y) => y - x), skipped };
   }
 
-  /**
-   * Szczyty sprzedaży z poprzednich sezonów (liczba zamówień z produktami SM na dzień). Każdy sezon zamieniamy na udział dni w jego
-   * sprzedaży (żeby duży rok nie zagłuszył małego), uśredniamy i szukamy HIST.top rozłącznych okien HIST.win dni z największym udziałem.
-   * years = [rok początku sezonu] (puste = wszystkie z danymi).
-   * → { years, cum: [średni udział narastająco 0–1], top: [{ i, from, to, share, perYear: [{ year, orders, share }] }] (wg daty),
-   *     core: { from, to, share } (najkrótszy okres z połową sprzedaży), each: [{ year, from, to, orders }] (najlepszy tydzień każdego
-   *     roku, daty z tamtego roku) } | null, gdy brak danych. Daty top / core — w bieżącym sezonie.
-   */
+
+
+
+
+
+
+
+
   function peaks(hist, years) {
     if (!hist) return null;
     const want = years && years.length ? new Set(years.map(Number)) : null;
@@ -647,7 +647,7 @@
     const cum = [];
     let c = 0;
     for (const v of avg) cum.push(r3(c += v));
-    // najkrótszy okres z co najmniej połową średniej sprzedaży (dwa wskaźniki)
+
     let core = null, t = 0, a = 0;
     for (let b = 0; b < n; b++) {
       t += avg[b];
@@ -662,11 +662,11 @@
     return { years: used.map(s => s.year), cum, top: top.sort((x, y) => x.i - y.i), core: core && { from: day(core.a), to: day(core.b), share: r3(core.share * 100) }, each };
   }
 
-  /**
-   * Punkty krzywej prognozy (cfg.pace.points) ze średniej z poprzednich sezonów (pk = peaks(...)): % sprzedaży narastająco w dniach-węzłach —
-   * dzień przed i ostatni dzień wskazanych okien szczytu oraz co `step` dni. Spełniają walidację ustawień: między początkiem a końcem
-   * sezonu, kolejne dni, niemalejący procent, najwyżej LIMITS.points.
-   */
+
+
+
+
+
   function peakPoints(cfg, pk, windows, step = 14) {
     if (!pk) return [];
     const n = pk.cum.length, from = dayNum(cfg.pace.from), to = dayNum(cfg.pace.to), must = new Set(), knots = new Set();
@@ -684,9 +684,9 @@
     return pts.map(p => ({ day: p.day, pct: p.pct }));
   }
 
-  // ─── Statusy i wejście akcji ───────────────────────────────────────────────────────────────────────────
 
-  /** Statusy z nazw Selly, gdy w ustawieniach nic nie wybrano: sm „Złożone SpeedMail”, acc „Przyjęte / Zrealizowano SpeedMail”, otk „Złożone OTK”, open — nowe / złożone / opłacone. */
+
+ 
   function defaultStatuses(statuses) {
     const st = statuses || [];
     const find = test => { const s = st.find(x => test(plain(x.name))); return s ? String(s.id) : ''; };
@@ -697,7 +697,7 @@
     const open = st.filter(x => !special.has(String(x.id)) && /^(nowe|nowe zamowienie|zlozone|oplacone|zaplacone)$/.test(plain(x.name))).map(x => String(x.id));
     return { sm, acc, otk, open };
   }
-  /** Statusy w użyciu: z ustawień, a gdy puste / nieistniejące — z nazw. */
+ 
   function effectiveStatuses(cfg, statuses) {
     const d = defaultStatuses(statuses), have = new Set((statuses || []).map(s => String(s.id))), c = cfg.statuses || {};
     const pick = (v, def) => (v && have.has(String(v)) ? String(v) : def);
@@ -707,8 +707,8 @@
     return { sm, acc, otk, open };
   }
 
-  // ─── Status w Selly a zlecenie ─────────────────────────────────────────────────────────────────────────
-  // Zlecenie zatrzymane (nie trafia do pliku dla SpeedMail, dopóki ktoś świadomie nie wybierze inaczej):
+
+
   const STOP = {
     anulowane: { label: 'anulowane w Selly', tip: 'Zamówienie anulowano w Selly po zapisaniu paczki — anuluj zlecenie, żeby towar wrócił na stan' },
     otk: { label: 'pakujemy sami', tip: 'Zamówienie ma w Selly status pakowania u nas — anuluj zlecenie albo popraw status, żeby nie poszły dwie paczki' },
@@ -716,10 +716,10 @@
     brak: { label: 'nie ma w Selly', tip: 'Zamówienia nie ma już w kopii Selly (usunięte?) — sprawdź je i anuluj zlecenie' },
   };
   const CANCELLED_NAME = /anulow|rezygn|odrzuc|usuniet/;
-  /**
-   * Powód zatrzymania zlecenia wg statusu zamówienia: '' (idzie do pliku) | klucz STOP. status = { id, name } (brak = zamówienia nie ma). use = effectiveStatuses.
-   * sent = paczkę już przesłano do SpeedMail: tam „Wysłane” / „Zrealizowane” są prawidłowe, więc inny status nie zatrzymuje.
-   */
+
+
+
+
   function stopOf(status, use, sent) {
     const id = status ? String(status.id || '') : '';
     if (!id) return 'brak';
@@ -727,10 +727,10 @@
     if (id === use.sm || id === use.acc || use.open.includes(id)) return '';
     return CANCELLED_NAME.test(plain(status.name)) ? 'anulowane' : sent ? '' : 'inny';
   }
-  /** Czy zamówienie w tym statusie wolno przekazać do SpeedMail: statusy „do wyboru” z ustawień i status „Złożone SpeedMail”. */
+ 
   const canHandOver = (statusId, use) => { const id = String(statusId || ''); return !!id && (id === use.sm || use.open.includes(id)); };
 
-  /** Lista id zamówień z panelu: teksty ≤ 32 znaki, bez powtórzeń, 1–max. */
+ 
   function orderIds(v, max) {
     if (!Array.isArray(v) || !v.length) throw fail(400, 'Nie wybrano zamówień.');
     if (v.length > (max || LIMITS.orders)) throw fail(400, 'Za dużo zamówień naraz (maks. ' + (max || LIMITS.orders) + ').');
@@ -744,7 +744,7 @@
     return out;
   }
 
-  /** Ruchy stanu z panelu → [{ key, kind, qty (ze znakiem), note }]. Ilość dodatnia; znak nadaje rodzaj (inwentaryzacja: różnica ±). */
+ 
   function checkMoves(moves, cfg) {
     if (!Array.isArray(moves) || !moves.length) throw fail(400, 'Brak ruchów do zapisania.');
     if (moves.length > LIMITS.moves) throw fail(400, 'Za dużo ruchów naraz (maks. ' + LIMITS.moves + ').');
@@ -762,7 +762,7 @@
     });
   }
 
-  /** Numer paczki zleceń z odnośnika „SM-20261124-007” (albo samej liczby „7”) → 7; 0, gdy to nie jest numer paczki. */
+ 
   function parseRef(v) {
     const s = String(v == null ? '' : v).trim();
     const m = /SM-?\s*\d{8}\s*-\s*0*(\d{1,6})(?!\d)/i.exec(s) || /^(?:nr\s*|paczka\s*(?:nr\s*)?)?0*(\d{1,6})$/i.exec(s);
@@ -770,10 +770,10 @@
     return n >= 1 && n <= 1e6 ? n : 0;
   }
 
-  /**
-   * Wejście sm:shipMatch (raport wysyłek SpeedMail — plik czytany w przeglądarce): same numery zamówień i numery paczek.
-   * numbers: teksty 1–40 znaków bez znaków sterujących (numer zamówienia Selly albo id), ≤ LIMITS.ship; refs: numery paczek (liczby) ≤ LIMITS.refs.
-   */
+
+
+
+
   function shipInput(p) {
     const nums = p.numbers === undefined ? [] : p.numbers, refs = p.refs === undefined ? [] : p.refs;
     if (!Array.isArray(nums) || !Array.isArray(refs)) throw fail(400, 'Nieprawidłowe dane raportu.');
@@ -799,3 +799,4 @@
 })();
 
 export const SM = globalThis.OSA_SPEEDMAIL;
+//osa:hac6f280d817f

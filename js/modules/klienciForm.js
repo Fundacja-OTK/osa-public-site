@@ -1,27 +1,27 @@
-// Formularz klienta (dodawanie i edycja) — walidacja po stronie przeglądarki lustrzana do Workera (clients.js), który i tak sprawdza wszystko.
-// Podstawy na wierzchu, reszta w zwijanych sekcjach (faktura, ceny i grupa, zaawansowane). Zapis wysyła tylko zmienione pola.
-import { el, dateInput, plural } from '../core/ui.js?v=56c844f7';
-import { sameValue } from '../core/dirty.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
+
+
+import { el, dateInput, plural } from '../core/ui.js?v=hcbe944f0c1e4';
+import { sameValue } from '../core/dirty.js?v=h41ed22072945';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
-const DISC = 'disc';   // „Indywidualny rabat” w wyborze poziomu cen (jak radio w Selly); zapis: price_level 0 + discount X (docs/verification.md)
+const DISC = 'disc';
 const pctText = v => String(v).replace('.', ',');
-// Walidatory (czysta logika, wspólna z importem CSV): klienciValid.js
-export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=56c844f7';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=56c844f7';
 
-// ─── Rabat klienta a marża minimalna ───
-// Jedno pytanie dla wszystkich dróg zapisu; rozstrzyga serwer (modules/clientDiscount.js Workera): rabat zbyt wysoki dla części produktów wraca jako odmowa 409
-// z `detail.kind = 'discountMargin'`; dopiero ponowienie z `discountConfirm` (ten sam procent i nie mniejsza liczba produktów, niż ktoś zobaczył) zapisuje.
+export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=ha32319391e15';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=ha32319391e15';
+
+
+
+
 const isMargin = d => !!d && d.kind === 'discountMargin';
-/** Zgoda dla serwera: dokładnie to, co było pokazane. */
+ 
 export const confirmOf = d => (d.hidden ? { pct: d.pct, hidden: true } : { pct: d.pct, below: d.below });
 
-/**
- * send(discountConfirm | undefined) → wynik zapisu. seen: zgoda na to, co formularz już pokazał (tylko „nie wiadomo” — ostrzeżenie „poniżej marży” zawsze pyta). → wynik albo null, gdy użytkownik zrezygnował. Inne błędy przechodzą dalej.
- * Najwyżej 3 pytania (gdy między pytaniem a zapisem przybyło produktów, serwer pyta jeszcze raz z nową liczbą).
- */
+
+
+
+
 export async function saveWithMargin(send, seen, ask = askConfirm) {
   let ok = seen;
   for (let i = 0; ; i++) {
@@ -33,13 +33,13 @@ export async function saveWithMargin(send, seen, ask = askConfirm) {
   }
 }
 
-/** Ekran natywny (rabaty wg producentów): ostrzeżenie z podglądu (dryRun) do okna potwierdzenia + zgoda do właściwego zapisu. */
+ 
 export const nativeMargin = data => {
   const d = data && data.discountMargin;
   return isMargin(d) ? { node: el('div', { class: 'notice warn', id: 'cliProdDiscMargin' }, d.text), param: { discountConfirm: confirmOf(d) } } : { node: null, param: {} };
 };
 
-/** Opis pól: sec = sekcja, req = wymagane przy dodawaniu, kind = rodzaj kontrolki. */
+ 
 const SPEC = [
   { key: 'first_name', label: 'Imię', req: 1, sec: 'base' }, { key: 'last_name', label: 'Nazwisko', req: 1, sec: 'base' },
   { key: 'email', label: 'E-mail', kind: 'email', req: 1, sec: 'base', tip: 'Adres e-mail = login klienta w sklepie' },
@@ -78,10 +78,10 @@ const SPEC = [
 const SECTIONS = { base: 'Dane podstawowe', inv: 'Dane do faktury', acc: 'Konto i zgody', note: 'Notatka', price: 'Ceny, grupa i opiekun', adv: 'Zaawansowane' };
 const FOLDED = { inv: 'Faktura, NIP, VAT UE', price: 'Poziom cen, rabat, grupa, opiekun', adv: 'Subkonta, PESEL, dodatkowe pola' };
 
-/**
- * Buduje formularz. o: { client (rekord z Selly albo null przy dodawaniu), groups: [{id,name,count}], handlers: [{id,name}], creating }.
- * Zwraca { node, changed() → {pole: wartość}, all(), validate() → true gdy bez błędów, dirty(), reset() }.
- */
+
+
+
+
 export function clientForm(o) {
   const c = o.client || {}, creating = !!o.creating;
   const ctl = {}, errBox = {}, orig = {}, wipe = {}, hiddenSet = Array.isArray(c.hiddenSet) ? c.hiddenSet : [];
@@ -116,7 +116,7 @@ export function clientForm(o) {
     else if (f.kind === 'date') ctl[f.key] = dateInput({ id, value: orig[f.key] || '', label: f.label, title: tip });
     else ctl[f.key] = el('input', { type: f.kind === 'email' ? 'email' : f.kind === 'tel' ? 'tel' : f.kind === 'num' || f.kind === 'int' ? 'text' : 'text', id, value: orig[f.key],
       placeholder: f.ph || null, inputmode: f.kind === 'num' ? 'decimal' : f.kind === 'int' ? 'numeric' : null, autocomplete: 'off', maxlength: f.kind === 'int' || f.kind === 'num' ? '10' : '200' });
-    // Wartość jest w Selly, ale do przeglądarki nie przychodzi (serwer podaje tylko, że jest): puste pole = bez zmian, usunięcie osobnym zaznaczeniem
+
     if (f.hide && hiddenSet.includes(f.key)) {
       wipe[f.key] = el('input', { type: 'checkbox', id: id + '_wipe' });
       wipe[f.key].addEventListener('change', () => { const x = ctl[f.key], on = wipe[f.key].checked; if (on) x.value = ''; for (const n of [x, ...x.querySelectorAll('input, button')]) n.disabled = on; });
@@ -124,7 +124,7 @@ export function clientForm(o) {
     errBox[f.key] = el('div', { class: 'kf-err', id: 'cfe_' + f.key, role: 'alert', hidden: true });
     ctl[f.key]._f = f;
   }
-  // kod pocztowy wpisany jako 5 cyfr sam dostaje myślnik
+
   for (const k of ['ship_postcode', 'invoice_postcode']) ctl[k].addEventListener('blur', () => { const v = fixPostcode(ctl[k].value, ctl.country.value); if (v !== ctl[k].value.trim()) ctl[k].value = v; });
 
   const fieldNode = f => {
@@ -142,23 +142,23 @@ export function clientForm(o) {
       el('summary', { title: 'Zaawansowane — rozwiń, aby edytować: ' + FOLDED[sec] }, el('h2', null, SECTIONS[sec]), el('span', { class: 'muted small' }, FOLDED[sec])), grid, extra);
   };
 
-  // faktura: pola nieaktywne, gdy „takie same jak wysyłka”
+
   const syncInv = () => { for (const f of SPEC.filter(x => x.sec === 'inv' && !['invoice_as_ship', 'sell_document', 'vat_ue'].includes(x.key))) ctl[f.key].disabled = !!ctl.invoice_as_ship.checked; };
   ctl.invoice_as_ship.addEventListener('change', syncInv); syncInv();
   const syncSub = () => { const sub = ctl.client_type.value === 'SUBACCOUNT_CLIENT'; ctl.subclient_parent.disabled = ctl.subclient_permission.disabled = !sub;
     ctl.subclient_parent.title = sub ? '' : 'Dostępne tylko dla subkonta'; };
   ctl.client_type.addEventListener('change', syncSub); syncSub();
 
-  // Indywidualny rabat: pole procentu aktywne tylko przy tym wyborze; pod spodem informacja o poziomach 1–3 i ostrzeżenie o marży (o.checkDiscount → clients:discountCheck)
+
   const discBox = el('div', { class: 'kf-disc', id: 'cfDiscBox', 'aria-live': 'polite' });
-  let discSeq = 0, discTimer = null, seenHidden = null;   // seenHidden: procent, przy którym formularz pokazał „nie wiadomo, czy nie za wysoki”
+  let discSeq = 0, discTimer = null, seenHidden = null;
   const levelInfo = () => el('div', { class: 'notice info', id: 'cfDiscLevelInfo' },
     'Klient z indywidualnym rabatem najpewniej nie korzysta z cen poziomów 1–3' + (rawLevel > 0 && !rawDisc ? ' (dziś: poziom ' + rawLevel + ')' : '') + '. ',
     el('span', { class: 'tip', title: 'Tak wynika z ekranu Selly (jeden wybór: detaliczny / poziom 1–3 / indywidualny rabat); nie sprawdzono jeszcze w sklepie (próba 2026-12-17: sklep po zalogowaniu klienta pokazywał cenę detaliczną nawet przy poziomie 1). Lista klientów (filtr „Poziom cen”) i raport licencji pokażą go jako „rabat X%”, a nie w grupie poziomu 1–3.' },
       'W podziale klientów wg poziomu cen (lista klientów, raport licencji) będzie liczony jako „rabat X%”.'));
   const fall = n => n + ' ' + plural(n, 'produkt zejdzie', 'produkty zejdą', 'produktów zejdzie');
   const renderCheck = (pct, d) => {
-    // bez prawa „Produkty” serwer nie podaje kwot ani listy — sama liczba albo (mały zbiór / limit prób) informacja, że wyniku nie pokaże
+
     if (d.hidden && !d.limited) return el('div', { class: 'notice info', id: 'cfDiscHidden' }, 'Nie wiadomo, czy rabat ' + pctText(pct) + '% nie jest zbyt wysoki: panel nie ma produktów z ceną zakupu.');
     if (d.hidden) return el('div', { class: 'notice info', id: 'cfDiscHidden', title: 'Ceny minimalne wynikają z kosztu zakupu, dlatego panel ogranicza ich sprawdzanie osobom bez prawa do sekcji Produkty' },
       'Nie możemy pokazać, czy rabat ' + pctText(pct) + '% nie jest zbyt wysoki. Zapytaj osobę z prawem do sekcji Produkty; możesz zapisać mimo to.');
@@ -221,7 +221,7 @@ export function clientForm(o) {
     if (f.key === 'phone') return phoneError(v);
     if (f.key === 'invoice_nip') return nipError(v, country);
     if (f.key === 'ship_postcode' || f.key === 'invoice_postcode') return postcodeError(v, country);
-    if (f.key === 'discount' && v !== '' && Number(v.replace(',', '.')) === rawDisc && rawDisc > 0) return '';   // rabat bez zmian (np. 100% ustawione w Selly) nie blokuje zapisu innych pól
+    if (f.key === 'discount' && v !== '' && Number(v.replace(',', '.')) === rawDisc && rawDisc > 0) return '';
     if (f.key === 'discount') { const n = Number(v.replace(',', '.')); return !v || !isFinite(n) || n <= 0 || n >= 100 || !/^\d{1,2}([.,]\d{1,2})?$/.test(v) ? 'Wpisz rabat większy od 0 i mniejszy od 100 (np. 10 albo 7,5).' : ''; }
     if (f.kind === 'num') { const n = Number(v.replace(',', '.')); return v && (!isFinite(n) || n < 0 || n > 100) ? 'Rabat to liczba od 0 do 100.' : ''; }
     if (f.kind === 'int') return v && !/^\d+$/.test(v) ? 'Wpisz liczbę całkowitą.' : '';
@@ -232,8 +232,8 @@ export function clientForm(o) {
   for (const f of SPEC) if (f.kind !== 'flag' && f.kind !== 'date') ctl[f.key].addEventListener('blur', () => show(f, check(f)));
   ctl.country.addEventListener('change', () => { for (const k of ['invoice_nip', 'ship_postcode', 'invoice_postcode']) if (errBox[k].textContent) show(F(k), check(F(k))); });
 
-  // Poziom cen i rabat razem (jeden wybór jak w Selly): „indywidualny rabat” = price_level 0 + discount X; poziom 0–3 = discount 0.
-  // Wybór bez zmiany → poziomu nie ruszamy (klient z poziomem 1–3 i rabatem naraz zostaje taki, jak był), zapisuje się tylko zmieniony procent.
+
+
   const rawLevel = Number(c.price_level) || 0, rawDisc = Number(c.discount) || 0;
   const priceOut = out => {
     const sel = ctl.price_level.value, disc = sel === DISC ? String(ctl.discount.value).trim().replace(',', '.') : '0';
@@ -281,3 +281,4 @@ export function clientForm(o) {
   const dirty = () => Object.keys(changed()).length > 0 || (creating && !!(node.querySelector('#cf_password') || {}).value);
   return { node, changed, all, validate, dirty, discountSeen: () => (seenHidden !== null && Number(String(ctl.discount.value).trim().replace(',', '.')) === seenHidden ? { pct: seenHidden, hidden: true } : undefined), password: () => (node.querySelector('#cf_password') || {}).value || '', setError: (k, msg) => ctl[k] && show(F(k), msg), ctl };
 }
+//osa:h088c993069a1

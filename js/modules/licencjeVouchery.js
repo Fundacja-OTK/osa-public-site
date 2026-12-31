@@ -1,17 +1,17 @@
-// Raport licencji → „Vouchery wg województw” (#/licencje/vouchery; wymaganie L4, docs/requirements/raporty-2026-12-01.md).
-// Dane: akcja vouchers:report (lista kuponów Selly z kopii ≤ 15 min + użycia kuponów z kopii zamówień). Które kupony są voucherami sezonu,
-// wskazuje administrator (vouchers:configSave, domyślnie żaden). Podsumowanie i rozbicie liczone w przeglądarce (lib/voucherStats.js),
-// więc filtry (okres, statusy, kupon, województwo) działają bez nowych zapytań. Kody kuponów to dane sklepu — widzi je każdy z dostępem do raportu.
-import { el, plural, flash, money, downloadMenuButton } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { wojLabel } from '../core/osa.js?v=56c844f7';
-import { filterRows, voucherStats } from '../lib/voucherStats.js?v=56c844f7';
+
+
+
+
+import { el, plural, flash, money, downloadMenuButton } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { wojLabel } from '../core/osa.js?v=h337e3cdee931';
+import { filterRows, voucherStats } from '../lib/voucherStats.js?v=hc242ca183ef5';
 
 const ROUTE = '/licencje/vouchery';
 const S = { data: null, refresh: false, open: false, saving: false };
 const zl = v => money(v) + ' zł';
-// Selly zapisuje jedną kwotę rabatu na zamówienie — bez podziału na kupony i rabat grupy
+
 const AMOUNT_NOTE = ' Selly podaje jedną kwotę rabatu na zamówienie. Kupon kwotowy liczymy jego kwotą, a kupon procentowy — resztą rabatu („~” = może zawierać też rabat grupy klientów, „?” = nie da się ustalić, liczone jako 0).';
 const n0 = v => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pl-PL'));
 const wojName = k => (k ? wojLabel(k) || k : 'bez kodu pocztowego');
@@ -22,7 +22,7 @@ const selectedCoupons = () => ((S.data && S.data.coupons) || []).filter(c => c.s
 const filtersOf = st => ({ status: st.filters.status === 'all' ? 'all' : 'counted', from: st.filters.from || '', to: st.filters.to || '', coupons: st.filters.coupon ? [st.filters.coupon] : [] });
 const hrefWith = (st, patch) => lv.hrefOf({ ...st, page: 1, filters: Object.fromEntries(Object.entries({ ...st.filters, ...patch }).filter(([, v]) => v)) });
 
-// ─── Ustawienia: które kupony są voucherami ───
+
 function settingsBox() {
   const d = S.data || {}, list = d.coupons || [], edit = !!d.editable;
   const checks = new Map();
@@ -56,7 +56,7 @@ function settingsBox() {
 const settingsToggle = el('button', { type: 'button', class: 'secondary', id: 'vouOptsBtn', 'aria-expanded': 'false', 'aria-controls': 'vouSettings',
   title: 'Które kupony Selly są voucherami sezonu (lista kuponów z Selly)', onclick: () => { S.open = !S.open; lv.render(); } }, '⚙ Kupony-vouchery ▾');
 
-// ─── Podsumowanie (nad listą użyć) ───
+
 function tile(id, label, tip, value) {
   return el('div', { class: 'tab static', id, title: tip }, el('b', null, value), el('span', { class: 'tip' }, label));
 }
@@ -116,7 +116,7 @@ function notices() {
   return out;
 }
 
-// ─── Lista użyć ───
+
 const lv = listView({
   id: 'vou', route: ROUTE, title: 'Vouchery wg województw', noun: ['użycie', 'użycia', 'użyć'], storeKey: 'vou',
   intro: ['Ile kodów voucherów (kuponów Selly wskazanych jako vouchery sezonu) wydano, ile wykorzystano w zamówieniach i w których województwach. Województwo — z kodu pocztowego zamówienia.'],
@@ -167,7 +167,7 @@ const lv = listView({
   fresh: false,
 });
 
-/** Eksport: widoczne użycia (po wyszukiwaniu i filtrach, wszystkie strony). */
+ 
 function exportTable() {
   const st = lv.state, rows = (S.data && S.data.rows || []).filter(r => filterRows([r], filtersOf(st)).length && (!st.filters.woj || (r.woj || '-') === st.filters.woj));
   const base = location.href.split('#')[0];
@@ -186,3 +186,4 @@ export function mountVouchers(host, params) {
   lv.mount(params && params.query);
 }
 export function stopVouchers() { lv.stop(); }
+//osa:hfba9ce079c07

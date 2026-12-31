@@ -1,7 +1,4 @@
-/* Telefon (do 640 px): wygodne cele dotyku (min. 44 px), pola 16 px (iOS nie powiększa strony przy fokusie),
-   czytelne małe teksty (min. 12 px), menu i listy mieszczące się w ekranie, boczne marginesy 16 px.
-   Wczytywany jako ostatni — powyżej 640 px nic nie zmienia. Ten sam blok jest w license-report/viewer/Index.html. */
-/*MOBILE-BEGIN*/
+
 @media (max-width: 640px) {
   html { -webkit-text-size-adjust: 100%; }
   main.content { padding-left: var(--s4); padding-right: var(--s4); }
@@ -31,4 +28,4 @@
   #cardList *, .ord-dl dd, .notice, .notice * { overflow-wrap: break-word; }
   dialog, .modal, .dlg { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; }
 }
-/*MOBILE-END*/
+/*osa:hf3a2d8b2e41d*/

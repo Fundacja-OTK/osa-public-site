@@ -1,4 +1,4 @@
-/* Zgłoszenia z panelu: okno „Zgłoś”, pasek nowej wersji, ekran administratora. */
+
 .fb-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: var(--s4); background: rgba(20, 14, 8, .45); }
 .fb-dialog { width: min(560px, 100%); max-height: calc(100vh - 2 * var(--s4)); overflow: auto; margin-top: 0; }
 .fb-body { display: grid; gap: var(--s3); margin: var(--s3) 0; }
@@ -10,18 +10,14 @@
 .fb-status .ord-actions { margin-top: var(--s2); }
 .fb-path { display: block; margin-top: 4px; font-size: var(--fs-xs); opacity: .85; }
 @media (max-width: 700px) { .tb-fb-text { display: none; } }
-
 .newver { position: fixed; left: 50%; bottom: var(--s4); transform: translateX(-50%); z-index: 150; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
   padding: var(--s2) var(--s3); background: var(--surface); color: var(--text); border: 1px solid var(--accent); border-radius: var(--r2); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); max-width: calc(100vw - 2 * var(--s4)); }
-
 div.fbk-item { display: grid; gap: var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--border); }
 div.fbk-item:first-child { border-top: 0; }
 .fbk-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); color: var(--muted); }
 .fbk-text { white-space: pre-wrap; overflow-wrap: break-word; }
 .fbk-item.closed .fbk-text { color: var(--muted); }
 .fbk-health { display: grid; gap: var(--s1); }
-
-/* Zadania w tle (puls crona, health:get → jobs) */
 .fbk-jobs { display: grid; gap: var(--s1); margin-top: var(--s2); }
 .fbk-jobs h3 { margin: 0 0 var(--s1); font-size: var(--fs-sm); }
 .fbk-job { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); padding: var(--s1) 0; border-top: 1px solid var(--border); }
@@ -37,9 +33,6 @@ div.fbk-item:first-child { border-top: 0; }
 .fbk-replybox { display: flex; gap: var(--s2); align-items: flex-start; margin-top: var(--s2); }
 .fbk-reply { flex: 1; min-width: 0; }
 .avatar.has-news { box-shadow: 0 0 0 2px var(--danger, #c0392b); }
-
-/* Listy administratora na wspólnej liście (core/listView.js): „Zgłoszenia z panelu” (zgloszeniaOsa.js), „Moje sesje” (sesje.js), „Kto się logował” (uzytkownicy.js).
-   Tabele to wiersze-karty ze wspólnego .lv-cards (core) — tu tylko dopasowanie zawartości. */
 .ses-note { margin: 0 0 var(--s2); }
 .ses-start, .fbk-kind { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); }
 .ses-table td.ses-act { text-align: right; }
@@ -56,7 +49,6 @@ div.fbk-item:first-child { border-top: 0; }
   .fbk-job input[type=date] { flex: 1 1 140px; min-width: 0; }
   .fbk-replybox { flex-direction: column; align-items: stretch; }
   .fbk-reply { width: 100%; min-height: 88px; }
-  /* szeroka komórka z treścią: etykieta nad wartością, na całą szerokość karty */
   #fbkTable.lv-cards > tbody > tr > td.fbk-cell, #errTable.lv-cards > tbody > tr > td.err-msg { grid-template-columns: minmax(0, 1fr); }
   #fbkTable td.fbk-cell { min-width: 0; }
   .fbk-body { overflow-wrap: anywhere; }
@@ -65,8 +57,8 @@ div.fbk-item:first-child { border-top: 0; }
   .usr-gcell select { max-width: 100%; }
   .usr-grant { white-space: normal; }
   .usr-sess .ses-box { margin-left: 0; }
-  /* cele dotyku 44 px */
   #fbkTable details > summary, .fbk-events > summary { display: flex; align-items: center; min-height: 44px; }
   .ses-end, .fbk-status, .fbk-replybox button, .ses-actions button, .fbk-job input[type=date], .fbk-job button { min-height: 44px; }
   .fbk-todo a, .fbk-todo code { overflow-wrap: anywhere; }
 }
+/*osa:hce188d7c3ebe*/

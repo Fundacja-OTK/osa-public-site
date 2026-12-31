@@ -1,19 +1,19 @@
-// Raport dla zarządu (#/raporty/zarzad?m=RRRR-MM albo ?s=RRRR) — jedna strona A4 do druku / PDF, tylko administrator.
-// Wszystkie liczby liczy serwer (akcja reports:board, panel/worker/src/modules/reportsBoard.js) z kopii panelu i oddaje WYŁĄCZNIE agregaty:
-// sprzedaż brutto, zamówienia, średni koszyk rok do roku, licencje wg cyklu odnowienia, województwa (grupy < 5 klientów w „inne”), top 5 produktów.
-// Ładowany dopiero na tej trasie (modules/raporty.js → mountBoard). Umowa: mount(box, { query }) → { stop(), update(o) }.
-import { el, pageToolbar, loadingBox, isUnavailable, segmented } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { wojLabel } from '../core/osa.js?v=56c844f7';
-import { zl, int, qty, deltaEl, rangeText, MONTHS_LONG, STATUS_NOTE } from './raportyKit.js?v=56c844f7';
+
+
+
+
+import { el, pageToolbar, loadingBox, isUnavailable, segmented } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { wojLabel } from '../core/osa.js?v=h337e3cdee931';
+import { zl, int, qty, deltaEl, rangeText, MONTHS_LONG, STATUS_NOTE } from './raportyKit.js?v=h5db16d10bcc0';
 
 const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const seasonOf = iso => (Number(iso.slice(5, 7)) >= 7 ? Number(iso.slice(0, 4)) + 1 : Number(iso.slice(0, 4)));
 const seasonText = y => (y - 1) + '/' + String(y).slice(2);
 const monthText = key => MONTHS_LONG[Number(key.slice(5, 7)) - 1] + ' ' + key.slice(0, 4);
-/** Domyślnie ostatni pełny miesiąc. */
+ 
 function lastMonth() { const t = todayIso(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)); return m === 1 ? (y - 1) + '-12' : y + '-' + pad(m - 1); }
 function monthOptions() {
   const t = todayIso(); let y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
@@ -21,7 +21,7 @@ function monthOptions() {
   for (let i = 0; i < 36; i++) { out.push(y + '-' + pad(m)); if (--m < 1) { m = 12; y--; } }
   return out;
 }
-/** Okres z adresu (allowlista: m albo s); zły wpis = domyślny miesiąc. */
+ 
 export function readPeriod(q) {
   const m = q && q.get ? q.get('m') : null, s = q && q.get ? q.get('s') : null;
   if (s && /^\d{4}$/.test(s) && Number(s) <= seasonOf(todayIso()) && Number(s) >= 2000) return { kind: 'season', key: s };
@@ -32,7 +32,7 @@ const hrefOf = p => '#/raporty/zarzad?' + (p.kind === 'season' ? 's=' : 'm=') + 
 const pct = (v, all) => (all > 0 ? (Math.round(v / all * 1000) / 10).toString().replace('.', ',') + '%' : '—');
 const stamp = ms => { if (!ms) return '—'; const d = new Date(ms); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
-// ─── Arkusz (jedna strona A4) ───────────────────────────────────────────────
+
 
 function kpi(k, label, tip, main, extra) {
   return el('div', { class: 'bd-kpi', 'data-k': k }, el('div', { class: 'bd-kpi-label tip', title: tip }, label), el('div', { class: 'bd-kpi-n' }, main), ...(extra || []).filter(Boolean));
@@ -109,9 +109,9 @@ function sheet(d) {
       'Sezon licencji trwa od 1 lipca do 30 czerwca. Wygenerowano ' + stamp(d.computedMs) + ' w panelu OSA.'));
 }
 
-// ─── Ekran ──────────────────────────────────────────────────────────────────
 
-/** Wydruk w tej samej karcie: kopia arkusza w <body>, reszta ukryta (css/raporty.css → body.bd-printing) — jedna strona bez menu panelu. */
+
+ 
 function printSheet() {
   const src = document.getElementById('bdSheet');
   if (!src) return;
@@ -166,3 +166,4 @@ export function mount(box, o) {
   update(o);
   return { update, stop() { S.alive = false; S.seq++; } };
 }
+//osa:hf68be9e8d320

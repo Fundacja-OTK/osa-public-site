@@ -1,5 +1,5 @@
-// Walidacja danych klienta — czysta logika (bez DOM), wspólna dla formularza klienta (klienciForm.js) i importu CSV (klienciImportLogic.js).
-// Lustrzana do Workera (shared/failover.js: checkNip, checkPostcode, checkPhone), który i tak sprawdza wszystko przy zapisie.
+
+
 
 export const isPl = c => !c || /^(polska|poland|pl)$/i.test(String(c).trim());
 
@@ -17,5 +17,24 @@ export function nipError(raw, country) {
 export const postcodeError = (raw, country) => (String(raw || '').trim() && isPl(country) && !/^\d{2}-\d{3}$/.test(String(raw).trim()) ? 'Kod pocztowy ma format 00-000.' : '');
 export const emailError = raw => (/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(raw || '').trim()) ? '' : 'Podaj poprawny adres e-mail.');
 export const phoneError = raw => { const s = String(raw || '').trim(); return !s || (/^[+\d][\d\s()./-]{5,24}$/.test(s) && s.replace(/\D/g, '').length >= 6) ? '' : 'Numer telefonu wygląda nieprawidłowo.'; };
-/** „00001” → „00-001” (tylko dla Polski); inne wartości bez zmian. */
+ 
 export const fixPostcode = (raw, country) => { const s = String(raw == null ? '' : raw).trim(); return /^\d{5}$/.test(s) && isPl(country) ? s.slice(0, 2) + '-' + s.slice(2) : s; };
+
+
+ 
+export function mergeGroups(meta, selly) {
+  const by = new Map();
+  for (const g of meta || []) by.set(String(g.id), { id: String(g.id), localName: g.name || '', sellyName: '', count: g.count || 0, sellyCount: null });
+  for (const g of selly || []) {
+    const x = by.get(g.id) || { id: g.id, localName: '', count: 0 };
+    by.set(g.id, Object.assign(x, { sellyName: g.name, sellyCount: g.count }));
+  }
+  return [...by.values()].map(g => ({ ...g, name: g.sellyName || g.localName || 'Grupa nr ' + g.id })).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+}
+
+export const groupName = (groups, id) => {
+  if (!id || String(id) === '0') return 'bez grupy';
+  const g = (groups || []).find(x => String(x.id) === String(id));
+  return g ? g.name : 'grupa nr ' + id;
+};
+//osa:ha32319391e15

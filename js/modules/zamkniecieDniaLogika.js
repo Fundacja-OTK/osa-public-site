@@ -1,6 +1,6 @@
-// „Zamknięcie dnia” — logika bez DOM (testy jednostkowe: tests/unit/dayClose.test.js): kafle z regułami i linkami do list, wiersze CSV.
-// Liczby przychodzą z dayclose:summary / dayclose:numbering (panel/worker/src/modules/dayClose.js); grupy statusów jak lista Zamówień (zamFiltry.js).
-import { groupStatuses } from './zamFiltry.js?v=56c844f7';
+
+
+import { groupStatuses } from './zamFiltry.js?v=hcacebe728d49';
 
 export function plural(n, one, few, many) {
   const d = n % 10, h = n % 100;
@@ -18,14 +18,14 @@ export const qs = o => Object.entries(o).filter(([, v]) => v !== '' && v != null
 export const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 export const form = (n, u) => plural(Number(n) || 0, u[0], u[1], u[2]);
 
-/** ID statusów grup listy Zamówień (te same reguły i przypisania co filtr „Status” i szybkie widoki). */
+ 
 export function statusGroups(statuses, overrides) {
   const g = groupStatuses(statuses || [], overrides || {});
   const ids = keys => g.filter(x => keys.includes(x.key)).flatMap(x => x.statuses.map(s => String(s.id)));
   return { open: ids(['new', 'work']), sent: ids(['sent']) };
 }
 
-/** Kafle podsumowania dnia: [{ id, label, count, unit, sub, tip, href, kind: 'warn'|'info' }] — czysta funkcja (testy jednostkowe). */
+ 
 export function dayTiles(d, overrides) {
   const G = statusGroups(d.statuses, overrides);
   const sum = (ids, k) => { const s = new Set(ids); return (d.byStatus || []).filter(r => s.has(String(r.id))).reduce((a, r) => a + (Number(r[k]) || 0), 0); };
@@ -53,14 +53,14 @@ export function dayTiles(d, overrides) {
     href: w.couriers.length ? wq(w.couriers[0]) : '#/przesylki',
     tip: 'Zamówienia w kolejce „Do nadania” (jak kafel pulpitu: ostatnie 60 dni, statusy otwarte bez nieopłaconych i SpeedMail, bez numeru przesyłki) z aktywnym ostrzeżeniem „Sprawdź przed nadaniem” (np. możliwy duplikat, brak telefonu). Kliknij, by otworzyć kolejkę przewoźnika z filtrem „Z ostrzeżeniami”.'
       + (w.capped ? ' Sprawdzono najstarsze ' + nf(w.checked) + ' zamówień kolejki.' : '') });
-  const p = d.pay;  // brak pola = użytkownik bez prawa do sekcji „Wpłaty” — kafel pominięty
+  const p = d.pay;
   if (p) out.push({ id: 'dcPay', label: 'Wpłaty z importu dziś', count: p.n, unit: UNITS.pay, kind: 'info', sub: p.n ? zl(p.gr) + ' · ' + nf(p.orders) + ' ' + form(p.orders, UNITS.ord) + (p.undone ? ' · cofnięte ' + nf(p.undone) : '') : 'dziś nic nie zaksięgowano',
     href: '#/wplaty',
     tip: 'Pozycje wyciągu zaksięgowane dziś przez „Import wpłat bankowych” (oznaczone jako opłacone), bez cofniętych; suma netto (wpływy − zwroty). Historię importów zobaczysz w Imporcie wpłat.' });
   return out;
 }
 
-/** Kafle kontroli numeracji faktur. */
+ 
 export function numberTiles(n) {
   const list = (n.series || []).length;
   const period = qs({ from: n.from, to: n.to });
@@ -76,7 +76,7 @@ export function numberTiles(n) {
   ];
 }
 
-/** Wiersze CSV podsumowania: same liczby i numery (bez nabywców i bez ID zamówień). */
+ 
 export function csvRows(d, n, overrides) {
   const rows = [['Zamknięcie dnia', d ? d.today : ''], [], ['Licznik', 'Liczba', 'Szczegóły']];
   if (d) for (const t of dayTiles(d, overrides)) rows.push([t.label, Number(t.count) || 0, t.sub]);
@@ -90,3 +90,4 @@ export function csvRows(d, n, overrides) {
   }
   return rows;
 }
+//osa:h3e4cf1a54e59

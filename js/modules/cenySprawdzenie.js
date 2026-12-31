@@ -1,20 +1,20 @@
-// „Ustawienia cennika” → „Sprawdzenie zapisu w Selly” (tylko administrator panelu): próbny zapis grupy rabatowej (price:groupProbe) i harmonogramu
-// w „Automatyzacjach zmian cen” (price:autoProbe) na WŁASNEJ sesji Selly administratora — wyłącznie produkt testowy i nazwy testowe (pilnuje serwer).
-// Kroki: Podgląd (dry, nic nie wysyła) → Uruchom sprawdzenie (run) → wynik zgodny / niezgodny → Posprzątaj (cleanup) i przy zgodności odblokowanie zapisu.
-// „Odblokuj” także po odświeżeniu strony: serwer pamięta ostatni przebieg (gate.probes z price:get / price:meta — dziennik audytu) i w price:verifySet
-// sam sprawdza, że był zgodny i świeży (PROBE_VALID_MS); przeglądarka tylko pokazuje przycisk.
-// Treść z serwera wyłącznie przez el() (textContent).
 
-import { el, flash, syncedLabel } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
+
+
+
+
+
+
+import { el, flash, syncedLabel } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
 
 const opId = () => 'chk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const yes = v => (v ? 'TAK' : 'NIE');
 const gr = v => (Number.isSafeInteger(v) ? (v / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
 const FIELD_LABELS = { price: 'Cena sklepowa', discount_price_level_1: 'Cena – poziom 1', discount_price_level_2: 'Cena – poziom 2', discount_price_level_3: 'Cena – poziom 3' };
 
-/** Opis ostatniego przebiegu (gate.probes.group / .auto): { ms, by, ok, valid } → zdanie albo ''. */
+ 
 export function probeLine(p, days = 7) {
   if (!p || !p.ms) return '';
   const who = String(p.by || '').replace(/@.*$/, '');
@@ -22,9 +22,9 @@ export function probeLine(p, days = 7) {
   return 'Ostatnie sprawdzenie: ' + syncedLabel(p.ms) + (who ? ' (' + who + ')' : '') + ', ' + (p.ok ? 'zgodne' : 'niezgodne') + tail + '.';
 }
 
-/**
- * Sekcja sprawdzenia. o: { testProductId = '9002', gate: { groupsVerified, schedVerified, probes?: { group, auto, validDays } } }. Zwraca null dla nie-administratora (serwer i tak odmawia).
- */
+
+
+
 export function writeCheckSection(o = {}) {
   if (!(ctx.boot && ctx.boot.isAdmin)) return null;
   const testId = String(o.testProductId || (o.gate && o.gate.testProductId) || '9002');
@@ -80,7 +80,7 @@ export function writeCheckSection(o = {}) {
             'Automatyzacja znaleziona po zapisie: ' + yes(r.found),
             r.found ? '' : 'Odpowiedź Selly na zapis: ' + (r.saveOk ? 'sukces' : 'odmowa') + (r.saveStatus ? ' (kod ' + r.saveStatus + ')' : '') + (r.saveMsg ? ' — „' + r.saveMsg + '”' : '') + (r.saveKeys && r.saveKeys.length && !r.saveMsg ? ' · pola: ' + r.saveKeys.join(', ') : ''),
             r.checks ? Object.entries(r.checks).map(([k, v]) => k + ': ' + (v === null ? 'nie odczytano' : yes(v))).join(', ') : '',
-            // cena stała: plan panelu vs. wyliczenie Selly i to, co Selly zapisało w wierszu produktu (ceny sklepu)
+
             r.fixed ? 'Cena stała: plan ' + (r.fixed.planGr == null ? '—' : (r.fixed.planGr / 100).toFixed(2) + ' zł') + ', Selly liczy ' + (r.fixed.calcGr == null ? '—' : (r.fixed.calcGr / 100).toFixed(2) + ' zł') +
               (r.fixed.after ? ' · w Selly: nadpisanie ' + (r.fixed.after.override ? 'tak' : 'nie') + ', cena stała „' + r.fixed.after.priceOverride + '”, cena ' + r.fixed.after.price + ', po zmianie ' + r.fixed.after.calc + (r.fixed.after.ignore ? ', pominięty' : '') + ', wierszy ' + r.fixed.after.rows : ' · wiersza produktu nie odczytano') : '',
             r.why ? 'Uwaga: ' + r.why : '']);
@@ -117,13 +117,13 @@ export function writeCheckSection(o = {}) {
         : 'Panel utworzy w Selly testową automatyzację zmiany cen dla produktu testowego ' + testId + ' (z jego bieżącymi cenami — sklep się nie zmieni). Potem odczyta, jak Selly to zapisał. Na koniec możesz to posprzątać jednym kliknięciem.'),
       lastLine, el('div', { class: 'cu-row cu-files' }, preview, runBtn, cleanBtn, unlockBtn), out);
   };
-  // „Przełączanie cen okresów”: panel wpisuje ceny okresu (sklepową i poziomy 1–3) na początku okresu (Worker: modules/priceHurt.js, price:hurtSet) — wyłącznik
-  // dla wszystkich produktów; domyślnie włączony po potwierdzeniu formatu poziomów, administrator może wyłączyć
+
+
   const hurtCard = () => {
     const h = { ...(gate.hurt || {}) };
     const out = el('div', { class: 'cu-check-out', id: 'cuChkHurtOut', 'aria-live': 'polite' });
     const btn = el('button', { type: 'button', class: 'secondary', id: 'cuChkHurtSw', write: 'produkty' });
-    // kanarek: przed przełączeniem automat sprawdza zapis na produkcie testowym; niezgodność wstrzymuje całą partię do decyzji administratora
+
     const resumeBtn = el('button', { type: 'button', class: 'secondary', id: 'cuChkHurtResume', write: 'produkty', hidden: true,
       title: 'Zdejmuje wstrzymanie — automat przełączy zaległe ceny okresu w najbliższym przebiegu (co 10 min), bez ponownej próby na produkcie testowym' }, 'Wznów przełączanie');
     const state = el('span', { id: 'cuChkHurtState' });
@@ -164,7 +164,7 @@ export function writeCheckSection(o = {}) {
         h.paused = null; gate.hurt = h; paint();
         flash('', 'Przełączanie cen okresów wznowione');
       } });
-    // „Próba przełączenia” (price:hurtProbe): ceny następnego okresu na produkcie testowym tą samą drogą co automat → odczyt kontrolny → przywrócenie → odczyt
+
     const probeOut = el('div', { class: 'cu-check-out', id: 'cuChkProbeOut', 'aria-live': 'polite' });
     const probeLast = el('p', { class: 'muted small', id: 'cuChkProbeLast', title: 'Wynik zapamiętany przez serwer' });
     const paintProbe = r => {
@@ -219,3 +219,4 @@ export function writeCheckSection(o = {}) {
     el('p', { class: 'muted small' }, 'Zapis robi Twoja sesja Selly. Dotyczy wyłącznie produktu testowego (ID ' + testId + ') i obiektów o nazwach testowych — innych nie zmienia.'),
     card('group'), card('auto'), hurtCard());
 }
+//osa:h25786aaf8016

@@ -1,19 +1,19 @@
-// Widok „Ceneo”: produkty widoczne w sklepie — które trafiają do plików dla porównywarek cen (pole „Eksportuj do porównywarek cen”)
-// i którym brakuje danych potrzebnych Ceneo. Dane z kopii w D1 (ceneo:overview, bez zapytań do Selly).
-// Zmiana flagi dla zaznaczonych produktów: ta sama masowa zmiana danych co w „Masowa zmiana danych” (bulk:* — podgląd, potwierdzenie, audyt, cofanie).
-import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { denyReason } from '../lib/panelAuth.js?v=56c844f7';
-import { batchLabel, runBatch, activeBatch, isActive } from './masowePartia.js?v=56c844f7';
 
-const CAP = 200;   // produktów na jedno wywołanie z tego widoku (większe zmiany: Masowa zmiana danych)
+
+
+import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { denyReason } from '../lib/panelAuth.js?v=h488890f2f920';
+import { batchLabel, runBatch, activeBatch, isActive } from './masowePartia.js?v=h862aba14f289';
+
+const CAP = 200;
 const VIEWS = [['feed', 'w feedzie Ceneo'], ['notfeed', 'poza feedem'], ['missing', 'w feedzie, z brakami danych']];
 const noun = n => plural(n, 'produkt', 'produkty', 'produktów');
 
-// ─── Partia zapisu: stan prawdziwy także po przerwaniu ───
-// Wstrzymana albo zerwana partia blokuje wszystkie inne masowe zmiany, więc zostaje na ekranie z „Wznów / Zatrzymaj” (także po ponownym otwarciu widoku).
+
+
 const B = { batch: null, running: false, err: '' };
 const box = el('div', { id: 'cnBatch' });
 const left = b => (b.pending != null ? b.pending : Math.max(0, (b.total || 0) - (b.ok || 0) - (b.errors || 0)));
@@ -58,7 +58,7 @@ async function stop() {
   try { const r = await api('bulk:stop', { batchId: B.batch.id }); B.batch = r.batch; B.err = ''; flash('', 'Zatrzymano — zapisano ' + r.batch.ok + ' z ' + r.batch.total + '.'); paintBatch(); lv.reload(); }
   catch (e) { B.err = e.message || 'Nie udało się zatrzymać.'; paintBatch(); }
 }
-/** Partia czekająca od wcześniej (zamknięta karta, inny ekran) — tylko gdy użytkownik ma dostęp do masowych zmian. */
+ 
 async function findWaiting() {
   const b = ctx.boot;
   if (B.running || (b && denyReason({ perms: b.perms || [], write: b.write || [], admin: !!b.isAdmin }, 'bulk:list', {}))) return;
@@ -85,7 +85,7 @@ async function setExport(rows, on, l) {
   let r;
   try { r = await api('bulk:start', { ids, op, expect: n, sig: pv.sig, label: 'Ceneo: eksport do porównywarek' }); }
   catch (e) {
-    // inna partia w toku (409) albo partia powstała, a odpowiedź nie dotarła — pokaż ją, zamiast samego „nie zapisano”
+
     flash(null, 'Nie rozpoczęto zapisu: ' + (e.message || e), 'error');
     await findWaiting();
     return;
@@ -138,3 +138,4 @@ export default {
   mount(host, params) { if (!lv.node.isConnected) host.append(lv.node); lv.mount(params && params.query); findWaiting(); },
   unmount() { lv.stop(); },
 };
+//osa:hdc365f8ee97a

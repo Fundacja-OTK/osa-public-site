@@ -1,8 +1,8 @@
-// „Zgłoś uwagę / błąd”: okno z typem, opisem i opcjonalnymi informacjami technicznymi (trasa, wersja, przeglądarka,
-// ostatnie błędy — bez danych ze ekranów). Dostarczanie dwiema ścieżkami (delivery.js): A = Worker (D1 + mail),
-// B = Apps Script (mail + arkusz). Gdy obie zawiodą: „Kopiuj treść” i link mailto.
-import { el } from './ui.js?v=56c844f7';
-import { deliver } from './delivery.js?v=56c844f7';
+
+
+
+import { el } from './ui.js?v=hcbe944f0c1e4';
+import { deliver } from './delivery.js?v=h8ff1d4439467';
 
 export const FB_TYPES = [
   { v: 'blad', label: 'Błąd', tip: 'Coś nie działa albo działa inaczej, niż powinno' },
@@ -10,19 +10,19 @@ export const FB_TYPES = [
   { v: 'pytanie', label: 'Pytanie', tip: 'Nie wiem, jak coś zrobić albo co oznacza' },
 ];
 
-/** Krótki opis przeglądarki bez pełnego User-Agenta. */
+ 
 export function browserInfo(ua) {
   const m = /(Edg|Chrome|Firefox|Safari)\/(\d+)/.exec(ua || '');
   const os = /Windows/.test(ua || '') ? 'Windows' : /Android/.test(ua || '') ? 'Android' : /iPhone|iPad/.test(ua || '') ? 'iOS' : /Mac OS/.test(ua || '') ? 'macOS' : /Linux/.test(ua || '') ? 'Linux' : '';
   return ((m ? (m[1] === 'Edg' ? 'Edge' : m[1]) + ' ' + m[2] : 'przeglądarka') + (os ? ' / ' + os : '')).slice(0, 60);
 }
 
-/** Informacje techniczne do zgłoszenia — tylko te pola, nic z danych ekranów. */
+ 
 export function collectTech({ route, version, ua, backend, errors }) {
   return { route: String(route || '').split('?')[0], version: String(version || ''), browser: browserInfo(ua), backend: backend || '', errors: (errors || []).slice(-20) };
 }
 
-/** Wysyła zgłoszenie (ścieżka A → B) i zwraca wynik z gotowym komunikatem dla użytkownika. */
+ 
 export async function sendFeedback({ config, getToken, fetchImpl, type, text, tech }) {
   const res = await deliver({ config, getToken, fetchImpl, action: 'feedback:send', params: { type, text, tech: tech || undefined } });
   if (res.ok && res.path === 'A') {
@@ -38,7 +38,7 @@ export async function sendFeedback({ config, getToken, fetchImpl, type, text, te
   return { ok: false, retryable: !res.code || res.code >= 500 || res.code === 403, message: 'Nie udało się wysłać zgłoszenia (' + why + ').' };
 }
 
-/** Treść do skopiowania / wiadomości mailto, gdy żadna ścieżka nie zadziałała. */
+ 
 export function plainText({ type, text, tech }) {
   const t = FB_TYPES.find(x => x.v === type);
   const lines = ['Panel OSA — zgłoszenie: ' + (t ? t.label : type), '', text];
@@ -51,11 +51,11 @@ export function plainText({ type, text, tech }) {
 
 export const mailtoHref = (to, subject, body) => 'mailto:' + (to || '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(String(body).slice(0, 1500));
 
-// ─── Okno ───────────────────────────────────────────────────────────────────
 
-/**
- * @param {{ button: HTMLElement, config, getToken, getRoute: ()=>string, getBackend: ()=>string, getErrors: ()=>object[], fetchImpl? }} o
- */
+
+
+
+
 export function initFeedback(o) {
   let overlay = null, draft = { type: 'blad', text: '', withTech: true };
 
@@ -90,7 +90,7 @@ export function initFeedback(o) {
       const plain = plainText({ type: type.value, text: t, tech: techInfo });
       status.replaceChildren(el('div', { class: 'notice error', id: 'fbFail' }, r.message + ' Możesz skopiować treść i wysłać ją sam.'),
         el('div', { class: 'ord-actions' },
-          el('button', { type: 'button', class: 'secondary', id: 'fbCopy', title: 'Kopiuje treść zgłoszenia do schowka', onclick: () => { try { navigator.clipboard.writeText(plain); } catch (e) { /* bez schowka */ } } }, 'Kopiuj treść'),
+          el('button', { type: 'button', class: 'secondary', id: 'fbCopy', title: 'Kopiuje treść zgłoszenia do schowka', onclick: () => { try { navigator.clipboard.writeText(plain); } catch (e) {  } } }, 'Kopiuj treść'),
           el('a', { class: 'btn-link', id: 'fbMailto', href: mailtoHref(o.config.ownerEmail, 'Panel OSA — zgłoszenie', plain), title: 'Otwiera program pocztowy z gotową wiadomością' }, 'Napisz e-mail')));
     } }, 'Wyślij');
 
@@ -118,3 +118,4 @@ export function initFeedback(o) {
   o.button.addEventListener('click', open);
   return { open, close };
 }
+//osa:hccd8fd202716

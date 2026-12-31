@@ -1,17 +1,17 @@
-// Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
-// Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
-// zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=56c844f7';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { sortRows } from '../core/listLogic.js?v=56c844f7';
-import { allowRepeat, api } from '../core/client.js?v=56c844f7';
-import { lookTwice, rowsAdded, slowWrite } from '../core/settle.js?v=56c844f7';
-import { go, placeMark } from '../core/router.js?v=56c844f7';
-import { guardForm } from '../core/dirty.js?v=56c844f7';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=56c844f7';
-import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
-import { uncertainWrite, statusNeedsConfirm, allPackages, cardHas } from './dropshippingLogic.js?v=56c844f7';
+
+
+
+import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { sortRows } from '../core/listLogic.js?v=hb3f26b9b76c8';
+import { allowRepeat, api } from '../core/client.js?v=h05b4f10cf3f5';
+import { lookTwice, rowsAdded, slowWrite } from '../core/settle.js?v=h5f45fdfb160c';
+import { go, placeMark } from '../core/router.js?v=h33e912fb8931';
+import { guardForm } from '../core/dirty.js?v=h41ed22072945';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=hcbe944f0c1e4';
+import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { uncertainWrite, statusNeedsConfirm, allPackages, cardHas } from './dropshippingLogic.js?v=hdc112aeb23a1';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },
@@ -31,12 +31,12 @@ function errorBox(e) {
     el('button', { type: 'button', class: 'secondary', onclick: () => mountRoute() }, 'Spróbuj ponownie')));
 }
 
-// ─── Lista paczek (wspólny komponent core/listView.js) ───────────────────────
-// Selly zwraca strony paczek (po stronie API jest tylko filtr dat utworzenia). Przy szukaniu albo filtrze statusu panel pobiera wszystkie strony
-// (do 10 × 100) i filtruje całość; sortowanie działa na tym, co widać.
+
+
+
 const PAGE = 50, FETCH = 100, MAX_PAGES = 10, KEEP_MS = 120000;
 const SORT = { id: p => Number(p.id), name: p => norm(p.package_name), status: p => Number(p.status_id), sent: p => p.sent_date || '', created: p => p.created_at || '' };
-let cache = null;   // odpowiedzi z API (klucz → obietnica): zmiana szukania / statusu / sortowania nie pobiera ich ponownie
+let cache = null;
 function cached(key, fetch) {
   if (!cache || Date.now() - cache.ms > KEEP_MS) cache = { ms: Date.now(), map: new Map() };
   const m = cache.map;
@@ -86,29 +86,29 @@ const lv = listView({
     el('button', { type: 'button', class: 'secondary', onclick: () => { cache = null; retry(); } }, 'Spróbuj ponownie')),
 });
 
-// ─── Karta paczki ───────────────────────────────────────────────────────
-// Niezapisane na karcie: dane paczki, ilość / magazyn w wierszach i produkty wybrane do dodania. Zapis jednej części odświeża kartę — pozostałe wpisane wartości zostają.
+
+
 let D = { form: () => ({}), rows: () => ({}), picked: new Map() };
 const draftNow = () => ({ form: D.form(), rows: D.rows(), picked: D.picked });
 const draftDirty = () => { const d = draftNow(); return Object.keys(d.form).length + Object.keys(d.rows).length + d.picked.size > 0; };
 const dropDraft = () => { D = { form: () => ({}), rows: () => ({}), picked: new Map() }; };
 
-/** left(): co z wpisanych wartości zostaje po odświeżeniu (po zapisie jednej części karty); bez niego karta wczytuje się od zera. */
+ 
 async function loadCard(id, left) {
-  // odświeżenie po zapisie, gdy użytkownik jest już na innym ekranie albo w innej paczce: nic nie rysujemy
+
   if (left && location.hash.split('?')[0] !== '#/dropshipping/' + id) { if (S.note) flash('', S.note, 'error'); S.note = ''; S.landed = null; return; }
   const my = ++S.seq;
   if (!left) { dropDraft(); $('dsBody').replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję paczkę…'))); }
   let note = S.note, ok = false; const landed = S.landed; S.note = ''; S.landed = null;
   const showNote = () => { const old = $('dsNote'); if (old) old.remove(); if (note) $('dsBody').prepend(noteBox(note, ok)); };
   try { const r = await api('dropshipping:get', { id }); if (my !== S.seq) return; 
-    if (landed && note) {   // zapis bez odpowiedzi: karta pobrana przed chwilą z Selly rozstrzyga
+    if (landed && note) {
       const is = landed.is(r);
       if (is === true) { note = 'Zapisało się — sprawdziliśmy to w Selly.'; ok = true; }
       if (is === false) { allowRepeat(landed.action); note = 'Nie zapisało się — sprawdziliśmy to w Selly. Wpisane wartości zostały, zapisz jeszcze raz.'; left = d => d; }
     }
     const keep = left ? left(draftNow()) : null;
-    // karta odświeżona po zapisie: otwarte „Dodaj produkty” i wpisane tam szukanie zostają (z fokusem)
+
     const box = left && $('dsAdd'), q = $('dsSearch'), add = box ? { open: box.open, q: q ? q.value : '', focus: document.activeElement === q } : null;
     S.card = r; paintCard(keep); showNote();
     const box2 = $('dsAdd'), q2 = $('dsSearch');
@@ -116,12 +116,12 @@ async function loadCard(id, left) {
   catch (e) {
     if (my !== S.seq) return;
     if (!left || !draftDirty()) { $('dsBody').replaceChildren(errorBox(e)); showNote(); return; }
-    fail(e, 'Karta nie odświeżyła się'); showNote();   // wpisane wartości zostają na ekranie
+    fail(e, 'Karta nie odświeżyła się'); showNote();
     const b = $('dsSave'); if (b) b.disabled = false;
   }
 }
 const noteBox = (text, ok) => el('div', { class: 'notice ' + (ok ? 'ok' : 'warn'), id: 'dsNote', role: ok ? 'status' : 'alert' }, text);
-/** Błąd zapisu na karcie: gdy nie wiadomo, czy Selly go wykonało, pobieramy kartę od nowa i sami mówimy, czy się zapisało (landed: { action, is(karta) }). Wpisane wartości zostają (left). */
+ 
 function writeFailed(e, what, id, maybe, landed, left = d => d) {
   cache = null;
   if (!uncertainWrite(e)) { fail(e, what); return false; }
@@ -140,7 +140,7 @@ function packageForm(pk, isNew, typed) {
     const b = $('dsSave'); b.disabled = true;
     try {
       const fields = isNew ? { ...f } : Object.fromEntries(Object.entries(f).filter(([k, v]) => String(v) !== String(k === 'sent_date' ? (pk.sent_date ? String(pk.sent_date).slice(0, 10) : '') : pk[k] == null ? '' : pk[k])));
-      const rows = isNew ? {} : D.rows();   // zmienione ilości i magazyny zapisuje ten sam przycisk
+      const rows = isNew ? {} : D.rows();
       const wrong = Object.values(rows).some(x => !(Number(x.qty) >= 1)); if (wrong) { flash(null, 'Ilość musi być co najmniej 1.'); b.disabled = false; return; }
       if (!isNew && !Object.keys(fields).length && !Object.keys(rows).length) { flash(null, 'Nic nie zmieniono.'); b.disabled = false; return; }
       const before = isNew ? undefined : String(pk.status_id);
@@ -172,7 +172,7 @@ function packageForm(pk, isNew, typed) {
     } catch (e) {
       cache = null;
       if (!uncertainWrite(e)) { b.disabled = false; fail(e, 'Nie zapisano'); return; }
-      // przycisk zostaje wyłączony, dopóki panel nie sprawdzi listy: drugie kliknięcie mogłoby utworzyć drugą paczkę
+
       const say = (...t) => { const old = $('dsNote'); if (old) old.remove(); const n = noteBox(''); n.replaceChildren(...t); $('dsForm').prepend(n); };
       const again = () => { allowRepeat('dropshipping:save'); b.disabled = false; };
       say('Nie dostaliśmy odpowiedzi — sprawdzam, czy paczka powstała…');
@@ -180,7 +180,7 @@ function packageForm(pk, isNew, typed) {
       const st = await lookTwice(async () => { const l = await api('dropshipping:list', { from: day, limit: 100 }); hit = (l.rows || []).filter(x => String(x.package_name || '').trim() === nm).pop(); return hit || slowWrite(e) || (l.rows || []).length >= 100 ? null : false; });
       if (!b.isConnected) return;
       if (st === 'missing') { again(); say('Paczka nie powstała — sprawdziliśmy to w Selly. Kliknij „Utwórz paczkę” jeszcze raz.'); return; }
-      if (hit) {   // nazwa nie jest dowodem: taka paczka mogła być już wcześniej
+      if (hit) {
         say('Nie wiadomo, czy paczka powstała. W Selly jest paczka o tej nazwie: ', el('a', { href: '#/dropshipping/' + hit.id, onclick: dropDraft, title: 'Otwiera tę paczkę — sprawdź datę utworzenia' }, 'nr ' + hit.id + (hit.created_at ? ' z ' + dateStr(hit.created_at) : '')), '. ',
           el('button', { type: 'button', class: 'secondary small', title: 'To inna, wcześniejsza paczka — odblokuje „Utwórz paczkę”', onclick: again }, 'To inna paczka — odblokuj „Utwórz paczkę”')); return;
       }
@@ -243,9 +243,9 @@ function paintCard(keep) {
 
 const dropRow = id => d => ({ ...d, rows: Object.fromEntries(Object.entries(d.rows).filter(([k]) => k !== String(id))) });
 
-/** Wyszukiwarka produktów (baza panelu) + lista do dodania + zapis jednym zapytaniem. */
+ 
 function addProducts(pk, C) {
-  const picked = D.picked;   // product_id → { id, name, code, qty, wh }
+  const picked = D.picked;
   const defWh = (C.warehouses || []).length ? String(C.warehouses[0].id) : '0';
   const results = el('div', { id: 'dsResults', class: 'ds-results' }), queue = el('div', { id: 'dsQueue', class: 'ds-queue' });
   const paintQueue = () => {
@@ -261,7 +261,7 @@ function addProducts(pk, C) {
     if (q.trim().length < 2) { results.replaceChildren(); return; }
     try {
       const r = await api('products:list', { q: q.trim(), pageSize: 10 });
-      if (my !== findSeq) return;   // wynik wcześniejszego szukania
+      if (my !== findSeq) return;
       results.replaceChildren(...(r.rows || []).map(p => el('button', { type: 'button', class: 'secondary ds-res', 'data-id': String(p.id), title: 'Dodaj do listy produktów do paczki', onclick: () => { if (!picked.has(String(p.id))) picked.set(String(p.id), { id: String(p.id), name: p.name, code: p.code, qty: 1, wh: defWh }); paintQueue(); } }, p.name + (p.code ? ' · ' + p.code : ''))),
         (r.rows || []).length ? null : el('span', { class: 'muted' }, 'Nic nie znaleziono.'));
     } catch (e) { if (my === findSeq) results.replaceChildren(el('span', { class: 'empty error' }, e.message)); }
@@ -278,11 +278,11 @@ function addProducts(pk, C) {
       if (!writeFailed(e, 'Nie dodano', pk.id, 'Nie dostaliśmy odpowiedzi — produkty mogły się dodać do paczki.', { action: 'dropshipping:productsAdd', is: c => added(c, items, e) }, d => ({ ...d, picked: new Map() }))) add.disabled = false;
     }
   } }, 'Dodaj do paczki');
-  if (picked.size) queueMicrotask(paintQueue);   // lista przeniesiona po odświeżeniu karty (przycisk musi być już na stronie)
+  if (picked.size) queueMicrotask(paintQueue);
   return el('details', { class: 'bm-opts', id: 'dsAdd', open: !C.products.length || picked.size > 0 }, el('summary', { title: 'Dodaj produkty do tej paczki' }, 'Dodaj produkty do paczki'), el('div', { class: 'ds-add' }, input, results, queue, add));
 }
 
-// ─── Moduł ──────────────────────────────────────────────────────────────
+
 function header() {
   const r = S.route;
   const actions = [];
@@ -296,7 +296,7 @@ function mountRoute() {
   dropDraft();
   S.root.replaceChildren(header(), el('div', { id: 'dsBody' }));
   guardForm($('dsBody'), draftDirty);
-  // „Zapisz zmiany (N)”: przycisk mówi, ile zmian zapisze — także ilości i magazyny z tabeli niżej
+
   const count = () => { const b = $('dsSave'); if (!b || S.route === 'nowa' || b.disabled) return; const d = draftNow(), n = Object.keys(d.form).length + Object.keys(d.rows).length; b.textContent = n ? 'Zapisz zmiany (' + n + ')' : 'Zapisz zmiany'; };
   for (const t of ['input', 'change']) $('dsBody').addEventListener(t, () => queueMicrotask(count));
   registerListKeys({ screen: 'dropshipping', table: 'dsTable', back: 'dsBack', extra: [{ keys: ['n'], label: 'N', desc: 'Nowa paczka', id: 'dsNew' }] });
@@ -315,3 +315,4 @@ export default {
   },
   unmount() { S.seq++; lv.stop(); cache = null; S.note = ''; },
 };
+//osa:hb90fc4418e3b

@@ -1,18 +1,18 @@
-// Edytor treści HTML natywnych ekranów (strony informacyjne, bloki HTML, aktualności) — czysta logika bez DOM (testy: tests/unit/tresciEdytor.test.js).
-// Zasada: do Selly idzie DOKŁADNIE wpisany tekst. Oczyszczanie (sanitizeHtml) służy wyłącznie podglądowi w panelu — `stripReport` mówi,
-// co podgląd pominął (skrypty, ramki, zdarzenia, style…), żeby było jasne, co naprawdę dostanie sklep.
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=56c844f7';
 
-/** Nowe linie jak w polu tekstowym przeglądarki (CRLF / CR → LF) — do porównań, nigdy do zmiany wysyłanej treści. */
+
+
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=h1f9f3bc53b39';
+
+ 
 export const nl = s => String(s == null ? '' : s).replace(/\r\n?/g, '\n');
 
-// Kopia listy z shared/htmlSanitize.js (DROP_WITH_CONTENT): elementy usuwane z podglądu RAZEM z treścią. Zgodność pilnuje test.
+
 export const DROPPED = ['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'noscript', 'template', 'svg', 'math', 'textarea', 'select',
   'title', 'head', 'form', 'button', 'applet', 'audio', 'video', 'canvas'];
 const DROP = new Set(DROPPED);
-// Elementy i atrybuty, które w sklepie DZIAŁAJĄ (wykonują kod, osadzają obce strony, zmieniają działanie strony)
+
 const ACTIVE_TAGS = new Set(['script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'svg', 'math', 'base', 'meta', 'link', 'form']);
-const TAG_RE = /<!--[\s\S]*?-->|<!--[\s\S]*$|<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|<[!?][^>]*>|</g;   // jak w sanitizeHtml
+const TAG_RE = /<!--[\s\S]*?-->|<!--[\s\S]*$|<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|<[!?][^>]*>|</g;
 const ATTR_RE = /([^\s"'<>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
 
 function startTags(html, skipDropped) {
@@ -26,7 +26,7 @@ function startTags(html, skipDropped) {
     let a; ATTR_RE.lastIndex = 0;
     while ((a = ATTR_RE.exec(m[3] || ''))) attrs.push({ name: a[1].toLowerCase(), value: a[2] == null ? '' : a[2].replace(/^["']|["']$/g, '') });
     out.push({ tag, attrs });
-    if (skipDropped && DROP.has(tag)) {   // jak sanitizeHtml: pomija treść do znacznika zamykającego (albo do końca)
+    if (skipDropped && DROP.has(tag)) {
       const end = new RegExp('</' + tag + 's*>', 'i'), rest = s.slice(TAG_RE.lastIndex), e = end.exec(rest);
       TAG_RE.lastIndex = e ? TAG_RE.lastIndex + e.index + e[0].length : s.length;
     }
@@ -34,10 +34,10 @@ function startTags(html, skipDropped) {
   return { tags: out, comments };
 }
 
-/**
- * Co podgląd pominął względem wpisanej treści → { active:[{ what, count }], other:[{ what, count }], total }.
- * active = to, co w sklepie zadziała (skrypty, ramki, zdarzenia on…, adresy javascript:/data:, base/meta/link); other = reszta (style, klasy, nieznane znaczniki, komentarze).
- */
+
+
+
+
 export function stripReport(html) {
   const src = String(html || '');
   const inp = startTags(src, true), outp = startTags(sanitizeHtml(src), false);
@@ -66,13 +66,13 @@ export function stripReport(html) {
   return { active: a, other: o, total: a.reduce((s, x) => s + x.count, 0) + o.reduce((s, x) => s + x.count, 0) };
 }
 
-/** Krótki opis listy z stripReport: „<script> ×2, zdarzenie onclick”. */
+ 
 export const reportText = items => items.map(x => x.what + (x.count > 1 ? ' ×' + x.count : '')).join(', ');
 
-/**
- * Różnica wierszy (LCS) → { ops:[{ t:' '|'-'|'+', s, a?, b? }], added, removed, approx }.
- * Wspólny początek i koniec odcinane; środek > LIMIT komórek → przybliżenie (całość środka jako usunięta + dodana).
- */
+
+
+
+
 export function lineDiff(before, after, LIMIT = 4e6) {
   const A = nl(before).split('\n'), B = nl(after).split('\n');
   let p = 0; while (p < A.length && p < B.length && A[p] === B[p]) p++;
@@ -98,7 +98,7 @@ export function lineDiff(before, after, LIMIT = 4e6) {
   return { ops, added: ops.filter(o => o.t === '+').length, removed: ops.filter(o => o.t === '-').length, approx };
 }
 
-/** Fragmenty ze zmianami (+ ctx wierszy kontekstu); między nimi `{ gap: n }` (pominięte niezmienione wiersze). Najwyżej maxOps pozycji. */
+ 
 export function hunks(ops, ctx = 2, maxOps = 400) {
   const keep = new Uint8Array(ops.length);
   ops.forEach((o, i) => { if (o.t !== ' ') for (let k = Math.max(0, i - ctx); k <= Math.min(ops.length - 1, i + ctx); k++) keep[k] = 1; });
@@ -113,8 +113,9 @@ export function hunks(ops, ctx = 2, maxOps = 400) {
   return { items: out, cut };
 }
 
-/** Stan treści do paska pod edytorem: { chars, lines, over } (limit z odpowiedzi serwera). */
+ 
 export function contentStats(v, max) {
   const t = nl(v);
   return { chars: t.length, lines: t ? t.split('\n').length : 0, over: !!max && t.length > max };
 }
+//osa:h8f2dcac9c6a5

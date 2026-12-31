@@ -1,13 +1,13 @@
-// Moduł „Licencje”: raport licencji członkowskich — przedłużenia, orszaki wg województw, anomalie, dziennik zmian.
-// Trasy: #/licencje (lista przedłużeń), #/licencje/orszaki (orszaki wg województw — licencjeOrszaki.js, wczytywany przy pierwszym wejściu),
-// #/licencje/vouchery (vouchery wg województw — licencjeVouchery.js), #/licencje/orszak/<ok> (karta orszaka z osią lat — licencjeOrszak.js,
-// wczytywany dopiero przy wejściu na kartę). Ten plik: szablon, ustawienia, pobieranie i kontrakt modułu.
-import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { loadingBox } from '../core/ui.js?v=56c844f7';
-import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote, foldDesc } from './licencjeWspolne.js?v=56c844f7';
-import { render, setQuery } from './licencjeLista.js?v=56c844f7';
-import { initChanges } from './licencjeZmiany.js?v=56c844f7';
+
+
+
+
+import { $, el, plural, debounce, store, pageError } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { BOOT, setBoot, hooks, state, seasonLabel, year, setAdvanced, commonParams, canonParams, fix, MAX_SPAN, ors, saveOrs, fmtMs, placeNote, foldDesc } from './licencjeWspolne.js?v=he8a737822620';
+import { render, setQuery } from './licencjeLista.js?v=h2234146afa0f';
+import { initChanges } from './licencjeZmiany.js?v=h1becb5896601';
 
 const TEMPLATE = `
 <div id="notices"></div>
@@ -121,7 +121,7 @@ function init() {
     const y = year();
     if (!(y >= 2000 && y <= 2100)) return;
     updateTexts();
-    // Lista przedłużeń liczy się na serwerze; zestawienie orszaków ma już wszystkie lata — liczy się od razu
+
     state.stale.list = true;
     if (state.view === 'list') scheduleRun();
     else if (state.orszaki) hooks.renderOrszaki();
@@ -129,7 +129,7 @@ function init() {
   $('year').addEventListener('input', onYear);
   $('yearPrev').addEventListener('click', () => { $('year').value = year() - 1; onYear(); });
   $('yearNext').addEventListener('click', () => { $('year').value = year() + 1; onYear(); });
-  // Zakres lat licencji (widok orszaków): „od” zapamiętujemy jako liczbę lat wstecz, więc przesuwa się razem z „do”
+
   const setFrom = v => {
     if (!(v >= 2000 && v <= 2100)) return;
     ors.span = Math.max(0, Math.min(MAX_SPAN, year() - v));
@@ -140,16 +140,16 @@ function init() {
   $('yearFrom').addEventListener('change', () => setFrom(parseInt($('yearFrom').value, 10)));
   $('fromPrev').addEventListener('click', () => setFrom(year() - ors.span - 1));
   $('fromNext').addEventListener('click', () => setFrom(year() - ors.span + 1));
-  // W Chrome (strona Apps Script) kliknięcie nie docierało do przycisku, w Firefoksie tak. Dlatego reagujemy też na
-  // puszczenie przycisku myszy w obszarze przycisku (faza przechwytywania na dokumencie) — działa, nawet gdy
-  // coś przykrywa przycisk albo zdarzenie „click” nie powstanie. „click” tuż po obsłużonym pointerup to to samo kliknięcie — pomijamy.
+
+
+
   let advSkipClick = 0;
   const toggleAdv = how => {
     setAdvanced($('moreOpts').style.display === 'none');
     if (how) console.info('Ustawienia zaawansowane: przełączone przez', how);
   };
-  // Autodiagnostyka (Chrome: „klikam, podświetla się, i nic”): gdy kliknięcie miało otworzyć panel, a po chwili
-  // panelu nie widać — komunikat na stronie z kolejnością zdarzeń i stanem panelu (do przekazania administratorowi)
+
+
   const advLog = [];
   let advWant = null;
   for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
@@ -197,7 +197,7 @@ function init() {
     settingsChanged();
   });
 
-  foldDesc($('intro'));   // telefon: opis widoku w jednej linii, dotknięcie rozwija
+  foldDesc($('intro'));
   renderBanners(BOOT.sync);
   initChanges();
 }
@@ -214,7 +214,7 @@ function renderPacksField() {
     BOOT.packs.map(p => p.year + ' — ' + p.name).join('; ') + '. Definicje: zakładka „Pakiety startowe” w arkuszu danych. ' +
     'Pakiety to dawna forma (do 2024) — od 2025 jako licencja liczy się wyłącznie licencja.');
 }
-/** Produkty licencji pogrupowane wg roku; bez roku — osobno, z informacją, gdzie go uzupełnić. */
+ 
 function renderProducts() {
   $('productsHint').replaceChildren(
     'Licencje rozpoznajemy po ', el('b', null, 'kodzie producenta'), ' zaczynającym się od „' + BOOT.codePrefix + '”. ',
@@ -256,7 +256,7 @@ function setView(view) {
   for (const b of $('viewnav').querySelectorAll('a')) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('cardList').hidden = view !== 'list';
   $('cardOrszaki').hidden = view !== 'orszaki';
-  // karta orszaka: bez paska ustawień i opisu (liczy się z tymi samymi ustawieniami co lista orszaków); własny pasek „← Orszaki”
+
   $('cardOrszak').hidden = view !== 'orszak';
   $('settings').hidden = $('intro').hidden = view === 'orszak';
   if (view === 'orszak') { if (state.lastSync) renderBanners(state.lastSync); showCard(); return; }
@@ -266,7 +266,7 @@ function setView(view) {
   updateTexts();
   if (state.lastSync) renderBanners(state.lastSync);
   if (state.stale[view]) run();
-  else if (view === 'orszaki' && state.orszaki) hooks.renderOrszaki(); // rok mógł się zmienić w drugim widoku
+  else if (view === 'orszaki' && state.orszaki) hooks.renderOrszaki();
 }
 
 function updateTexts() {
@@ -294,7 +294,7 @@ function renderBanners(s) {
       ? 'stan sklepu z ' + (s.dataUntil || '—') + (s.clientsAt ? ' · notatki klientów: ' + s.clientsAt : '')
       : 'Trwa pierwsze pobieranie danych';
     $('dataDot').className = 'dot' + (s.lastError ? ' err' : stale || s.phase !== 'inc' ? ' stale' : '');
-    // kropka = stan danych jednym spojrzeniem; to samo słowami w podpowiedzi (na telefonie: w tekście obok)
+
     $('dataDot').parentNode.title = s.lastError ? 'Ostatnia synchronizacja ze sklepem nie powiodła się — dane mogą być nieaktualne'
       : s.phase !== 'inc' ? 'Trwa pierwsze pobieranie danych ze sklepu' : stale ? 'Dane nie były aktualizowane od ponad 36 godzin' : 'Dane aktualne — synchronizacja ze sklepem działa';
   }
@@ -323,8 +323,8 @@ function renderBanners(s) {
   renderHealth(s.health, box);
 }
 
-// Health check backendu (Health.gs): problemy z danymi z Selly. Błąd synchronizacji i nieaktualne dane
-// mają własne paski wyżej. Ostrzeżenia można ukryć (zapamiętane per problem), awarii nie.
+
+
 const DISMISS_KEY = 'osa-dismissed';
 function renderHealth(h, box) {
   if (!h || !h.issues) return;
@@ -339,33 +339,33 @@ function renderHealth(h, box) {
     box.append(n);
   }
 }
-// ─── Pobieranie ────────────────────────────────────────────────────────────
+
 
 const scheduleRun = debounce(run, 400);
 let orsP = null;
-const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=56c844f7').catch(e => { orsP = null; throw e; }));
+const loadOrszaki = () => orsP || (orsP = import('./licencjeOrszaki.js?v=hf25eaa6ab21c').catch(e => { orsP = null; throw e; }));
 function run() {
   const view = state.view;
-  if (view === 'orszak') { showCard(); return; }   // np. po „Odśwież dane” na karcie
+  if (view === 'orszak') { showCard(); return; }
   const params = commonParams();
   if (params.error) { showMessage(view, params.error); return; }
   const id = ++state.requestId;
   showLoading(view);
   const action = view === 'list' ? 'report' : 'orszaki';
   const reqParams = view === 'list'
-    // catalog / packDefs: konfiguracja z init (arkusz Apps Script / jego kopia w D1) — oba backendy liczą raport tym samym kodem
+
     ? Object.assign({ year: year(), mode: 'all', catalog: BOOT.products.map(p => ({ code: p.code, name: p.name, year: p.year, counted: p.counted })),
       packDefs: BOOT.packs || [] }, params)
     : params;
-  // Pierwsze wyświetlenie: backend policzył już ten widok w init (prefetch) — bez drugiego zapytania, jeśli ustawienia te same
+
   const pf = BOOT.prefetch;
   BOOT.prefetch = null;
   const req = pf && pf.action === action && canonParams(pf.params) === canonParams(reqParams) ? Promise.resolve(pf.data) : api(action, reqParams);
-  // widok orszaków (licencjeOrszaki.js) wczytuje się równolegle z danymi — dopiero przy pierwszym wejściu
+
   (view === 'orszaki' ? Promise.all([req, loadOrszaki()]).then(([r]) => r) : req).then(r => {
     if (id !== state.requestId) return;
     state.stale[view] = false;
-    if (view === 'list') { state.report = r; render(); } else { state.orszaki = r; fix.key = ''; hooks.renderOrszaki(); }   // nowe dane — grupy L1 / L2 też od nowa
+    if (view === 'list') { state.report = r; render(); } else { state.orszaki = r; fix.key = ''; hooks.renderOrszaki(); }
     renderBanners(r.sync);
   }).catch(err => {
     if (id === state.requestId) showMessage(view, 'Nie udało się przygotować raportu: ' + (err.message || err), true);
@@ -375,7 +375,7 @@ function run() {
 const resultBox = view => $(view === 'list' ? 'resultList' : 'resultOrszaki');
 
 function showLoading(view) {
-  // Przy zmianie ustawień zostaw poprzedni widok, tylko go przygaś
+
   const wrap = resultBox(view);
   if (view === 'list' ? state.report : state.orszaki) { wrap.style.opacity = .5; return; }
   wrap.replaceChildren(el('div', { class: 'loading' },
@@ -390,9 +390,9 @@ function showMessage(view, text, isError) {
   state.stale[view] = true;
   wrap.replaceChildren(el('div', { class: 'empty' + (isError ? ' error' : '') }, text));
 }
-// Karta orszaka (#/licencje/orszak/<ok>) — moduł wczytywany dopiero tutaj (lista licencji startuje bez niego)
+
 let cardP = null, cardOk = '';
-const loadCard = () => cardP || (cardP = import('./licencjeOrszak.js?v=56c844f7').catch(e => { cardP = null; throw e; }));
+const loadCard = () => cardP || (cardP = import('./licencjeOrszak.js?v=h876aed2fe474').catch(e => { cardP = null; throw e; }));
 function showCard() {
   const box = $('resultOrszak');
   loadCard().then(m => m.showOrszak(box, cardOk)).catch(err => box.replaceChildren(el('div', { class: 'card' },
@@ -401,11 +401,11 @@ function showCard() {
 hooks.run = run; hooks.updateTexts = updateTexts; hooks.renderBanners = renderBanners;
 
 let root = null, pendingView = 'list', bootP = null, licHost = null, vouHost = null, vouMod = null;
-// widok voucherów wczytywany dopiero przy wejściu (raport licencji startuje bez listView i jego zależności)
+
 const stopVouchers = () => { if (vouMod) vouMod.stopVouchers(); };
-/** „init” (statusy, produkty, pakiety, stan synchronizacji) pobiera tylko ten moduł — raz na sesję; powłoka startuje bez niego.
- *  prefetch: backend dokłada od razu otwierany widok z domyślnymi ustawieniami — strona startuje jednym zapytaniem. */
-// karta orszaka: bez prefetch (jej zapytanie samo korzysta z wyniku orszaków w pamięci serwera)
+
+
+
 const loadBoot = () => bootP || (bootP = api('init', pendingView === 'orszak' ? {} : { prefetch: pendingView === 'orszaki' ? 'orszaki' : 'report' }).catch(e => { bootP = null; throw e; }));
 
 const el0card = err => (err
@@ -417,12 +417,12 @@ export default {
   title: 'Licencje',
   routes: ['', 'orszaki', 'vouchery', 'orszak/<id>'],
   mount(host, params) {
-    // dwa kontenery: raport licencji (wczytuje „init”) i vouchery (własna lista, bez „init”) — przełączanie bez przebudowy drugiego
+
     if (!vouHost) { licHost = document.createElement('div'); vouHost = document.createElement('div'); host.replaceChildren(licHost, vouHost); }
     const vou = !!(params && params.view === 'vouchery');
     licHost.hidden = vou; vouHost.hidden = !vou;
     if (vou) {
-      import('./licencjeVouchery.js?v=56c844f7').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
+      import('./licencjeVouchery.js?v=hfba9ce079c07').then(m => { vouMod = m; if (!vouHost.hidden) m.mountVouchers(vouHost, params); })
         .catch(e => vouHost.replaceChildren(el0card(e)));
       return;
     }
@@ -430,25 +430,25 @@ export default {
     const el = licHost;
     const okPart = params && params.view === 'orszak' && params.parts ? String(params.parts[1] || '') : '';
     pendingView = params && params.view === 'orszaki' ? 'orszaki' : params && params.view === 'orszak' ? 'orszak' : 'list';
-    if (pendingView === 'orszak') cardOk = /^o[1-9]\d{0,11}$/.test(okPart) ? okPart : '';   // zły klucz — karta pokaże komunikat (bez zapytania)
-    // #/licencje/orszaki?stan=… — filtr listy orszaków wg stanu w cyklu odnowienia (kafle „Stan odnowień”); nieznany stan odrzuca renderOrszaki
+    if (pendingView === 'orszak') cardOk = /^o[1-9]\d{0,11}$/.test(okPart) ? okPart : '';
+
     const stan = pendingView === 'orszaki' && params.query ? params.query.get('stan') : null;
     const prevStan = ors.stan;
     if (stan !== ors.stan) { ors.stan = stan && /^[a-z0-9]{1,12}$/.test(stan) ? stan : null; ors.scrollDetail = !!ors.stan; }
     if (pendingView === 'orszaki') {
-      ors.qs = params.query || null;   // szukanie / sortowanie / strona listy orszaków (licencjeOrszakiLista.js)
-      // ten sam widok i ten sam filtr stanu, zmienił się tylko stan listy w adresie — odśwież samą listę (bez przeliczania całego zestawienia)
+      ors.qs = params.query || null;
+
       if (BOOT && state.view === 'orszaki' && state.orszaki && !state.stale.orszaki && ors.stan === prevStan && hooks.orszakiList && !$('cardOrszaki').hidden) { hooks.orszakiList(); return; }
     }
     if (pendingView === 'list') {
-      setQuery(params && params.query);   // stan listy przedłużeń z adresu (kafelek, filtr, sortowanie, strona)
-      if (BOOT && state.view === 'list' && state.report && !state.stale.list && !$('cardList').hidden) return;   // ten sam widok — zmienił się tylko stan listy
+      setQuery(params && params.query);
+      if (BOOT && state.view === 'list' && state.report && !state.stale.list && !$('cardList').hidden) return;
     }
     if (BOOT) { setView(pendingView); return; }
-    if (root) return;   // trwa wczytywanie — widok ustawi się po nim
+    if (root) return;
     root = el;
-    if (pendingView === 'orszaki') loadOrszaki().catch(() => {});   // plik widoku razem z „init” (błąd pokaże run)
-    if (pendingView === 'orszak') loadCard().catch(() => {});      // j.w. — plik karty (błąd pokaże showCard)
+    if (pendingView === 'orszaki') loadOrszaki().catch(() => {});
+    if (pendingView === 'orszak') loadCard().catch(() => {});
     el.replaceChildren(el0card());
     loadBoot().then(b => {
       if (!b || !Array.isArray(b.statuses) || !Array.isArray(b.products)) throw new Error('Backend zwrócił niepełną konfigurację (brak statusów lub produktów).');
@@ -458,9 +458,10 @@ export default {
       init();
       setView(pendingView);
     }).catch(err => {
-      setBoot(null); bootP = null; root = null;   // nic nie zostaje w połowie — kolejne wejście wczytuje od nowa
+      setBoot(null); bootP = null; root = null;
       el.replaceChildren(el0card(err));
     });
   },
-  unmount() { stopVouchers(); /* stan i DOM zostają — kontener jest tylko ukrywany */ },
+  unmount() { stopVouchers();  },
 };
+//osa:h25251c77f072

@@ -1,18 +1,18 @@
-// „Wysyłka SpeedMail” → zakładka Stan w SpeedMail (sekcje 5–6 specyfikacji): stan = wysłane + dosyłki − zlecone ± korekty,
-// zlecone w ostatnich 7 dniach, dni zapasu, przewidywane wyczerpanie, alert (zielony / żółty / czerwony / stop), alert przedsprzedaży.
-// Tabela stanu i historia to listy z core/listView.js (sortowanie, filtr „Do uwagi”, wyszukiwanie, karty na telefonie).
-// Dosyłki i korekty (zwrot od klienta, uszkodzenie, inwentaryzacja) — formularz w zwijanym panelu; import dosyłki z pliku dostawcy
-// (speedmailImport.js); historia z sm:list.
-import { el, statusPill, store } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, th, save, reload, jobBusy } from './speedmailKit.js?v=56c844f7';
-import { deliveryCard } from './speedmailImport.js?v=56c844f7';
+
+
+
+
+
+import { el, statusPill, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { S, SM, WRITE, nf, dmy, notice, tile, prodOf, freshBar, loadError, fold, th, save, reload, jobBusy } from './speedmailKit.js?v=h0739fece8fbc';
+import { deliveryCard } from './speedmailImport.js?v=heeafbc620a94';
 
 const LEVEL_ORDER = { stop: 0, red: 1, yellow: 2, green: 3, none: 4 };
 const form = { key: '', kind: 'dosylka', qty: '', note: '' };
 const needsLook = r => r.level === 'stop' || r.level === 'red' || r.level === 'yellow' || r.presaleAlert;
 const NOUN = ['produkt', 'produkty', 'produktów'];
-const lvs = {};   // listy (Stan, Historia) przeżywają przerysowania zakładki: nowa dopiero po nowych danych (S.d / S.list)
+const lvs = {};
 
 function cached(name, deps, make) {
   const c = lvs[name];
@@ -86,7 +86,7 @@ export function viewStock() {
   return box;
 }
 
-/** „Ile kompletów da się złożyć” — z bieżącego stanu (dane z sm:init, bez zapytań): minimum po składnikach pakietu. */
+ 
 function buildCard(v, all) {
   const by = {}; for (const r of all) by[r.key] = r.stock;
   const rows = SM.buildable(v.cfg, by);
@@ -141,7 +141,7 @@ function moveCard(v, all) {
 function historyCard() {
   const e = S.list, err = loadError('list', 'historia korekt');
   const moves = e ? e.v.moves : [];
-  // Klucze kolumn z prefiksem „h_”: obie listy zakładki dzielą adres (sortowanie jednej nie psuje drugiej)
+
   const lv = cached('moves', [S.list], () => listView({
     id: 'smMoves', route: '/speedmail/stan', noun: ['ruch', 'ruchy', 'ruchów'], search: false, sizes: [200], defaultSize: 200, fresh: false, keys: false,
     columns: [
@@ -159,3 +159,4 @@ function historyCard() {
   lv.mount(S.query);
   return el('div', { class: 'card sm-foldcard' }, fold('smMoves', ['Historia dosyłek i korekt', e ? ' — ostatnie ' + moves.length : ' — wczytuję…'], err, lv.node));
 }
+//osa:h3f04c79196aa

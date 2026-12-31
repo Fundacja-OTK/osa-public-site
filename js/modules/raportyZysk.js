@@ -1,13 +1,13 @@
-// Widok „Zysk i marża” raportów sprzedaży (odpowiednik raportu 15 w Selly: wartości netto, koszty zakupu netto, zysk, marża).
-// Dane: akcja reports:profit (D1). Koszt = BIEŻĄCA cena zakupu produktu z karty, nie historyczna — dlatego widok mówi to wprost.
-import { el, sortTh } from '../core/ui.js?v=56c844f7';
-import { zl, zl0, qty, pct1, rangeText, deltaEl, tile, STATUS_NOTE } from './raportyKit.js?v=56c844f7';
+
+
+import { el, sortTh } from '../core/ui.js?v=hcbe944f0c1e4';
+import { zl, zl0, qty, pct1, rangeText, deltaEl, tile, STATUS_NOTE } from './raportyKit.js?v=h5db16d10bcc0';
 
 const pc = v => (v == null ? '—' : pct1(v) + '%');
 const ppFmt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + pct1(Math.abs(v)) + ' p.p.';
 const bucketText = (key, g) => (g === 'month' ? key.slice(5, 7) + '.' + key.slice(0, 4) : g === 'week' ? 'od ' + key.slice(8, 10) + '.' + key.slice(5, 7) : key.slice(8, 10) + '.' + key.slice(5, 7) + '.' + key.slice(0, 4));
 
-/** Różnica marży w punktach procentowych (p.p.), nie w % — jak w raporcie Selly. */
+ 
 function ppDelta(cur, prev, cmp) {
   if (!cmp) return el('span', { class: 'rp-delta off tip', title: 'Porównanie jest wyłączone w ustawieniach.' }, 'bez porównania');
   if (cur == null || prev == null) return el('span', { class: 'rp-delta off tip', title: 'Brak marży w jednym z okresów (żadna sprzedana pozycja nie ma ceny zakupu).' }, 'porównanie niedostępne');
@@ -56,7 +56,7 @@ export function zyskRender(c) {
   const [qs, qd] = Q.so ? Q.so.split(':') : [], known = def.cols.some(x => x.key === qs), sort = known ? qs : def.first[0], dir = known ? qd : def.first[1];
   const rows = def.rows.slice().sort((a, b) => {
     const x = a[sort], y = b[sort], ex = x == null || x === '', ey = y == null || y === '';
-    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;   // puste zawsze na końcu
+    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;
     const k = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pl');
     return dir === 'asc' ? k : -k;
   });
@@ -71,3 +71,4 @@ export function zyskRender(c) {
     rows.length ? el('div', { class: 'table-wrap rp-wrap' }, el('table', { id: 'rpTable', 'data-tab': tab }, el('thead', null, head), el('tbody', null, rows.map(tr)))) : el('div', { class: 'empty' }, 'Brak pozycji w tej tabeli.'));
   return [top, legend, note, tiles, cov, vat, card];
 }
+//osa:h46d2dee203d1

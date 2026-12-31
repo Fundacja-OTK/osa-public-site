@@ -1,15 +1,15 @@
-// Definicje uniwersalnych zasobów Selly (ekran js/modules/zasob.js): lista → karta → dodawanie / edycja / usuwanie.
-// Pola i nazwy pochodzą ze specyfikacji Selly REST API (OpenAPI 1.11, https://www.selly.pl/rest-api/); pole, którego spec nie potwierdza,
-// jest pominięte albo tylko do odczytu. Backend ma własną białą listę pól (worker/src/modules/resources.js) — test pilnuje zgodności.
-//
-// Zasób: { id, a (trasa Selly), idField, one/many/addLabel (PL), canCreate/canEdit/canDelete, tree?, searchHint, columns, sections,
-//          filters?, noGet?, items?, defaultSort }
-// Kolumna: { key, label, tip, num?, type?: 'bool'|'date'|'enum'|'ref', sort? (domyślnie true), options?, ref? }
-// Pole formularza: { key, label, type: text|textarea|html|number|money|bool|select|date|ref|rows, options?, ref?, required?, help?, readOnly?, wide? }
+
+
+
+
+
+
+
+
 
 const LEVELS = ['cena detal', 'cena hurtowa 1', 'cena hurtowa 2', 'cena hurtowa 3', 'cena ewidencyjna'];
 const YESNO = [[1, 'tak'], [0, 'nie']];
-// Pola zablokowane do sprawdzenia na prawdziwym Selly (docs/verification.md) — w karcie tylko do odczytu, backend też je odrzuca
+
 const COMMISSION_LOCK = 'Zapis rabatów wg poziomów cen jest zablokowany: nie sprawdziliśmy na prawdziwym Selly, który numer 1–5 to który poziom ceny. Ustaw je w panelu Selly („Producenci — rabaty”).';
 const VAT_LOCK = 'Zapis stawki VAT zestawu jest zablokowany: nie sprawdziliśmy, czy API Selly przyjmuje tu procent (jak w produkcie), czy numer stawki. Stawkę ustaw w panelu Selly.';
 const flag = (key, label, help, extra) => ({ key, label, type: 'bool', help, ...extra });
@@ -54,7 +54,7 @@ export const RESOURCES = {
     canCreate: true, canEdit: true, canDelete: true, usage: true, margins: true, logo: true, titleField: 'name', defaultSort: { key: 'name', dir: 'asc' },
     searchHint: 'Szukaj producenta po nazwie',
     locked: Object.fromEntries([1, 2, 3, 4, 5].map(n => ['commission_' + n, COMMISSION_LOCK])),
-    // pieniądze: pod zmienionym polem „było X” (bez okna); jumpCheck: 0 albo zmiana ≥ 5× → jedno okno
+
     jumpCheck: ['free_delivery_from'],
     showWas: ['free_delivery_from', 'commission_1', 'commission_2', 'commission_3', 'commission_4', 'commission_5'],
     editNote: 'Logo wgrasz lub podmienisz w karcie „Logo” poniżej (plik PNG, JPG lub WebP z dysku).',
@@ -400,6 +400,7 @@ export const RESOURCES = {
   },
 };
 
-/** Pola zapisywalne zasobu (bez readOnly i rows) — używane przy zapisie i w teście zgodności z backendem. */
+ 
 export const writableKeys = def => def.sections.flatMap(s => s.fields).filter(f => !f.readOnly && f.type !== 'rows').map(f => f.key);
 export { YESNO };
+//osa:h5082e71c8dfa

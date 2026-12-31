@@ -1,15 +1,15 @@
-// Raport licencji — karta „Dane ze sklepu”: aktualność danych, „Co się zmieniło” i „↻ Odśwież dane” (wspólna dla widoków raportu).
-import { $, el, plural, store } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { sellyDownText, AUTO_RETRY_MS } from '../core/liveRefresh.js?v=56c844f7';
-import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=56c844f7';
 
-// ─── Dane i zmiany ─────────────────────────────────────────────────────────
-//
-// Backend zapisuje zmiany z każdej synchronizacji (nowe licencje, statusy, notatki orszaków).
-// „Od Twojej ostatniej wizyty” = od poprzedniego otwarcia strony w tej przeglądarce.
-// „Odśwież dane” pobiera ze sklepu zmiany od razu (backend: nie częściej niż co 3 min).
+import { $, el, plural, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { sellyDownText, AUTO_RETRY_MS } from '../core/liveRefresh.js?v=hacfa82e81662';
+import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=he8a737822620';
+
+
+
+
+
+
 
 const DAY = 24 * 60 * 60 * 1000;
 const CHG_KINDS = {
@@ -22,14 +22,14 @@ const CHG_GROUPS = [['lic', 'Licencje', 'Nowe licencje, zmiany statusu zamówie�
 const chg = { rows: null, runs: [], range: 'visit', show: { lic: true, client: true, order: false }, refreshSince: 0, msg: '', shown: [] };
 const kindOf = c => CHG_KINDS[c.type] || ['order', c.type, 'order'];
 
-// Tabela zmian: wspólna lista osadzona (core/listView.js, `embedded` — stan w pamięci, nie w adresie): sortowanie nagłówkiem, strony po 50, karty na telefonie
+
 const chgList = listView({
   id: 'chg', embedded: true, noun: ['zmiana', 'zmiany', 'zmian'], search: false, fresh: false, more: false, resize: false,
   rowId: c => c.type + ':' + c.id + ':' + c.ms,
   columns: [
     { key: 'at', label: 'Czas', tip: 'Kiedy zmianę wykryła synchronizacja ze sklepem', sort: true, num: true, value: c => c.ms, cls: 'cell-sub nw', cell: c => c.at },
     { key: 'kind', label: 'Zmiana', tip: 'Rodzaj zmiany: zakup licencji, notatka klienta, zamówienie', sort: true, value: c => kindOf(c)[1],
-      // jedna otoczka na komórkę: na telefonie komórka jest siatką „etykieta – wartość” (kilka węzłów rozjeżdżało się po kolumnach)
+
       cell: c => { const k = kindOf(c); return el('div', null, el('span', { class: 'kind ' + k[2] }, k[1]), el('div', null, k[0] === 'client' ? clientLink(c.id, 'klient ' + c.id) : orderLink(c.id, c.number || c.id))); } },
     { key: 'who', label: 'Kto', tip: 'Kto', sort: true, value: c => c.name || '',
       cell: c => { const woj = WOJ_LABEL[c.woj] || c.woj || ''; return el('div', null, el('div', { class: 'cell-name' }, c.name || ''),
@@ -40,7 +40,7 @@ const chgList = listView({
   local: { searchFields: () => [] },
   load: () => ({ rows: chg.shown }),
   empty: 'Zaznacz rodzaj zmian powyżej.',
-  // ramka tabeli z własnym przewijaniem (jak dotąd) — lista zmian nie wydłuża karty
+
   afterRender: (lv, { table }) => { if (table && table.parentElement) table.parentElement.style.maxHeight = '420px'; },
 });
 
@@ -104,11 +104,11 @@ function renderChanges() {
   part('client-note', 'zmiana w notatce', 'zmiany w notatkach', 'zmian w notatkach');
   part('order-new', 'inne zamówienie', 'inne zamówienia', 'innych zamówień');
   const list = parts.length ? parts.map((x, i) => (i ? [', ', x] : [x])).flat() : ['bez zmian'];
-  // Podsumowanie w jednej linii (widoczne także po zwinięciu)
+
   $('changesSum').replaceChildren('· ', ...list, chg.range === 'visit' ? ' od ostatniej wizyty' : '');
 
   const box = $('changesBody');
-  // kopie węzłów: te same liczby są już w podsumowaniu nagłówka (węzeł może być tylko w jednym miejscu — inaczej znikał z nagłówka)
+
   const kids = [el('p', { class: 'muted small' }, when + ': ', parts.length ? parts.map((x, i) => [i ? ', ' : null, x.cloneNode(true)]) : 'bez zmian', '.')];
   if (inRange.length) {
     const chips = el('div', { class: 'presets' }, el('span', { class: 'small muted' }, 'Pokaż:'),
@@ -125,7 +125,7 @@ function renderChanges() {
   box.replaceChildren(...kids.filter(Boolean));
 }
 
-/** Pobranie danych teraz: Apps Script albo Worker; gdy Apps Script nie odpowiada — Worker pobiera sam (own). Pobieranie w tle: pytamy o stan co 3 s (do ok. 3 min). */
+ 
 async function pullNow() {
   let r;
   try { r = await api('refresh'); } catch (e) { if (e && e.code >= 400 && e.code < 500) throw e; r = await api('refresh', { own: 1 }); }
@@ -137,7 +137,7 @@ async function pullNow() {
 }
 
 let againTimer = 0;
-/** Nieudane pobranie: prosty komunikat (powód w podpowiedzi) i jedna samoczynna druga próba. */
+ 
 function refreshFailed(reason, again) {
   chg.msg = sellyDownText('Raport', state.lastSync && state.lastSync.lastRunMs, !again);
   chg.msgTip = 'Powód: ' + reason;
@@ -145,14 +145,14 @@ function refreshFailed(reason, again) {
   if (again) return;
   const retry = () => {
     const b = $('refreshBtn');
-    if (b && b.disabled) againTimer = setTimeout(retry, 500);   // poprzednie pobranie jeszcze się kończy — obiecana próba czeka, nie przepada
+    if (b && b.disabled) againTimer = setTimeout(retry, 500);
     else if (b) refreshData(true);
   };
   againTimer = setTimeout(retry, AUTO_RETRY_MS);
 }
 
 async function refreshData(again) {
-  again = again === true;   // z przycisku przychodzi zdarzenie
+  again = again === true;
   clearTimeout(againTimer);
   const btn = $('refreshBtn');
   btn.disabled = true;
@@ -165,7 +165,7 @@ async function refreshData(again) {
   renderDataMsg();
   try {
     const r = await pullNow();
-    hooks.renderBanners(r.status === 'error' ? { ...r.sync, lastError: '' } : r.sync);   // o błędzie mówi komunikat obok przycisku — bez drugiego paska
+    hooks.renderBanners(r.status === 'error' ? { ...r.sync, lastError: '' } : r.sync);
     if (r.status === 'done' || r.status === 'error') {
       chg.refreshSince = r.startedMs - 1;
       chg.range = 'refresh';
@@ -199,3 +199,4 @@ async function refreshData(again) {
     renderDataMsg();
   }
 }
+//osa:h1becb5896601

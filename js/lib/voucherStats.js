@@ -1,9 +1,9 @@
-// Raport licencji → „Vouchery wg województw” (L4): liczenie w przeglądarce z wierszy akcji vouchers:report (filtry bez nowych zapytań).
-// Czysta logika bez DOM — testy: tests/unit/vouchers.test.js.
+
+
 
 const codeKey = r => r.coupon + '|' + String(r.code || '').toUpperCase();
 
-/** Wiersze po filtrach: status ('counted' — tylko liczone statusy, 'all'), okres (daty yyyy-mm-dd włącznie), wybrane kupony (puste = wszystkie). */
+ 
 export function filterRows(rows, f) {
   const cs = new Set(f.coupons || []);
   return (rows || []).filter(r => (f.status === 'all' || r.counted)
@@ -14,12 +14,12 @@ export function filterRows(rows, f) {
 const sumOrNull = xs => (xs.some(x => x === null || x === undefined) ? null : xs.reduce((a, x) => a + x, 0));
 const round2 = x => Math.round(x * 100) / 100;
 
-/**
- * Podsumowanie dla kuponów-voucherów (coupons z selected; opts.coupons zawęża): wydane (suma „wszystkie” z Selly; nieznana przy którymkolwiek
- * kuponie = null), wykorzystane (różne kody w wierszach), niewykorzystane, zamówienia, kwota; rozbicie na kupony i województwa.
- * Niewykorzystane = wydane − kody użyte KIEDYKOLWIEK w liczonych zamówieniach (opts.allRows = wiersze bez filtrów): stan kodów nie zależy od okresu
- * ani statusów wybranych na ekranie. Bez allRows — z podanych wierszy.
- */
+
+
+
+
+
+
 export function voucherStats(coupons, rows, opts = {}) {
   const only = new Set(opts.coupons || []);
   const scope = (coupons || []).filter(c => c.selected && (!only.size || only.has(c.id)));
@@ -40,3 +40,4 @@ export function voucherStats(coupons, rows, opts = {}) {
     .sort((a, b) => (a.key === '') - (b.key === '') || b.used - a.used || b.orders - a.orders || (a.key < b.key ? -1 : 1));
   return { issued, ...all, unused: left(issued, ever), byCoupon, byWoj };
 }
+//osa:hc242ca183ef5

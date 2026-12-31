@@ -1,25 +1,25 @@
-// „Wysyłka SpeedMail” → Zamówienia: kolumny i komórki listy (core/listView.js), pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy.
-import { payState } from '../lib/payState.js?v=56c844f7';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=56c844f7';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, seenFiles, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=56c844f7';
 
-// stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
+import { payState } from '../lib/payState.js?v=h7b888ba00e3f';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=hb149c7cfe0d3';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, seenFiles, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=h0739fece8fbc';
+
+
 let u = null;
 export const bindU = x => { u = x; };
 
 export const DEC = { sm: ['do SpeedMail', 'ok', 'SpeedMail pakuje to zamówienie w całości'], my: ['pakujemy sami', 'neutral', 'Zamówienie zostaje u nas — pakujemy je w całości sami'], sent: ['przekazane', 'acc', 'Zamówienie jest już w paczce zleceń przekazanej do SpeedMail'] };
-// Należność do porównania z wpłatą: kwota do zapłaty z serwera (z dopłatą za płatność i rabatem na zamówienie); stary serwer — wartość zamówienia
+
 export const dueOf = o => (o.due != null ? o.due : o.total);
 export const collator = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' });
 
-/**
- * Braki zaznaczenia: rows — zaznaczone bez towaru (zostają u nas), forced — zaznaczone ręcznie „do SM” mimo braku, other — inne zamówienia,
- * którym zabraknie przez zaznaczenie; lack — produkt → ile brakuje, żeby wszystkie zaznaczone poszły do SpeedMail (potrzeba − stan).
- * Tylko gdy zaznaczenie idzie do SpeedMail (same „pakujemy sami” nie zużywają stanu, więc nie ostrzegamy).
- */
+
+
+
+
+
 export function shortInfo(v, selRows, selSm, all) {
   const none = { any: false, rows: [], forced: [], other: [], lack: [], ids: new Set() };
   if (!selSm.length) return none;
@@ -30,7 +30,7 @@ export function shortInfo(v, selRows, selSm, all) {
   return { any: true, rows, forced, other, lack, ids: new Set(rows.concat(forced, other).map(x => x.id)) };
 }
 
-/** Tekst ostrzeżenia o brakach: { what: „Lizak −250 szt. · Korona −1 200 szt.”, who: „2 zaznaczone zamówienia się nie mieszczą …”, tip }. */
+ 
 function shortText(sh) {
   const shown = sh.lack.slice(0, 4), rest = sh.lack.length - shown.length;
   const what = shown.map(x => shortName(x.p.name) + ' −' + nf(x.n) + ' ' + x.p.unit).join(' · ') + (rest ? ' · +' + rest + ' ' + (rest === 1 ? 'produkt' : rest < 5 ? 'produkty' : 'produktów') : '');
@@ -46,11 +46,11 @@ function shortText(sh) {
 }
 
 const BAR_OPEN = 'osa.sm.barOpen';
-/**
- * Przyklejony dolny pasek zaznaczenia — domyślnie JEDNA linia (liczba wg decyzji · ostrzeżenie o brakach · akcje), żeby nie zasłaniał listy.
- * Resztę (stan SpeedMail, „Szczegóły braków”, wyjaśnienia) pokazuje panel rozwijany w górę przyciskiem „Szczegóły ▴” (zapamiętane w przeglądarce).
- * Pasek stoi w układzie strony pod tabelą (sticky), więc koniec listy nigdy nie jest nim zasłonięty.
- */
+
+
+
+
+
 function payBadge(o) {
   if (o.total == null) return null;
   const ps = payState(o.paid, dueOf(o));
@@ -59,8 +59,8 @@ function payBadge(o) {
 export function selBar(v, selRows, selSm, selMy, sh, clearSel) {
   const n = selRows.length;
   if (!n) return el('div', { class: 'save-bar lv-bar sm-bar', id: 'smBulk', hidden: true });
-  // Zużycie stanu SM liczą tylko zaznaczone, które pójdą do SpeedMail (decyzja SM, także ręczne „do SM”) — tak samo jak sm:batch, który
-  // przyjmuje tylko je (zaznaczone bez towaru zostają u nas; ręczne „do SM” mimo braku serwer przyjmuje i oznacza „mimo braku”).
+
+
   const selShort = sh.rows, bySel = sh.other.length;
   const use = SM.selectionUse(selSm.map(x => x.r), new Set(selSm.map(x => x.id)), v.totals, v.cfg);
   const cfgSt = v.use;
@@ -110,7 +110,7 @@ export function selBar(v, selRows, selSm, selMy, sh, clearSel) {
   return bar;
 }
 
-/** Krótka nazwa produktu do komórki: bez roku, „OTK” i nawiasów; „Sztandar Trzech Króli – wielki” → „Sztandar wielki”; maks. ~18 znaków. */
+ 
 function shortRaw(name) {
   let s = String(name || '').replace(/\([^)]*\)/g, ' ').replace(/(^|\s)(OTK|20\d\d)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
   const dash = s.split(/\s[–-]\s/);
@@ -118,12 +118,12 @@ function shortRaw(name) {
   if (s.length > 18) {
     const w = s.split(' '), out = [w[0]];
     for (const x of w.slice(1)) { if ((out.join(' ') + ' ' + x).length > 17) break; out.push(x); }
-    while (out.length > 1 && out[out.length - 1].length <= 2) out.pop();   // bez „z…”, „na…” na końcu
+    while (out.length > 1 && out[out.length - 1].length <= 2) out.pop();
     s = out.join(' ') + '…';
   }
   return s || String(name || '');
 }
-// Skróty liczone dla całej listy produktów: gdy dwa skróty wychodzą takie same („Opaska silikonowa…”), bierzemy pierwsze i ostatnie słowo („Opaska zielona”)
+
 let shortMemo = { of: null, map: new Map() };
 function shortName(name) {
   const prods = S.d ? S.d.v.cfg.products : [];
@@ -136,11 +136,11 @@ function shortName(name) {
 }
 
 const USE_ALL = 'osa.sm.useAll', TIGHT = 0.9, INLINE_MAX = 4, FEW = 6;
-/**
- * Suma zaznaczonych wobec stanu SM, zwięźle (przy ~30 produktach jedna linia wychodziła poza ekran): w linii najpierw produkty z brakiem
- * (czerwone, z ile brakuje) i zużyte > 90 % stanu; reszta jako „+N produktów w normie” z „Pokaż wszystkie” → siatka (nazwa, użyte / stan,
- * pasek zużycia), stan rozwinięcia zapamiętany. Do 6 produktów — wszystkie w linii (zawijane), bez rozwijania.
- */
+
+
+
+
+
 function useLine(u) {
   const items = Object.keys(u.use).map(k => {
     const p = prodOf(k) || { name: k, unit: '' }, used = u.use[k], have = u.have[k] || 0, bad = u.over.includes(k);
@@ -169,10 +169,10 @@ function useLine(u) {
       (tight.length ? '' : 'wszystkie mieszczą się w stanie: ') + (restTight ? '+' : '') + more.join(' · ')), btn, grid);
 }
 
-/**
- * „Towar w SM”: jeden produkt w wierszu (krótka nazwa + liczba), najpierw produkt ograniczający (brakujący, potem najbliższy wyczerpania);
- * kolor tylko na liczbie. Do 4 wierszy, potem „+N” (pełna lista w dymku). Niezaznaczone, którym zabrakło przez zaznaczenie: „brak po zaznaczeniu”.
- */
+
+
+
+
 function stockCell(x) {
   const r = x.r;
   if (x.stock !== 'ok' && x.stock !== 'brak') {
@@ -200,9 +200,9 @@ function stockCell(x) {
 
 export const VIEW_KEY = 'osa-sm-view';
 const NOTES_NA = 'Komentarze zamówień widzą osoby z dostępem do sekcji Zamówienia.';
-/** Pozycje zamówienia SpeedMail → kształt wspólnej komórki produktów (lib/orderCells.js). */
+ 
 const itemsOf = o => o.items.filter(i => i.qty > 0).map(i => ({ n: i.name + (i.variant ? ' (' + i.variant + ')' : ''), q: i.qty, s: i.symbol || '', v: i.v || null, ph: i.ph || '' }));
-/** Kolumny listy (te same komórki co w Zamówieniach). `v` = dane sm:init (do opisów zależnych od ustawień). */
+ 
 export function colDefs(v) {
   const notesNa = v && v.notesOk === false ? NOTES_NA : '';
   const cm = commentColumns({ unavailable: k => notesNa });
@@ -236,7 +236,7 @@ export function colDefs(v) {
   ];
 }
 
-/** Ostatnia kolumna „Zmień”: ręczna zmiana decyzji dla jednego zamówienia albo link do paczki (już przekazane). */
+ 
 export function changeCell(x) {
   const r = x.r;
   return x.result === 'sent'
@@ -247,7 +247,7 @@ export function changeCell(x) {
           : el('span', { class: 'muted small tip', title: 'Tego zamówienia nie da się przekazać do SpeedMail: ma produkt spoza listy SpeedMail (albo z lokalizacją). Dopisz produkt do listy w Ustawieniach, jeśli SpeedMail go ma.' }, 'nie da się');
 }
 
-// ─── Okna potwierdzeń ───────────────────────────────────────────────────────
+
 export function dialog(v) {
   const d = S.dlg, close = () => { S.dlg = null; S.rerender(); };
   const noteIn = (ph, req, val) => el('input', { type: 'text', id: 'smDlgNote', maxlength: '200', placeholder: ph, value: val || null, 'aria-label': ph, required: req || null, style: 'width:100%' });
@@ -262,7 +262,7 @@ export function dialog(v) {
       el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'smDlgCancel', onclick: close }, 'Anuluj'),
         el('button', { type: 'button', class: 'primary', id: 'smDlgOk', onclick: () => mark(d.ids, d.to, val()) }, 'Zapisz oznaczenie')));
   }
-  // paczka zleceń
+
   const rows = planSel(S.sel).rows.filter(r => d.ids.includes(String(r.o.orderId)));
   const again = d.ids.filter(id => v.sent[id]), taken = [...new Set(again.filter(id => v.sent[id].file).map(id => v.sent[id].no))];
   const short = rows.filter(r => r.missing.length).length, waits = rows.filter(r => r.waits).length;
@@ -294,7 +294,7 @@ export function batchDone() {
       el('button', { type: 'button', class: 'primary', id: 'smBatchFile', title: 'Tabela zleceń w stałym układzie kolumn, ilości w opakowaniach SpeedMail. Nazwa pliku: data i numer paczki.', onclick: () => downloadBatch(b.no) }, 'Pobierz plik dla SpeedMail (.xlsx)')));
 }
 
-// ─── Zapisy ─────────────────────────────────────────────────────────────────
+
 async function mark(ids, to, note) {
   const r = await save('sm:mark', { orderIds: ids, result: to, note }, to ? 'Zapisano oznaczenie: ' + ids.length : 'Usunięto ręczne oznaczenie');
   if (!r) return;
@@ -306,9 +306,9 @@ async function send(ids, again, note) {
   const numOf = new Map(plan().rows.map(r => [String(r.o.orderId), r.o.orderNumber]));
   const p = { orderIds: ids };
   if (again.length) { p.resend = again; p.resendNote = note; Object.assign(p, seenFiles()); }
-  if (S.d.v.batchOpts) p.skipStopped = true;   // anulowane przed chwilą nie blokują reszty: serwer pomija je sam i podaje w `left` (starszy serwer: jak dotąd odmowa)
+  if (S.d.v.batchOpts) p.skipStopped = true;
   const r = await save('sm:batch', p);
-  // odmowa (np. plik wcześniejszej paczki już pobrano): powód zostaje, a ekran wczytuje stan faktyczny — następna próba jest już świadoma
+
   if (!r) { const why = S.err; S.dlg = null; S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
   S.dlg = null; S.lastBatch = r;
   for (const id of ids) S.sel.delete(id);
@@ -317,10 +317,10 @@ async function send(ids, again, note) {
   if (st) runStatus({ ids: r.ids || ids, target: st, from: smFrom(), title: 'Paczka zleceń nr ' + r.no + ' — przekazanie do SpeedMail', numOf });
 }
 
-/**
- * Odpowiedź sm:keep → którym zamówieniom wolno zmienić status: bez przekazanych w międzyczasie przez kogoś innego do SpeedMail i bez takich, które mają już inny status.
- * (Starszy serwer bez pola `ids`: jak dotąd wszystkie.) → { ids, note }
- */
+
+
+
+
 export function keepResult(ids, r) {
   if (!Array.isArray(r.ids)) return { ids, note: '' };
   const ok = new Set(r.ids.map(String)), taken = r.taken || [], moved = r.moved || [], out = [];
@@ -342,7 +342,7 @@ async function keep(rows, otk) {
   runStatus({ ids: k.ids, target: otk, from: smFrom(), title: 'Pakujemy sami', numOf });
 }
 
-/** „Szczegóły” braków: dla każdego zamówienia — których produktów brakuje, ile, ile SM ma i ile potrzeba. */
+ 
 function shortDetails(selShort, bySelRows, forced) {
   const line = x => {
     const have = new Map((x.r.have || []).map(h => [h.key, h]));
@@ -360,3 +360,4 @@ function shortDetails(selShort, bySelRows, forced) {
   d.addEventListener('toggle', () => { u.detClosed = !d.open; });
   return d;
 }
+//osa:h01ba9931c4a0

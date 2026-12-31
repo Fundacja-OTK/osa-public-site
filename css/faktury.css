@@ -1,4 +1,4 @@
-/* Faktury zamówień: lista #/zamowienia/faktury (zamowieniaFaktury.js), rozliczenie i wydruk (zamowieniaFakturyKit.js) — tylko tokeny z base.css */
+
 .inv-root > .card { margin: 0; }
 .inv-cover { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s3); }
 #invEditHost:empty { display: none; }
@@ -6,17 +6,15 @@
 .inv-sum { margin: var(--s3) 0 var(--s2); }
 .inv-table td { vertical-align: middle; }
 .inv-buyer { max-width: 260px; overflow-wrap: anywhere; }
-td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma wysokość jednej linii */
+td.inv-acts { white-space: nowrap; }
 .inv-acts > * + * { margin-left: var(--s1); }
 .inv-acts .small-btn { margin-top: 0; }
 .inv-late { color: var(--no); font-weight: 700; }
-/* Dopracowanie listy faktur (fala 8): opis z odstępem, akcje wiersza w jednym rzędzie (rzadkie w „Więcej ▾”), nabywca w jednej linii */
 .inv-root .sub { margin: var(--s1) 0 var(--s3); max-width: 90ch; }
 .inv-acts-in { display: inline-flex; align-items: center; gap: var(--s1); }
 .inv-acts-in .small-btn { margin-top: 0; }
 .inv-acts .menu-item[id^="invDel-"] { color: var(--no); }
-@media (min-width: 901px) { #invTable th, #invTable td { padding-left: 8px; padding-right: 8px; } #invTable th:first-child, #invTable td:first-child { padding-left: var(--s3); } } /* 9 kolumn mieści się bez przewijania w bok przy 1366 px */
-/* laptop: zapas na szerszą czcionkę (Linux, DejaVu Sans ok. 15% szersza niż Segoe UI) — 9 kolumn i akcje nadal w jednym wierszu, bez przewijania w bok */
+@media (min-width: 901px) { #invTable th, #invTable td { padding-left: 8px; padding-right: 8px; } #invTable th:first-child, #invTable td:first-child { padding-left: var(--s3); } }
 @media (min-width: 901px) and (max-width: 1500px) {
   #invTable th, #invTable td { padding-left: 5px; padding-right: 5px; }
   #invTable th:first-child, #invTable td:first-child { padding-left: var(--s2); }
@@ -24,15 +22,14 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
   #invTable .inv-acts-in { gap: 3px; }
   #invTable .inv-acts-in .small-btn { padding-left: 7px; padding-right: 7px; }
 }
-@media (max-width: 900px) { .inv-acts-in { flex-wrap: wrap; } } /* tablet: akcje mogą się złamać — tabela bez przewijania w bok */
+@media (max-width: 900px) { .inv-acts-in { flex-wrap: wrap; } }
 @media (max-width: 640px) {
   .inv-acts-in { display: flex; flex-wrap: wrap; gap: var(--s2); width: 100%; }
   .inv-acts-in > * { flex: 1 1 auto; }
   .inv-acts-in > .menu > button { width: 100%; }
   #invTable.lv-cards .ord-st { justify-self: start; }
-  #invTable.lv-cards td:nth-child(2), #invTable.lv-cards td:nth-child(6) { display: grid; } /* karty mają miejsce: Data obok Zamówienia, Zapłacono obok Wartości */
+  #invTable.lv-cards td:nth-child(2), #invTable.lv-cards td:nth-child(6) { display: grid; }
 }
-/* Formularz rozliczenia (karta zamówienia i lista) */
 .inv-edit { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); }
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2) var(--s3); }
 .inv-f { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); color: var(--muted); min-width: 0; }
@@ -42,18 +39,15 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-paid input { width: 120px; }
 .inv-paid .small-btn { margin-top: 0; }
 @media (max-width: 900px) {
-  /* nabywca w jednej linii z wielokropkiem (pełna nazwa w title), kolumny „Data” i „Zapłacono” ukryte — kluczowe „Termin” mieści się bez przewijania */
   .inv-buyer { max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #invTable th:nth-child(2), #invTable td:nth-child(2), #invTable th:nth-child(6), #invTable td:nth-child(6) { display: none; } /* Data i Zapłacono — dostępne w karcie faktury / eksporcie; tylko lista faktur (nie „Zamówienia bez faktury”) */
+  #invTable th:nth-child(2), #invTable td:nth-child(2), #invTable th:nth-child(6), #invTable td:nth-child(6) { display: none; }
   .inv-table th, .inv-table td { padding-left: 4px; padding-right: 4px; }
   td.inv-acts { white-space: normal; }
-  .inv-table th { letter-spacing: 0; white-space: normal; }   /* „Wartość (zł)” w dwóch liniach — zapas na szerszą czcionkę */
+  .inv-table th { letter-spacing: 0; white-space: normal; }
   .inv-table .small-btn { padding-left: 6px; padding-right: 6px; }
 }
-/* Wydruk (faktura, lista kompletacyjna): zawsze czarno na białym, niezależnie od motywu — odcienie zdefiniowane raz, tutaj */
 #invPrint, #pickPrint { --pr-ink: black; --pr-paper: white; --pr-muted: color-mix(in srgb, black 72%, white); --pr-faint: color-mix(in srgb, black 60%, white);
   --pr-line: color-mix(in srgb, black 45%, white); --pr-fill: color-mix(in srgb, black 7%, white); }
-/* Wydruk faktury: w tej samej karcie, tylko dokument (body.inv-printing) */
 .inv-print { display: none; }
 @media print {
   body.inv-printing > *:not(#invPrint) { display: none !important; }
@@ -73,14 +67,10 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
   .ip-note, .ip-sign { margin-top: 10pt; }
   .ip-foot { margin-top: 18pt; font-size: 8pt; color: var(--pr-faint); }
 }
-
-/* (dołączone tu, by nie dokładać żądania HTTP — budżet perf) */
-/* Lista kompletacyjna (zamowieniaKompletacja.js): ekran + wydruk A4 (body.pk-printing) */
 .pk-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .pk-tbl { width: 100%; border-collapse: collapse; margin: 8px 0 14px; }
 .pk-tbl th, .pk-tbl td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; vertical-align: top; }
 .pk-tbl .n { text-align: right; white-space: nowrap; }
-/* kartka pakowania: komentarz pozycji i kwota pobrania */
 .pk-cmt { font-size: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pk-cod { font-size: 1.15em; margin: 4px 0; }
 .pk-tbl .c { width: 28px; text-align: center; }
@@ -101,8 +91,6 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
   body.pk-printing .pk-slip { break-before: page; page-break-before: always; border-top: 0; margin-top: 0; padding-top: 0; }
   body.pk-printing .pk-foot { color: var(--pr-muted) !important; }
 }
-
-/* Wystawianie faktury z panelu (fakturaWystaw.js) i „Zamówienia bez faktury” */
 .inv-todo { margin: var(--s3) 0; }
 .inv-todo { border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
 .inv-todo > summary { cursor: pointer; font-weight: 600; color: var(--accent-strong); padding: var(--s2) var(--s3); min-height: var(--ctl-h); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); list-style: none; }
@@ -115,7 +103,6 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
 .inv-todo .ord-actions { align-items: center; }
 #invTodoMsg:empty, #invIssueWarn:empty, #invZbWarn:empty { display: none; }
 .inv-issue-step { margin: var(--s3) 0 var(--s1); }
-/* telefon: „Wystaw … na kwotę” zawsze w zasięgu kciuka; przyklejony „Następny krok” karty jest wtedy schowany (.ord-dock) */
 @media (max-width: 640px) { .inv-issue > .ord-actions { position: sticky; bottom: 0; z-index: 2; padding: var(--s2) 0; background: var(--surface); border-top: 1px solid var(--border); } }
 #invTodoMsg { flex-basis: 100%; }
 .inv-issue > .card-head { position: relative; padding-right: 96px; }
@@ -128,7 +115,6 @@ td.inv-acts { white-space: nowrap; } /* akcje wiersza obok siebie — wiersz ma 
   #invTodoTable td.inv-todo-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
   #invTodoTable td.inv-todo-acts::before { flex-basis: 100%; }
 }
-/* Dopracowanie (fala 8): formularz rozliczenia z nagłówkiem (której faktury dotyczy), odstępy akcji w wierszach, podgląd faktury na telefonie */
 .inv-edit-h { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 600; }
 .inv-edit-val { font-weight: 400; font-size: var(--fs-sm); }
 td.inv-acts > :not(:first-child) { margin-left: var(--s2); }
@@ -148,14 +134,10 @@ td.inv-todo-acts > :not(:first-child) { margin-left: var(--s2); }
 .inv-issue-more { margin: var(--s2) 0; }
 .inv-issue-more > summary { cursor: pointer; color: var(--accent); }
 .inv-issue-items tfoot th, .inv-issue-items tfoot td { border-top: 2px solid var(--border-strong); }
-.inv-corr .inv-corr-in { width: 7em; max-width: 100%; text-align: right; }   /* korekta: ilość / brutto po korekcie */
-/* odczyt zwrotny po wystawieniu: „jest w Selly” / „nie widać dokumentu — sprawdź” */
+.inv-corr .inv-corr-in { width: 7em; max-width: 100%; text-align: right; }
 .inv-readback { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s2) 0; }
 .inv-readback .ord-actions { margin: 0; }
 .pill.inv-unconf { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
-
-/* ═══ (dawniej css/kompletacja.css — dołączone tu, żeby start panelu nie pobierał osobnego pliku) ═══ */
-/* Zbieranie na telefonie (zamowieniaZbieranie.js): duże pola odhaczania, bez przewijania w poziomie */
 .pz-root { max-width: 720px; margin: 0 auto; }
 .pz-head { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 2; }
 .pz-count { font-weight: 600; font-size: 1.1em; }
@@ -170,7 +152,6 @@ td.inv-todo-acts > :not(:first-child) { margin-left: var(--s2); }
 .pz-fin { display: flex; flex-direction: column; gap: 10px; }
 .pz-next { display: flex; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 640px) { .pz-next a, .pz-fin button, .pz-head a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }
-/* Skanowanie przy zbieraniu i kontrola paczki (zamowieniaZbieranie.js); rozmiary przycisków — z systemu kontrolek */
 .pz-nav, .pz-tools, .pz-counts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pz-title { margin: 0; font-size: 1.15em; }
 .pz-pcs { color: var(--muted); }
@@ -192,3 +173,4 @@ td.inv-todo-acts > :not(:first-child) { margin-left: var(--s2); }
 .pz-opt { text-align: left; }
 .pz-alarm { position: fixed; inset: 0; z-index: 10000; background: var(--no); color: var(--surface); display: flex; align-items: center; justify-content: center; padding: 24px;
   font-size: 1.6em; font-weight: 700; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+/*osa:h959261bcba80*/

@@ -1,32 +1,32 @@
-// Karta produktu — zakładki z ekranów Selly (ekrany osadzone `produkt-*`, shared/native/asortyment.js), ładowane leniwie po otwarciu zakładki:
-//   „Płatności i dostawa” (edycja), „Konfigurator wymiarów” (edycja), „Dodatkowe” (edycja zapisem budowanym skryptem Selly — jsSave: polecane w koszyku,
-//   ceny indywidualne (podgląd); zwykły zapis: subskrypcje, aukcje, pliki (znakowanie PDF); tagi: zaznaczanie istniejących, zapis całej listy), „Historia” (podgląd: historia ceny, zdarzenia),
-//   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
-//   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
-// Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { ctx } from '../core/client.js?v=56c844f7';
-import { sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP, isUnsure, unsureBody } from './sellyNative.js?v=56c844f7';
-import { showWhenDirty, guardForm } from '../core/dirty.js?v=56c844f7';
-import { fileUploadBox } from './produktKartaPliki.js?v=56c844f7';
-import { sellyIdQuery } from './_placeholder.js?v=56c844f7';
 
-/** Zapis w drodze blokuje drugie kliknięcie (bez drugiego żądania). */
+
+
+
+
+
+import { el, sellyLink, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP, isUnsure, unsureBody } from './sellyNative.js?v=h7b70cb5d1e50';
+import { showWhenDirty, guardForm } from '../core/dirty.js?v=h41ed22072945';
+import { fileUploadBox } from './produktKartaPliki.js?v=hb5eb19000308';
+import { sellyIdQuery } from './_placeholder.js?v=h29166fd5948e';
+
+ 
 function once(fn) { let busy = false; return async () => { if (busy) return; busy = true; try { return await fn(); } finally { busy = false; } }; }
 const str = v => (v == null ? '' : String(v));
 const WHAT = { min: 'wartość minimalna', przyrost: 'przyrost', wartosc: 'wartość domyślna', max: 'wartość maksymalna' };
-// formularz produktu Selly: numer w produkt= (z id= wraca do listy); zakładki — id= (niepotwierdzone, docs/verification.md)
+
 const sUrl = (route, id) => ((ctx.boot && ctx.boot.adminUrl) || 'https://takimarket.pl/adm/') + '?a=' + route + sellyIdQuery(route, id);
 const digits = n => n.replace(/\D/g, '');
 
-/** Etykiety pól wg ekranu: (wszystkie pola, tabele) → funkcja pole → { label, group, tip }. */
+ 
 const LABELERS = {
   'produkt-opcje': (all, tables) => {
     const names = t => (t && t.rows ? t.rows.map(r => str(r[0]).trim()).filter(Boolean) : []);
     const pay = all.filter(f => /^platnosc\[\d+\]$/.test(f.name)), del = all.filter(f => /^dostawa\[\d+\]$/.test(f.name));
     const pn = names(tables[0]), dn = names(tables[1]), payName = {}, delName = {};
-    // nazwy z tabel Selly tylko, gdy liczba wierszy zgadza się z liczbą pól — inaczej numer (nie zgadujemy)
+
     pay.forEach((f, i) => { payName[digits(f.name)] = pn.length === pay.length ? pn[i] : 'forma płatności nr ' + digits(f.name); });
     del.forEach((f, i) => { delName[digits(f.name)] = dn.length === del.length ? dn[i] : 'forma dostawy nr ' + digits(f.name); });
     return f => {
@@ -57,7 +57,7 @@ const LABELERS = {
   },
 };
 
-// Zakładka „Opcje sprzedaży” (produkt-formularz): grupy i podpowiedzi. Pokazujemy tylko te pola — reszta formularza Selly ma zapis przez API (inne zakładki).
+
 const FORM_GROUPS = [
   ['Wyróżnienia', { bestseller: 'Oznaczenie „bestseller” przy produkcie w sklepie', przedsprzedaz: 'Produkt w przedsprzedaży — klient zamawia przed dostępnością',
     negocjacja_ceny: 'Klient może zaproponować własną cenę (negocjacja)' }],
@@ -83,7 +83,7 @@ const SIMPLE_TIPS = {
   cena_aukcji: 'Cena produktu na aukcji (zł)', aukcja_zakonczenie_prog: 'Przy jakim stanie aukcja kończy się automatycznie',
   'znakowanie_sprzedanych_plików_pdf_wlacz': 'Selly dopisze tekst w stopce każdej strony sprzedanego pliku PDF', 'znakowanie_sprzedanych_plików_pdf_text': 'Tekst w stopce sprzedanych plików PDF',
 };
-/** Etykiety ekranów bez własnego opisu: etykieta z serwera (labels ekranu), jedna grupa. */
+ 
 const simpleLabeler = group => () => f => ({ label: f.label || f.name, group, tip: SIMPLE_TIPS[f.name] || '' });
 
 function control(f, can) {
@@ -97,8 +97,8 @@ const valueOf = c => (c.type === 'checkbox' ? (c.checked ? c.dataset.on : '') : 
 const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('thead', null, el('tr', null, t.headers.map(h => el('th', null, el('span', { title: h }, h))))),
   el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
 
-/** Pliki do pobrania produktu: linki pobrania (tylko https) i tabele z Selly; „Usuń” przy wierszu tylko dla administratora i tylko gdy Selly pokazuje przycisk usuwania (rowDel). */
-function filesBlock(d, screen, id, reload, upl) {   // upl: { sent, kind } — wyniki wgrania sprzed odświeżenia listy
+ 
+function filesBlock(d, screen, id, reload, upl) {
   const admin = !!(ctx.boot && ctx.boot.isAdmin), rowDel = (t, r) => admin ? (d.rowDel || []).find(x => x.t === t && x.r === r) : null;
   const msg = el('div', { role: 'status', id: 'pzFilesMsg' });
   const remove = (itemId, label) => sellyCall({ op: 'delete', screen, id, itemId, dryRun: true }).then(pre => {
@@ -130,8 +130,8 @@ function filesBlock(d, screen, id, reload, upl) {   // upl: { sent, kind } — w
 }
 
 const STAYS = r => 'Formularz zostaje bez zmian: ' + ((r && r.error) || 'nie udało się pobrać aktualnych danych z Selly') + ' — spróbuj ponownie za chwilę';
-/** Edytowalna zakładka z jednego ekranu osadzonego. */
-async function editable(host, id, screen, o, again, upl) {   // again: niezapisane wartości po konflikcie / odświeżeniu listy plików (restoreForm); upl: wyniki wgrania plików
+ 
+async function editable(host, id, screen, o, again, upl) {
   if (!again && !upl) host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen, view: 'record', id });
   if (again && !(r && r.ok && r.data && r.data.canSave)) { flash('', STAYS(r)); return; }
@@ -178,7 +178,7 @@ async function editable(host, id, screen, o, again, upl) {   // again: niezapisa
   const fileTables = !!o.files;
   const ref = fileTables ? [] : (d.tables || []).filter(t => t.rows.length);
   const filesBox = fileTables ? filesBlock(d, screen, id, u => redo(collect(), 'Lista plików odświeżona. Twoje niezapisane zmiany zostały w formularzu.', u), upl) : null;
-  // „Zapisz…” pojawia się dopiero przy rzeczywistej zmianie pola (jak pasek zapisu karty)
+
   const saveBtn = can ? el('button', { type: 'button', class: 'primary', id: 'pzSave_' + screen, write: 'produkty', title: SAVE_TIP, onclick: save }, o.saveLabel) : null;
   const isDirty = () => Object.keys(collect()).length > 0;
   const chgs = changeList('pzChgs_' + screen);
@@ -197,18 +197,18 @@ async function editable(host, id, screen, o, again, upl) {   // again: niezapisa
   if (again) { const m = restoreForm(again, fields, ctl, f => (info.get(f.name) || { label: f.name }).label); upd(); host.prepend(m); m.focus(); }
 }
 
-/** „W Selly w międzyczasie: dodano … / usunięto …” — lista z chwili otwarcia (before) i bieżąca (now); name(v) → nazwa pozycji. */
+ 
 function listDrift(before, now, name) {
   const add = now.filter(v => !before.includes(v)), del = before.filter(v => !now.includes(v));
   return [add.length ? 'dodano: ' + add.map(name).join(', ') : '', del.length ? 'usunięto: ' + del.map(name).join(', ') : ''].filter(Boolean).join('; ');
 }
 const againNote = (text, drift) => el('div', { class: 'notice warn nat-again', role: 'alert', tabindex: '-1' }, el('p', null, text), drift ? el('p', null, el('strong', null, 'W Selly w międzyczasie — '), drift + '.') : null);
 
-/**
- * Sekcja z zapisem budowanym skryptem Selly (jsSave): listy (dodaj / usuń). Serwer pokazuje blok `jsSave` tylko, gdy skrypt strony Selly
- * zgadza się z deklaracją — inaczej sekcja jest podglądem z linkiem do Selly. Zapis: podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
- */
-async function jsEditor(host, id, s, again) {   // again: { ch, ex, names, text } — niezapisane zmiany list po konflikcie
+
+
+
+
+async function jsEditor(host, id, s, again) {
   if (!again) host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
   const d = r && r.ok && r.data;
@@ -219,7 +219,7 @@ async function jsEditor(host, id, s, again) {   // again: { ch, ex, names, text 
   const upd = () => showWhenDirty(saveBtn, Object.keys(changes().ch).length > 0);
   const state = new Map(lists.map(l => [l.name, { orig: l.items.map(x => x.value), add: [], remove: new Set(), names: new Map([...((again && again.names[l.name]) || []), ...l.items.concat(l.options || []).map(x => [x.value, x.text])]) }]));
   const drifts = [];
-  if (again) for (const [n, st] of state) {   // dodane i usunięte przez użytkownika nakładamy na aktualną listę z Selly
+  if (again) for (const [n, st] of state) {
     const c = again.ch[n];
     if (again.ex[n]) drifts.push(listDrift(again.ex[n], st.orig, v => st.names.get(v) || 'nr ' + v));
     if (c) { st.add = c.add.filter(v => !st.orig.includes(v)); st.remove = new Set(c.remove.filter(v => st.orig.includes(v))); }
@@ -303,7 +303,7 @@ async function jsEditor(host, id, s, again) {   // again: { ch, ex, names, text 
   guardForm(host, () => Object.keys(changes().ch).length > 0);
 }
 
-/** Sekcja tylko do podglądu (tabele + wypełnione pola). pre = odpowiedź już pobrana (jsEditor bez zgodnego skryptu Selly — note mówi dlaczego). */
+ 
 async function readOnly(host, id, s, pre) {
   host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = pre || await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
@@ -323,11 +323,11 @@ async function readOnly(host, id, s, pre) {
     link);
 }
 
-/** Tagi produktu (ekran z `pick`): zaznaczanie istniejących tagów jak pola wyboru; zapis całej listy przez silnik (podgląd → potwierdzenie → zapis → weryfikacja).
- *  Nowy tag: dodawany od razu z karty (ekran `tagi-ed`, ta sama akcja co „Tagi → Dodaj tagi”, prawo zmian w Tagach), po dodaniu zaznaczony — przypisuje go „Zapisz tagi”.
- *  keep: { picked: Set wartości zaznaczonych przed przeładowaniem, add: nazwa nowego tagu do zaznaczenia } */
+
+
+
 export const TAG_MAX = 100;
-/** Nazwa nowego tagu: '' = OK, inaczej komunikat. existing: nazwy tagów z listy (bez rozróżniania wielkości liter). */
+ 
 export function checkNewTag(name, existing) {
   const t = str(name).trim();
   if (!t) return 'Wpisz nazwę tagu.';
@@ -336,12 +336,12 @@ export function checkNewTag(name, existing) {
   if ((existing || []).some(x => str(x).trim().toLowerCase() === t.toLowerCase())) return 'exists';
   return '';
 }
-async function pickEditor(host, id, s, keep) {   // keep.was: przypisane przy otwarciu (konflikt) — zaznaczenia użytkownika nakładamy na aktualną listę z Selly
+async function pickEditor(host, id, s, keep) {
   if (!(keep && keep.was)) host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen: s.screen, view: 'record', id });
   const d = r && r.ok && r.data, pick = d && d.canSave && d.pick;
   if (keep && keep.was && !pick) { flash('', STAYS(r)); return; }
-  if (!pick) return readOnly(host, id, s, r);   // układ inny niż oczekiwany albo brak uprawnień: tylko podgląd + link do Selly
+  if (!pick) return readOnly(host, id, s, r);
   const field = pick.field, cur = pick.blocked.map(o => o.value).sort((a, b) => a - b).join(',');
   const all = pick.blocked.concat(pick.available).sort((x, y) => x.text.localeCompare(y.text, 'pl'));
   const same = (a, b) => str(a).trim().toLowerCase() === str(b).trim().toLowerCase();
@@ -379,7 +379,7 @@ async function pickEditor(host, id, s, keep) {   // keep.was: przypisane przy ot
   }));
   const list = el('div', { class: 'pk-chks', id: 'pzTags_' + s.screen }, boxes);
   list.addEventListener('change', upd);
-  // ── nowy tag (ekran tagi-ed): jedno kliknięcie albo Enter, potem zaznaczony na liście; wynik przy polu ──
+
   const newIn = el('input', { type: 'text', id: 'pzTagNew', maxlength: String(TAG_MAX), placeholder: 'np. Prezent na święta', 'aria-label': 'Nazwa nowego tagu',
     title: 'Nazwa nowego tagu (do ' + TAG_MAX + ' znaków). Tag pojawi się w sklepie (strona tagu, filtry), gdy przypiszesz go do produktu.' });
   const newMsg = el('div', { class: 'muted small', role: 'status', id: 'pzTagNewMsg' });
@@ -389,7 +389,7 @@ async function pickEditor(host, id, s, keep) {   // keep.was: przypisane przy ot
     const name = newIn.value.trim();
     const bad = checkNewTag(name, all.map(o => o.text));
     newMsg.textContent = '';
-    if (bad === 'exists') {   // tag już jest — zaznaczamy go zamiast tworzyć drugi
+    if (bad === 'exists') {
       const o = all.find(x => same(x.text, name)), box = o && document.getElementById('pzTag_' + o.value);
       if (box) { box.checked = true; upd(); }
       newIn.value = ''; newMsg.textContent = 'Taki tag już jest — zaznaczono go na liście. Zapisz tagi, aby przypisać go do produktu.';
@@ -437,7 +437,7 @@ async function pickEditor(host, id, s, keep) {   // keep.was: przypisane przy ot
   if (keep && keep.was) { const m = againNote(AGAIN_CONFLICT, listDrift(keep.was, pick.blocked.map(o => o.value), v => (all.find(o => o.value === v) || { text: 'tag nr ' + v }).text)); host.prepend(m); m.focus(); }
 }
 
-/** Pozycje listy z formularza Selly (opcje pola s.list, np. przypisane tagi) jako chipy — tylko tekst. */
+ 
 function listChips(d, s) {
   const f = (d.fields || []).find(x => x.name === s.list), items = f && f.options ? f.options.map(o => str(o.text).trim()).filter(Boolean) : [];
   return items.length ? el('div', { class: 'pk-chips', id: 'pzList_' + s.screen }, items.map(t => el('span', { class: 'pk-chip' }, t))) : el('p', { class: 'muted small', id: 'pzList_' + s.screen }, s.emptyList || 'Brak pozycji.');
@@ -463,7 +463,7 @@ const SECTIONS = {
   ],
 };
 
-/** Zakładka „Dodatkowe” / „Historia”: sekcje zwinięte, każda wczytuje się dopiero po otwarciu. */
+ 
 function sections(host, id, kind) {
   host.replaceChildren(...SECTIONS[kind].map(s => {
     const body = el('div', { class: 'pz-body' });
@@ -474,7 +474,7 @@ function sections(host, id, kind) {
   }));
 }
 
-/** Punkt wejścia: kind = 'platnosci' | 'konfigurator' | 'dodatkowe' | 'historia'. */
+ 
 export function mountProductTab(host, id, kind) {
   if (kind === 'platnosci') return editable(host, id, 'produkt-opcje', { route: 'produkty.produktOpcje', confirmTitle: 'Zapisać formy płatności i dostawy produktu?', saveLabel: 'Zapisz płatności i dostawę',
     intro: 'Które formy płatności i dostawy są dostępne dla tego produktu oraz ich koszt. Domyślnie decyduje kategoria — własną listę włączasz przełącznikiem „wg ustawień produktu”.', tip: 'Zmiana wpływa na to, co klient zobaczy w koszyku przy tym produkcie' });
@@ -487,9 +487,10 @@ export function mountProductTab(host, id, kind) {
   return sections(host, id, kind);
 }
 
-/** Pojedyncza edytowalna sekcja ekranu Selly w innej zakładce (np. „Sposób wyświetlania wariantów” w Warianty), wczytywana po rozwinięciu. */
+ 
 export function mountSellySection(host, id, key) {
   const S = { 'warianty-ust': { screen: 'produkt-warianty-ust', route: 'produkty.produktWarianty', title: 'Sposób wyświetlania wariantów', group: 'Wyświetlanie w sklepie',
     confirmTitle: 'Zapisać sposób wyświetlania wariantów?', saveLabel: 'Zapisz sposób wyświetlania', intro: 'Jak klient wybiera wariant na stronie produktu.', tip: 'Ustawienie Selly dla tego produktu' } }[key];
   return editable(host, id, S.screen, S);
 }
+//osa:h51ee1a8f9174

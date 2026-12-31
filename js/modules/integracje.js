@@ -1,13 +1,13 @@
-// Konfiguracja → Integracje: jedna lista wszystkich integracji Selly ze stanem (włączona / skonfigurowana / brak danych) + podgląd każdej
-// (natywne ekrany `int-<slug>`, tylko do odczytu; sekrety maskuje serwer — tu trafia wyłącznie „••• (ustawione)” / „(puste)”).
-// Stan to wyłącznie wartość logiczna wyliczona z już zamaskowanej odpowiedzi; sprawdzany na żądanie (przycisk), po jednej stronie naraz.
-// Także: Sprzedaż hurtowa (grupy rabatowe) i Edytor tłumaczeń.
-import { el, loadingBox } from '../core/ui.js?v=56c844f7';
-import { sellyCall, createNative } from './sellyNative.js?v=56c844f7';
-import { createSettings } from './sellyNativeSettings.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
 
-/** Katalog: [slug, nazwa, grupa, strona w Selly]. Musi się zgadzać z shared/native/integracje.js (test integracje.test.js). */
+
+
+
+import { el, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { sellyCall, createNative } from './sellyNative.js?v=h7b70cb5d1e50';
+import { createSettings } from './sellyNativeSettings.js?v=h850aed925320';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+
+ 
 export const CATALOG = [
   ['porownywarki', 'Porównywarki cen', 'Opinie i porównywarki', 'configuration.integracje', 'int-porownywarki'],
   ['ceneo', 'Ceneo — ankieta po zakupie', 'Opinie i porównywarki', 'scripts.integracjaCeneo', 'ceneo-opinie'],
@@ -60,7 +60,7 @@ const STATE_TIP = {
 const MASK_EMPTY = '(puste)';
 const ACTIVE = /aktyw|w[łl]acz|enabled?|active|\buse\b|_use|status/i;
 
-/** Czysta funkcja: odpowiedź `settings` (już zamaskowana) → 'on' | 'set' | 'none'. Zwraca tylko stan, nigdy wartości pól. */
+ 
 export function stateOf(data) {
   const fields = ((data && data.sections) || []).flatMap(s => s.fields || []);
   let filled = false, on = false;
@@ -93,7 +93,7 @@ const overviewModule = () => {
         paint();
       }
     };
-    await Promise.all([worker(), worker()]);   // 2 równoległe żądania — oszczędzamy Selly
+    await Promise.all([worker(), worker()]);
     if (my === seq && root) { btn.disabled = false; paint(); }
   }
 
@@ -123,8 +123,8 @@ const overviewModule = () => {
 
 export default overviewModule();
 
-/** Podgląd jednej integracji (id ekranu = `int-<slug>`; istniejące ekrany mają własne id — pole `screen` katalogu). */
-const EXISTING = ['int-porownywarki', 'ceneo-opinie', 'int-przesylki', 'int-fk', 'int-dodatkowe'];   // mają własne moduły w konfSklepu.js
+ 
+const EXISTING = ['int-porownywarki', 'ceneo-opinie', 'int-przesylki', 'int-fk', 'int-dodatkowe'];
 export const previews = Object.fromEntries(CATALOG.filter(c => !EXISTING.includes(c.screen)).map(c => [c.screen, createSettings({ id: c.screen, title: 'Integracja — ' + c.title, screen: c.screen, a: c.a,
   intro: 'Tylko podgląd. Klucze, hasła i identyfikatory są ukryte po stronie serwera.' })]));
 
@@ -132,7 +132,7 @@ export const hurt = createNative({
   id: 'hurt', title: 'Sprzedaż hurtowa — grupy rabatowe', screen: 'hurt', a: 'rabaty.grupyRabatowe', recordRoute: 'rabaty.grupyRabatoweEdycja', noun: 'grupy rabatowej',
   recordTitle: id => 'Grupa rabatowa nr ' + id,
   create: { title: 'Nowa grupa rabatowa', label: 'Dodaj grupę rabatową', tip: 'Dodaje grupę rabatową w Selly. Progi „od X szt.” ustawisz potem w menu „Grupy rabatowe”.' },
-  // bez usuwania: jest w „Grupy rabatowe” (sprawdza w Selly, że żaden produkt nie używa grupy); serwer odmawia native:delete na tym ekranie (delIn)
+
   labels: { rabat_grupa: 'Nazwa grupy', rabat_grupa_typ: 'Typ rabatu', uwagi: 'Uwagi', rabat_typ1: 'Klient hurtowy 1 — rodzaj rabatu', rabat_wartosc1: 'Klient hurtowy 1 — rabat',
     rabat_typ2: 'Klient hurtowy 2 — rodzaj rabatu', rabat_wartosc2: 'Klient hurtowy 2 — rabat', rabat_typ3: 'Klient hurtowy 3 — rodzaj rabatu', rabat_wartosc3: 'Klient hurtowy 3 — rabat',
     zamowienia_min_liczba: 'Min. liczba zamówień', zamowienia_min_wartosc: 'Min. wartość zamówień', zamowienia_status_id: 'Status zamówień liczonych do progu', zamowienia_liczba_dni: 'Z ilu ostatnich dni' },
@@ -142,3 +142,4 @@ export const hurt = createNative({
 
 export const tlumaczenia = createSettings({ id: 'tlumaczenia', title: 'Edytor tłumaczeń', screen: 'tlumaczenia', a: 'translations',
   intro: 'Angielskie tłumaczenia tekstów sklepu. Szukaj po tekście lub kluczu, przełączaj strony; zmiany pokażemy do potwierdzenia przed zapisem.', search: true });
+//osa:hbe3c4e0b79cc

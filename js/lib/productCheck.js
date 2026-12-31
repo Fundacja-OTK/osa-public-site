@@ -1,34 +1,34 @@
-// WYGENEROWANE z shared/productCheck.js przez scripts/sync-parser.sh — nie edytuj ręcznie.
 
-/**
- * Panel OSA — „Co nie gra” w produktach: czysta logika kontroli danych produktu, porównania z ODPOWIEDNIKIEM
- * (ten sam produkt z poprzedniego roku — rodziny produktów z raportów sprzedaży) i pól wymaganych przy tworzeniu.
- * Źródło: shared/productCheck.js; kopie generuje scripts/sync-parser.sh — nie edytuj ich ręcznie:
- *   panel/worker/src/lib/productCheck.js (moduł ES, Worker)   panel/app/js/lib/productCheck.js (moduł ES, przeglądarka)
- * Bez wejścia/wyjścia i bez danych osobowych. Testy: tests/unit/productCheck.test.js.
- *
- * Fakty o produkcie (wynik facts()): { id, name, weight, dims: [dł, szer, wys], loc, ean, photo, desc, cat, prd, vat (liczba albo null),
- *   price, purchase, qty, visible, virtual } — virtual = produkt bez wysyłki (licencja, usługa): waga, wymiary i lokalizacja go nie dotyczą.
- * Uwaga (issue): { k: klucz z ISSUES, lv: 'wazne' | 'uwaga' | 'info', cur?, ref?, pct? } — cur / ref to wartości do pokazania obok siebie.
- */
+
+
+
+
+
+
+
+
+
+
+
+
 (function () {
   'use strict';
 
   const LEVELS = ['wazne', 'uwaga', 'info'];
   const LEVEL_LABEL = { wazne: 'ważne', uwaga: 'uwaga', info: 'informacja' };
-  /** Progi różnicy względem odpowiednika (w % wartości odpowiednika): poniżej INFO_MAX = informacja, do WARN_MAX = uwaga, powyżej = ważne. */
+ 
   const DIFF = { INFO_MAX: 5, WARN_MAX: 25, EPS: 0.05 };
-  /** Progi SEO (znaki) — te same liczby co w podpowiedziach karty produktu. */
+ 
   const SEO = { TITLE_MAX: 60, DESC_MAX: 160 };
-  /**
-   * Wskaźnik kompletności: 100 − Σ wag uwag (dół 0). Uwagi porównawcze (cmp) liczą się połową wagi.
-   * Puste SEO (seoTitle / seoDesc) obniża wynik tylko, gdy sklep NIE tworzy tytułu sam (SCORE.SEO_BLANK); Selly bierze puste = nazwa produktu,
-   * więc domyślnie nie obniża (wpis w docs/verification.md).
-   */
+
+
+
+
+
   const SCORE_W = { wazne: 20, uwaga: 8, info: 2 };
   const SCORE = { SEO_BLANK: false, SEO_BLANK_KEYS: ['seoTitle', 'seoDesc'] };
 
-  /** Kolejność = kolejność grup w widoku. unit: jednostka do pokazania wartości. cmp: grupa z porównania z odpowiednikiem. */
+ 
   const ISSUES = {
     negStock: { label: 'Stan ujemny', tip: 'Stan wg Selly jest mniejszy od zera — zwykle pomyłka przy korekcie albo sprzedaż ponad stan.' },
     cat: { label: 'Brak kategorii', tip: 'Produkt bez kategorii głównej nie pokaże się w żadnej kategorii sklepu.' },
@@ -46,7 +46,7 @@
     diffWeight: { label: 'Waga inna niż u odpowiednika', tip: 'Waga różni się od wagi odpowiednika z poprzedniego roku. Ważność zależy od skali różnicy: do 5% informacja, 5–25% uwaga, powyżej 25% ważne.', unit: 'kg', cmp: true },
     diffDims: { label: 'Wymiary inne niż u odpowiednika', tip: 'Wymiary paczki różnią się od wymiarów odpowiednika (porównanie bez względu na kolejność boków). Do 5% informacja, 5–25% uwaga, powyżej 25% ważne.', unit: 'cm', cmp: true },
     diffVat: { label: 'VAT inny niż u odpowiednika', tip: 'Stawka VAT jest inna niż u odpowiednika z poprzedniego roku — sprawdź, która jest poprawna.', unit: '%', cmp: true },
-    // Wyszukiwarki (SEO) — grupa 'seo'; powtórzenia (seoDup*) liczy Worker na całym zbiorze produktów
+
     seoTitle: { label: 'Brak tytułu SEO', group: 'seo', tip: 'Tytuł strony (SEO) jest pusty — sklep użyje nazwy produktu. Własny tytuł pozwala lepiej kontrolować wynik w wyszukiwarce.' },
     seoDesc: { label: 'Brak opisu SEO', group: 'seo', tip: 'Opis strony (SEO) jest pusty — wyszukiwarka sama wybierze fragment strony.' },
     seoTitleLong: { label: 'Tytuł SEO za długi', group: 'seo', tip: 'Tytuł dłuższy niż ' + SEO.TITLE_MAX + ' znaków bywa ucinany w wynikach wyszukiwarki.', unit: 'znaków' },
@@ -55,7 +55,7 @@
     seoDupUrl: { label: 'Adres powtórzony', group: 'seo', tip: 'Ten sam adres (końcówka URL) mają inne produkty — adresy powinny być unikalne.' },
     seoOldYear: { label: 'Stary rok w tytule lub adresie', group: 'seo', tip: 'Tytuł SEO albo adres zawiera rok starszy niż rocznik z nazwy produktu — prawdopodobnie został po poprzednim roczniku.' },
   };
-  /** Pola, których brak sprawdzamy także względem odpowiednika („odpowiednik ma, a ten produkt nie” podnosi ważność o stopień). */
+ 
   const REF_FIELDS = ['weight', 'dims', 'loc', 'ean', 'photo', 'desc', 'cat', 'purchase', 'vat'];
 
   const num = v => { if (v == null || v === '') return 0; const n = Number(String(v).trim().replace(/\s+/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
@@ -63,14 +63,14 @@
   const on = v => v === true || v === 1 || v === '1' || v === 'true';
   const r3 = n => Math.round(n * 1000) / 1000;
   const fmt = n => String(r3(n)).replace('.', ',');
-  /** Rok (2000–2099) z nazwy: pierwszy, który nie jest częścią dłuższej liczby; 0 = brak. */
+ 
   const yearOf = name => { const m = /(?<![\d.,])(20\d\d)(?!\d)/.exec(String(name || '')); return m ? Number(m[1]) : 0; };
-  /** Lata (2000–2099) występujące w tekście. */
+ 
   const yearsIn = t => (String(t || '').match(/(?<!\d)20\d\d(?!\d)/g) || []).map(Number);
-  /** Klucz porównania tytułów / adresów: małe litery, spacje zwinięte. */
+ 
   const seoKey = v => txt(v).toLowerCase().replace(/\s+/g, ' ');
 
-  /** Fakty z wiersza (kolumny zapytania Workera albo pola produktu Selly — obie pisownie). */
+ 
   function facts(r) {
     r = r || {};
     const vatRaw = r.vat !== undefined ? r.vat : r.vat_rate;
@@ -84,7 +84,7 @@
       vat: vatRaw == null || txt(vatRaw) === '' || !isFinite(Number(vatRaw)) ? null : Number(vatRaw),
       price: num(r.price), purchase: num(r.purchase != null ? r.purchase : r.price_purchase),
       qty: num(r.qty != null ? r.qty : r.quantity), visible: on(r.visible), virtual: on(r.virtual),
-      // SEO: null = nie znamy pól (brak ich w danych — kontrola pomijana); rok = rocznik z nazwy (Worker podaje go z rodzin produktów)
+
       seo: r.html_title == null && r.html_description == null && r.product_rewrite == null ? null
         : { title: txt(r.html_title), desc: txt(r.html_description), url: txt(r.product_rewrite) },
       year: Number(r.year) > 0 ? Number(r.year) : yearOf(r.name),
@@ -93,7 +93,7 @@
 
   const dimsOk = d => d[0] > 0 && d[1] > 0 && d[2] > 0;
   const dimsText = d => d.map(fmt).join(' × ');
-  /** Czy produkt MA daną rzecz (klucze z REF_FIELDS). */
+ 
   function has(f, k) {
     switch (k) {
       case 'weight': return f.weight > 0;
@@ -104,7 +104,7 @@
       default: return f[k] !== '';
     }
   }
-  /** Wartość do pokazania (napis) — dla pól tak/nie pusty napis. */
+ 
   function shown(f, k) {
     switch (k) {
       case 'weight': return f.weight > 0 ? fmt(f.weight) : '';
@@ -117,16 +117,16 @@
     }
   }
 
-  /** Różnica w % wartości odpowiednika. */
+ 
   const pctDiff = (cur, ref) => (ref > 0 ? Math.abs(cur - ref) / ref * 100 : 0);
-  /** Ważność różnicy: null = brak różnicy (w granicach zaokrągleń). */
+ 
   function diffLevel(pct) {
     if (!(pct > DIFF.EPS)) return null;
     return pct < DIFF.INFO_MAX ? 'info' : pct <= DIFF.WARN_MAX ? 'uwaga' : 'wazne';
   }
   const bump = lv => (lv === 'info' ? 'uwaga' : 'wazne');
 
-  /** Uwagi wynikające z samego produktu (bez odpowiednika). */
+ 
   function own(f) {
     const out = [], active = f.visible || f.qty > 0, add = (k, lv) => out.push({ k, lv });
     if (f.qty < 0) add('negStock', 'wazne');
@@ -149,14 +149,14 @@
       else if (title.length > SEO.TITLE_MAX) out.push({ k: 'seoTitleLong', lv: 'info', cur: String(title.length), ref: String(SEO.TITLE_MAX) });
       if (!desc) add('seoDesc', 'info');
       else if (desc.length > SEO.DESC_MAX) out.push({ k: 'seoDescLong', lv: 'info', cur: String(desc.length), ref: String(SEO.DESC_MAX) });
-      // stary rok: w tytule albo w adresie wszystkie lata są starsze niż rocznik z nazwy (sezon „2025/2026” przy nazwie 2026 nie jest błędem)
+
       const olds = [yearsIn(title), yearsIn(url)].filter(ys => ys.length && ys.every(y => y < f.year)).flat();
       if (f.year > 0 && olds.length) out.push({ k: 'seoOldYear', lv: 'uwaga', cur: String(Math.max(...olds)), ref: String(f.year) });
     }
     return out;
   }
 
-  /** Wskaźnik kompletności 0–100 (całkowity) z listy uwag — jedno miejsce prawdy dla Workera i karty produktu. */
+ 
   function score(issues) {
     let lost = 0;
     for (const it of issues || []) {
@@ -167,10 +167,10 @@
     return Math.max(0, Math.round(100 - lost));
   }
 
-  /**
-   * Pełna kontrola: uwagi własne + porównanie z odpowiednikiem (ref = fakty odpowiednika albo null).
-   * Brak, który odpowiednik ma uzupełniony, dostaje wartość ref i ważność o stopień wyższą; różnice — ważność wg skali (diffLevel).
-   */
+
+
+
+
   function check(f, ref) {
     const out = own(f);
     if (!ref) return out;
@@ -194,14 +194,14 @@
     return out;
   }
 
-  /** Najwyższa ważność z listy uwag ('' = brak uwag). */
+ 
   const worst = list => LEVELS.find(lv => (list || []).some(i => i.lv === lv)) || '';
 
-  /**
-   * Odpowiednik produktu w rodzinie: członek z najbliższym WCZEŚNIEJSZYM rokiem (rok z nazwy; 0 = brak roku).
-   * Produkt bez roku w nazwie dostaje najnowszego członka z rokiem (rodziny układane ręcznie); gdy nic wcześniejszego nie ma — null.
-   * members: [{ id, year, gone? }] — „gone” (usunięty z Selly) pomijamy.
-   */
+
+
+
+
+
   function pickRef(members, id) {
     const list = (members || []).filter(m => m && !m.gone), me = list.find(m => String(m.id) === String(id));
     if (!me) return null;
@@ -212,7 +212,7 @@
     return cand.sort((a, b) => Number(b.year) - Number(a.year) || String(b.id).localeCompare(String(a.id), 'en', { numeric: true }))[0];
   }
 
-  /** Opis jednej uwagi zwykłym zdaniem (do listy, podpowiedzi i pliku). refName = nazwa odpowiednika. */
+ 
   function describe(it, refName) {
     const d = ISSUES[it.k] || { label: it.k }, u = d.unit ? ' ' + d.unit : '';
     if (it.k.indexOf('diff') === 0) return d.label + ': ' + it.cur + u + ' — odpowiednik ' + it.ref + u + (it.pct != null ? ' (różnica ' + String(it.pct).replace('.', ',') + '%)' : '');
@@ -223,10 +223,10 @@
     return d.label;
   }
 
-  // ─── Pola wymagane przy tworzeniu produktu ─────────────────────────────────
-  // Zestaw wynika z tego, czego potrzebuje sprzedaż (nazwa, kategoria, cena, VAT) i wysyłka / magazyn zewnętrzny (waga i wymiary paczki, magazyn).
-  // EAN i lokalizacja nie są wymagane (nie każdy produkt je ma w chwili zakładania) — ich brak daje ostrzeżenie.
-  // Musi być zgodne z walidacją serwera w shared/failover.js (REQUIRED_NEW) — pilnuje tego test jednostkowy.
+
+
+
+
   const REQUIRED_NEW = [
     { key: 'name', label: 'Nazwa produktu', kind: 'text' },
     { key: 'category_id', label: 'Kategoria główna', kind: 'id' },
@@ -238,10 +238,10 @@
     { key: 'height', label: 'Wysokość', kind: 'pos', unless: 'virtual' },
     { key: 'warehouse_id', label: 'Magazyn domyślny', kind: 'id', unless: 'virtual' },
   ];
-  /**
-   * Lista brakujących pól wymaganych. fields = pola formularza (nazwy jak w API Selly), opts: { virtual, priceLater }.
-   * Zwraca [{ key, label, msg }].
-   */
+
+
+
+
   function missingRequired(fields, opts) {
     const f = fields || {}, o = opts || {}, out = [];
     for (const r of REQUIRED_NEW) {
@@ -256,7 +256,7 @@
     }
     return out;
   }
-  /** Pola kopiowane z odpowiednika do nowego produktu („Skopiuj dane z: …”). Bez EAN, symbolu, nazwy, adresu i stanów — te są własne. */
+ 
   const COPY_FIELDS = ['category_id', 'producer_id', 'vat_rate', 'weight', 'length', 'width', 'height', 'overall_dimensions', 'warehouse_id', 'warehouse_localisation',
     'unit_of_measure', 'availability_id', 'delivery', 'price_purchase', 'content_html', 'content_html_short', 'product_code', 'provider_code'];
 
@@ -266,3 +266,4 @@
 })();
 
 export const PC = globalThis.OSA_PRODUCT_CHECK;
+//osa:hd2b02f87d6c5

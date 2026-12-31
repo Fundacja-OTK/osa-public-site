@@ -1,13 +1,13 @@
-// Klienci — sekcje karty ładowane na żądanie (adresy dodatkowe, ceny indywidualne, program partnerski, subkonta, rozwiązania „tylko w Selly”)
-// (ekran „Grupy klientów”, zmiana grupy i limit zamówień: klienciGrupy.js). Sekcje pobierają dane dopiero po rozwinięciu (oszczędność limitu Selly).
-import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=56c844f7';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { nipError, postcodeError } from './klienciForm.js?v=56c844f7';
+
+
+import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=hcbe944f0c1e4';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { nipError, postcodeError } from './klienciForm.js?v=h088c993069a1';
 
 const errBox = (host, e) => host.replaceChildren(el('div', { class: 'notice error' }, (e && e.message) || 'Nie udało się pobrać danych.'));
 
-/** Sekcja zwijana, której treść ładuje się przy pierwszym rozwinięciu: load(body, reload). */
+ 
 export function lazyFold(id, title, sub, load) {
   const body = el('div', { class: 'kf-fold-body' });
   const d = el('details', { class: 'card fold', id }, el('summary', { title: sub }, el('h2', null, title), el('span', { class: 'muted small' }, sub)), body);
@@ -17,7 +17,7 @@ export function lazyFold(id, title, sub, load) {
   return d;
 }
 
-/** Telefon: komórki tabel sekcji dostają etykietę z nagłówka (data-label) — CSS układa wiersz jako kartę „etykieta – wartość”. */
+ 
 export function labelCells(root) {
   for (const t of root.querySelectorAll('table')) {
     const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
@@ -28,7 +28,7 @@ export function labelCells(root) {
 const TYPES = { DELIVERY: 'dostawy', INVOICE: 'faktury', RECIPIENT: 'odbiorcy' };
 const addrId = a => a.id != null ? a.id : (a.address_id != null ? a.address_id : a.additional_address_id);
 
-// ─── Adresy dodatkowe ───────────────────────────────────────────────────────
+
 
 export function addressesFold(id, sellyUrl) {
   return lazyFold('cliAddrFold', 'Adresy dodatkowe', 'Dodatkowe adresy dostawy, faktury i odbiorcy klienta', async (body, reload) => {
@@ -68,16 +68,16 @@ export function addressesFold(id, sellyUrl) {
   });
 }
 
-// ─── Ceny indywidualne ──────────────────────────────────────────────────────
 
-// Jedyne miejsce w panelu, które opisuje podstawę kwoty (netto / brutto) ceny klienta zapisywanej przez API. Podstawę podaje serwer (shared/failover.js, CLIENT_PRICE_BASIS).
+
+
 const BASIS = { net: 'netto', gross: 'brutto' };
 const basisNote = b => 'Cena klienta to kwota ' + BASIS[b] + '.';
 const LOCK_WHY = 'Zmiana ceny z panelu jest wstrzymana: nie sprawdziliśmy jeszcze, czy Selly przyjmuje tę kwotę jako netto, czy brutto. W Selly widać obie kwoty.';
-/** Kwota z Selly: co najmniej 2 miejsca, bez gubienia 3. i 4. */
+ 
 const amt = v => (v == null || v === '' || isNaN(Number(v)) ? '—' : Number(v).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' zł');
 
-/** Zapis ceny klienta: podstawa (netto / brutto) znana → jedno kliknięcie; okno tylko przy zmianie ≥ 5× albo gdy cena w Selly jest inna niż na ekranie. */
+ 
 function priceDoubt(pv, shown) {
   const now = pv.before, out = [];
   if ((now == null) !== (shown == null) || (now != null && Math.abs(Number(now) - Number(shown)) > 0.00005)) out.push('W Selly jest teraz inna cena tego klienta niż na ekranie: ' + (now == null ? 'brak' : amt(now)) + '.');
@@ -90,9 +90,9 @@ export function pricesFold(id, sellyUrl) {
     const r = await api('clients:prices', { id });
     const rows = (r && r.rows) || [];
     const msg = el('div', { role: 'alert' });
-    const locked = !BASIS[r && r.basis];   // serwer i tak odmawia (409) — tu wyjaśnienie zamiast nieczynnego formularza
+    const locked = !BASIS[r && r.basis];
     const listUrl = sellyUrl + '?a=klienci.produktyCeny&id=' + encodeURIComponent(id);
-    // Zapis: świeża cena i VAT z Selly (dryRun) → bez wątpliwości od razu zapis z oczekiwaną ceną → odczyt kontrolny po stronie serwera.
+
     const savePrice = async (productId, price, name) => {
       msg.replaceChildren();
       const old = rows.find(x => String(x.productId) === String(productId));
@@ -129,7 +129,7 @@ export function pricesFold(id, sellyUrl) {
       return;
     }
 
-    // dodawanie: wyszukiwarka produktów z kopii katalogu
+
     const q = el('input', { type: 'search', id: 'cliPriceSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN', 'aria-label': 'Szukaj produktu do ceny indywidualnej', autocomplete: 'off' });
     const hits = el('div', { class: 'kf-hits' });
     const price = el('input', { type: 'text', id: 'cliPriceNew', inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Cena klienta' });
@@ -138,7 +138,7 @@ export function pricesFold(id, sellyUrl) {
     const add = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliPriceAdd', disabled: true, onclick: async () => {
       add.disabled = true; await savePrice(chosen.id, price.value, chosen.name || 'Produkt ' + chosen.id); add.disabled = false;
     } }, 'Dodaj cenę');
-    let hitSeq = 0;   // odpowiedź na wcześniejsze szukanie nie zastępuje nowszej ani nie wraca po wyborze produktu
+    let hitSeq = 0;
     const search = debounce(async () => {
       const v = q.value.trim(), my = ++hitSeq;
       if (v.length < 2) { hits.replaceChildren(); return; }
@@ -157,7 +157,7 @@ export function pricesFold(id, sellyUrl) {
   });
 }
 
-// ─── Program partnerski ─────────────────────────────────────────────────────
+
 
 export function affiliateFold(id) {
   return lazyFold('cliAffFold', 'Program partnerski', 'Poziom, polecający, prowizje klienta', async (body, reload) => {
@@ -187,7 +187,7 @@ export function affiliateFold(id) {
   });
 }
 
-// ─── Subkonta i konto główne (z kopii, bez zapytań do Selly) ────────────────
+
 
 export function relatedBlock(x, openClient) {
   const items = [];
@@ -197,7 +197,7 @@ export function relatedBlock(x, openClient) {
   return items.length ? el('div', { class: 'card', id: 'cliRelated' }, el('div', { class: 'card-head' }, el('h2', null, 'Subkonta')), items) : null;
 }
 
-/** Jedyne, czego panel jeszcze nie robi na karcie klienta: zarządzanie subkontami (formularz Selly nieopisany — docs/verification.md). */
+ 
 export function sellyOnlyBlock(id, sellyUrl) {
   const u = a => sellyUrl + '?a=' + a + '&id=' + encodeURIComponent(id);
   return el('details', { class: 'card fold', id: 'cliSellyOnly' }, el('summary', { title: 'Te funkcje są dostępne tylko w panelu Selly — panel OSA jeszcze ich nie obsługuje' }, el('h2', null, 'Tylko w Selly'), el('span', { class: 'muted small' }, 'Dodawanie subkont')),
@@ -205,3 +205,4 @@ export function sellyOnlyBlock(id, sellyUrl) {
       el('li', null, sellyLink('Edytuj w Selly ↗ — subkonta', u('klienci.subkonta'), 'Dodawanie subkont klienta w panelu Selly (usuwanie: sekcja „Subkonta (z Selly)” na karcie, tylko administrator). Listę subkont widać w sekcji „Subkonta”; poziomy uprawnień zmienisz w Klienci → Więcej ▾ → Uprawnienia subkont'))),
     el('p', { class: 'muted small' }, 'Rabaty wg producentów, producentów zablokowanych, limit zamówień i status notatki zmienisz w sekcjach powyżej; faktury ERP zobaczysz w sekcji „Faktury ERP”.'));
 }
+//osa:hc62b828b53a8

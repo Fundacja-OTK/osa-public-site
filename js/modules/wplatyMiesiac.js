@@ -1,24 +1,24 @@
-// Import wpłat → „Uzgodnienie miesiąca” (#/wplaty/miesiac?m=rrrr-mm). Tylko odczyt: akcja payments:monthClose (Worker, kopia D1) zwraca
-// trzy sumy (A wpływy z importu, B zamówienia z miesiąca, C faktury z miesiąca), różnice per zamówienie (ID, numer, kwota, powód) i pokrycie danych.
-// Bez nazwisk i rachunków — tylko numery zamówień / faktur i kwoty. Logika powodów: panel/worker/src/lib/monthClose.js.
-import { el, money, plural, pageToolbar, downloadCsv, isUnavailable } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { tile, MONTHS_LONG } from './raportyKit.js?v=56c844f7';
+
+
+
+import { el, money, plural, pageToolbar, downloadCsv, isUnavailable } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { tile, MONTHS_LONG } from './raportyKit.js?v=h5db16d10bcc0';
 
 const zlGr = g => money((Number(g) || 0) / 100) + ' zł';
 const pad = n => String(n).padStart(2, '0');
-/** Poprzedni miesiąc (domyślny wybór — bieżący jest jeszcze niepełny). */
+ 
 export function prevMonth(d = new Date()) { const y = d.getFullYear(), m = d.getMonth(); return m === 0 ? (y - 1) + '-12' : y + '-' + pad(m); }
 const validMonth = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m || ''));
 const monthLabel = m => MONTHS_LONG[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4);
-/** Ostatnie 24 miesiące (z bieżącym) do listy wyboru. */
+ 
 function monthOptions() {
   const d = new Date(), out = [];
   for (let i = 0; i < 24; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(x.getFullYear() + '-' + pad(x.getMonth() + 1)); }
   return out;
 }
-/** Kolejne dni → zakresy „12–13.12, 15.12”. */
+ 
 export function dayRanges(days) {
   const out = [];
   let a = null, b = null;
@@ -128,9 +128,10 @@ function buildList() {
 export function mountMonth(root, query) {
   S.seq++;
   if (!S.lv) S.lv = buildList();
-  if (root.contains(S.lv.node)) { S.lv.mount(query); return; }   // zmiana filtrów / sortu / miesiąca w obrębie ekranu (dane miesiąca z pamięci)
+  if (root.contains(S.lv.node)) { S.lv.mount(query); return; }
   root.replaceChildren(pageToolbar({ title: 'Uzgodnienie miesiąca', sub: 'Wpływy z importu wyciągów, zamówienia i faktury z jednego miesiąca — co się nie zgadza. Tylko podgląd, nic nie zmienia w Selly.',
     actions: [el('a', { class: 'btn-secondary', id: 'wpmBack', href: '#/wplaty', title: 'Wróć do importu wyciągu' }, '← Import wpłat')] }), S.lv.node);
   S.lv.mount(query);
 }
-export function unmountMonth() { S.seq++; S.cache = null; if (S.lv) S.lv.stop(); }   // ponowne wejście na ekran = świeże dane
+export function unmountMonth() { S.seq++; S.cache = null; if (S.lv) S.lv.stop(); }
+//osa:h7c912fae94fb

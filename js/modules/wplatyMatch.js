@@ -1,10 +1,10 @@
-// Import wpłat bankowych — dopasowanie wpłat do nieopłaconych zamówień (czysta logika, bez sieci).
-// Każda wpłata dostaje listę kandydatów z punktacją 0–100 i listą powodów; poziom: pewne / prawdopodobne / brak dopasowania.
-// Reguły są konfigurowalne (wagi, progi, tolerancja kwoty) — domyślne wartości i opisy: RULES.
 
-import { orderDue } from '../lib/payState.js?v=56c844f7';
 
-/** Reguły: klucz → { def, min, max, step, label, tip }. Wagi sumują się do maks. 100. */
+
+
+import { orderDue } from '../lib/payState.js?v=h7b888ba00e3f';
+
+ 
 export const RULES = {
   number: { def: 60, min: 0, max: 100, label: 'Numer zamówienia w tytule', tip: 'Punkty za pełny numer zamówienia (np. 1234/2026) znaleziony w tytule przelewu.' },
   numberPart: { def: 35, min: 0, max: 100, label: 'Sam początek numeru z hasłem', tip: 'Punkty, gdy w tytule jest numer bez roku, ale po słowie „zamówienie”, „zam.”, „nr” lub „#” (np. „zam. 1234”).' },
@@ -31,13 +31,13 @@ const cents = v => Math.round(Number(v) * 100);
 const zl = v => Number(v).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g;
 
-/** Numer zamówienia: „1234/2026” → { left: '1234', year: '2026' }; sam „1234” → { left: '1234', year: '' }. */
+ 
 function splitNumber(n) {
   const m = /^\s*(\d+)\s*[/\-.]\s*(\d{2,4})\s*$/.exec(String(n || ''));
   return m ? { left: m[1], year: m[2] } : { left: (String(n || '').match(/\d+/) || [''])[0], year: '' };
 }
 
-/** Szukanie numeru zamówienia w tekście: 'full' (pełny numer), 'part' (po haśle), 'bare' (sama liczba), '' (brak). */
+ 
 export function numberHit(text, number) {
   const { left, year } = splitNumber(number);
   if (!left) return '';
@@ -67,17 +67,17 @@ function nameHit(text, o) {
   return '';
 }
 
-/** Pełna kwota za zamówienie: jedyna definicja to orderDue (= DUE_SQL Workera): wartość z dostawą + dopłata za płatność − rabat kwotowy. */
+ 
 export const dueFull = o => orderDue(o.total, o.payPrice, o.discount);
-/** Ile zostało do zapłaty (≥ 0), liczone w groszach. */
+ 
 export const dueLeft = o => Math.max(0, cents(dueFull(o)) - cents(o.paid || 0)) / 100;
 
-// Ta sama wpłata z innego pliku (np. wyciąg dzienny CSV, potem miesięczny camt.053) ma inny opis, więc inny skrót — poznajemy ją po kwocie i dacie
-// (do 3 dni różnicy: data operacji / księgowania) wśród wpłat zaksięgowanych już w tym zamówieniu.
+
+
 const dayNo = d => Date.parse(String(d || '') + 'T00:00:00Z') / 86400e3;
 const bookedHit = (tx, o) => (o.booked || []).find(b => Number(b.gr) === cents(tx.amount) && !(Math.abs(dayNo(b.d) - dayNo(tx.date)) > 3));
 
-/** Punktacja jednej pary wpłata × zamówienie. */
+ 
 export function scorePair(tx, o, S) {
   const reasons = []; let score = 0;
   const text = [tx.title, tx.desc].join(' ');
@@ -106,13 +106,13 @@ export function scorePair(tx, o, S) {
   return { order: o, score: Math.min(100, Math.round(score)), reasons, amountState, due, number: nh };
 }
 
-/**
- * Dopasowanie wszystkich wpłat. orders: [{ id, number, total, payPrice, discount, paid, cancelled, booked: [{ d, gr }], email, firstName, lastName, company, shipFirstName, shipLastName }].
- * Zwraca tablicę wyników w kolejności wpłat: { tx, level: 'sure'|'probable'|'none', best, candidates (≤5, malejąco), notes: [tekst], dupOf }.
- * Zasady: jedno zamówienie ↔ jedna wpłata (przy konflikcie wygrywa wyższy wynik, reszta spada do „prawdopodobne”); powtórzona wpłata
- * (ta sama data, kwota i tytuł) jest oznaczona jako możliwy duplikat; wpłata bez zgodnej kwoty i bez numeru nigdy nie jest „pewna”;
- * zamówienie anulowane albo już opłacone ani wpłata o kwocie i dacie już zaksięgowanej w tym zamówieniu nigdy nie są „pewne”.
- */
+
+
+
+
+
+
+
 export function matchTransactions(txs, orders, settings) {
   const S = cleanSettings(settings);
   const byNum = new Map(), byCents = new Map(), byEmail = new Map(), byWord = new Map();
@@ -135,10 +135,10 @@ export function matchTransactions(txs, orders, settings) {
     const candidates = [...cand].map(o => scorePair(tx, o, S)).filter(c => c.score > 0).sort((a, b) => b.score - a.score || (a.order.cancelled ? 1 : 0) - (b.order.cancelled ? 1 : 0) || String(b.order.date).localeCompare(String(a.order.date))).slice(0, 5);
     return { tx, candidates, best: candidates[0] || null, notes: [], level: 'none', dupOf: -1 };
   });
-  // powtórzone wpłaty
+
   const seen = new Map();
   results.forEach((r, i) => { const k = [r.tx.date, cents(r.tx.amount), norm(r.tx.title), norm(r.tx.party)].join('|'); if (seen.has(k)) { r.dupOf = seen.get(k); r.notes.push('możliwy duplikat wpłaty nr ' + (seen.get(k) + 1) + ' (ta sama data, kwota i tytuł)'); } else seen.set(k, i); });
-  // poziom wg progów
+
   for (const r of results) {
     const b = r.best;
     if (!b || b.score < S.probable) continue;
@@ -149,13 +149,13 @@ export function matchTransactions(txs, orders, settings) {
     if (level === 'sure' && !numberOrEmail && b.reasons.filter(x => x.pts > 0).length < 3) { level = 'probable'; r.notes.push('brak numeru zamówienia i e-maila w opisie'); }
     if (second && second.score >= S.probable && b.score - second.score < S.ambiguity) { level = 'probable'; r.notes.push('podobny wynik ma też zamówienie ' + second.order.number + ' — wybierz właściwe'); }
     if (r.dupOf >= 0 && level === 'sure') level = 'probable';
-    // pozycja zaksięgowana wcześniejszym importem (dziennik, tx.seen) — nigdy „pewna”, więc nie jest zaznaczana sama
-    // (tx.pending = zapis zaczęty wcześniej i niepotwierdzony)
+
+
     if ((r.tx.seen || r.tx.pending) && level === 'sure') level = 'probable';
     if (b.reasons.some(x => ['cancelled', 'booked', 'settled'].includes(x.k))) level = 'probable';
     r.level = level;
   }
-  // jedno zamówienie ↔ jedna wpłata
+
   const claim = new Map();
   results.forEach((r, i) => { if (r.level === 'none' || !r.best) return; const id = r.best.order.id; const prev = claim.get(id); if (prev == null || results[prev].best.score < r.best.score) claim.set(id, i); });
   results.forEach((r, i) => {
@@ -167,21 +167,21 @@ export function matchTransactions(txs, orders, settings) {
   return results;
 }
 
-/**
- * Kwota „zapłacono” do zapisania w Selly: zawsze dotychczasowa kwota + to, co wpłynęło (w groszach). Bez zaokrąglania do wartości zamówienia:
- * nadpłata ma być widoczna i trafić do „Do zwrotu klientowi”, a brakujące grosze — pozostać brakiem (do 1 gr i tak liczy się jako opłacone).
- */
+
+
+
+
 export function newPaid(order, txAmount) {
   return (cents(order.paid || 0) + cents(txAmount)) / 100;
 }
 
-/**
- * Zwroty klientom: dopasowanie obciążeń z wyciągu (debits) do kolejki „do zwrotu” (payments:refundQueue) tą samą punktacją co wpłaty.
- * queue: [{ id, number, leftGr, email, firstName, lastName, company, shipFirstName, shipLastName, date }] — kwota do zwrotu = leftGr.
- * Kandydat z obciążeniem większym niż pozostało do zwrotu odpada (serwer i tak odrzuciłby taki zwrot). „Pewne” wymaga zgodnej kwoty
- * ORAZ numeru zamówienia, e-maila albo imienia i nazwiska odbiorcy — sama kwota (np. opłata bankowa o tej samej kwocie) to najwyżej „prawdopodobne”.
- * Wynik jak matchTransactions: [{ tx, level, best, candidates, notes }].
- */
+
+
+
+
+
+
+
 export function matchRefunds(debits, queue, settings) {
   const S = cleanSettings(settings);
   const orders = (queue || []).filter(q => Number(q.leftGr) > 0).map(q => ({ ...q, total: Number(q.leftGr) / 100, payPrice: 0, discount: 0, paid: 0, cancelled: false, booked: null }));
@@ -198,3 +198,4 @@ export function matchRefunds(debits, queue, settings) {
   }
   return res;
 }
+//osa:h15881ba58ae8

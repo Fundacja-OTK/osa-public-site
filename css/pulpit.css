@@ -1,4 +1,4 @@
-/* Pulpit (js/modules/pulpit.js) */
+
 .pl-top { display: flex; justify-content: flex-end; font-size: var(--fs-xs); margin-top: var(--s2); }
 .pl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(166px, 1fr)); gap: var(--s3); margin-top: var(--s3); }
 .pl-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r3);
@@ -7,9 +7,8 @@
 .pl-tile::after { content: ''; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(closest-side, var(--accent-soft), transparent); opacity: .55; pointer-events: none; }
 a.pl-tile:hover { border-color: var(--border-strong); transform: translateY(-1px); }
 a.pl-tile:hover::before { background: var(--accent); }
-.pl-tile-label { align-self: flex-start; } /* typografia: base.css (kafelki) */
+.pl-tile-label { align-self: flex-start; }
 .pl-tile-main { margin-top: var(--s1); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
-
 .pl-unit { font-size: var(--fs-sm); color: var(--muted); }
 .pl-tile-sub { margin-top: auto; padding-top: var(--s2); font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: center; }
 .pl-trend { display: inline-flex; align-items: center; white-space: nowrap; padding: 0 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; background: var(--surface-2); }
@@ -59,22 +58,17 @@ a.pl-tile:hover::before { background: var(--accent); }
 .pl-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); margin: var(--s3) 0 var(--s5); }
 .pl-q { display: block; text-align: center; padding: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); color: var(--link); text-decoration: none; font-weight: 600; }
 .pl-q:hover { border-color: var(--accent); background: var(--hover); }
-
-/* Link „Pulpit” na górze menu bocznego */
 .sb-home-link { cursor: pointer; text-decoration: none; color: var(--nav-text); font-size: inherit; padding-bottom: 10px; }
 .sb-home-link:hover { background: var(--nav-bg-2); color: #fff; }
 .sb-home-link[aria-current="page"] { background: var(--nav-active); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 .sb-home-link[aria-current="page"] .ico { color: var(--accent); }
-/* Dziś do zrobienia */
 #plToday2 { margin-top: var(--s3); }
 .pl-opts { margin-top: var(--s2); }
 .pl-sets { display: flex; flex-wrap: wrap; gap: var(--s3); padding: var(--s2) 0; }
 .pl-set { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .pl-set input { width: 5em; }
-/* Odświeżanie w wierszu tytułu strony (bez osobnego pustego rzędu) */
 @media (min-width: 641px) { .pl-top { margin-top: calc(-1 * (var(--s3) + 36px)); min-height: 36px; margin-bottom: var(--s3); align-items: center; } }
 .pl-none { font-size: 13px; }
-/* Sezon — co czeka: kafle-linki z gotowym filtrem (telefon: 2 w rzędzie, 44 px celu dotyku z zapasem) */
 #plSeason { margin-top: var(--s3); }
 .pl-stiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--s2); }
 @media (max-width: 640px) { .pl-stiles { grid-template-columns: 1fr 1fr; } }
@@ -90,13 +84,11 @@ a.pl-tile:hover::before { background: var(--accent); }
 .pl-stile.bad .pl-stile-n { color: var(--no); }
 .pl-stile-sub { margin-top: auto; font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .pl-stile.ok .pl-stile-sub { color: var(--ok); }
-/* Ustawienia „Dziś do zrobienia”: pole + opis */
 .pl-set-intro { font-size: var(--fs-sm); margin: var(--s2) 0 0; }
 .pl-sets { flex-direction: column; gap: var(--s3); }
 .pl-set-row { display: grid; gap: 4px; max-width: 640px; }
 .pl-set-hint { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
 @media (max-width: 640px) { .pl-set input[type=number] { min-height: 44px; } .pl-set.check { min-height: 44px; } }
-/* Dopracowanie pulpitu (fala 8): liczby kafli sezonu w jednej linii, trend bez obcinania, strzałka na kaflach-linkach, telefon po 2 kafle */
 .pl-stile-label { line-height: 1.35; min-height: 2.7em; }
 .pl-trend-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .pl-trend-note { font-size: var(--fs-xs); }
@@ -113,7 +105,6 @@ a.pl-tile:hover .pl-tile-go, a.pl-tile:focus-visible .pl-tile-go { color: var(--
   .pl-quick { grid-template-columns: 1fr 1fr; gap: var(--s2); }
   .pl-q { min-height: 44px; display: flex; align-items: center; justify-content: center; }
 }
-/* Zamknięcie dnia (#/zamkniecie-dnia, modules/zamkniecieDnia.js): kafle jak „Sezon” pulpitu (.pl-stile), okres numeracji, wydruk podsumowania */
 .dc-sec { margin-top: var(--s3); }
 .dc-sec .pl-head { flex-wrap: wrap; gap: var(--s2); }
 .dc-range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -122,7 +113,6 @@ a.pl-tile:hover .pl-tile-go, a.pl-tile:focus-visible .pl-tile-go { color: var(--
 .dc-det { margin-top: var(--s2); }
 .dc-det summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
 .dc-list { margin: var(--s2) 0 0; padding-left: 1.2em; font-size: var(--fs-sm); columns: 3 14em; }
-/* Sezon (#/sezon): lista przed sezonem — znak stanu, nazwa (link do ekranu) i szczegół */
 .sz-h { margin: var(--s3) 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; }
 .sz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
 .sz-row { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s1) 0; border-bottom: 1px solid var(--border); }
@@ -142,3 +132,4 @@ a.pl-tile:hover .pl-tile-go, a.pl-tile:focus-visible .pl-tile-go { color: var(--
   body.dc-printing #dcPrint { display: block; color: #000; background: #fff; font: 11pt/1.4 var(--font, sans-serif); }
   body.dc-printing #dcPrint td { padding: 2px 8px; border-bottom: 1px solid #ccc; }
 }
+/*osa:hbfdac0c7aa6f*/

@@ -1,15 +1,15 @@
-// „Co dalej” po imporcie wpłat: dla właśnie opłaconych zamówień — skróty do faktur i kolejki „Do nadania” oraz PROPOZYCJA zmiany statusu
-// (np. „Opłacone”). Panel niczego nie zmienia sam: status zmienia dopiero kliknięcie + podgląd + potwierdzenie (istniejące orders:setStatus
-// przez lib/statusBatch.js; bez nowej akcji serwera). Wybór statusu do zaproponowania jest zapamiętany; domyślnie status o nazwie „Opłacone”.
-import { el, plural, store, flash, gateWrite } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=56c844f7';
 
-const KEY = 'osa-wplaty-nextstatus';   // '' = nie proponuj; brak wpisu = status „Opłacone”, jeśli istnieje
+
+
+import { el, plural, store, flash, gateWrite } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=haa40d5a7d028';
+
+const KEY = 'osa-wplaty-nextstatus';
 const PREVIEW = 8;
 
-/** Wybór statusu: zapamiętane id (jeśli nadal istnieje), '' gdy wyłączone, inaczej status o nazwie „Opłacone”. */
+ 
 export function pickStatus(statuses, saved) {
   const list = statuses || [];
   if (saved === '') return '';
@@ -18,10 +18,10 @@ export function pickStatus(statuses, saved) {
   return p ? String(p.id) : '';
 }
 
-/**
- * orders: [{ id, number, statusId }] — opłacone w tym imporcie i nie cofnięte. onStatus(ids, statusId) po udanej zmianie (odświeża dane modułu).
- * Zwraca element (sekcję) albo null, gdy nie ma zamówień.
- */
+
+
+
+
 export function dalejPanel(orders, { onStatus } = {}) {
   if (!orders || !orders.length) return null;
   const ids = orders.map(o => String(o.id)), n = orders.length;
@@ -32,7 +32,7 @@ export function dalejPanel(orders, { onStatus } = {}) {
   const statusRow = el('div', { class: 'bm-row wp-next-st', id: 'wpNextSt' });
   box.append(el('div', { class: 'bm-row' }, invoice, ship), statusRow);
 
-  // Ile z opłaconych nie ma jeszcze faktury (kopia D1, 100 najnowszych bez faktury) — tylko liczba w przycisku.
+
   api('orders:invoiceTodo', {}).then(r => {
     const set = new Set(ids), k = ((r && r.rows) || []).filter(x => set.has(String(x.orderId))).length;
     invoice.textContent = 'Wystaw faktury (' + k + ')';
@@ -74,3 +74,4 @@ export function dalejPanel(orders, { onStatus } = {}) {
   }
   return box;
 }
+//osa:hdd160cdf09fd

@@ -1,7 +1,7 @@
-// Ankieta do zamówień: eksport odpowiedzi z okresu do CSV. Plik składa Selly (formularz „Pobierz CSV”, serwer: native:read z `export`);
-// panel zapisuje go od nowa przez downloadCsv, które unieszkodliwia komórki zaczynające się jak formuły arkusza (odpowiedzi wpisują klienci).
-import { el, downloadCsv } from '../core/ui.js?v=56c844f7';
-import { parseCsv, detectSeparator } from './wplatyCsv.js?v=56c844f7';
+
+
+import { el, downloadCsv } from '../core/ui.js?v=hcbe944f0c1e4';
+import { parseCsv, detectSeparator } from './wplatyCsv.js?v=h451a668d9547';
 
 export function surveyExport({ query, call }) {
   const day = d => d.toISOString().slice(0, 10), now = new Date();
@@ -26,3 +26,4 @@ export function surveyExport({ query, call }) {
     el('p', { class: 'notice warn', id: 'ankPii' }, 'Plik może zawierać dane kontaktowe klientów (odpowiedzi wpisują oni sami). Nie przesyłaj go dalej bez potrzeby i usuń po użyciu.'),
     el('p', null, el('label', null, 'od ', from), ' ', el('label', null, 'do ', to), ' ', btn), msg);
 }
+//osa:hab91703e3da7

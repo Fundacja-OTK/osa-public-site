@@ -1,10 +1,10 @@
-// Marketing (natywne ekrany Selly, definicje: shared/native/marketing.js): newsletter (zapisani), powiadomienia o dostępności, program partnerski
-// (partnerzy, prowizje, konfiguracja), ankieta do zamówień, statystyki wyszukiwarki, powiadomienia o koszykach, automatyczna wysyłka kuponów.
-// Listy z adresami e-mail / telefonami / IP maskuje serwer (maskPii) — pełne dane tylko w Selly. Wysyłka masowa (newsletter, kupony) zostaje w Selly.
-// Newsletter: administrator może usunąć zaznaczone adresy (działanie zbiorcze — formularz Selly z wyłącznie zaznaczonymi; serwer: native:bulk).
-import { createNative } from './sellyNative.js?v=56c844f7';
-import { createSettings } from './sellyNativeSettings.js?v=56c844f7';
-import { surveyExport } from './ankietaEksport.js?v=56c844f7';
+
+
+
+
+import { createNative } from './sellyNative.js?v=h7b70cb5d1e50';
+import { createSettings } from './sellyNativeSettings.js?v=h850aed925320';
+import { surveyExport } from './ankietaEksport.js?v=hab91703e3da7';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...(extra || {}) });
 const MASK_TIP = ' — adres i dane kontaktowe są częściowo ukryte; pełne zobaczysz w Selly';
@@ -53,3 +53,4 @@ export const screens = {
   'kupony-auto': createSettings({ id: 'kupony-auto', title: 'Kupony — automatyczna wysyłka', screen: 'kupony-auto', a: 'rabaty.kuponyRabatoweAutomatycznaWysylka',
     intro: 'Kiedy sklep sam wysyła klientom kupon (po zapisie do newslettera, po zamówieniu): na podstawie jakiego kuponu, z jakim prefiksem i od jakiej wartości zamówienia. Zmiany przechodzą przez podgląd i potwierdzenie.' }),
 };
+//osa:h4c8b57dc5009

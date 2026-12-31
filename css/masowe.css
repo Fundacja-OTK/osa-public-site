@@ -1,4 +1,4 @@
-/* Masowa zmiana cen / danych / kategorii (js/modules/masowe.js) */
+
 .bm-card h2 { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-lg); margin: 0 0 var(--s3); }
 .bm-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-strong); font-size: var(--fs-sm); font-weight: 700; flex: none; }
 .bm-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s4); margin-top: var(--s2); }
@@ -23,7 +23,7 @@
 .bm-radio { display: flex; align-items: center; gap: var(--s2); min-height: 30px; color: var(--text); }
 .bm-radio input { flex: none; margin: 0; }
 @media (max-width: 640px) { .bm-radio { min-height: 44px; } }
-.bm-apply { align-items: center; margin-top: var(--s4); position: sticky; bottom: 0; z-index: 5; padding: var(--s2) 0; background: var(--surface); }   /* „Zapisz zmiany” widoczne bez przewijania długiego podglądu */
+.bm-apply { align-items: center; margin-top: var(--s4); position: sticky; bottom: 0; z-index: 5; padding: var(--s2) 0; background: var(--surface); }
 .bm-progress { display: flex; align-items: center; gap: var(--s3); }
 .bm-progress progress { flex: 1; height: 14px; accent-color: var(--accent); }
 .bm-pctn { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2em; text-align: right; }
@@ -34,7 +34,6 @@
 .bm-dialog h3 { margin: 0 0 var(--s3); font-size: var(--fs-lg); }
 .bm-dlg-actions { justify-content: flex-end; margin-top: var(--s4); }
 @media (max-width: 600px) { .bm-in { min-width: 0; width: 100%; } .bm-row .field-inline { flex: 1 1 100%; } }
-/* Telefon: tabele kroków jako karty „etykieta – wartość” (asCards w masowe.js) — bez poziomego przewijania; nagłówek zostaje tylko jako „zaznacz wszystkie”. */
 @media (max-width: 640px) {
   .bm-wrap:has(> table.bm-cards) { max-height: none; overflow: visible; border: 0; background: transparent; }
   table.bm-cards, table.bm-cards > tbody, table.bm-cards > tbody > tr { display: block; width: auto; min-width: 0; }
@@ -55,3 +54,4 @@
   .bm-row > button:not(.chip) { flex: 1 1 100%; }
 }
 .bm-apply > .muted { font-size: var(--fs-sm); flex: 1 1 200px; }
+/*osa:ha339ed27670f*/

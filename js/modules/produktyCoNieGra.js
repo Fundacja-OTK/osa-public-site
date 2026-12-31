@@ -1,19 +1,19 @@
-// Produkty → „Co nie gra” (#/produkty/co-nie-gra): braki danych i różnice względem odpowiednika z poprzedniego roku.
-// Dane: products:issues (Worker liczy wg shared/productCheck.js — słownik w lib/productCheck.js), bez parametrów; filtry działają w przeglądarce.
-// Widok = wspólna lista (core/listView.js, tryb `local`): jeden wiersz na uwagę, sortowanie, strony, karty na telefonie. Nad tabelą pasek
-// „Rodzaje uwag” (plakietki-linki z licznikami) — wybór rodzaju zawęża listę i pokazuje jego skróty („Otwórz na liście”, „Popraw w tabeli”…).
-// Stan widoku w adresie: ?q=&lv=wazne,uwaga&all=1&cmp=1&g=<rodzaj uwagi>&sort=&dir=&page=&size= (tylko wartości różne od domyślnych).
-// Pasek zakładek (Lista / Co nie gra / Tryb magazynowy) rysuje produkty.js.
-import { el, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel, matchSearch } from '../core/ui.js?v=56c844f7';
-import { cachedRead } from '../core/cache.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { PC } from '../lib/productCheck.js?v=56c844f7';
+
+
+
+
+
+
+import { el, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel, matchSearch } from '../core/ui.js?v=hcbe944f0c1e4';
+import { cachedRead } from '../core/cache.js?v=hc09e746af806';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { PC } from '../lib/productCheck.js?v=hd2b02f87d6c5';
 
 const PATH = '/produkty/co-nie-gra';
 const LV_TIP = { wazne: 'uwagi, które najpewniej wymagają poprawy (np. brak wagi produktu w sprzedaży, różnica powyżej 25%)',
   uwaga: 'uwagi warte sprawdzenia (np. różnica 5–25% względem odpowiednika)', info: 'drobne uwagi i różnice do 5%' };
 const LV_NAME = { wazne: 'Ważne', uwaga: 'Uwaga', info: 'Informacje' };
-// zakładka karty produktu, w której poprawia się dany rodzaj uwagi
+
 const FIX_TAB = { weight: 'wysylka', dims: 'wysylka', diffWeight: 'wysylka', diffDims: 'wysylka', loc: 'magazyn', negStock: 'magazyn', hiddenStock: 'magazyn',
   ean: 'podstawowe', cat: 'podstawowe', prd: 'podstawowe', price: 'ceny', vat: 'ceny', purchase: 'ceny', diffVat: 'ceny', desc: 'opisy', photo: 'zdjecia',
   seoTitle: 'seo', seoDesc: 'seo', seoTitleLong: 'seo', seoDescLong: 'seo', seoDupTitle: 'seo', seoDupUrl: 'seo', seoOldYear: 'seo' };
@@ -32,7 +32,7 @@ const pctText = p => String(p).replace('.', ',') + '%';
 const KEYS = Object.keys(PC.ISSUES);
 const nUwag = n => n + ' ' + plural(n, 'uwaga', 'uwagi', 'uwag');
 
-/** Odpowiedź products:issues → jeden wiersz na uwagę, w kolejności słownika (rodzaj), w rodzaju od najważniejszych. */
+ 
 function flatten(d) {
   const out = [];
   for (const r of (d && d.rows) || []) for (const it of r.is || []) {
@@ -42,7 +42,7 @@ function flatten(d) {
   }
   return out.sort((a, b) => KEYS.indexOf(a.k) - KEYS.indexOf(b.k) || b.rank - a.rank);
 }
-// filtry bez poziomu ważności i rodzaju (z nich liczą się liczniki kafelków), potem pełny filtr listy
+
 const baseMatch = (x, st) => (st.all || inSale(x.r)) && (!st.cmp || isCmp(x.it)) && (!st.q || matchSearch([x.name, String(x.r.id)], st.q));
 const fullMatch = (x, st) => st.lv.includes(x.it.lv) && (!st.g || x.k === st.g);
 
@@ -50,7 +50,7 @@ function tools(k) {
   const out = [];
   if (LIST_UW.includes(k)) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty?uw=' + k, title: 'Ta sama uwaga na liście produktów (z filtrami, sortowaniem i edycją w tabeli)' }, 'Otwórz na liście'));
   else if (LIST_BRAK[k]) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty?brak=' + LIST_BRAK[k], title: 'Lista produktów z filtrem „brak” tej rzeczy (z edycją w tabeli)' }, 'Otwórz na liście'));
-  // „Popraw w tabeli”: siatka (#/produkty/siatka) z produktami z tą uwagą — tylko uwagi o polach, które siatka edytuje (EAN, waga, wymiary, SEO)
+
   const grid = GRID_UW.includes(k) ? 'issue=' + k : GRID_BRAK.includes(k) ? 'missing=' + LIST_BRAK[k] : '';
   if (grid) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty/siatka?' + grid, title: 'Edycja w tabeli: produkty z tą uwagą jeden pod drugim, z wklejaniem z Excela, podglądem zmian i cofaniem (do 200 naraz)' }, 'Popraw w tabeli'));
   if (WM_BRAK.includes(k)) out.push(el('a', { class: 'btn-secondary small', href: '#/produkty/tryb-magazynowy?brak=' + k, title: 'Tryb magazynowy: poprawianie produkt po produkcie telefonem lub tabletem w magazynie' }, 'Popraw w trybie magazynowym'));
@@ -61,7 +61,7 @@ const fixHref = x => '#/produkty/' + encodeURIComponent(x.r.id) + '?tab=' + (FIX
 export function mount(box, o0) {
   let o = o0 || {}, stopped = false, raw = null, lv = null;
 
-  // ── kontrolki nad tabelą
+
   const tabs = el('div', { class: 'tabs pcg-tabs', role: 'group', 'aria-label': 'Ważność uwag' }, PC.LEVELS.map(lv =>
     el('button', { type: 'button', class: 'tab pcg-tab pcg-tab-' + lv, id: 'pcgTab-' + lv, 'data-lv': lv, 'aria-pressed': 'true', title: LV_NAME[lv] + ' — ' + LV_TIP[lv], onclick: () => toggleLv(lv) },
       el('span', null, LV_NAME[lv]), el('b', null, '0'))));
@@ -88,7 +88,7 @@ export function mount(box, o0) {
     lv.set({ lv: next }, { replace: true });
   };
 
-  // ── po wczytaniu: kafelek gotowości i statystyki w „Jak to liczymy?”
+
   function onData(d) {
     raw = d.raw || {};
     const nProd = raw.products || 0, rd = raw.ready || null, ok = rd && rd.avg != null;
@@ -108,7 +108,7 @@ export function mount(box, o0) {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(st.lv.includes(b.dataset.lv)));
   }
 
-  // ── nad tabelą: liczniki ważności, pasek rodzajów uwag, skróty wybranego rodzaju
+
   function above(d, st) {
     const counts = { wazne: 0, uwaga: 0, info: 0 }, kinds = {};
     let all = 0;
@@ -154,7 +154,7 @@ export function mount(box, o0) {
     return out;
   }
 
-  // ── komórki
+
   const cellName = x => [el('a', { class: 'pcg-name', href: fixHref(x), title: x.r.name }, x.r.name || 'Produkt #' + x.r.id),
     el('div', { class: 'pcg-id' }, 'ID ' + x.r.id, x.r.v !== 1 ? el('span', { class: 'tag pcg-hid', title: 'Produkt jest ukryty w sklepie' }, 'ukryty') : null)];
   function cellIssue(x) {
@@ -171,7 +171,7 @@ export function mount(box, o0) {
     ? el('a', { class: 'pcg-ref', href: '#/produkty/' + encodeURIComponent(x.r.ref.id) + '?tab=' + (FIX_TAB[x.k] || 'podstawowe'), title: x.r.ref.name }, x.r.ref.name || 'Produkt #' + x.r.ref.id)
     : el('span', { class: 'muted', title: 'Nie znaleziono odpowiednika z poprzedniego roku' }, '—'));
 
-  // ── plik: jeden wiersz na uwagę (po bieżących filtrach, wszystkie strony)
+
   function table() {
     const st = lv.state, rows = [];
     for (const x of ((lv.data && lv.data.rows) || []).filter(x => baseMatch(x, st) && fullMatch(x, st))) {
@@ -236,3 +236,4 @@ export function mount(box, o0) {
     update(n) { o = n || o; lv.mount(o.query); },
   };
 }
+//osa:h7832fec5314e

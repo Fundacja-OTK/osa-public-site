@@ -1,19 +1,19 @@
-// Przełącznik „Blokada zamówień” w karcie klienta: stan i zapis przez natywny ekran `klient-blokada` (sesja Selly zalogowanego użytkownika;
-// formularz klienta w Selly, zmieniane tylko pole blokada_zamawiania). Zapis: podgląd zmian (dryRun) → przy zakładaniu blokady potwierdzenie → zapis → weryfikacja.
-// Gdy odczyt się nie uda (brak uprawnień, serwer niedostępny) zostaje zwykły link do karty w Selly.
-import { el, sellyLink, flash } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { sellyCall, saveOrAsk } from './sellyNative.js?v=56c844f7';
+
+
+
+import { el, sellyLink, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { sellyCall, saveOrAsk } from './sellyNative.js?v=h7b70cb5d1e50';
 
 const SCREEN = 'klient-blokada', FIELD = 'blokada_zamawiania';
-let savedAt = 0;   // po zapisie w tym samym miejscu stoi przycisk o odwrotnym działaniu: drugi klik dwukliku nie może go trafić
+let savedAt = 0;
 const isOn = v => v !== '' && v != null && v !== '0';
 
 function modal(title, body, okLabel, onOk) {
   return confirmDialog({ id: 'cliBlockConfirm', title, body, confirmLabel: okLabel, focus: 'cancel', write: 'klienci', onConfirm: ({ close }) => onOk(close) }).close;
 }
 
-/** host: element do wypełnienia; fallbackLink: link do karty w Selly (zostaje, gdy odczyt się nie uda). */
+ 
 export async function mountBlockToggle(host, id, fallbackLink) {
   host.replaceChildren(fallbackLink());
   const r = await sellyCall({ op: 'read', screen: SCREEN, view: 'record', id });
@@ -41,7 +41,7 @@ async function change(host, id, cur, next, fallbackLink, onValue) {
   const body = el('div', null, el('p', null, 'Do Selly zostanie zapisane:'),
     el('p', null, el('strong', null, next ? 'Zablokowane składanie zamówień przez klienta: TAK' : 'Zablokowane składanie zamówień przez klienta: NIE')),
     pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null);
-  // zdjęcie blokady: serwer mówi „bez ryzyka” → od razu; założenie blokady: okno
+
   return saveOrAsk(pre, go => modal(next ? 'Zablokować zamówienia klienta?' : 'Odblokować zamówienia klienta?', body, next ? 'Zablokuj zamówienia' : 'Odblokuj zamówienia', go), async (extra, close) => {
     const r = await sellyCall({ op: 'save', screen: SCREEN, id, changes, expect, ...extra });
     close();
@@ -51,3 +51,4 @@ async function change(host, id, cur, next, fallbackLink, onValue) {
     paint(host, id, r.data.verified ? next : cur, fallbackLink, onValue);
   });
 }
+//osa:hde9dfa3bbf24

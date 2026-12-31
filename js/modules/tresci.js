@@ -1,10 +1,10 @@
-// Treści (CMS) — natywne ekrany Selly z jednego pliku: strony, aktualności, menu, bloki HTML, formularze online, przekierowania SEO, gwarancje, opisy zaawansowane.
-// Lista + karta rekordu na sesji zalogowanego użytkownika (docs/selly-embed.md, docs/auth.md); zapis tylko z allowlisty pól (extension/lib/sellyNative.js, blok „treści (CMS)”).
-// Treść HTML stron, bloków i nowych aktualności: edytor kodu + podgląd oczyszczony (tresciEdytor.js); do Selly idzie dokładnie wpisany tekst.
-// Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
-// (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Kategorie i tagi bloga: dodawanie, edycja (karta = formularz Selly z numerem wpisu), usuwanie — administrator. Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
-// Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
-import { createNative } from './sellyNative.js?v=56c844f7';
+
+
+
+
+
+
+import { createNative } from './sellyNative.js?v=h7b70cb5d1e50';
 
 export const screens = {
   cms: createNative({
@@ -21,7 +21,7 @@ export const screens = {
   }),
   aktualnosci: createNative({
     id: 'aktualnosci', title: 'Aktualności', screen: 'aktualnosci', a: 'news', recordRoute: 'news.update', idParam: 'news', noun: 'aktualności',
-    // „Wycofaj” = data wycofania na dziś (ten sam zapis co edycja, z podsumowaniem do potwierdzenia); nic nie jest usuwane
+
     quick: d => {
       const f = n => d.fields.find(x => x.name === n && x.editable);
       const dd = f('wycofanieDzien'), mm = f('wycofanieMiesiac'), yy = f('wycofanieRok');
@@ -140,3 +140,4 @@ export const screens = {
     headerTips: {},
   }),
 };
+//osa:h4d6cd2f4f069

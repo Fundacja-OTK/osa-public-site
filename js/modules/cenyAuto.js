@@ -1,16 +1,16 @@
-// „Ustalanie cen” — automatyczne zmiany cen wg kalendarza (Worker: modules/priceAuto.js, priceHurt.js). Jeden wydzielony element do osadzenia w kroku 4
-// kalkulatora i w oknie zapisu (autoSwitchBlock); teksty stanów — modules/cenyAutoTeksty.js.
-// Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, flash, toggleSwitch } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { badge } from './cenyFormat.js?v=56c844f7';
-import { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, hurtTip, logReason, alertParts } from './cenyAutoTeksty.js?v=56c844f7';   // jeden słownik tekstów (tryb panel / Selly)
+
+
+
+import { el, flash, toggleSwitch } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { badge } from './cenyFormat.js?v=he10228fe793c';
+import { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, hurtTip, logReason, alertParts } from './cenyAutoTeksty.js?v=hd084fc4d8822';
 export { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, logReason, alertParts };
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
-/** Data w czasie polskim słownie: „1 marca 2027”. */
+ 
 export function plDate(ms) {
   try {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Warsaw', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
@@ -18,18 +18,18 @@ export function plDate(ms) {
   } catch (e) { return new Date(ms).toISOString().slice(0, 10); }
 }
 
-/**
- * „Automatyczne zmiany cen” — zdanie o najbliższej zmianie + przełącznik (osadzane w kroku 4 i w oknie zapisu).
- * st: { on: boolean (stan przełącznika), state: none|off|on|manual|error|hold|wait, code?, src?, mode?, blocked? (modules/priceAuto.js autoView), review?: boolean,
- *       next: { ms, label } | null (najbliższa zmiana okresu wg kalendarza: data 00:00 PL i nazwa okresu), example?: { ms, label },
- *       schedule?: { mode: 'selly' | 'panel', why } (serwer: lib/promoPrices.js schedStatus), sched?: wynik price:schedSave po zapisie }
- * opts: { id = 'cwAuto', onToggle(on) — zmiana przełącznika, disabled?: string (powód — przełącznik wyłączony z tooltipem),
- *         onSkipConflicts?() — „Zapisz bez kolidujących okresów” (sched.blocked: cudze automatyzacje obejmują produkt w części okresów) }
- */
+
+
+
+
+
+
+
+
 export function autoSwitchBlock(st, opts = {}) {
   const id = opts.id || 'cwAuto', next = st && st.next, ex = (st && st.example) || next;
   const key = autoKey(st);
-  // tryb domyślny (2026-12-09): ceny okresów wpisuje panel w dniu startu okresu („Przełączanie cen okresów”); 'selly' = dawne automatyzacje Selly
+
   const sc = st && st.schedule, res = st && st.sched, panel = !(sc && sc.mode === 'selly');
   const sw = toggleSwitch({ id: id + 'Sw', checked: !!(st && st.on), label: panel ? 'Ustawiaj ceny kolejnych okresów' : 'Sprawdzaj ceny w kolejnych okresach',
     tip: opts.disabled || (panel ? 'Włączone: na początku każdego okresu (np. Przedszczyt → Szczyt) panel sam wpisze do Selly ceny z planu zatwierdzonego przy „Zapisz ceny w Selly” — cenę sklepową i hurt (poziomy 1–3). '
@@ -51,7 +51,7 @@ export function autoSwitchBlock(st, opts = {}) {
     ? el('p', { class: 'notice ' + (key === 'error' ? 'error' : 'warn') + ' cw-small', id: id + 'State', title: say[1] },
       el('strong', null, 'Automat cen: ' + say[0]), ' — ' + say[1] + '.')
     : null;
-  // zmiany okresów: harmonogram w „Automatyzacjach zmian cen” Selly (panel sam cen nie zmienia) albo zdanie, czemu jeszcze nie — automat panelu — rzeczowe zdanie dlaczego
+
   const how = sc && !(panel && !(res && res.error)) ? el('p', { class: 'cw-hint', id: id + 'Sched', title: 'Zmiany cen okresów zakłada w Selly „Zapisz ceny w Selly” jako „Automatyzacje zmian cen” (nazwy „OSA: …”); panel sam cen nie zmienia' },
     res && res.error ? 'Harmonogramu w Selly nie udało się zapisać (' + res.error + ') — ceny kolejnych okresów w Selly nie zmienią się same.'
       : res && res.blocked ? 'Harmonogramu w Selly nie zapisano — część okresów koliduje z Twoimi automatyzacjami (szczegóły poniżej).'
@@ -67,10 +67,10 @@ const HURT_FIELD = { price: 'cena sklepowa', discount_price_level_1: 'poziom 1',
 const grText = v => (Number.isSafeInteger(v) ? (v / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
 const opIdOf = () => 'hn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
-/**
- * „Przełącz teraz” (price:hurtNow): ceny BIEŻĄCEGO okresu z planu — podgląd z Selly (pola teraz → plan, ręczne zmiany) → potwierdzenie → zapis tą samą drogą
- * co automat (odczyt kontrolny). Ręcznie zmienione pola nadpisuje tylko po zaznaczeniu zgody. Serwer sprawdza prawo zmian w Produktach i limity.
- */
+
+
+
+
 export function switchNowButton(h, id) {
   if (!h || !h.pending || !h.canSwitch || !h.id) return null;
   const b = el('button', { type: 'button', class: 'secondary', id: id + 'Now', write: 'produkty',
@@ -101,11 +101,11 @@ export function switchNowButton(h, id) {
   };
   return b;
 }
-/**
- * „Przełączanie cen okresów”: ceny kolejnych okresów (sklepowa i hurt, poziomy 1–3) wpisuje panel (Worker: modules/priceHurt.js) o północy początku okresu.
- * h: { active, why, state: none|off|ok|wait|error|hold, code, month, monthLabel?, ms, nextMs, nextLabel? } (price:get / price:save → hurt) albo null.
- * opts: { on (przełącznik zmian cen wg kalendarza produktu), id, panel (false = cenę sklepową prowadzą jeszcze automatyzacje Selly — tylko hurt) }.
- */
+
+
+
+
+
 export function hurtNote(h, opts = {}) {
   if (!h) return null;
   const id = (opts.id || 'cwAuto') + 'Hurt', panel = opts.panel !== false;
@@ -125,10 +125,10 @@ export function hurtNote(h, opts = {}) {
   return el('p', { class: 'cw-hint', id, title: TIP }, el('span', { class: 'tip' }, name), panel ? ': panel sam wpisuje ceny na początku każdego okresu — ' : ' przełącza panel automatycznie na początku każdego okresu — ', next, status ? [' Ostatnie przełączenie: ', status] : null, now ? [' ', now] : null);
 }
 
-/**
- * Kolizje harmonogramu z cudzymi automatyzacjami (price:schedSave → conflicts: [{ name, from, to, plan, why }]): ostrzeżenie z nazwą i datami
- * automatyzacji właściciela; przy blocked — przycisk zapisu bez kolidujących okresów. Nazwy z Selly przez el() (textContent).
- */
+
+
+
+
 export function conflictBox(res, id, onSkip) {
   const conf = res && Array.isArray(res.conflicts) ? res.conflicts : [];
   if (!conf.length) return null;
@@ -141,11 +141,11 @@ export function conflictBox(res, id, onSkip) {
       title: 'Zapisuje w Selly pozostałe okresy; w kolidujących cenę ustala Twoja automatyzacja (panel jej nie zmienia ani tam nie sprawdza cen)' }, 'Zapisz bez kolidujących okresów') : null);
 }
 
-/**
- * „Przełącz zaległe ceny okresów” (lista „Ustalanie cen”): produkty, w których wg panelu jest inny okres niż bieżący albo ostatnie przełączenie się nie udało
- * (price:hurtNow candidates — tylko kopia panelu) → podgląd listy → potwierdzenie → zapis porcjami tą samą drogą co automat. Ręcznie zmienionych cen NIE nadpisuje
- * (te produkty raportuje — decyzja w kalkulatorze produktu). opts: { id, onDone() }.
- */
+
+
+
+
+
 export function bulkSwitchButton(opts = {}) {
   const id = opts.id || 'ucHurtBulk';
   const b = el('button', { type: 'button', class: 'secondary', id, write: 'produkty',
@@ -179,3 +179,4 @@ export function bulkSwitchButton(opts = {}) {
   };
   return b;
 }
+//osa:hc33149dcf5d0

@@ -1,18 +1,18 @@
-// Raporty sprzedaży — sprzedaż jednego produktu w rozbiciu na warianty i opcje (S1). Dociągane dopiero po rozwinięciu wiersza produktu
-// (akcja reports:variants, jedno wąskie zapytanie), więc lista produktów nie kosztuje więcej. Domyślnie pełne warianty; gdy tekst wariantu ma
-// nazwane cechy („Rozmiar: L, Kolor: czerwony”), „Rozbij według” pozwala zsumować po jednej z nich (np. tylko rozmiar albo tylko lokalizacja).
-import { el, loadingBox } from '../core/ui.js?v=56c844f7';
-import { zl, int, qty, rangeText, pcsLabel, PCS_TIP } from './raportyKit.js?v=56c844f7';
-import { variantDims, groupVariants, variantsMatch } from './raportyWariantyLogika.js?v=56c844f7';
+
+
+
+import { el, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { zl, int, qty, rangeText, pcsLabel, PCS_TIP } from './raportyKit.js?v=h5db16d10bcc0';
+import { variantDims, groupVariants, variantsMatch } from './raportyWariantyLogika.js?v=hbe92c9903f76';
 
 const DIM_KEY = 'osa-rp-var-dim';
 const lastDim = () => { try { return localStorage.getItem(DIM_KEY) || ''; } catch (e) { return ''; } };
-const saveDim = v => { try { localStorage.setItem(DIM_KEY, v); } catch (e) { /* bez pamięci */ } };
+const saveDim = v => { try { localStorage.setItem(DIM_KEY, v); } catch (e) {  } };
 
-/**
- * Panel wariantów produktu. o: { api, pid, name, from, to, statusIds, pcs, product: { qty, value, orders } (wiersz produktu — do kontroli sumy) }.
- * Zwraca węzeł; dane wczytuje sam (stan ładowania i błąd z „Spróbuj ponownie” w środku).
- */
+
+
+
+
 export function variantsBox(o) {
   const box = el('div', { class: 'rp-variants', 'data-pid': o.pid });
   const load = () => {
@@ -49,3 +49,4 @@ export function variantsBox(o) {
   load();
   return box;
 }
+//osa:h342fcf2b0d78

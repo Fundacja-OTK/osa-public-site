@@ -1,10 +1,10 @@
-// Moduł „Strażnik Selly” (tylko administrator): stan każdej strony Selly, na której opiera się panel (ekrany natywne, formularze przewoźników,
-// formularz faktury) — sprawdzanej automatycznie przez serwer kontem technicznym — oraz trasy Selly znalezione na tych stronach (same nazwy).
-// Zakładka „Gotowość zapisów”: sucha próba zapisu każdego ekranu z zapisem (formularz Selly kontra definicja ekranu; same nazwy pól).
-// Backend: guard:status (odczyt), guard:reset (ponowne sprawdzenie; obejście diagnostyczne). Worker: modules/sellyGuard.js.
-import { el, dateStr } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
+
+
+
+
+import { el, dateStr } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
 
 const STATUS = {
   ok: ['działa', 'Budowa strony zgodna z zapisanym wzorcem — funkcja panelu działa.'],
@@ -15,7 +15,7 @@ const STATUS = {
   'no-sample': ['nie sprawdzono', 'Nie udało się sprawdzić: brak próbnego rekordu albo Selly przekierowało na inną stronę (np. produkt bez tej zakładki, zamówienie ma już fakturę). To NIE jest brak uprawnień — nic nie trzeba nadawać; strażnik spróbuje z innym rekordem.'],
   pending: ['czeka', 'Jeszcze nie sprawdzono (pierwszy obieg strażnika trwa kilka godzin, porcjami).'],
 };
-// klasy zmian budowy (serwer: NATIVE.guardClass) — A: nowy wzorzec sam, B: do sprawdzenia, C: łamiąca
+
 const CLS = {
   A: ['łagodna', 'Zmiana bez znaczenia dla zapisu (np. nowe lub zniknięte pole ukryte, takie jak token formularza) — strażnik sam zapisał nowy wzorzec, funkcja działa.'],
   B: ['do sprawdzenia', 'Zmieniło się pole widoczne, typ pola albo adres zapisu (to samo pochodzenie) — zapis tej strony wstrzymany. Wraca sam po zgodnej suchej próbie i udanej próbie zapisu na rekordzie testowym (nie dotyczy ekranów z pieniędzmi, stanami, danymi osobowymi i uprawnieniami); inaczej „Ponów”, gdy zmiana jest w porządku.'],
@@ -69,7 +69,7 @@ function summary(d) {
       onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await api('guard:checkShip', {}); b.textContent = r.throttled ? 'Poczekaj minutę' : r.ran ? 'Sprawdzono' : 'Zaplanowano'; S.data = null; if (S.lvS) S.lvS.reload(); } catch (err) { b.disabled = false; throw err; } } }, 'Sprawdź teraz przewoźników')),
     historyBox(d.history), jsAutoBox(d.jsAuto), shapes(d.quoteShapes));
 }
-/** Historia klas zmian (A: nowy wzorzec sam, B: wstrzymane / potwierdzone, C: alarm) — klucze stron i nazwy pól, bez wartości. */
+ 
 function historyBox(list) {
   if (!Array.isArray(list) || !list.length) return null;
   return el('details', { class: 'sub', id: 'guardHistory' },
@@ -78,7 +78,7 @@ function historyBox(list) {
       el('span', { class: 'tag tip', title: (CLS[x.cls] || ['', ''])[1] }, (CLS[x.cls] || [String(x.cls || '')])[0]), ' ',
       when(x.ms), ' · ', String(x.key || ''), ' · ', String(x.act || ''), (x.what || []).length ? ' · ' + x.what.slice(0, 4).join(', ') : '')));
 }
-/** Opisy zapisu budowanego skryptem Selly (jsSave) przyjęte automatycznie przez strażnika — same nazwy (trasa, postać danych, nazwy pól). */
+ 
 function jsAutoBox(list) {
   if (!Array.isArray(list) || !list.length) return null;
   return el('details', { class: 'sub', id: 'guardJsAuto' },
@@ -89,7 +89,7 @@ function jsAutoBox(list) {
       String(x.title || x.screen), ' · ', String(x.method || ''), ' ', String(x.route || ''), ' · ', String(x.shape || '') + (x.from ? ' ' + x.from : ''),
       ' · pola: ', (x.names || []).join(', ') || '—', ' · ', when(x.ms))));
 }
-/** Postać odpowiedzi wyceny Furgonetki (same klucze i typy, bez wartości) — do dopracowania odczytu ofert (docs/verification.md). */
+ 
 function shapes(list) {
   if (!Array.isArray(list) || !list.length) return null;
   return el('details', { class: 'sub', id: 'guardQuoteShapes' },
@@ -123,7 +123,7 @@ function screensList() {
   });
 }
 
-/** Kod powodu suchej próby → opis (słownik z serwera: whyText; kody „typ:…” → wpis „typ”). */
+ 
 const whyOf = (d, w) => { const t = (d && d.whyText) || {}, k = String(w || ''); return t[k] || (k.startsWith('typ:') ? (t.typ || 'inny typ') + ' (' + k.slice(4) + ')' : k); };
 const VIEW_W = { record: 'karta', settings: 'ustawienia', new: 'dodawanie' };
 const oldest = r => Math.min(...r.views.map(v => v.ms || 0));
@@ -178,7 +178,7 @@ function routesList() {
 }
 
 async function reset(key) {
-  await api('guard:reset', { key });   // serwer od razu sprawdza tę stronę (raz na minutę); gdy limit — zostaje do przebiegu crona
+  await api('guard:reset', { key });
   S.data = null;
   if (S.lvS) S.lvS.reload();
 }
@@ -195,3 +195,4 @@ export default {
   },
   unmount() { S.seq++; if (S.lvS) S.lvS.stop(); if (S.lvR) S.lvR.stop(); if (S.lvW) S.lvW.stop(); },
 };
+//osa:hbb61c64d8241

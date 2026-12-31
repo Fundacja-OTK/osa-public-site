@@ -1,9 +1,9 @@
-// Moduł „Magazyny” — porównanie, do rozliczenia i ruch ewidencji. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, store, norm, filterSection } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=56c844f7';
+
+import { $, el, store, norm, filterSection } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { findProduct, mag, MOVE_NAMES, MOVE_TIPS, nf, prodLabel, magDate, magKey, LEDGER_TIP, sellyOf, sellyWhQty, magLoad, magSave, prodCell, unknownCell, sellyCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES } from './magazyny.js?v=h4ecce0ad6c70';
 
 export function magPorownanie() {
   const d = mag.data, hasSs = !!(mag.ss && mag.ss.stock);
@@ -39,7 +39,7 @@ export function magPorownanie() {
   return lv.node;
 }
 
-// ── Zmień stan (zapis w Selly) ────────────────────────────────────────────
+
 
 export function sellyParts(it) {
   const ws = mag.data.warehouses;
@@ -104,7 +104,7 @@ export function magRozliczenie() {
   return lv.node;
 }
 
-// ── Nowy ruch ──────────────────────────────────────────────────────────────
+
 export function whSelect(value, onchange, label) {
   const s = el('select', { 'aria-label': label }, el('option', { value: '' }, '— wybierz —'), mag.data.warehouses.map(w => el('option', { value: w.id }, w.name)));
   s.value = value; s.addEventListener('change', () => onchange(s.value));
@@ -148,5 +148,4 @@ export function magRuch() {
   box.append(el('div', { class: 'card' }, el('h2', null, 'Ruch w ewidencji'), el('p', { class: 'muted small' }, 'Zapis tylko w ewidencji fizycznej panelu — Selly się nie zmienia. Żeby zmienić stan w Selly, użyj ', el('a', { href: '#/magazyny/zmiana' }, 'Zmień stan'), '.'), dl, fields, msg, el('div', { class: 'row' }, go)));
   return box;
 }
-
-// ── Inwentaryzacja ────────────────────────────────────────────────────────
+//osa:h05c1e85ca4b1

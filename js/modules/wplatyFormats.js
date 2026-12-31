@@ -1,10 +1,10 @@
-// Import wpłat bankowych — formaty standardowe (czysta logika, przeglądarka i Node; bez sieci, bez zapisu).
-// ISO 20022 camt.053 / camt.052 (XML), MT940 (SWIFT, w tym polskie podpola :86: ~20…~38) oraz rozpoznanie formatu po treści.
-// Parser XML jest własny i minimalny (bez DOMParser; encje DOCTYPE NIE są rozwijane — brak XXE / „billion laughs”).
-// Wyciąg zawiera dane osobowe: nic stąd nie jest wysyłane ani logowane.
-import { parseAmount, parseDate } from './wplatyCsv.js?v=56c844f7';
 
-/** Format po treści: 'camt' | 'mt940' | 'csv'. */
+
+
+
+import { parseAmount, parseDate } from './wplatyCsv.js?v=h451a668d9547';
+
+ 
 export function sniffFormat(text) {
   const head = String(text || '').replace(/^﻿/, '').slice(0, 6000);
   if (/^\s*(<\?xml|<)/.test(head) && /<(?:\w+:)?(BkToCstmrStmt|BkToCstmrAcctRpt|Stmt|Rpt)\b/.test(String(text).slice(0, 60000))) return 'camt';
@@ -12,7 +12,7 @@ export function sniffFormat(text) {
   return 'csv';
 }
 
-// ─── XML (minimalny) ────────────────────────────────────────────────────
+
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unent = s => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
   if (e[0] === '#') { const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(c); } catch (x) { return ''; } }
@@ -48,7 +48,7 @@ function collect(n, name, out = []) { for (const c of n.k) { if (c.n === name) o
 const zero = () => ({ debits: 0, invalid: 0, summary: 0, foreign: 0, status: 0, zero: 0 });
 const r2 = v => Math.round(v * 100) / 100;
 
-/** camt.053 / camt.052 → { variant, txs, debits, skipped, total }. total = liczba wszystkich operacji w pliku; debits = obciążenia w PLN (kwota dodatnia). */
+ 
 export function parseCamt(text) {
   const root = parseXml(text);
   const variant = collect(root, 'BkToCstmrAcctRpt').length ? 'camt.052' : 'camt.053';
@@ -80,7 +80,7 @@ export function parseCamt(text) {
       const strd = rmt ? collect(rmt, 'Ref').map(txt).filter(Boolean).join(' ') : '';
       return u || strd || txt(kid(td, 'AddtlTxInf'));
     };
-    if (!credit) {   // obciążenie: licznik jak dotąd + (addytywnie) lista debits w PLN — odbiorca (Cdtr) zamiast nadawcy
+    if (!credit) {
       skipped.debits++;
       if ((!ccy || ccy === 'PLN') && base > 0) { const td = tds[0], p = td ? partyOf(td, false) : { party: '', account: '' }; debits.push({ i: idx, date, amount: r2(base), title: tds.map(titleOf).filter(Boolean).join(' ') || addtl, party: p.party, account: p.account, desc: '' }); }
       continue;
@@ -99,7 +99,7 @@ export function parseCamt(text) {
   return { variant, txs, debits, skipped, total };
 }
 
-// ─── MT940 ──────────────────────────────────────────────────────────────
+
 const yy = n => (n < 80 ? 2000 + n : 1900 + n);
 function mtDate(val, entry) {
   const vy = yy(+val.slice(0, 2)), vm = +val.slice(2, 4), vd = +val.slice(4, 6);
@@ -108,7 +108,7 @@ function mtDate(val, entry) {
   return parseDate(y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'));
 }
 
-/** Pole :86: → { title, party, account, desc }. Obsługuje polskie ~NN (i ?NN), strukturę /KLUCZ/ oraz wolny tekst. */
+ 
 export function parseMt940Info(lines) {
   const flat = lines.map(l => l.replace(/\s+$/, ''));
   const joined = flat.join('');
@@ -134,7 +134,7 @@ export function parseMt940Info(lines) {
   return { title: text, party: '', account: '', desc: '' };
 }
 
-/** MT940 → { txs, debits, skipped, total }. Tylko uznania (:61: C / RD) trafiają do txs; obciążenia w PLN — do debits (kwota dodatnia). */
+ 
 export function parseMt940(text) {
   const blocks = []; let cur = null;
   for (const ln of String(text).replace(/\r/g, '').split('\n')) {
@@ -156,7 +156,7 @@ export function parseMt940(text) {
     if (!isFinite(amount) || !date) { skipped.invalid++; continue; }
     const credit = m[3] === 'C' || m[3] === 'RD';
     const info = () => { const nx = blocks[b + 1]; return nx && nx.tag === '86' ? parseMt940Info(nx.v) : { title: bl.v.slice(1).join(' ').trim(), party: '', account: '', desc: '' }; };
-    if (!credit) {   // obciążenie: licznik jak dotąd + (addytywnie) lista debits w PLN
+    if (!credit) {
       skipped.debits++;
       if ((!ccy || ccy === 'PLN') && amount > 0) { const f = info(); debits.push({ i: k, date, amount: r2(amount), title: f.title, party: f.party, account: f.account, desc: f.desc }); }
       continue;
@@ -168,3 +168,4 @@ export function parseMt940(text) {
   }
   return { txs, debits, skipped, total };
 }
+//osa:h68f732fb2540

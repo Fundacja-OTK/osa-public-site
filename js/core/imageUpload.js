@@ -1,13 +1,13 @@
-// Wspólny wybór i wgranie obrazka do Selly (logo producenta; gotowe także dla zdjęć produktów).
-// Przeglądarka robi tylko wstępne sprawdzenie (rozmiar, magiczne bajty) dla szybkiej podpowiedzi — rozstrzyga serwer (panel/worker/src/lib/imageUpload.js).
-// Podgląd przed wysłaniem: adres blob: (dozwolony w CSP img-src), zwalniany po zamknięciu; plik nie trafia do pamięci przeglądarki na stałe.
-import { el, flash } from './ui.js?v=56c844f7';
-import { confirmDialog } from './confirm.js?v=56c844f7';
+
+
+
+import { el, flash } from './ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from './confirm.js?v=hf025088611f5';
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const LABEL = { png: 'PNG', jpeg: 'JPG', webp: 'WebP', gif: 'GIF' };
 
-/** Typ obrazka z pierwszych bajtów (Uint8Array) albo null. Czysta funkcja — ta sama reguła co na serwerze (bez sprawdzania struktury). */
+ 
 export function sniffType(b) {
   if (!b || b.length < 12) return null;
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
@@ -23,11 +23,11 @@ const head = f => new Promise((ok, bad) => { const r = new FileReader(); r.onloa
 const kb = n => (n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB');
 const httpsOnly = u => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
 
-/**
- * Karta wgrywania obrazka.
- * o: { id (prefiks id elementów), write (sekcja prawa zmian), title, sub, currentUrl, alt, types ['png','jpeg','webp'], canEdit,
- *      confirmTitle, confirmText, actionLabel, upload: async base64 → { url?, verified?, note? }, onDone?(result) }
- */
+
+
+
+
+
 export function imageUploadCard(o) {
   const types = o.types || ['png', 'jpeg', 'webp'];
   const okList = types.map(t => LABEL[t]).join(', ');
@@ -57,7 +57,7 @@ export function imageUploadCard(o) {
     if (!f) return;
     if (f.size > IMAGE_MAX_BYTES) { err('Plik jest większy niż 5 MB (' + kb(f.size) + '). Zmniejsz go i spróbuj ponownie.'); input.value = ''; return; }
     let t = null;
-    try { t = sniffType(await head(f)); } catch (e) { /* serwer i tak sprawdzi */ }
+    try { t = sniffType(await head(f)); } catch (e) {  }
     if (!t || !types.includes(t)) { err('To nie jest obsługiwany obrazek (dozwolone: ' + okList + '; SVG niedozwolone).'); input.value = ''; return; }
     file = f; objUrl = URL.createObjectURL(f);
     prev.replaceChildren(el('img', { src: objUrl, alt: 'Podgląd wybranego pliku' }), el('div', { class: 'muted small' }, 'Wybrany plik: ' + LABEL[t] + ', ' + kb(f.size) + ' — jeszcze nie wysłany.'));
@@ -65,7 +65,7 @@ export function imageUploadCard(o) {
     send.title = current ? 'Zapyta przed zastąpieniem obecnego obrazka' : 'Wysyła wybrany obrazek do Selly';
   });
 
-  /** Pierwszy obrazek: od razu, z blokadą przycisku; błąd przy karcie zamiast w oknie. */
+ 
   const sendNow = async c => {
     const t = send.textContent; let bad = false;
     send.disabled = true; send.textContent = 'Wysyłam…';
@@ -76,7 +76,7 @@ export function imageUploadCard(o) {
   send.addEventListener('click', async () => {
     if (!file) return;
     const f = file;
-    // podgląd wybranego pliku jest już na ekranie; pytamy tylko przed zastąpieniem istniejącego obrazka (starego panel nie odzyska)
+
     const ask = current ? confirmDialog : sendNow;
     const ok = await ask({
       title: o.confirmTitle || 'Wgrać obrazek do Selly?', id: o.id + 'Confirm', confirmLabel: o.actionLabel || 'Wgraj', write: o.write,
@@ -104,3 +104,4 @@ export function imageUploadCard(o) {
     el('div', { class: 'zs-actions' }, el('label', { class: 'field-inline tip', title: 'Dozwolone: ' + okList + ', do 5 MB, najwyżej 8000 px na bok. Plik sprawdza serwer; nazwę nadaje panel.' }, 'Plik ', input), send),
     msg);
 }
+//osa:h62f9ab6c6b7c

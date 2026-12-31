@@ -1,12 +1,12 @@
-// Karta produktu — wgrywanie: plik do pobrania (zakładka „Dodatkowe → Pliki do pobrania”) i zdjęcie wariantu (zakładka „Warianty”: z galerii produktu albo z dysku).
-// Serwer (Worker, modules/productFiles.js + lib/imageUpload.js) rozpoznaje typ z zawartości, nadaje nazwę i pilnuje limitów — tu tylko wygoda:
-// plik do pobrania: wybrany albo przeciągnięty wysyła się od razu, wynik przy nazwie pliku (wspólne pole fileAddBox); zdjęcie wariantu z dysku zastępuje poprzednie,
-// więc idzie przez podgląd (dryRun: nazwa i typ z serwera, nic nie idzie do Selly) → potwierdzenie → wgranie → wynik odczytu kontrolnego.
-import { el, flash, money } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { previewModal } from './produktPodglad.js?v=56c844f7';
-import { fileAddBox } from './sprawyDodaj.js?v=56c844f7';
+
+
+
+
+import { el, flash, money } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { previewModal } from './produktPodglad.js?v=hd251aa952b65';
+import { fileAddBox } from './sprawyDodaj.js?v=h280da5d2cfde';
 
 export const PHOTO_MAX_MB = 5;
 const KINDS = [
@@ -18,10 +18,10 @@ const sizeText = n => (n >= 1048576 ? money(n / 1048576) + ' MB' : Math.max(1, M
 
 export const fileToBase64 = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => bad(new Error('Nie udało się odczytać pliku')); r.readAsDataURL(f); });
 
-/**
- * Podgląd → potwierdzenie → wgranie. action: products:variantPhoto; params bez pliku; what: tekst „gdzie” do okna.
- * Zwraca wynik serwera albo null (anulowano / błąd — komunikat w msg).
- */
+
+
+
+
 async function sendWithConfirm(action, params, f, msg, o) {
   const base64 = await fileToBase64(f);
   let pre;
@@ -42,7 +42,7 @@ async function sendWithConfirm(action, params, f, msg, o) {
   return ok ? out : null;
 }
 
-/** Pole „Dodaj plik do pobrania”: rodzaj (po zakupie / w opisie) i plik — wybrany albo przeciągnięty wysyła się od razu. reload(wyniki, rodzaj) po udanym wgraniu. */
+ 
 export function fileUploadBox({ id, reload, sent, kind: k0 }) {
   const kind = el('select', { id: 'pzFileKind', 'aria-label': 'Gdzie ma być dostępny plik', write: 'produkty', title: 'Kto dostaje plik: kupujący po opłaceniu zamówienia albo każdy w opisie produktu' },
     KINDS.map(([v, label, tip]) => el('option', { value: v, title: tip, selected: v === k0 || null }, label)));
@@ -62,13 +62,13 @@ const vidOf = v => str(v.variant_id != null ? v.variant_id : v.id);
 const isHttps = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(u);
 const choiceName = c => (c.label ? c.label : 'zdjęcie nr ' + c.value);
 
-/**
- * Sekcja „Zdjęcie wariantu” (zakładka „Warianty”): wybór wariantu, potem
- *  • zdjęcie z galerii produktu — opcje z formularza wariantu w Selly (products:variantPhotoChoices, odczyt na sesji Selly, wczytywany dopiero po otwarciu
- *    sekcji: o.load()), zapis wybranego numeru (products:variantPhoto { photoNr }) z podglądem było → będzie;
- *  • nowe zdjęcie z dysku (JPG / PNG / WebP / GIF) — podgląd z serwera → potwierdzenie → wgranie.
- * Brak wariantów = null. Zwraca { node, load }.
- */
+
+
+
+
+
+
+
 export function variantPhotoSection({ id, variants }) {
   const vs = (Array.isArray(variants) ? variants : []).filter(v => v && /^\d{1,12}$/.test(vidOf(v)));
   if (!vs.length) return null;
@@ -76,7 +76,7 @@ export function variantPhotoSection({ id, variants }) {
     vs.map(v => el('option', { value: vidOf(v) }, variantLabel(v))));
   const pickedLabel = () => (pick.options[pick.selectedIndex] ? pick.options[pick.selectedIndex].textContent : '');
 
-  // ── z galerii produktu ──
+
   const grid = el('div', { id: 'prodVarPhotoChoices', role: 'radiogroup', 'aria-label': 'Zdjęcia produktu do wyboru' });
   const selMsg = el('div', { class: 'muted small', role: 'status', id: 'prodVarPhotoSelMsg' });
   let choices = [], loadedFor = '', seq = 0;
@@ -137,7 +137,7 @@ export function variantPhotoSection({ id, variants }) {
       } });
   });
 
-  // ── z dysku ──
+
   const fileIn = el('input', { type: 'file', id: 'prodVarPhotoFile', accept: 'image/jpeg,image/png,image/webp,image/gif', 'aria-label': 'Zdjęcie wariantu z dysku', write: 'produkty' });
   const msg = el('div', { class: 'muted small', role: 'status', id: 'prodVarPhotoMsg' });
   const btn = el('button', { type: 'button', class: 'secondary', id: 'prodVarPhotoUp', write: 'produkty', title: 'Sprawdzi zdjęcie i po potwierdzeniu wyśle je do wybranego wariantu w Selly', onclick: async () => {
@@ -163,3 +163,4 @@ export function variantPhotoSection({ id, variants }) {
     el('div', { class: 'pk-upload' }, fileIn, btn), msg);
   return { node, load };
 }
+//osa:hb5eb19000308

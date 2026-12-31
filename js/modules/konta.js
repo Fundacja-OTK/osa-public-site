@@ -1,16 +1,16 @@
-// „Konta i uprawnienia” (Konto i administracja; tylko administrator panelu): konta administratorów Selly i grupy użytkowników w jednym widoku
-// z zakładkami-linkami Konta (#/admini) i Grupy (#/grupy). Karta konta (#/admini/<id>): dane, grupy, blokada, usunięcie; nowe konto (#/admini/nowe);
-// karta grupy (#/grupy/<id>): nazwa, konta, skrót uprawnień → edytor (#/uprawnienia/<id>, modules/uprawnienia.js); macierz uprawnień (#/grupy?widok=macierz).
-// Dane i zapis: Worker accounts:* (panel/worker/src/modules/sellyAccounts.js) — formularze Selly na sesji Selly administratora; serwer rozstrzyga
-// o wszystkim (własne konto, ostatni administrator, budowa formularza, potwierdzenia). Każdy zapis: podgląd z serwera → potwierdzenie → zapis z opId.
-// Hasła: panel nie wyświetla ani nie zapamiętuje haseł; pole hasła jest tylko w formularzu nowego konta (wymaga go Selly) i czyści się po wysłaniu.
-import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { addLeaveGuard, go } from '../core/router.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { sellyUrl } from './_placeholder.js?v=56c844f7';
-import * as L from './kontaLogika.js?v=56c844f7';
+
+
+
+
+
+
+import { el, flash, loadingBox, plural, pageToolbar, emptyState } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { addLeaveGuard, go } from '../core/router.js?v=h33e912fb8931';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { sellyUrl } from './_placeholder.js?v=h29166fd5948e';
+import * as L from './kontaLogika.js?v=h874457a051b6';
 
 const S = { data: null, dataP: null, seq: 0, dirty: false, cached: {} };
 const isAdmin = () => !!(ctx.boot && ctx.boot.isAdmin);
@@ -19,14 +19,14 @@ const n = (x, one, few, many) => x + ' ' + plural(x, one, few, many);
 const selly = (q, tip) => el('a', { class: 'btn-secondary', href: sellyUrl(adminBase(), q), target: '_blank', rel: 'noopener', title: tip || 'Ta sama strona w panelu Selly (nowa karta)' }, '↗ Selly');
 addLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany konta lub grupy. Opuścić ekran bez zapisywania?' : null));
 
-/** Wywołanie akcji → data albo wyjątek z komunikatem i kodem serwera. */
+ 
 async function call(action, params) {
   let r;
   try { r = await api(action, params); } catch (e) { throw Object.assign(new Error(e.message || 'błąd serwera'), { code: e.code }); }
   if (r && r.ok === false) throw Object.assign(new Error(r.error || 'błąd'), { code: r.code });
   return r && r.data !== undefined ? r.data : r;
 }
-/** Lista kont i grup (jedno wywołanie; wspólne dla obu zakładek). force = ponowny odczyt z Selly. */
+ 
 function loadData(force) {
   if (!force && S.data) return Promise.resolve(S.data);
   if (!force && S.dataP) return S.dataP;
@@ -50,7 +50,7 @@ const groupChips = gids => (!gids ? el('span', { class: 'muted tip', title: 'Za 
   : !gids.length ? el('span', { class: 'muted tip', title: 'Konto bez grupy nie ma żadnych uprawnień w Selly' }, 'bez grupy')
   : el('span', { class: 'kt-chips' }, gids.map(g => el('a', { href: '#/grupy/' + g, class: 'chip' + (isProt(g) ? ' kt-prot tip' : ''), title: isProt(g) ? PROT_TIP : 'Grupa „' + groupName(g) + '”' }, groupName(g)))));
 
-// ─── Zakładka Konta ───────────────────────────────────────────────────────
+
 let accLv = null;
 function accountsList() {
   if (accLv) return accLv;
@@ -90,7 +90,7 @@ function accountsList() {
   return accLv;
 }
 
-// ─── Karta konta ──────────────────────────────────────────────────────────
+
 async function showAccount(root, id) {
   const my = ++S.seq;
   root.replaceChildren(tabs('konta'), el('div', { class: 'card' }, loadingBox('Wczytuję konto z Selly…', { variant: 'form' })));
@@ -114,7 +114,7 @@ async function showAccount(root, id) {
 }
 const fact = (label, value, tip) => el('div', { class: 'ord-fact' }, el('span', { class: 'lbl' + (tip ? ' tip' : ''), title: tip || null }, label), el('span', { class: 'val' }, value));
 
-/** Sekcja z edycją: podgląd → „Edytuj” → formularz → „Zapisz…” (podgląd z serwera) → potwierdzenie → zapis. */
+ 
 function section({ id, title, tip, view, form, canEdit, why, preview, save, after }) {
   const box = el('section', { class: 'card ord-sec kt-sec', id });
   const editBtn = el('button', { type: 'button', class: 'secondary small', id: id + 'Edit', disabled: canEdit ? null : true, title: canEdit ? 'Zmień (podgląd zmian przed zapisem w Selly)' : why }, 'Edytuj');
@@ -233,7 +233,7 @@ function accessSection(a, d, row, reload) {
     el('details', { class: 'kt-danger' }, el('summary', { title: 'Operacje nieodwracalne' }, 'Usuwanie konta'), el('div', { class: 'kt-access' }, delBtn)));
 }
 
-// ─── Nowe konto ───────────────────────────────────────────────────────────
+
 async function showNewAccount(root) {
   const my = ++S.seq;
   root.replaceChildren(tabs('konta'), el('div', { class: 'card' }, loadingBox('Wczytuję grupy z Selly…', { variant: 'form' })));
@@ -263,7 +263,7 @@ async function showNewAccount(root) {
       const { pass: p1, pass2: p2, ...values } = v;
       submit.disabled = true;
       try {
-        const pv = await call('accounts:create', { values, dryRun: true });   // podgląd bez hasła
+        const pv = await call('accounts:create', { values, dryRun: true });
         await confirmDialog({ id: 'ktConfirm', title: 'Utworzyć konto „' + values.login + '”?', write: true, confirmLabel: 'Utwórz konto w Selly',
           danger: values.groups.some(isProt),
           body: el('div', null, values.groups.some(isProt) ? el('p', { class: 'notice warn' }, 'Konto dostanie grupę administracyjną — pełną kontrolę nad kontami i uprawnieniami sklepu.') : null, diffTable(pv.diff),
@@ -289,7 +289,7 @@ async function showNewAccount(root) {
   inputs.login.focus();
 }
 
-// ─── Zakładka Grupy ───────────────────────────────────────────────────────
+
 let grpLv = null;
 function groupsList() {
   if (grpLv) return grpLv;
@@ -335,7 +335,7 @@ function newGroupDialog() {
   setTimeout(() => inp.focus(), 0);
 }
 
-// ─── Karta grupy ──────────────────────────────────────────────────────────
+
 async function showGroup(root, gid) {
   const my = ++S.seq;
   root.replaceChildren(tabs('grupy'), el('div', { class: 'card' }, loadingBox('Wczytuję grupę z Selly…')));
@@ -380,7 +380,7 @@ async function showGroup(root, gid) {
     el('details', { class: 'card kt-danger' }, el('summary', { title: 'Operacje nieodwracalne' }, 'Usuwanie grupy'), el('div', { class: 'kt-access' }, delBtn)));
 }
 
-// ─── Macierz uprawnień (moduły × grupy, z kopii panelu — bez zapytań do Selly) ─────────
+
 async function showMatrix(root) {
   const my = ++S.seq;
   root.replaceChildren(tabs('grupy'), el('div', { class: 'card' }, loadingBox('Wczytuję kopię uprawnień grup…', { variant: 'table' })));
@@ -425,7 +425,7 @@ async function showMatrix(root) {
   render();
 }
 
-// ─── Widoki (trasy #/admini… i #/grupy…) ───────────────────────────────────
+
 function mountKonta(root, params) {
   S.root = root;
   if (!isAdmin()) { denied(root); return; }
@@ -448,9 +448,10 @@ function mountGrupy(root, params) {
   root.replaceChildren(tabs('grupy'), lv.node);
   lv.mount(params && params.query);
 }
-// wyjście czyści kontener (te same id zakładek / sekcji w obu trasach — bez duplikatów w dokumencie)
+
 const stop = () => { S.seq++; S.dirty = false; if (accLv) accLv.stop(); if (grpLv) grpLv.stop(); if (S.root) S.root.replaceChildren(); };
 export const views = {
   admini: { id: 'admini', title: 'Konta i uprawnienia', routes: ['', '<id>', 'nowe'], mount: mountKonta, unmount: stop },
   grupy: { id: 'grupy', title: 'Grupy użytkowników', routes: ['', '<id>'], mount: mountGrupy, unmount: stop },
 };
+//osa:hdc558394d809

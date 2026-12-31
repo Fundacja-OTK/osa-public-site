@@ -1,12 +1,12 @@
-// „Co nowego”: krótki dziennik zmian dla użytkowników (panel/app/data/co-nowego.json — wpisy dodaje człowiek, najnowszy pierwszy).
-// Ładowany leniwie (import() z shell.js po starcie), plik danych pobierany dopiero wtedy. Okienko po wdrożeniu pokazuje się raz
-// na urządzeniu: znacznik = id najnowszego wpisu w localStorage; dostępne też z menu konta (zawsze, bez względu na znacznik).
-import { el } from './ui.js?v=56c844f7';
+
+
+
+import { el } from './ui.js?v=hcbe944f0c1e4';
 
 export const SEEN_KEY = 'osa.whatsnew.seen';
 export const DATA_URL = 'data/co-nowego.json';
 
-/** Tylko poprawne wpisy: id, tytuł i tekst jako napisy w limitach; trasa tylko własny hash (#/…). Nigdy HTML. */
+ 
 export function cleanEntries(data) {
   const list = data && Array.isArray(data.entries) ? data.entries : [];
   return list.slice(0, 30).filter(e => e && typeof e.id === 'string' && typeof e.title === 'string' && typeof e.text === 'string')
@@ -23,7 +23,7 @@ export async function loadEntries(fetchImpl) {
 }
 
 const getSeen = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch (e) { return ''; } };
-const setSeen = id => { try { localStorage.setItem(SEEN_KEY, id); } catch (e) { /* brak miejsca — okienko wróci następnym razem */ } };
+const setSeen = id => { try { localStorage.setItem(SEEN_KEY, id); } catch (e) {  } };
 
 let overlay = null;
 function close(returnFocus) {
@@ -33,7 +33,7 @@ function close(returnFocus) {
 }
 const onKey = e => { if (e.key === 'Escape') close(); };
 
-/** Okno z listą wpisów; zamknięcie zapisuje znacznik „widziane” (najnowszy wpis). */
+ 
 export function showWhatsNew(entries, opts) {
   if (overlay || !entries.length) return false;
   const back = opts && opts.focus;
@@ -52,10 +52,10 @@ export function showWhatsNew(entries, opts) {
   return true;
 }
 
-/**
- * Czy wolno teraz samemu otworzyć okienko: panel otwarty (nie ekran logowania), żadne inne okno nie jest otwarte i fokus nie stoi
- * w polu, w którym ktoś pisze — okienko przejmuje fokus i zasłania stronę (wpisywany kod / hasło trafiłby w „Zamknij”).
- */
+
+
+
+
 export function canAutoShow(doc) {
   const d = doc || (typeof document !== 'undefined' ? document : null);
   if (!d || !d.documentElement) return false;
@@ -67,7 +67,7 @@ export function canAutoShow(doc) {
   return true;
 }
 
-/** Po starcie: pokaż raz, jeśli najnowszy wpis nie był jeszcze widziany — dopiero w spokojnej chwili (ponawia co 5 s, najwyżej przez 2 min). */
+ 
 export async function autoShow(fetchImpl, opts) {
   const entries = await loadEntries(fetchImpl);
   if (!entries.length || getSeen() === entries[0].id) return false;
@@ -79,11 +79,12 @@ export async function autoShow(fetchImpl, opts) {
   return false;
 }
 
-// Koniec sesji (ekran logowania) zamyka okienko — inaczej zasłania formularz logowania (core/auth.js → zdarzenie „osa-auth-screen”)
+
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('osa-auth-screen', () => close());
 
-/** Z menu konta: zawsze, niezależnie od znacznika. */
+ 
 export async function openFromMenu(focusEl, fetchImpl) {
   const entries = await loadEntries(fetchImpl);
   showWhatsNew(entries.length ? entries : [{ id: 'brak', date: '', title: 'Brak wpisów', text: 'Dziennik zmian jest chwilowo pusty albo niedostępny.', route: '' }], { focus: focusEl });
 }
+//osa:h0db64c5d2e75

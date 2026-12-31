@@ -1,11 +1,11 @@
-// Kalkulator cen: historia cofnij / ponów (czysta logika, bez DOM). Port historyReducer z oryginału.
-// Migawki są niezmienne (nie klonujemy, nie mutujemy); o tożsamości zmiany decyduje key(migawka).
+
+
 
 export function createHistory(initial, opts = {}) {
   const key = opts.key;
   if (typeof key !== 'function') throw new Error('createHistory: wymagane opts.key');
-  const limit = opts.limit ?? 100;       // ile kroków wstecz pamiętamy
-  const mergeMs = opts.mergeMs ?? 1000;  // zmiany tej samej grupy bliższe niż to = jeden krok
+  const limit = opts.limit ?? 100;
+  const mergeMs = opts.mergeMs ?? 1000;
   let cur = initial;
   let past = [];
   let future = [];
@@ -14,7 +14,7 @@ export function createHistory(initial, opts = {}) {
 
   const reset = snapshot => { cur = snapshot; past = []; future = []; group = undefined; at = 0; };
 
-  // Zapisuje przejście current → next. o: { at = Date.now(), merge = false } (merge: zawsze scalaj z poprzednim krokiem tej grupy, np. jedno przeciągnięcie).
+
   const push = (next, grp, o = {}) => {
     const when = o.at ?? Date.now();
     const before = key(cur);
@@ -24,7 +24,7 @@ export function createHistory(initial, opts = {}) {
     if (!merge) {
       past = [...past, cur].slice(-limit);
     } else if (key(past[past.length - 1]) === after) {
-      past = past.slice(0, -1);          // scalony krok wrócił do stanu sprzed (np. przeciągnięcie anulowane) — nie ma kroku
+      past = past.slice(0, -1);
     }
     future = [];
     cur = next; group = grp; at = when;
@@ -49,3 +49,4 @@ export function createHistory(initial, opts = {}) {
 
   return { current: () => cur, push, undo, redo, canUndo: () => past.length > 0, canRedo: () => future.length > 0, reset };
 }
+//osa:h583b1b75ea1a

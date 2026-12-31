@@ -1,15 +1,15 @@
-// Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
-// poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=56c844f7';
 
-/**
- * Tabela grupy „Dane do poprawienia” na wspólnej liście osadzonej (core/listView.js, `embedded`): kilka list na jednej trasie, stan
- * (sortowanie, strona) w pamięci — przeżywa przerysowanie karty po zmianie filtrów grupy. Filtry grupy (chipy) zostają nad listą.
- * Wiersze podaje grupa przy każdym rysowaniu (`rows[key]`); strony po AN_LIMIT (50), puste wartości przy sortowaniu na końcu.
- */
+
+import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=he8a737822620';
+
+
+
+
+
+
 const groupRows = {};
 const groupLists = {};
 function groupList(key, o) {
@@ -20,7 +20,7 @@ function groupList(key, o) {
   }
   return groupLists[key];
 }
-/** Lista grupy z bieżącymi wierszami: ten sam węzeł listy przy każdym przerysowaniu (zachowuje sortowanie i stronę). */
+ 
 function groupTable(key, rows, o) {
   groupRows[key] = rows;
   const lv = groupList(key, o);
@@ -28,20 +28,20 @@ function groupTable(key, rows, o) {
   return lv.node;
 }
 
-/**
- * „Licencje bez danych” — grupa w „Dane do poprawienia w Selly”: zamówienia licencji (liczone statusy), którym komentarze ani adres
- * zamówienia nie dają miejscowości, województwa lub podmiotu, albo których komentarz ma takie pole nieczytelne (rodzaj podmiotu — dodatkowy).
- * Dane z serwera (orszaki): noData [{ id, n, y, d, miss: [pola], bad?: [pola nieczytelne] }] (najnowsze, maks. 1000), noDataTotal.
- */
+
+
+
+
+
 const MISS_LABEL = SRC_FIELD;
 const missText = x => [x.miss.length ? 'brak: ' + x.miss.map(m => MISS_LABEL[m] || m).join(', ') : '',
   (x.bad || []).length ? 'nieczytelny komentarz: ' + x.bad.map(m => MISS_LABEL[m] || m).join(', ') : ''].filter(Boolean).join('; ');
-// Filtry grupy (rok, czego brak, rodzaj problemu): stan w pamięci karty przeglądarki — po odświeżeniu zostaje; eksport bierze przefiltrowane wiersze
+
 const ND_KEY = 'osa.lic.ndFilter';
 const ndF = (() => { try { const v = JSON.parse(sessionStorage.getItem(ND_KEY) || '{}'); return { y: String(v.y || ''), miss: Array.isArray(v.miss) ? v.miss.filter(k => SRC_FIELD[k]) : [], kind: v.kind === 'miss' || v.kind === 'bad' ? v.kind : '' }; } catch (e) { return { y: '', miss: [], kind: '' }; } })();
-const ndSave = () => { try { sessionStorage.setItem(ND_KEY, JSON.stringify(ndF)); } catch (e) { /* bez pamięci — filtry działają do odświeżenia */ } };
+const ndSave = () => { try { sessionStorage.setItem(ND_KEY, JSON.stringify(ndF)); } catch (e) {  } };
 const ndActive = () => !!(ndF.y || ndF.miss.length || ndF.kind);
-/** Wiersz pasuje do filtrów f (domyślnie bieżących): rok; „czego brak” = pole brakujące LUB nieczytelne (którekolwiek z zaznaczonych); rodzaj: tylko braki / tylko nieczytelne. */
+ 
 function ndMatch(x, f = ndF) {
   if (f.y && String(x.y || '') !== f.y) return false;
   const miss = x.miss || [], bad = x.bad || [];
@@ -54,14 +54,14 @@ const ndFilterItems = items => (ndActive() ? items.filter(it => ndMatch(it.nd)) 
 const ND_KIND = [['', 'Wszystkie', 'Braki i nieczytelne pola razem'],
   ['miss', 'Braki', 'Tylko braki — pola nie ma ani w komentarzu do licencji, ani w adresie zamówienia'],
   ['bad', 'Nieczytelne', 'Tylko nieczytelne — komentarz zawiera pole, ale nie da się go pewnie odczytać (nie zgadujemy)']];
-/**
- * Pasek filtrów grupy (wzór: chipy z liczbą jak w Zamówieniach, segment `.seg`): rok i „czego brak” jako chipy, rodzaj jako segment.
- * Liczba przy opcji = ile licencji zostanie po jej wybraniu przy pozostałych filtrach; opcja bez wyników jest wyłączona (z wyjaśnieniem).
- */
+
+
+
+
 function noDataFilters(all, years, shown, onChange) {
   const rows = all.map(it => it.nd);
   const count = over => { const f = { ...ndF, ...over }; return rows.filter(x => ndMatch(x, f)).length; };
-  // Po zmianie widok rysuje się od nowa — fokus wraca na tę samą opcję (praca z klawiatury)
+
   const apply = (over, focusKey) => {
     Object.assign(ndF, over); ndSave(); onChange();
     const b = document.querySelector('.nd-filters [data-nd="' + focusKey + '"]');
@@ -112,10 +112,10 @@ function noDataTable(all, onChange) {
     ] }));
 }
 
-// ─── „Dane do poprawienia”: poziom cen klientów z licencją (L1) i korony / śpiewniki / zlokalizowane bez licencji (L2) ───
-//
-// Dane z Workera (akcja licfix, panel/worker/src/lib/licFix.js) — liczone w D1 osobno od zestawienia orszaków (zależą od roku licencji
-// i liczonych statusów), pobierane po wyświetleniu zestawienia. Apps Script (zapas) ich nie liczy — wtedy krótka informacja zamiast grup.
+
+
+
+
 const LV_NAME = { 0: 'detaliczny', 1: 'rabatowy 1', 2: 'rabatowy 2', 3: 'rabatowy 3' };
 const lvText = lv => (lv === null || lv === undefined ? 'bez konta' : LV_NAME[lv] || 'poziom ' + lv);
 const KIND_NAME = { k: 'korony', s: 'śpiewniki', l: 'zlokalizowane', o: 'inne z tych kategorii' };
@@ -137,9 +137,9 @@ function loadFix(Y) {
       if (fix.key === key && box && state.orszaki && state.view === 'orszaki') box.closest('.card').replaceWith(renderAnomalies(fix.Y));
     });
 }
-// Filtry grup (stan w pamięci karty, jak „Licencje bez danych”): L1 — poziom cen (domyślnie detaliczny: to jest do poprawienia); L2 — rodzaj produktów, licencja złożona
+
 const ssGet = (k, d) => { try { return Object.assign({}, d, JSON.parse(sessionStorage.getItem(k) || '{}')); } catch (e) { return Object.assign({}, d); } };
-const ssSet = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* bez pamięci — filtry działają do odświeżenia */ } };
+const ssSet = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {  } };
 const LV_KEY = 'osa.lic.lvFilter', NL_KEY = 'osa.lic.nlFilter';
 const lvF = ssGet(LV_KEY, { lv: '0' });
 if (!['', '0', '1', '2', '3', 'none'].includes(String(lvF.lv))) lvF.lv = '0';
@@ -150,7 +150,7 @@ const lvMatch = (x, f = lvF) => !f.lv || (f.lv === 'none' ? x.lv === null || x.l
 const nlMatch = (x, f = nlF) => (!f.k.length || f.k.some(k => x.kinds.includes(k))) && (!f.pl || (f.pl === 'placed' ? !!x.placed : !x.placed));
 const fxItems = (g, items) => (g.key === 'lvl' ? items.filter(it => lvMatch(it.fx)) : g.key === 'nolic' ? items.filter(it => nlMatch(it.fx)) : items);
 
-/** Chip / przycisk segmentu z liczbą (wzór noDataFilters): liczba = ilu zostanie po wybraniu; opcja bez wyników wyłączona. */
+ 
 function fxOpt(id, label, on, tip, n, apply, chip = true) {
   const off = !on && !n;
   return el('button', { type: 'button', class: chip ? 'chip' : null, 'data-fx': id, 'aria-pressed': String(on), disabled: off,
@@ -233,13 +233,13 @@ function nolicTable(all, rerender) {
     ] }));
 }
 const FX_TABLES = { lvl: lvlTable, nolic: nolicTable };
-// ─── Do sprawdzenia: anomalie w danych ─────────────────────────────────────
-//
-// Liczone po stronie strony z orszak.licOrders (wszystkie zakupy licencji połączone z orszakiem,
-// także w nieliczonych statusach). To lista kontroli jakości danych — nie zależy od kryteriów
-// aktywności ani od pomijanych tagów.
 
-// excl: grupy pominięte w głównym „Pobierz” (menu „Grupy w pliku”) — zapamiętywane
+
+
+
+
+
+
 const an = { open: new Set(), full: new Set(), excl: new Set(store('otk-an-excl') || []) };
 const EARLY_STATUS = /zlozon|nowe\b|nowy\b|oczekuj|niepotwierdz|w trakcie|przyjet/;
 const CANCEL_STATUS = /anul|odrzuc|zwrot|zwroc|usuni/;
@@ -292,11 +292,11 @@ function computeAnomalies(Y) {
     const ph = uniqOrders(licY.filter(o => !o.x && o.v === 'p'));
     if (ph.length) G.phone.items.push({ e, orders: ph, action: 'Zweryfikuj, czy zamówienie na pewno należy do tego orszaka (ten sam telefon może mieć kilku organizatorów).' });
   }
-  // tylko licencje na bieżący rok licencyjny (Y) — poprzednich lat nie da się już poprawić z pożytkiem dla tego sezonu (decyzja właściciela 2026-12-01)
+
   const ndAll = (state.orszaki && state.orszaki.noData) || [], nd = ndAll.filter(x => String(x.y) === String(Y)), ndTotal = nd.length;
   G.nodata.title = 'Licencje ' + Y + ' bez danych orszaku'; G.nodata.items = nd.map(x => ({ e: {}, orders: [], nd: x, action: 'Uzupełnij w zamówieniu w Selly komentarz do licencji (miejscowość, województwo, podmiot) albo adres.' }));
   if (ndTotal > nd.length) G.nodata.why += ' Pokazano ' + nd.length + ' najnowszych z ' + ndTotal + '.';
-  // L1 / L2 — z akcji licfix (dla tego samego roku licencji); liczba w nagłówku L1 = klienci z detalicznym poziomem cen (to jest do poprawienia)
+
   const F = fix.data && fix.Y === Number(Y) ? fix.data : null;
   if (F) {
     const placedName = (F.placed || []).length ? '„' + F.placed.join('”, „') + '”' : '„złożone, potwierdzone przez klienta”';
@@ -338,11 +338,11 @@ function anomalyItem(it) {
     el('div', { class: 'an-action' }, it.action));
 }
 
-// Pisownia rozpoznawana przez parser komentarza zamówienia (shared/licences.js): etykiety z LIC_LABELS, województwa (LIC_WOJ_STEMS), rodzaje (LIC_KIND_STEMS → nazwa)
+
 const HOW_KINDS = ['parafia', 'kuria', 'inna organizacja religijna', 'fundacja', 'stowarzyszenie', 'instytucja kultury', 'jednostka samorządu terytorialnego i in.', 'szkoła', 'podmiot edukacyjny'];
 const HOW_TEMPLATE = 'Miejscowość: …; Województwo: …; Nazwa podmiotu: …; Rodzaj podmiotu: …';
 
-/** Zwijany panel „Jak wpisywać dane w zamówieniu licencji” (tylko podpowiedź, nic nie zapisuje). */
+ 
 function howToPanel() {
   const chips = list => el('div', { class: 'how-list' }, list.map(x => el('code', { class: 'how-chip' }, x)));
   return el('details', { class: 'an-group how-to', id: 'howTo' },
@@ -410,7 +410,7 @@ export function renderAnomalies(Y) {
   return card;
 }
 
-/** Główne „Pobierz”: grupy zaznaczone w „Grupy w pliku” (domyślnie wszystkie). */
+ 
 const anSelected = A => A.groups.filter(g => !an.excl.has(g.key));
 function anDownload(A) {
   const sel = anSelected(A), n = sel.reduce((s, g) => s + g.items.length, 0);
@@ -449,3 +449,4 @@ function anomaliesTable(A, groups) {
   const part = groups.length === 1 && A.groups.length > 1 ? '-' + groups[0].key : groups.length < A.groups.length ? '-wybrane' : '';
   return { file: 'orszaki-do-poprawienia' + part + '-' + A.Y, sheet: 'Do poprawienia ' + A.Y, columns, rows };
 }
+//osa:h6afbeb561a02

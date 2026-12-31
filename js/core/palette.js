@@ -1,18 +1,18 @@
-// Szybkie wyszukiwanie (Ctrl+K): okno w środku ekranu — ekrany panelu, ostatnio otwarte miejsca i rekordy na żywo
-// (zamówienia, klienci, produkty z istniejących akcji API), prefiksy zam: kli: prod: ekran:. Oraz okno pomocy „?” ze skrótami.
-import { el } from './ui.js?v=56c844f7';
-import { api } from './client.js?v=56c844f7';
-import { go } from './router.js?v=56c844f7';
-import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=56c844f7';
-import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=56c844f7';
-import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote, handQ } from './recents.js?v=56c844f7';
-import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=56c844f7';
+
+
+import { el } from './ui.js?v=hcbe944f0c1e4';
+import { api } from './client.js?v=h05b4f10cf3f5';
+import { go } from './router.js?v=h33e912fb8931';
+import { ITEMS, itemById, icon, menuModel, groupOf, groupById, keywordsOf } from './nav.js?v=h3a9e32041be8';
+import { highlightParts, matchScreens, parseQuery, PREFIXES, score } from './search.js?v=h27fb5da588e0';
+import { loadRecents, noteVisit, hashOf, TYPES, parseOrderQuery, yearNote, handQ } from './recents.js?v=ha827f72bb4cb';
+import { shortcuts, GOTO, saveCurrent, neighborRecord, scanIcon, classifyPaste } from './shortcuts.js?v=h7d66b8be4ab6';
 
 const MIN_Q = 2, DEBOUNCE = 250, TOP = 5;
 const GOTO_KEY = Object.fromEntries(Object.entries(GOTO).map(([k, id]) => [id, 'G ' + k.toUpperCase()]));
 let cfg = { sellyHref: () => '#', isAdmin: () => false, canSee: () => true };
-const RECENT_TOP = 5;   // „Ostatnio otwierane” w oknie szukania
-let open = null;   // { close } — bieżące okno (paleta albo pomoc)
+const RECENT_TOP = 5;
+let open = null;
 
 const hl = (text, q) => highlightParts(text, q).map(p => (p.hit ? el('mark', null, p.t) : p.t));
 const kbd = t => el('kbd', null, t);
@@ -25,11 +25,11 @@ function overlay(cls, label, node) {
   return ov;
 }
 
-// ─── Paleta ─────────────────────────────────────────────────────────────────
+
 
 const REC = {
   orders: { title: 'Zamówienia', type: 'order', run: async q => {
-    // Numer zamówienia: trafione zamówienie (bez roku: bieżący, a gdy go brak — poprzedni) na górze, potem pozostałe zawierające
+
     const pn = parseOrderQuery(q), list = api('orders:list', { q, pageSize: TOP, broad: 1 });
     if (!pn) return list;
     const [res, d] = await Promise.all([api('orders:resolve', { q }).catch(() => null), list]);
@@ -44,24 +44,24 @@ const REC = {
     row: r => ({ id: r.id, label: r.name || ('Produkt ' + r.id), sub: [r.code, r.ean].filter(Boolean).join(' · ') }) },
 };
 
-// Działania (nie ekrany): „Skanuj kod” — arkusz z aparatem / czytnikiem / wpisaniem (core/scan.js)
-const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=56c844f7').then(m => m.openScan()),   // arkusz skanera wczytywany dopiero przy użyciu
+
+const SCAN_ROW = { type: 'action', label: 'Skanuj kod', sub: 'EAN produktu, numer zamówienia albo list przewozowy', iconEl: scanIcon, href: '#', run: () => import('./scan.js?v=h820d39402abd').then(m => m.openScan()),
   tip: 'Otwiera skaner: aparat (jeśli przeglądarka go obsługuje), czytnik kodów albo wpisanie kodu' };
 const SCAN_WORDS = 'Skanuj kod skaner kod kreskowy EAN aparat czytnik';
 
-// Wklejony tekst rozpoznany jako konkretna rzecz (numer zamówienia, EAN, list przewozowy, NIP, e-mail, numer faktury) → pierwsza pozycja.
-// Reguły są w shortcuts.js (classifyPaste, nad core/scan.js classify). To działania bez `recent`: nie trafiają do „Ostatnio otwierane”;
-// e-mail i NIP lądują tylko w parametrze wyszukiwania listy (?q=), jak przy zwykłym wpisaniu w pole szukania listy.
+
+
+
 function pasteRows(raw) {
   const c = classifyPaste(raw);
   if (!c.value) return [];
   const e = encodeURIComponent(c.value), row = (label, sub, href, tip, run) => ({ type: 'action', label, sub, icon: 'search', href, tip, run, q: '' });
-  // NIP i e-mail nie idą do adresu: fraza trafia do pamięci listy klientów (ten sam mechanizm co memQ)
+
   const toClients = () => { handQ('/klienci', c.value); go('/klienci', location.hash === '#/klienci' ? { replace: true } : undefined); };
   const parcel = v => row('Szukaj zamówienia po numerze przesyłki ' + v, 'List przewozowy', '#/zamowienia?q=' + encodeURIComponent(v), 'Lista zamówień z tym numerem przesyłki');
   switch (c.kind) {
     case 'order': return [row('Otwórz zamówienie ' + c.value, 'Numer zamówienia', '#/zamowienia?q=' + e, 'Otwiera kartę zamówienia o tym numerze (bez roku: bieżący rok, a gdy go brak — poprzedni); gdy nie istnieje, pokazuje wyszukiwanie',
-      () => import('./scan.js?v=56c844f7').then(m => m.routeCode(c.value)))];
+      () => import('./scan.js?v=h820d39402abd').then(m => m.routeCode(c.value)))];
     case 'ean': return [row('Szukaj produktu po EAN ' + c.value, 'Kod kreskowy', '#/produkty/tryb-magazynowy?q=' + e, 'Otwiera Tryb magazynowy z tym kodem EAN (stan, lokalizacje)')];
     case 'parcel': return [parcel(c.value)];
     case 'nip': return [row('Szukaj klienta po NIP ' + c.value, 'NIP', '#/klienci', 'Lista klientów z tym NIP w danych do faktury (NIP nie trafia do adresu strony)', toClients),
@@ -76,7 +76,7 @@ function screenRows(q, limit) {
   const ok = i => (!i.admin || cfg.isAdmin()) && cfg.canSee(i.id);
   const vis = ITEMS.filter(ok);
   const sec = i => { const g = groupById(groupOf(i.id)); return g ? g.title : 'Menu główne'; };
-  // bez zapytania: menu główne; z zapytaniem: nazwa, grupa, synonimy i nazwy z Selly
+
   const list = q ? matchScreens(vis, q, sec, limit, keywordsOf) : menuModel(ok).primary.slice(0, limit);
   return list.map(i => ({ type: 'screen', label: i.title, sub: sec(i) + (i.kind === 'soon' ? ' · wkrótce' : ''), icon: i.kind === 'selly' ? 'external' : 'sliders', ext: i.kind === 'selly',
     href: i.kind === 'selly' ? cfg.sellyHref(i.a) : i.to ? '#' + i.to : '#/' + i.id, hint: GOTO_KEY[i.id] || '', tip: i.tip || (i.kind === 'soon' ? 'W planie w panelu OSA — na razie strona z linkiem do panelu Selly' : ''), _id: i.id }));
@@ -112,7 +112,7 @@ export function openPalette(initial) {
     }
   }
 
-  /** groups: [{ title, rows, note? }] → lista; rows dostają indeksy do nawigacji strzałkami. */
+ 
   function paint(groups) {
     rows = []; const nodes = [];
     for (const g of groups) {
@@ -132,7 +132,7 @@ export function openPalette(initial) {
 
   const recentRows = () => loadRecents().slice(0, RECENT_TOP).map(e => ({ type: e.t, label: e.label, sub: TYPES[e.t].name, icon: TYPES[e.t].icon, href: hashOf(e), recent: e, q: '' }));
 
-  let recGroups = {};   // wyniki rekordów z ostatniego zapytania: scope → { rows, state }
+  let recGroups = {};
   function render() {
     const { scope, q } = parseQuery(input.value);
     const groups = [];
@@ -169,7 +169,7 @@ export function openPalette(initial) {
     timer = setTimeout(() => {
       for (const k of kinds) {
         Promise.resolve().then(() => REC[k].run(q)).then(d => {
-          if (my !== seq) return;   // nieaktualny wynik (zapytanie zmieniło się albo okno zamknięto)
+          if (my !== seq) return;
           const r = REC[k];
           recGroups[k] = { rows: ((d && d.rows) || []).slice(0, TOP).map(x => { const v = r.row(x); return { type: r.type, label: String(v.label), sub: v.sub, icon: TYPES[r.type].icon, href: hashOf({ t: r.type, id: v.id }), recent: { t: r.type, id: v.id, label: String(v.label) } }; }) };
           render();
@@ -201,7 +201,7 @@ export function openPalette(initial) {
   input.focus();
 }
 
-// ─── Pomoc „?” ──────────────────────────────────────────────────────────────
+
 
 export function openHelp() {
   closeAny();
@@ -224,7 +224,7 @@ export function openHelp() {
   open = { close };
 }
 
-/** [ / ]: sąsiedni rekord listy, z której otwarto kartę (zwykła zmiana adresu — strażnik niezapisanych zmian działa jak przy linku). */
+ 
 function stepRecord(delta) {
   if (document.querySelector('[aria-modal="true"]')) return false;
   const h = neighborRecord(location.hash, delta);
@@ -233,9 +233,9 @@ function stepRecord(delta) {
   return true;
 }
 
-// Elementy z własną obsługą strzałek (komórki kalkulatora cen, zakładki, przełączniki segmentowe, menu, kalendarz) i otwarte okna — strzałki zostają dla nich
+
 const OWN_ARROWS = '[data-r][data-c], [role=tab], [role=tablist], [role=radiogroup], [role=radio], [role=menu], [role=menuitem], [role=listbox], [role=option], [role=slider], [role=spinbutton], [role=grid], [class^="dp-"], [data-own-arrows]';
-/** ← / → (Shift = do krawędzi): przewija w poziomie szeroką tabelę — tę z fokusem, inaczej najbardziej widoczną na ekranie. false = nie obsłużono (zostaje zwykłe działanie). */
+ 
 export function scrollWide(e) {
   if (typeof document === 'undefined') return false;
   const a = document.activeElement;
@@ -247,7 +247,7 @@ export function scrollWide(e) {
   const area = w => { const r = w.getBoundingClientRect(); return Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)); };
   const w = (a && wide.find(x => x.contains(a))) || wide.sort((x, y) => area(y) - area(x))[0];
   if (!area(w)) return false;
-  if (a === w) return false;   // przewijany kontener ma fokus — przeglądarka przewinie sama
+  if (a === w) return false;
   const dir = /left/.test(String(e && e.key).toLowerCase()) ? -1 : 1, max = w.scrollWidth - w.clientWidth;
   if ((dir < 0 && w.scrollLeft <= 0) || (dir > 0 && w.scrollLeft >= max - 1)) return false;
   const smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -255,7 +255,7 @@ export function scrollWide(e) {
   else w.scrollBy({ left: dir * Math.max(120, Math.round(w.clientWidth * 0.6)), behavior: smooth ? 'smooth' : 'auto' });
   return true;
 }
-/** \ — zwiń / rozwiń menu boczne (na telefonie: wysuń / schowaj menu). */
+ 
 export function toggleSidebar() {
   if (typeof document === 'undefined') return false;
   const col = document.getElementById('sbCollapse'), nav = document.getElementById('navToggle');
@@ -265,7 +265,7 @@ export function toggleSidebar() {
   return true;
 }
 
-/** Rejestruje skróty globalne i podaje powłoce zależności (adres Selly, rola). */
+ 
 export function initPalette(o) {
   cfg = { ...cfg, ...o };
   shortcuts.scope('global', [
@@ -282,3 +282,4 @@ export function initPalette(o) {
   ]);
 }
 export { openPalette as open };
+//osa:hc041ece836c7

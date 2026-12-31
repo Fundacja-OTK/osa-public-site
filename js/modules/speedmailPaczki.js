@@ -1,26 +1,26 @@
-// „Wysyłka SpeedMail” → zakładka Paczki zleceń (sekcja 7 specyfikacji): każda przekazana paczka jest zapisana (Zlecenia_SM) —
-// plik .xlsx w stałym układzie kolumn do pobrania w każdej chwili, statusy w Selly („Złożone SpeedMail” → „Przyjęte SpeedMail”) z ponowieniem,
-// anulowanie zleceń (pojedynczo, zaznaczone albo całe paczki; towar wraca na stan; opcjonalnie od razu zmiana statusu w Selly)
-// i świadome ponowne przekazanie (z powodem — blokada duplikatów); raport wysyłek SpeedMail (speedmailImport.js).
-// Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
-// zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
-// Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { go, placeMark } from '../core/router.js?v=56c844f7';
-import { S, SM, WRITE, STATUS_WRITE, seenFiles, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState, stoppedText, smFrom } from './speedmailKit.js?v=56c844f7';
-import { shipCard } from './speedmailImport.js?v=56c844f7';
 
-const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
-const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
+
+
+
+
+
+
+import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { go, placeMark } from '../core/router.js?v=h33e912fb8931';
+import { S, SM, WRITE, STATUS_WRITE, seenFiles, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
+  zlPill, ZL_OPTS, hooks, batchState, stoppedText, smFrom } from './speedmailKit.js?v=h0739fece8fbc';
+import { shipCard } from './speedmailImport.js?v=heeafbc620a94';
+
+const details = new Map();
+const lvs = {};
 hooks.batchChanged = no => { if (no) details.delete(no); else details.clear(); };
-hooks.overdueRefresh = () => loadOverdue(true);   // po wczytaniu raportu wysyłek (speedmailImport.js)
+hooks.overdueRefresh = () => loadOverdue(true);
 
 const noOf = () => { const no = parseInt(S.query.get('paczka'), 10); return no > 0 ? no : 0; };
-// Otwarta paczka żyje w adresie obok stanu list (obie listy zakładki dzielą adres, klucze kolumn i filtrów drugiej mają prefiks „o_”)
+
 const EXTRA = { read: get => ({ no: parseInt(get('paczka'), 10) || 0 }), write: (st, p) => { if (st.no) p.set('paczka', String(st.no)); }, clear: {}, active: () => 0 };
 function hrefWith(no) {
   const sp = new URLSearchParams(S.query.toString());
@@ -46,7 +46,7 @@ async function fetchBatch(no, force) {
 }
 
 const BATCH_ST = ['przygotowane', 'pobrane', 'przeslane', 'anulowane'];
-const bst = b => b.state || SM.batchState(b);   // starszy serwer bez statusu paczki — ta sama reguła po stronie panelu
+const bst = b => b.state || SM.batchState(b);
 const stateTip = 'Status zleceń: przygotowane → pobrane (plik pobrany albo skopiowany) → przesłane (oznaczone jako wysłane do SpeedMail albo „SpeedMail przyjął”). ' +
   'Zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly (tylko przed pobraniem pliku). Anulowane = towar wrócił na stan.';
 
@@ -90,17 +90,17 @@ function batchList(e) {
   }));
 }
 
-// Alarm „paczka bez raportu wysyłki” (sm:overdue: tylko numery i liczby z tabel sm_*, bez Selly); próg w dniach roboczych jest ustawieniem
+
 const OV = { v: null, loading: false, saving: false, failed: false };
 export async function loadOverdue(force) {
   if (OV.loading || ((OV.v || OV.failed) && !force)) return;
   OV.loading = true;
-  try { OV.v = await api('sm:overdue', {}); OV.failed = false; } catch (e) { OV.failed = true; /* alarm jest dodatkiem — bez niego zakładka działa */ }
+  try { OV.v = await api('sm:overdue', {}); OV.failed = false; } catch (e) { OV.failed = true;  }
   OV.loading = false;
   S.rerender();
 }
 async function saveDays(days) {
-  if (isOffline()) { flash('error', NO_NET); return; }   // SpeedMail poza kolejką offline
+  if (isOffline()) { flash('error', NO_NET); return; }
   OV.saving = true; S.rerender();
   try { await api('sm:overdueSave', { days }); flash('', 'Zapisano próg: ' + days + ' dni roboczych'); } catch (e) { flash('error', (e && e.message) || 'Nie udało się zapisać progu.'); }
   OV.saving = false; await loadOverdue(true);
@@ -186,11 +186,11 @@ function detail(no) {
   if (!d || (!d.v && !d.loading && !d.err)) { fetchBatch(no); return skeleton(4); }
   if (!d.v) return d.err ? notice('error', d.err, ' ', el('button', { type: 'button', class: 'secondary', onclick: () => fetchBatch(no, true) }, 'Spróbuj ponownie')) : skeleton(4);
   const { batch, orders } = d.v, use = S.d.v.use;
-  for (const o of orders) if (!o.state) o.state = SM.zlState(o, batch);   // starszy serwer bez statusu zleceń — ta sama reguła po stronie panelu
+  for (const o of orders) if (!o.state) o.state = SM.zlState(o, batch);
   const act = orders.filter(o => !o.cancelled), locked = batch.fileMs > 0 || batch.sentMs > 0;
   const toSm = use.sm ? act.filter(o => use.open.includes(o.statusId)) : [];
   const toAcc = use.acc ? act.filter(o => o.statusId && o.statusId !== use.acc && (o.statusId === use.sm || use.open.includes(o.statusId))) : [];
-  const drift = act.filter(o => o.drift), stopped = act.filter(o => o.stop), again = drift.filter(canReplace).slice(0, 50);   // 50 = limit ponownych przekazań w jednej paczce (serwer)
+  const drift = act.filter(o => o.drift), stopped = act.filter(o => o.stop), again = drift.filter(canReplace).slice(0, 50);
   const numOf = new Map(orders.map(o => [o.orderId, o.orderNumber]));
   const setSt = async (list, target, title, question, then, from) => {
     if (!await askConfirm(question)) return;
@@ -234,22 +234,22 @@ function detail(no) {
   return card;
 }
 
-/** Czynne zlecenie, które wolno zastąpić nowym: bez zatrzymanych przez status w Selly i bez produktu spoza listy (serwer i tak by odmówił). */
+ 
 const canReplace = o => !o.cancelled && !o.stop && !o.driftBad && !!(S.d && S.d.v.batchOpts);
-/** Otwiera okno ponownego przekazania zamówień paczki no (czynne zlecenia serwer anuluje w tym samym zapisie). */
+ 
 function openResend(list, no) {
   S.dlg = { kind: 'resend', list: list.map(o => ({ id: o.orderId, num: o.orderNumber, tracked: !!o.tracked })), no, live: list.some(o => !o.cancelled),
     why: list.every(o => o.drift && !o.cancelled) ? 'zmiana zamówienia w Selly po przekazaniu' : 'zastępuje zlecenie z paczki nr ' + no };
   S.rerender();
 }
-/** Otwiera okno anulowania: { orderIds | batchNos, count, what, no?, numOf? }. */
+ 
 function openCancel(x) { S.dlg = { kind: 'cancel', ...x }; S.rerender(); }
 
 function dialog() {
   const d = S.dlg, cancel = d.kind === 'cancel', close = () => { S.dlg = null; S.rerender(); };
   const noteIn = el('input', { type: 'text', id: 'smDlgNote', maxlength: '200', style: 'width:100%', placeholder: cancel ? 'Powód (opcjonalnie), np. „klient zrezygnował”' : 'Powód ponownego przekazania', value: cancel ? null : d.why, 'aria-label': 'Powód' });
   if (!cancel) {
-    // Z numerem przesyłki = paczka mogła już wyjść: domyślnie poza ponownym przekazaniem, świadomie przez pole w tym samym oknie
+
     const trk = d.list.filter(o => o.tracked), n = d.list.length, many = n > 1, ok = d.live ? (many ? 'Anuluj zlecenia i przekaż ponownie' : 'Anuluj zlecenie i przekaż ponownie') : 'Przekaż ponownie';
     let okBtn = null;
     const trkOn = el('input', { type: 'checkbox', id: 'smDlgTrkOn', onchange: () => { okBtn.disabled = jobBusy() || !picked().length; okBtn.title = ''; } });
@@ -270,14 +270,14 @@ function dialog() {
           if (!ids.length) return;
           const r = await save('sm:batch', { orderIds: ids, resend: ids, resendNote: text, ...seenFiles(), ...(d.live ? { replace: d.no } : {}), ...(trkOn.checked ? { withTracking: trk.map(o => o.id) } : {}) });
           S.dlg = null;
-          // odmowa (np. ktoś był szybszy): powód zostaje na ekranie, a widok sam pokazuje stan faktyczny
+
           if (!r) { const why = S.err; details.clear(); S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
           details.delete(d.no);
           await reload('init', 'list');
           flash('', 'Zapisano paczkę nr ' + r.no); if (here()) go('/speedmail/paczki?paczka=' + r.no);
         } }, ok)));
   }
-  // Anulowanie: opcjonalnie od razu zmiana statusu w Selly (domyślnie wyłączona) — istniejącą zmianą statusu porcjami (orders:setStatus, limity i budżet Selly)
+
   const use = S.d.v.use, stCan = canWrite(STATUS_WRITE);
   const stSel = el('select', { id: 'smDlgStatus', 'aria-label': 'Nowy status zamówień w Selly', disabled: true, title: 'Status, który dostaną zamówienia w Selly po anulowaniu zleceń' },
     S.d.v.statuses.map(s => el('option', { value: s.id, selected: String(s.id) === String(use.otk || '') || null }, s.name)));
@@ -297,7 +297,7 @@ function dialog() {
         const p = d.batchNos ? { batchNos: d.batchNos, note: text, confirm: true } : d.orderIds.length === 1 ? { orderId: d.orderIds[0], note: text } : { orderIds: d.orderIds, note: text, confirm: true };
         const r = await save('sm:cancel', { ...p, ...seenFiles() }, x => 'Anulowano: ' + cnt(x.cancelled || 1, 'zlecenie', 'zlecenia', 'zleceń') + ' — towar wrócił na stan');
         S.dlg = null;
-        // odmowa (np. plik już pobrano): powód zostaje, a widok sam pokazuje stan faktyczny — następne kliknięcie jest już świadome
+
         if (!r) { const why = S.err; details.clear(); S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
         const ids = r.orderIds || [r.orderId];
         details.clear();
@@ -314,4 +314,4 @@ async function updateOrders(no, rows) {
   details.delete(no);
   await reload('init', 'list');
 }
-
+//osa:h0f17e9dd7563

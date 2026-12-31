@@ -1,30 +1,26 @@
-// Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
-// Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
-// Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=56c844f7';
-import { freshStamp } from '../core/liveRefresh.js?v=56c844f7';
-import { showWhenDirty } from '../core/dirty.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { go, addLeaveGuard, placeMark } from '../core/router.js?v=56c844f7';
-import { importRetry } from '../core/preload.js?v=56c844f7';
-import { noteVisit } from '../core/recents.js?v=56c844f7';
-import { listHashOf, backLabel } from '../core/recents.js?v=56c844f7';
-import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
-import { clientForm, saveWithMargin } from './klienciForm.js?v=56c844f7';
-import { mountBlockToggle } from './klienciBlokada.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=56c844f7';
-import { renderGroups, leaveGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=56c844f7';
-import { noteStatusFold, clientPaymentsFold, producerDiscountsFold, blockedProducersFold, subaccountsFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, leaveNative, READ_VIEW_IDS } from './klienciNatywne.js?v=56c844f7';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=56c844f7';
+
+
+
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=hcbe944f0c1e4';
+import { freshStamp } from '../core/liveRefresh.js?v=hacfa82e81662';
+import { showWhenDirty } from '../core/dirty.js?v=h41ed22072945';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { go, addLeaveGuard, placeMark } from '../core/router.js?v=h33e912fb8931';
+import { importRetry, part } from '../core/preload.js?v=h8209b9a76af5';
+import { mergeGroups, groupName } from './klienciValid.js?v=ha32319391e15';
+import { noteVisit } from '../core/recents.js?v=ha827f72bb4cb';
+import { listHashOf, backLabel } from '../core/recents.js?v=ha827f72bb4cb';
+import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=h337e3cdee931';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
-// Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
+
 const FILTERS = ['registered', 'nip', 'level', 'group', 'sp', 'country', 'type', 'newsletter', 'blocked', 'lapsed'];
 const SIZES = [25, 50, 100, 200];
-// Gotowe widoki „Widoki ▾”: [nazwa, parametry adresu, opis] (bez wyszukiwanej frazy — to dane osób)
-// Sezon 1.07–30.06 (jak w licencjach); etykieta „2026/27” liczona z daty — nazwy widoków zależą od bieżącego sezonu
+
+
 const seasonYearNow = (d = new Date()) => d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear();
 const seasonLbl = y => (y - 1) + '/' + String(y).slice(2);
 const CUR_SEASON = seasonLbl(seasonYearNow()), PREV_SEASON = seasonLbl(seasonYearNow() - 1);
@@ -38,7 +34,7 @@ const CLI_VIEWS = [
   ['Zapisani na newsletter', 'newsletter=yes', 'Klienci, którzy zgodzili się na newsletter'],
   ['Z blokadą zamówień', 'blocked=yes', 'Klienci, którym wyłączono składanie zamówień w sklepie'],
 ];
-// Eksport czyta z bazy panelu (nie z Selly — nie zużywa limitu API); górna granica tylko jako bezpiecznik
+
 const EXPORT_MAX = 50000;
 const MSG_UNAVAILABLE = 'Moduł Klienci wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
 
@@ -48,12 +44,12 @@ const adminUrl = () => (ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK;
 const sellyClientUrl = id => adminUrl() + '?a=klienci.view&id=' + encodeURIComponent(id);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 const dayStr = d => (d ? String(d).slice(0, 10) : '');
-// Układ zależny od ekranu (CSS robi resztę): telefon ≤ 640 px; tablet poziomo z dotykiem = lista + podgląd karty obok
+
 const mq = q => typeof matchMedia === 'function' && matchMedia(q).matches;
 const isPhone = () => mq('(max-width: 640px)');
 const canSplit = () => mq('(pointer: coarse) and (min-width: 1000px) and (orientation: landscape)');
 const isListHash = h => /^#\/klienci(\?|$)/.test(h || '');
-/** Poziom cen słowami: indywidualny rabat ma pierwszeństwo (tak liczy sklep); detaliczny = '' przy short (domyślny, bez szumu). */
+ 
 const levelLabel = (lv, disc, short) => (Number(disc) > 0 ? 'rabat ' + String(disc).replace('.', ',') + '%'
   : lv == null || lv === '' ? '' : Number(lv) === 0 ? (short ? '' : 'detaliczny') : 'rabaty — poziom ' + lv);
 
@@ -64,10 +60,10 @@ function unavailableBox(extra) {
     el('p', null, el('button', { type: 'button', class: 'secondary', onclick: () => mountRoute() }, 'Spróbuj ponownie'))));
 }
 
-// ─── Lista (wspólny komponent core/listView.js) ─────────────────────────────
 
-/** Parametry clients:list ze stanu listy (filtry z Selly płasko, jak w akcji). */
-// Pola „Szukaj w ▾” (klucze = allowlista CLIENT_SEARCH w worker/modules/catalog.js); null = wszystkie
+
+ 
+
 const CLI_SEARCH_IN = [
   { key: 'name', label: 'nazwa', tip: 'Imię i nazwisko klienta' },
   { key: 'email', label: 'e-mail', tip: 'Adres e-mail' },
@@ -103,8 +99,8 @@ const COLS = [
   { key: 'orders', label: 'Zamówień', sort: true, num: true, tip: 'Liczba zamówień klienta w kopii zamówień panelu (dopasowanie po koncie klienta lub e-mailu)', cell: r => String(r.orders == null ? 0 : r.orders) },
   { key: 'created', label: 'Utworzony', sort: true, firstDir: 'desc', cls: 'nw', tip: 'Data założenia konta klienta w sklepie', tipHeader: false, cell: r => dayStr(r.created) },
 ];
-/** Skrót wiersza (karta listy na telefonie i lista w podglądzie na tablecie; na komputerze ukryty — dane są w kolumnach):
- *  miejscowość · grupa albo poziom cen · liczba zamówień · ostatnie zamówienie. */
+
+
 function rowSummary(r) {
   const n = Number(r.orders) || 0, grp = groupLabel(r) || levelLabel(r.level, r.discount, true);
   const parts = [r.city ? ['cli-city', r.city, 'Miejscowość z adresu wysyłki'] : null, grp ? ['cli-grp', grp, groupLabel(r) ? 'Grupa klienta' : 'Poziom cen klienta'] : null,
@@ -112,10 +108,10 @@ function rowSummary(r) {
     r.lastOrder ? ['cli-last', 'ost. ' + dayStr(r.lastOrder), 'Data ostatniego zamówienia'] : null].filter(Boolean);
   return el('div', { class: 'cli-sum' }, parts.map(([c, t, tip]) => el('span', { class: c, title: tip }, t)));
 }
-/** Adres listy do „← Wróć do listy” — tylko z widoku listy (w podglądzie obok karty adres to już karta). */
+ 
 function noteListHash() { if (isListHash(location.hash)) S.listHash = location.hash; }
 
-// Szybkie filtry dotykiem (chipy nad listą): te same parametry co panel „Filtry”, łączone (i); „Wszyscy” zdejmuje tylko je
+
 const QUICK = [
   ['blocked', 'yes', 'Zablokowani', 'Klienci z blokadą składania zamówień w sklepie'],
   ['nip', 'yes', 'Z NIP', 'Klienci z NIP w danych do faktury (firmy, szkoły, parafie)'],
@@ -142,7 +138,7 @@ function quickChips() {
   return node;
 }
 
-// Filtry z Selly; pierwsza opcja („wszyscy”, „bez ograniczeń”) = brak filtra
+
 const fsel = (key, label, tip, options) => ({ key, label, tip, options, id: 'cliF_' + key, all: false });
 const FILTER_DEFS = [
   fsel('registered', 'Rejestracja', 'Klient zarejestrowany ma konto z loginem w sklepie; niezarejestrowany to dane z zamówienia gościa', [['', 'wszyscy'], ['yes', 'zarejestrowani'], ['no', 'niezarejestrowani']]),
@@ -158,23 +154,36 @@ const FILTER_DEFS = [
 ];
 const groupOpts = () => mergeGroups((S.meta && S.meta.groups) || [], S.groupOpts || []);
 const handlerOf = id => (((S.meta && S.meta.handlers) || []).find(h => String(h.id) === String(id)) || {}).name || '';
-/** „nazwisko (nr X)”, a bez dopasowania sam numer — numer zawsze widać, bo to on jest zapisany u klienta. */
+ 
 const handlerLabel = (id, name) => (name ? name + ' (nr ' + id + ')' : 'nr ' + id);
-/** Opiekun na karcie (odświeża się po wczytaniu słowników). */
+ 
 function handlerText(id) {
   const node = el('span');
   const paint = () => { const name = handlerOf(id); node.textContent = handlerLabel(id, name); node.title = name ? 'Nazwisko z listy opiekunów na karcie zamówienia w Selly, dopasowane po numerze pracownika (zgodność numerów niesprawdzona). U klienta zapisany jest numer.' : 'Numer pracownika zapisany u klienta — nie ma do niego nazwiska na liście opiekunów z karty zamówienia.'; };
   paint();
-  loadMeta();   // wejście prosto na kartę: słowników jeszcze nikt nie pobrał
+  loadMeta();
   if (S.metaP) S.metaP.then(paint);
   return node;
 }
 const groupLabel = r => (r.groupId && String(r.groupId) !== '0' ? groupName(groupOpts(), r.groupId) : '');
-/** Nazwy grup z Selly (natywna lista, raz na 5 min) — do kolumny „Grupa” i menu „Przypisz do grupy”. Błąd = zostają numery / nazwy własne. */
+ 
+
+const PARTS = part(() => import('./klienciCzesci.js?v=h460e6c3665d9'), import.meta.url);
+const READ_VIEW_IDS = ['adresy', 'faktury-erp', 'ceny-produktow'];
+const leaveNative = () => { if (PARTS.now) PARTS.now.leaveNative(); };
+const leaveGroups = () => { if (PARTS.now) PARTS.now.leaveGroups(); };
+ 
+function withParts(draw) {
+  if (PARTS.now) { draw(); return; }
+  const my = S.routeSeq;
+  S.detailBox.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję…')));
+  PARTS.get().then(() => { if (my === S.routeSeq) draw(); }, e => { if (my === S.routeSeq) S.detailBox.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', role: 'alert', id: 'cliPartError' }, e.message + ' ',
+    el('a', { href: S.listHash, class: 'btn-secondary' }, '← Wróć do listy'), ' ', el('button', { type: 'button', class: 'secondary', onclick: () => withParts(draw) }, 'Spróbuj ponownie')))); });
+}
 function loadGroupOpts() {
   if (S.groupOptsLoading || S.groupOpts) return;
   S.groupOptsLoading = true;
-  sellyGroups().then(r => { S.groupOpts = r.ok ? r.groups : []; if (S.lv && S.lv.data && !S.lv.node.hidden) S.lv.render(); }).finally(() => { S.groupOptsLoading = false; });
+  PARTS.get().then(m => m.sellyGroups()).then(r => { S.groupOpts = r.ok ? r.groups : []; if (S.lv && S.lv.data && !S.lv.node.hidden) S.lv.render(); }).catch(() => {  }).finally(() => { S.groupOptsLoading = false; });
 }
 function syncFacets() {
   const f = S.meta || {};
@@ -188,11 +197,11 @@ function loadMeta() {
   S.metaP = api('clients:meta').then(m => { S.meta = m || {}; S.facets = (m && m.facets) || {}; syncFacets(); S.ui.osa.sync(); }).catch(() => {}).then(() => { S.facetsLoading = false; });
 }
 
-/** Pasek zaznaczenia: przypisanie do grupy (podgląd → potwierdzenie → zapis po kolei, klienciGrupy.js). */
+ 
 function bulkActions(rows) {
   const u = S.ui;
   const picked = () => rows.map(r => ({ id: String(r.id), name: r.name || r.email || 'Klient ' + r.id, groupId: r.groupId }));
-  const start = (id, name) => bulkGroupDialog(u.dlg, picked(), { id, name }, { groups: groupOpts(), onDone: ids => { for (const x of ids) S.lv.selection.delete(x); S.lv.reload(); } });
+  const start = async (id, name) => { try { await PARTS.get(); } catch (e) { flash('', e.message, 'error'); return; } PARTS.now.bulkGroupDialog(u.dlg, picked(), { id, name }, { groups: groupOpts(), onDone: ids => { for (const x of ids) S.lv.selection.delete(x); S.lv.reload(); } }); };
   return [
     el('a', { href: '#/klienci/grupy', class: 'btn-secondary', title: 'Brakuje grupy? Utwórz ją na ekranie „Grupy klientów”' }, 'Nowa grupa…'),
     menuButton({ id: 'cliGroupMenu', label: 'Przypisz do grupy', cls: 'primary', write: 'klienci', title: 'Ustaw grupę wszystkim zaznaczonym klientom (najpierw pokażemy podgląd zmiany do potwierdzenia)',
@@ -219,7 +228,7 @@ function buildList() {
     { label: 'Eksport CSV w Selly ↗', title: 'Oryginalny eksport Selly (z polami, których panel nie pokazuje)', run: () => window.open(adminUrl() + '?a=klienci', '_blank', 'noopener') }] });
   u.addBtn = el('a', { write: 'klienci', href: '#/klienci/nowy', class: 'btn-primary', id: 'cliAdd', title: 'Dodaj nowego klienta (konto w sklepie)' }, '+ Dodaj klienta');
   u.osa = osaBar({ prefix: 'cliOsa', withLicense: false, tagMode: true, getQ: () => S.lv.state, apply: patch => S.lv.set(patch), facets: () => S.facets });
-  // Pasek OSA zwijany: domyślnie jedna linia z podsumowaniem; wybór pamiętany w tej przeglądarce (localStorage w try/catch w store())
+
   const OSA_OPEN_KEY = 'osa-cli-osabar';
   const osaOpen = () => store(OSA_OPEN_KEY) === true;
   u.osaBtn = el('button', { type: 'button', class: 'ghost cli-osa-toggle', id: 'cliOsaToggle', 'aria-controls': 'cliOsaBar' });
@@ -243,16 +252,16 @@ function buildList() {
   u.osaRender();
   u.dlg = el('div', { id: 'cliDlg' });
   u.quick = quickChips();
-  // Telefon: wyszukiwarka pod kciukiem — przycisk u dołu ekranu, gdy pole szukania zniknęło przy przewijaniu (CSS pokazuje go tylko ≤ 640 px)
+
   u.find = el('button', { type: 'button', class: 'secondary cli-find', id: 'cliFind', hidden: true, title: 'Wróć do pola wyszukiwania klientów', 'aria-label': 'Szukaj klientów',
     onclick: () => { const q = document.getElementById('cliSearch'); if (!q) return; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); } }, '⌕ Szukaj');
-  // Telefon / tablet w pionie: filtry jako arkusz od dołu — „Gotowe” zamyka (na komputerze ukryte, panel jest obok listy)
+
   u.fpDone = el('button', { type: 'button', class: 'secondary cli-fp-done', id: 'cliFpDone', title: 'Zamknij filtry i pokaż listę (wybrane filtry zostają)',
     onclick: () => { S.fpUser = false; S.lv.openFilters(false); const b = document.getElementById('cliFiltersBtn'); if (b) b.focus({ preventScroll: true }); } }, 'Gotowe — pokaż klientów');
   const sellyList = () => sellyLink('Panel Selly ↗', adminUrl() + '?a=klienci', 'Otwiera listę klientów w panelu Selly w nowej karcie');
   S.lv = listView({
     id: 'cli', route: '/klienci', title: 'Klienci', storeKey: 'klienci',
-    memQ: true,   // fraza (nazwiska, e-maile, telefony, NIP) tylko w pamięci karty — nie w adresie / historii przeglądarki
+    memQ: true,
     intro: [el('div', { class: 'sub' }, 'Klienci sklepu (kopia odświeżana w tle). Kliknij klienta, aby zobaczyć dane, zamówienia i notatkę.')],
     hideCol: c => c.key === 'prevValue' && !(S.lv && S.lv.state.filters && S.lv.state.filters.lapsed),
     columns: COLS, columnsStore: 'osa-cli-cols', defaultSort: { key: 'created', dir: 'desc' }, sizes: SIZES, defaultSize: 50, sizeStore: 'osa-cli-size',
@@ -269,7 +278,7 @@ function buildList() {
     keepOnReturn: true, load: st => api('clients:list', listParams(st)),
     onSync: st => {
       u.osa.sync(); u.osaRender(); if (S.meta) syncFacets(); u.quick.sync(st);
-      // na wąskim ekranie aktywny filtr nie otwiera sam panelu (zasłaniałby listę) — licznik „Filtry (N)” i chipy pokazują, co działa
+
       if (mq('(max-width: 979px)') && !S.fpUser) S.lv.openFilters(false);
       S.quickTap = false;
     },
@@ -305,7 +314,7 @@ async function exportAll(kind) {
   } catch (e) { flash('', 'Nie udało się pobrać klientów: ' + (e.message || 'błąd')); }
 }
 
-// ─── Szczegóły ──────────────────────────────────────────────────────────────
+
 
 function addressBlock(o, p) {
   const g = k => o[p + '_' + k] || '';
@@ -313,12 +322,12 @@ function addressBlock(o, p) {
   return lines.length ? el('div', null, lines.map(l => el('div', null, l))) : el('span', { class: 'muted' }, 'brak danych');
 }
 
-/** Sekcja karty zwijana nagłówkiem (telefon: domyślnie zwinięte poza najważniejszymi — `openPhone`). */
+ 
 function secFold(id, title, sub, body, openPhone, extraCls) {
   return el('details', { class: 'card fold cli-sec' + (extraCls ? ' ' + extraCls : ''), id, open: openPhone || !isPhone() ? true : null },
     el('summary', { title: sub || title }, el('h2', null, title), sub ? el('span', { class: 'muted small' }, sub) : null), body);
 }
-/** Sekcje „z Selly” (ładowane na żądanie) w jednej grupie zwijanej. Odwracalne: GROUP_SELLY = false wraca do osobnych sekcji jedna pod drugą. */
+ 
 const GROUP_SELLY = true;
 function sellyGroup(folds) {
   if (!GROUP_SELLY) return folds;
@@ -327,7 +336,7 @@ function sellyGroup(folds) {
       el('h2', null, 'Więcej z Selly (' + folds.length + ')'), el('span', { class: 'muted small' }, 'Adresy dodatkowe, ceny, rabaty, producenci, limit zamówień i inne — pobierane po rozwinięciu')),
     el('div', { class: 'kf-fold-body cli-selly-body' }, folds));
 }
-/** Kontakt w nagłówku karty: link (tel: / mailto:) + „kopiuj” (44 px przy dotyku). */
+ 
 function contactItem(kind, value, href) {
   const what = kind === 'tel' ? 'numer telefonu' : 'adres e-mail';
   return el('span', { class: 'cli-ct cli-ct-' + kind },
@@ -343,7 +352,7 @@ async function renderDetail(id) {
   const my = ++S.routeSeq, box = S.detailBox;
   box.replaceChildren(el('div', { class: 'card' }, loadingBox('Pobieram klienta…')));
   let r;
-  try { r = await api('clients:get', { id }); } catch (e) {
+  try { [r] = await Promise.all([api('clients:get', { id }), PARTS.get()]); } catch (e) {
     if (my !== S.routeSeq) return;
     box.replaceChildren(isUnavailable(e) ? unavailableBox() : el('div', { class: 'card' }, el('div', { class: 'empty error' }, 'Nie udało się pobrać klienta: ' + (e.message || 'błąd'),
       el('div', null, el('a', { href: S.listHash, class: 'btn-secondary' }, '← Wróć do listy'), ' ', el('button', { type: 'button', class: 'secondary', onclick: () => renderDetail(id) }, 'Spróbuj ponownie')))));
@@ -352,10 +361,10 @@ async function renderDetail(id) {
   if (my !== S.routeSeq) return;
   const c = r.client || {};
   const name = fullName(c.first_name, c.last_name) || c.invoice_company || c.email || ('Klient ' + id);
-  noteVisit({ t: 'client', id, label: fullName(c.first_name, c.last_name) || c.invoice_company || ('Klient ' + id) });   // bez e-maila w „Ostatnich”
+  noteVisit({ t: 'client', id, label: fullName(c.first_name, c.last_name) || c.invoice_company || ('Klient ' + id) });
   const stName = sid => { const s = (r.statuses || []).find(x => String(x.id) === String(sid)); return s ? s.name : (sid == null || sid === '' ? '—' : 'Status ' + sid); };
 
-  // Notatka z edycją
+
   const noteHost = el('div', { id: 'cliNoteBox' });
   const showNote = () => noteHost.replaceChildren(
     c.notes ? el('p', { class: 'cli-note-text', id: 'cliNoteText' }, c.notes) : el('p', { class: 'muted', id: 'cliNoteText' }, 'Brak notatki.'),
@@ -370,15 +379,15 @@ async function renderDetail(id) {
   function editNote(draft) {
     const ta = el('textarea', { id: 'cliNoteInput', rows: '5', maxlength: '5000', 'aria-label': 'Notatka klienta' });
     ta.value = draft ? draft.text : c.notes || '';
-    const moved = draft && normNote(draft.base) !== normNote(c.notes);   // ktoś zmienił notatkę, zanim zapisaliśmy swoją
+    const moved = draft && normNote(draft.base) !== normNote(c.notes);
     const msg = el('div', { role: 'status' });
     const save = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliNoteSave', title: 'Zapisuje notatkę w Selly', onclick: async () => {
       save.disabled = true;
-      const here = placeMark(noteHost);   // w trakcie zapisu można otworzyć innego klienta — jego karty i notatki nie ruszamy
+      const here = placeMark(noteHost);
       try { await api('clients:update', { id, notes: ta.value }); flash('', 'Notatka zapisana w Selly'); if (here()) { S.note = null; renderDetail(id); } }
       catch (e) { save.disabled = false; if (!here()) flash('', 'Notatka klienta ' + id + ' nie zapisała się: ' + (e.message || 'błąd'), 'error'); msg.replaceChildren(el('div', { class: 'notice error' }, 'Nie udało się zapisać: ' + (e.message || 'błąd'))); }
     } }, 'Zapisz');
-    // „Zapisz” tylko przy rzeczywistej zmianie treści (CRLF = LF, spacje na brzegach bez znaczenia); „Anuluj” zawsze
+
     const sync = () => { const d = normNote(ta.value) !== normNote(c.notes); S.note = d ? { id, text: ta.value, base: c.notes || '' } : null; showWhenDirty(save, d, ta); };
     ta.addEventListener('input', sync);
     noteHost.replaceChildren(ta, msg, el('div', { class: 'ord-actions' }, el('button', { type: 'button', class: 'secondary', id: 'cliNoteCancel', onclick: () => { S.note = null; showNote(); } }, 'Anuluj'), save));
@@ -389,7 +398,7 @@ async function renderDetail(id) {
   showNote();
   if (S.note && S.note.id === id) editNote(S.note);
 
-  // Zamówienia: najnowsze pierwsze; na telefonie wiersz = karta i najpierw 5, reszta po „Pokaż wszystkie”
+
   const orders = r.orders || [];
   const paid = orders.reduce((s, o) => s + (Number(o.paid) || 0), 0);
   const cut = isPhone() && orders.length > 5;
@@ -404,7 +413,7 @@ async function renderDetail(id) {
   const ordersCard = secFold('cliOrdersSec', 'Zamówienia klienta (' + orders.length + ')', 'Dopasowane po koncie klienta lub e-mailu; najnowsze pierwsze (do 200).', el('div', null, orders.length && r.ordersNote ? el('p', { class: 'muted small', id: 'cliOrdersNote' }, r.ordersNote) : null, ordTable, moreOrd), orders.length > 0 || !!r.ordersNote);
 
   const osaCard = el('div', { id: 'cliOsaCard' }), relHost = el('div'), blockHost = el('span', { id: 'cliBlockHost', class: 'cli-block' });
-  mountBlockToggle(blockHost, id, () => sellyLink('Blokada zamówień w Selly ↗', sellyClientUrl(id), 'Otwiera kartę klienta w Selly — tam ustawisz blokadę składania zamówień'));
+  PARTS.now.mountBlockToggle(blockHost, id, () => sellyLink('Blokada zamówień w Selly ↗', sellyClientUrl(id), 'Otwiera kartę klienta w Selly — tam ustawisz blokadę składania zamówień'));
   fillOsa(osaCard, id, my);
   const fresh = freshStamp({ id: 'cliCard', source: 'kopii klientów', onRefresh: () => renderDetail(id) });
   fresh.set(r.syncedMs);
@@ -430,12 +439,12 @@ async function renderDetail(id) {
       fact('Zamówień', String(orders.length), 'Zamówienia dopasowane po koncie klienta lub e-mailu (kopia panelu, do 200)'),
       fact('Ostatnie', last ? el('a', { href: '#/zamowienia/' + encodeURIComponent(last.id), title: 'Otwórz najnowsze zamówienie' }, dayStr(last.date)) : '—', 'Data najnowszego zamówienia klienta'),
       fact('Zapłacono', orders.length ? money(paid) + ' zł' : '—', 'Suma kwot uznanych w Selly za zapłacone we wszystkich zamówieniach z listy'),
-      fact('Grupa', cardGroup(id, c.group_id, { meta: (S.meta && S.meta.groups) || [], onSaved: () => { S.groupOpts = null; if (my === S.routeSeq) renderDetail(id); } }), 'Grupa klienta w Selly — „Zmień” przypisuje klienta do innej grupy (zapis w Selly). Nowe grupy: Więcej ▾ → Grupy klientów', 'wide')),
+      fact('Grupa', PARTS.now.cardGroup(id, c.group_id, { meta: (S.meta && S.meta.groups) || [], onSaved: () => { S.groupOpts = null; if (my === S.routeSeq) renderDetail(id); } }), 'Grupa klienta w Selly — „Zmień” przypisuje klienta do innej grupy (zapis w Selly). Nowe grupy: Więcej ▾ → Grupy klientów', 'wide')),
     el('div', { class: 'ord-actions cli-acts' },
       blockHost, el('span', { class: 'spacer' }),
       sellyLink('Otwórz w panelu Selly ↗', sellyClientUrl(id), 'Otwiera kartę klienta w panelu administracyjnym Selly'),
       el('a', { write: 'klienci', href: editHref, class: 'btn-primary', id: 'cliEdit', title: 'Edytuj dane klienta (zapis do Selly)' }, 'Edytuj dane')));
-  // Telefon: najczęstsze akcje przyklejone u dołu (zadzwoń / napisz / edytuj — jedyna główna; nagłówkowe „Edytuj dane” chowa CSS)
+
   const dock = el('div', { class: 'cli-dock', id: 'cliDock' },
     c.phone ? el('a', { href: telHref(c.phone), class: 'btn-secondary', title: 'Zadzwoń do klienta' }, '☎ Zadzwoń') : null,
     c.email ? el('a', { href: 'mailto:' + c.email, class: 'btn-secondary', title: 'Napisz e-mail do klienta' }, '✉ Napisz') : null,
@@ -455,24 +464,24 @@ async function renderDetail(id) {
       account.children.length ? secFold('cliAccountSec', 'Konto i cennik', 'Poziom cen, rabat, daty, zgody', account)
         : secFold('cliAccountSec', 'Konto i cennik', 'Poziom cen, rabat, daty, zgody', el('p', { class: 'muted' }, 'Brak zapisanych danych konta (cennik, rabat, zgody) — w kopii panelu nie ma tu nic do pokazania.'), false, 'ord-sec-empty'),
       secFold('cliAddrSec', 'Adresy', 'Dane do faktury i adres wysyłki', dl([['Dane do faktury', addressBlock(c, 'invoice')], ['Adres wysyłki', addressBlock(c, 'ship')]]), true)),
-    osaCard, relHost, sellyGroup([addressesFold(id, adminUrl()), pricesFold(id, adminUrl()), producerDiscountsFold(id, adminUrl()), blockedProducersFold(id, adminUrl()),
-      noteStatusFold(id, adminUrl()), limitFold(id, adminUrl()), clientPaymentsFold(id, adminUrl()), affiliateFold(id), subaccountsFold(id, adminUrl()), erpInvoicesFold(id, adminUrl()), sellyOnlyBlock(id, adminUrl())]),
+    osaCard, relHost, sellyGroup([PARTS.now.addressesFold(id, adminUrl()), PARTS.now.pricesFold(id, adminUrl()), PARTS.now.producerDiscountsFold(id, adminUrl()), PARTS.now.blockedProducersFold(id, adminUrl()),
+      PARTS.now.noteStatusFold(id, adminUrl()), PARTS.now.limitFold(id, adminUrl()), PARTS.now.clientPaymentsFold(id, adminUrl()), PARTS.now.affiliateFold(id), PARTS.now.subaccountsFold(id, adminUrl()), PARTS.now.erpInvoicesFold(id, adminUrl()), PARTS.now.sellyOnlyBlock(id, adminUrl())]),
     dock);
   fillExtra(id, my, relHost);
 }
 
-/** Subkonta / konto główne i nazwa grupy z kopii (jedno lekkie zapytanie, bez Selly). */
+ 
 async function fillExtra(id, my, relHost) {
   let x = null;
   try { x = await api('clients:extra', { id }); } catch (e) { return; }
   if (my !== S.routeSeq || !x) return;
-  const b = relatedBlock(x);
+  const b = PARTS.now.relatedBlock(x);
   if (b) relHost.replaceChildren(b);
   const gb = document.getElementById('cliGroupBox');
   if (gb && gb.update && x.groups) gb.update(x.groups);
 }
 
-/** Sekcja „Orszak (z notatki)”: pola wyliczone z notatki (wiersz listy klientów, wyszukany po ID). */
+ 
 async function fillOsa(host, id, my) {
   let row = S.lv && S.lv.data && (S.lv.data.rows || []).find(x => String(x.id) === String(id));
   if (!row) { try { const r = await api('clients:list', { q: String(id), pageSize: 10 }); row = r.rows.find(x => String(x.id) === String(id)) || null; } catch (e) { row = null; } }
@@ -483,10 +492,10 @@ async function fillOsa(host, id, my) {
     has ? d : el('p', { class: 'muted', id: 'cliOsaNone' }, 'Notatka klienta nie zawiera danych orszaku (województwo, rodzaj podmiotu, tytuł, tagi).'), has));
 }
 
-// ─── Formularz: dodawanie i edycja ──────────────────────────────────────────
+
 
 function dropGuard() { S.leave = null; }
-// S.leave(hash): formularz klienta; S.note: { id, text, base } — notatka w trakcie edycji (przetrwa odświeżenie karty, np. po zmianie grupy albo blokady)
+
 addLeaveGuard(h => (S.leave && S.leave(h)) || (S.note ? 'Masz niezapisaną notatkę klienta. Opuścić bez zapisywania?' : null));
 
 async function renderForm(id) {
@@ -494,7 +503,7 @@ async function renderForm(id) {
   box.replaceChildren(el('div', { class: 'card' }, loadingBox(creating ? 'Przygotowuję formularz…' : 'Pobieram klienta…')));
   let client = null, meta = S.meta;
   try {
-    const [r, m] = await Promise.all([id ? api('clients:get', { id }) : null, meta ? meta : api('clients:meta').catch(() => ({}))]);
+    const [r, m] = await Promise.all([id ? api('clients:get', { id }) : null, meta ? meta : api('clients:meta').catch(() => ({})), PARTS.get()]);
     client = r && r.client; meta = S.meta = m || {};
   } catch (e) {
     if (my !== S.routeSeq) return;
@@ -504,7 +513,7 @@ async function renderForm(id) {
   }
   if (my !== S.routeSeq) return;
   const name = client ? (fullName(client.first_name, client.last_name) || client.invoice_company || client.email || ('Klient ' + id)) : '';
-  const form = clientForm({ client, groups: (meta && meta.groups) || [], handlers: (meta && meta.handlers) || [], creating, checkDiscount: pct => api('clients:discountCheck', { pct: String(pct) }) });
+  const form = PARTS.now.clientForm({ client, groups: (meta && meta.groups) || [], handlers: (meta && meta.handlers) || [], creating, checkDiscount: pct => api('clients:discountCheck', { pct: String(pct) }) });
   const back = creating ? S.listHash : '#/klienci/' + encodeURIComponent(id);
   const msg = el('div', { role: 'alert', id: 'cliFormMsg' });
   let busy = false;
@@ -520,13 +529,13 @@ async function renderForm(id) {
     try {
       if (creating) {
         const fields = form.all(), password = form.password() || undefined;
-        const r = await saveWithMargin(discountConfirm => api('clients:create', { fields, password, discountConfirm }), form.discountSeen());
+        const r = await PARTS.now.saveWithMargin(discountConfirm => api('clients:create', { fields, password, discountConfirm }), form.discountSeen());
         if (!r) { unlock(); return; }
         flash('', r.generatedPassword ? 'Klient dodany. Hasło jest losowe — klient ustawi własne przez „Zapomniałem hasła” w sklepie.' : 'Klient dodany w Selly');
         if (here()) { dropGuard(); go(r.id ? '/klienci/' + encodeURIComponent(r.id) : '/klienci'); }
       } else {
-        // rabat zbyt wysoki dla części produktów: serwer odmawia i podaje ostrzeżenie, zapis dopiero po potwierdzeniu (klienciForm.js)
-        if (!await saveWithMargin(discountConfirm => api('clients:save', { id, fields: changes, discountConfirm }), form.discountSeen())) { unlock(); return; }
+
+        if (!await PARTS.now.saveWithMargin(discountConfirm => api('clients:save', { id, fields: changes, discountConfirm }), form.discountSeen())) { unlock(); return; }
         flash('', 'Zmiany zapisane w Selly');
         if (here()) { dropGuard(); go('/klienci/' + encodeURIComponent(id)); }
       }
@@ -537,7 +546,7 @@ async function renderForm(id) {
       msg.replaceChildren(el('div', { class: 'notice error' }, (e.message || 'Nie udało się zapisać.') + ' ', dup && /już istnieje/.test(e.message) ? el('a', { href: '#/klienci/' + dup[1], class: 'btn-secondary' }, 'Otwórz istniejącego klienta') : null));
     }
   };
-  // Pasek zapisu przyklejony u dołu; przy edycji widoczny tylko przy rzeczywistej zmianie (form.dirty — porównanie jak core/dirty.js), przy dodawaniu zawsze
+
   const backLink = el('a', { href: back, class: 'btn-secondary', id: 'cliBack', title: 'Wróć bez zapisywania', onclick: () => dropGuard() }, creating ? '← Wróć do listy' : '← Wróć do karty klienta');
   const bar = el('div', { class: 'save-bar cli-form-bar', id: 'cliFormBar', role: 'region', 'aria-label': 'Zapis klienta' }, msg,
     el('span', { class: 'cli-form-hint muted small' }, creating ? 'Nowe konto klienta w sklepie' : 'Zapiszą się tylko zmienione pola'), el('span', { class: 'spacer' }),
@@ -547,7 +556,7 @@ async function renderForm(id) {
   form.node.addEventListener('input', syncBar); form.node.addEventListener('change', syncBar);
   new MutationObserver(syncBar).observe(msg, { childList: true });
   S.leave = h => (form.dirty() && !/^#\/klienci\/(nowy|\d+\/edytuj)/.test(h) ? 'Masz niezapisane zmiany klienta. Opuścić stronę bez zapisywania?' : null);
-  // Telefon: formularz jako pełnoekranowy arkusz (.cli-form w klienci.css) z przyklejonym nagłówkiem i paskiem zapisu
+
   box.replaceChildren(el('div', { class: 'cli-form', id: 'cliForm' },
     el('div', { class: 'card cli-form-head' },
       el('div', { class: 'ord-detail-top' }, backLink, el('span', { class: 'spacer' }),
@@ -559,7 +568,7 @@ async function renderForm(id) {
   const first = box.querySelector('#cf_first_name'); if (first && creating) first.focus();
 }
 
-// ─── Trasa ──────────────────────────────────────────────────────────────────
+
 
 const NATIVE_VIEWS = ['notatki', 'subkonta-uprawnienia', ...READ_VIEW_IDS];
 
@@ -568,7 +577,7 @@ function mountRoute() {
   if (!S.lv) buildList();
   registerListKeys({ screen: 'klienci', table: 'cliTable', filters: 'cliFiltersBtn', export: 'cliExport', search: 'cliSearch', cols: 'cliCols', back: 'cliBack',
     extra: [{ keys: ['n'], label: 'N', desc: 'Dodaj klienta', id: 'cliAdd' }, { keys: ['e'], label: 'E', desc: 'Karta: edytuj dane klienta', id: 'cliEdit' }, { keys: ['t'], label: 'T', desc: 'Karta: edytuj notatkę', id: 'cliNoteEdit' }, { keys: ['b'], label: 'B', desc: 'Zablokuj lub odblokuj konto (na karcie)', id: 'cliBlockBtn' }] });
-  // Tablet poziomo (dotyk): karta klienta jako podgląd obok listy, gdy lista jest już wczytana (klik w inny wiersz = inny klient)
+
   const isCard = !!route.id && !route.sub && !['nowy', 'grupy', 'import', 'notatki', 'subkonta-uprawnienia', ...READ_VIEW_IDS].includes(route.id);
   const wasSplit = S.split;
   S.split = isCard && canSplit() && !!S.lv.data;
@@ -578,17 +587,17 @@ function mountRoute() {
   dropGuard(); S.note = null;
   if (!NATIVE_VIEWS.includes(route.id)) leaveNative();
   if (route.id !== 'grupy') leaveGroups();
-  const params = { parts: route.rest, query: route.query };   // ekrany natywne: dalsza część adresu (karta, filtry)
-  if (route.id === 'notatki') { S.routeSeq++; renderNotes(S.detailBox, { back: S.listHash, params }); return; }
-  if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; renderSubPerms(S.detailBox, { back: S.listHash, params }); return; }
-  if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; renderReadView(S.detailBox, { back: S.listHash, id: route.id, params }); return; }
-  if (route.id === 'grupy') { S.routeSeq++; renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, query: route.query, rest: route.rest }); return; }
+  const params = { parts: route.rest, query: route.query };
+  if (route.id === 'notatki') { S.routeSeq++; withParts(() => PARTS.now.renderNotes(S.detailBox, { back: S.listHash, params })); return; }
+  if (route.id === 'subkonta-uprawnienia') { S.routeSeq++; withParts(() => PARTS.now.renderSubPerms(S.detailBox, { back: S.listHash, params })); return; }
+  if (READ_VIEW_IDS.includes(route.id)) { S.routeSeq++; withParts(() => PARTS.now.renderReadView(S.detailBox, { back: S.listHash, id: route.id, params })); return; }
+  if (route.id === 'grupy') { S.routeSeq++; withParts(() => PARTS.now.renderGroups(S.detailBox, { sellyUrl: adminUrl(), back: S.listHash, query: route.query, rest: route.rest })); return; }
   if (route.id === 'import') {
     const my = ++S.routeSeq;
     const meta = S.meta ? Promise.resolve(S.meta) : api('clients:meta').then(m => (S.meta = m || {})).catch(() => ({}));
     S.detailBox.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję…')));
-    // import z pliku (~60 KB kodu) wczytywany dopiero tutaj — lista i karta klienta go nie potrzebują
-    Promise.all([importRetry(() => import('./klienciImport.js?v=56c844f7'), import.meta.url), meta])
+
+    Promise.all([importRetry(() => import('./klienciImport.js?v=hbe7de38ae7ce'), import.meta.url), meta])
       .then(([im, m]) => { if (my === S.routeSeq) im.renderImport(S.detailBox, { back: S.listHash, meta: m, isCurrent: () => my === S.routeSeq }); })
       .catch(() => { if (my === S.routeSeq) S.detailBox.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', role: 'alert' }, 'Nie udało się wczytać importu — sprawdź połączenie. ',
         el('button', { type: 'button', class: 'secondary', onclick: () => mountRoute() }, 'Spróbuj ponownie')))); });
@@ -597,9 +606,9 @@ function mountRoute() {
   if (route.id === 'nowy' || (route.id && route.sub === 'edytuj')) { renderForm(route.id === 'nowy' ? '' : route.id); return; }
   if (route.id) { renderDetail(route.id); return; }
   S.routeSeq++;
-  loadMeta(); loadGroupOpts();
-  S.lv.mount(route.query);
-  S.listHash = location.hash || '#/klienci';   // po mount: adres już bez frazy (?q= z linku)
+  loadMeta();
+  S.lv.mount(route.query).then(loadGroupOpts);
+  S.listHash = location.hash || '#/klienci';
 }
 
 export default {
@@ -614,3 +623,4 @@ export default {
   },
   unmount() { leaveNative(); leaveGroups(); if (S.lv) S.lv.stop(); S.routeSeq++; dropGuard(); S.note = null; },
 };
+//osa:h10d1783a1b67

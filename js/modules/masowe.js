@@ -1,21 +1,21 @@
-// Masowa zmiana cen / danych / kategorii: jeden ekran w trzech trybach (pozycje menu „Masowa zmiana cen”, „…danych”, „…kategorii”).
-// Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
-// 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
-// Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, canWrite, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { shortcuts } from '../core/shortcuts.js?v=56c844f7';
-import { batchLabel, runBatch, activeBatch, isActive, autoChoice, askBatch } from './masowePartia.js?v=56c844f7';
 
-/** Nagłówek kolumny z tooltipem (bez wyjaśnienia tooltip = nazwa, bez kropkowanego podkreślenia). */
 
-const BULK_W = ['zmiana-cen', 'zmiana-danych', 'zmiana-kategorii'];   // jak reguła serwera (bulk:*): dowolna z trzech sekcji
+
+
+import { el, canWrite, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { shortcuts } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { batchLabel, runBatch, activeBatch, isActive, autoChoice, askBatch } from './masowePartia.js?v=h862aba14f289';
+
+ 
+
+const BULK_W = ['zmiana-cen', 'zmiana-danych', 'zmiana-kategorii'];
 const zl = v => money(v) + ' zł';
-const STEP = 4;   // produktów na jedno wywołanie (każdy = 2 zapytania do Selly, zmiana ceny = 3; serwer może wziąć mniej)
+const STEP = 4;
 const PAGE = 100;
 const hd = (label, tip, num) => el('th', { class: num ? 'n' : null }, el('span', { title: tip || label, class: tip ? 'tip' : null }, label));
-// Telefon (≤ 640 px): wiersze jako karty „etykieta – wartość” (CSS .bm-cards w masowe.css) — bez poziomego przewijania tabeli.
+
 const asCards = (table, labels) => { table.classList.add('bm-cards'); for (const tr of table.tBodies[0].rows) [...tr.cells].forEach((td, i) => { if (labels[i]) td.dataset.label = labels[i]; }); return table; };
 
 const MODES = {
@@ -46,7 +46,7 @@ export function createMode(modeKey) {
   const prodName = id => ((S.meta && S.meta.producers.find(c => String(c.id) === String(id))) || {}).name || (id && Number(id) ? 'ID ' + id : '— brak —');
   const availName = id => ((S.meta && S.meta.availabilities.find(c => String(c.id) === String(id))) || {}).name || (id ? 'ID ' + id : '—');
 
-  /** Operacja z formularza (albo komunikat, czego brakuje). */
+ 
   function buildOp() {
     if (modeKey === 'cen') return { kind: 'price', mode: O.priceMode, value: O.value, round: O.round, previous: O.previous };
     if (modeKey === 'ozn') {
@@ -75,7 +75,7 @@ export function createMode(modeKey) {
   const sig = () => JSON.stringify([[...S.selected].sort(), buildOp()]);
   const invalidate = () => { S.preview = null; paintPreview(); };
 
-  // ─── Krok 1: wybór produktów ─────────────────────────────────────────────
+
   function filtersCard() {
     const inp = (id, key, ph, tip, type) => el('input', { id, type: type || 'search', value: F[key], placeholder: ph, title: tip, 'aria-label': tip, class: 'bm-in', onkeydown: ev => { if (ev.key === 'Enter') search(); }, oninput: ev => { F[key] = ev.target.value; } });
     const sel = (id, key, label, opts, tip) => el('label', { class: 'field-inline', title: tip }, label, el('select', { id, class: 'bm-in', onchange: ev => { F[key] = ev.target.value; } }, el('option', { value: '' }, 'wszystkie'), opts.map(o => el('option', { value: String(o.id), selected: String(o.id) === F[key] }, o.name))));
@@ -134,7 +134,7 @@ export function createMode(modeKey) {
       S.shown < all ? el('button', { type: 'button', class: 'secondary', id: 'bmMoreRows', onclick: () => { S.shown += PAGE; paintList(); } }, 'Pokaż więcej (' + Math.min(PAGE, all - S.shown) + ')') : null);
   }
 
-  // ─── Krok 2: co zmienić ──────────────────────────────────────────────────
+
   function opCard() {
     const body = el('div', { id: 'bmOpBody' });
     const draw = () => {
@@ -180,7 +180,7 @@ export function createMode(modeKey) {
     return el('section', { class: 'card bm-card', id: 'bmStep2' }, el('h2', null, el('span', { class: 'bm-num' }, '2'), 'Co zmienić'), body);
   }
 
-  // ─── Krok 3: podgląd ─────────────────────────────────────────────────────
+
   const PROMO_NAMES = { hit: 'Hit dnia', glowna: 'Promocja na głównej', wyprzedaz: 'Wyprzedaż', cena: 'Najlepsza cena' };
   const fmtVal = (k, v) => (k === 'promotion' ? (String(v || '').split(',').filter(Boolean).map(x => PROMO_NAMES[x] || x).join(', ') || '— brak —') : k === 'price' || k === 'previous_price' ? (Number(v) ? zl(v) : '—') : k === 'visible' ? (v ? 'widoczny' : 'ukryty') : k === 'promotion_new' || k === 'ads_compare_export' ? (v ? 'tak' : 'nie')
     : k === 'category_id' ? catName(v) : k === 'producer_id' ? prodName(v) : k === 'availability_id' ? availName(v) : (v === '' || v == null ? '— pusto —' : String(v)));
@@ -210,7 +210,7 @@ export function createMode(modeKey) {
   function paintPreview(msg) {
     const box = $('bmPreview');
     if (!box) return;
-    // Jeden przycisk główny w kroku: gdy podgląd jest gotowy, główny staje się „Zapisz zmiany”, a ponowne liczenie podglądu — drugorzędne.
+
     const pvBtn = $('bmPreviewBtn'); if (pvBtn) pvBtn.className = S.preview && !msg ? 'secondary' : 'primary';
     if (msg) { box.replaceChildren(el('div', { class: 'empty error', id: 'bmPreviewError' }, msg)); return; }
     if (!S.preview) { box.replaceChildren(); $('bmPreviewHint').textContent = ''; return; }
@@ -241,7 +241,7 @@ export function createMode(modeKey) {
         'Zapisz zmiany (' + c.changed + ')'), el('span', { class: 'muted' }, 'Zmiany trafią do Selly w tempie ok. ' + perMinItems() + ' produktów na minutę; przez ' + S.meta.undoDays + ' dni możesz je cofnąć.')));
   }
 
-  // ─── Potwierdzenia ───────────────────────────────────────────────────────
+
   function dialog({ id, title, body, ok, okClass, onOk }) {
     return confirmDialog({ id, title, body, confirmLabel: ok, danger: /danger/.test(okClass || ''), focus: 'cancel' }).then(yes => { if (yes) onOk(); });
   }
@@ -253,7 +253,7 @@ export function createMode(modeKey) {
   function confirmApply() {
     if (!S.preview || sig() !== S.previewSig) { paintPreview('Zmieniłeś wybór lub ustawienia — odśwież podgląd.'); return; }
     const n = S.preview.counts.changed, autoN = S.preview.autoN;
-    // zwykła partia: podgląd „przed → po” jest na ekranie, więc zapis rusza od razu; pytamy raz przy ryzykownych cenach albo dużej partii
+
     askBatch({ id: 'bmConfirm', n, write: BULK_W, odd: S.preview.rows.filter(r => r.risk).map(r => (r.name || r.id) + ' — ' + riskNote(r)),
       note: 'Czas zapisu: ' + etaText(n) + '. Możesz go wstrzymać albo zatrzymać.' + (autoN ? ' Automatyczne ceny okresów (' + autoN + ' ' + plural(autoN, 'produkt', 'produkty', 'produktów') + '): ' + (S.auto === 'off' ? 'zostaną wyłączone.' : 'automat zostaje włączony, ale nie nadpisze nowej ceny.') : '') })
       .then(yes => { if (yes) start(); });
@@ -266,7 +266,7 @@ export function createMode(modeKey) {
       S.batch = r.batch; if (r.perMin) S.meta.perMin = r.perMin; if (r.reqPerItem) S.meta.reqPerItem = r.reqPerItem;
       paintBatch(); run(r.batch.id);
     } catch (e) {
-      // 409 „inna zmiana w toku” albo zerwane połączenie po stronie serwera już rozpoczętej partii: pokaż ją z „Wznów / Zatrzymaj”, zamiast zostawić blokadę bez wyjścia
+
       const b = await activeBatch();
       if (!S.root) return;
       S.preview = null;
@@ -275,7 +275,7 @@ export function createMode(modeKey) {
     }
   }
 
-  // ─── Wykonanie partii ────────────────────────────────────────────────────
+
   async function run(id) {
     if (S.running) return;
     S.running = true; const my = ++S.runSeq; S.err = '';
@@ -342,7 +342,7 @@ export function createMode(modeKey) {
 
   function reset() { S.batch = null; S.preview = null; S.err = ''; paintBatch(); paintPreview(); loadHistory(); }
 
-  // ─── Historia (cofanie starszych partii) ─────────────────────────────────
+
   async function loadHistory() {
     try { S.history = (await api('bulk:list')).batches; } catch (e) { S.history = null; }
     paintHistory();
@@ -359,7 +359,7 @@ export function createMode(modeKey) {
           el('td', null, b.canUndo ? el('button', { type: 'button', class: 'secondary small', write: BULK_W, 'data-undo': b.id, onclick: () => { S.batch = b; confirmUndo(b); }, title: 'Cofnij tę zmianę (do ' + dateStr(new Date(b.undoUntilMs).toISOString()) + ')' }, 'Cofnij') : ''))))), ['', 'Kto', 'Co', 'Produkty', 'Wynik', ''])) : el('p', { class: 'muted' }, 'Brak zmian masowych.'));
   }
 
-  // ─── Moduł ───────────────────────────────────────────────────────────────
+
   async function init() {
     const my = ++S.seq;
     S.root.replaceChildren(loadingBox('Wczytywanie…'));
@@ -381,8 +381,8 @@ export function createMode(modeKey) {
       { keys: ['a'], label: 'A', desc: 'Zaznacz lub odznacz wszystkie znalezione produkty', run: () => { const n = $('bmAll'); if (!n) return false; n.click(); return true; }, tip: '#bmAll' },
     ]);
     paintList(); paintHistory(); loadHistory();
-    if (S.meta.active) {   // partia przerwana (np. zamknięta karta) — pokaż postęp i pozwól wznowić
-      try { const g = await api('bulk:get', { batchId: S.meta.active }); S.batch = g.batch; paintBatch(); } catch (e) { /* ok */ }
+    if (S.meta.active) {
+      try { const g = await api('bulk:get', { batchId: S.meta.active }); S.batch = g.batch; paintBatch(); } catch (e) {  }
     }
   }
 
@@ -395,3 +395,4 @@ export function createMode(modeKey) {
 
 export const modes = { cen: createMode('cen'), dane: createMode('dane'), ozn: createMode('ozn'), kat: createMode('kat') };
 export default modes.cen;
+//osa:hf5a301c07d4e

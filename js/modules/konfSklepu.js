@@ -1,7 +1,7 @@
-// Konfiguracja sklepu — natywne ekrany „strona ustawień” (extension/lib/sellyNative.js, blok `// === konfiguracja sklepu ===`).
-// Każdy eksport to moduł jednej pozycji menu (shell.js → LAZY). Edytowalne tylko proste, niskiego ryzyka ustawienia; reszta to podgląd + „Zmień w Selly ↗”.
-import { createSettings } from './sellyNativeSettings.js?v=56c844f7';
-export { dostawa } from './konfDostawa.js?v=56c844f7';
+
+
+import { createSettings } from './sellyNativeSettings.js?v=h850aed925320';
+export { dostawa } from './konfDostawa.js?v=hb8530f9808fc';
 
 export const konf = createSettings({ id: 'konf', title: 'Konfiguracja podstawowa', screen: 'konf', a: 'configuration' });
 export const panelKonf = createSettings({ id: 'panel-konf', title: 'Konfiguracja panelu', screen: 'panel-konf', a: 'configuration.panelOptions' });
@@ -14,9 +14,9 @@ export const jezyki = createSettings({ id: 'jezyki', title: 'Języki i waluty', 
 export const dostepnosc = createSettings({ id: 'dostepnosc', title: 'Statusy dostępności — filtr', screen: 'dostepnosc', a: 'configuration.productsAvailability',
   intro: 'Które statusy dostępności klient widzi w filtrze produktów i jak filtr się wyświetla.' });
 
-// Marketplace, integracje, treści, konfiguracja zamówień (extension/lib/sellyNative.js → blok „marketplace, integracje…”). Uprawnienia egzekwuje Selly (NATIVE_SCREENS).
+
 const S = (id, title, a, intro, more) => [id, createSettings({ id, title, screen: id, a, intro, ...(more || {}) })];
-const DICTS = { dicts: true };   // po zapisie odśwież słowniki panelu (statusy, formy dostawy)
+const DICTS = { dicts: true };
 export const extra = Object.fromEntries([
   S('allegro', 'Allegro — synchronizacja', 'allegro', 'Co sklep synchronizuje z Allegro (ceny, stany, kończenie aukcji). Tylko podgląd: zmiana masowo zmienia oferty.'),
   S('allegro-aukcje', 'Allegro — domyślne ustawienia aukcji', 'allegro', 'Wartości domyślne dla nowo wystawianych aukcji.'),
@@ -45,3 +45,4 @@ export const extra = Object.fromEntries([
   S('vat', 'Stawki VAT', 'configuration.taxRates', 'Nazwy, wartości i kolejność stawek podatku. Wypełnij „Nowa stawka”, aby dodać stawkę.'),
   S('kraje', 'Kraje — przeliczanie cen', 'configuration.countries', 'Według której stawki VAT przeliczać ceny brutto dla klientów z danego kraju.'),
 ]);
+//osa:h0adb774ff995

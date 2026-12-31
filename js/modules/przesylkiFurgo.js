@@ -1,17 +1,17 @@
-// Furgonetka (nowa integracja, tryb dwuetapowy) — jedno okno używane w Przesyłkach (wiersz kolejki) i w karcie zamówienia („Utwórz list przewozowy”):
-// formularz Selly (shipping:manualForm) → „Wyceń” (shipping:manualQuote — nic nie zamawia) → wybór oferty → JEDNO potwierdzenie z kosztem
-// → shipping:manualCreate (płatne; jeden opId na wycenę — ponowienie po błędzie połączenia nie utworzy drugiej przesyłki; serwer: blokada zamówienia,
-// limit płatnych przesyłek na osobę, „kolejna paczka” tylko świadomie). Treści z Selly wyłącznie przez el() / textContent.
-import { el, loadingBox, money, sellyLink } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
+
+
+
+
+import { el, loadingBox, money, sellyLink } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
 
 export const newOpId = () => 'ship-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 export const costText = (kind, name) => (kind === 'buffer'
   ? 'Przesłanie do bufora przygotowuje przesyłkę u przewoźnika ' + name + ' (dalsze nadanie i opłaty — wg zasad przewoźnika). Z panelu nie da się tego cofnąć.'
   : 'Utworzenie przesyłki zamawia usługę u przewoźnika ' + name + ' — jest płatne i nie da się go cofnąć z panelu.');
 
-/** Jedno pole formularza Selly do edycji (tylko pola z allowlisty serwera: parametry paczki). */
+ 
 export function manField(f) {
   const id = 'shipF-' + f.name.replace(/[^\w-]/g, '_'), common = { id, 'data-name': f.name, title: f.help || null };
   let input;
@@ -22,16 +22,16 @@ export function manField(f) {
   return el('label', { class: 'field ship-man-field' }, el('span', null, f.label || f.name), input);
 }
 export const manValue = i => (i.type === 'checkbox' ? (i.checked ? i.dataset.on : '') : i.value);
-/** Pola tylko do podglądu (np. odbiorca) — wyślemy je bez zmian. */
+ 
 export function roFields(ro) {
   return ro.length ? el('details', { class: 'ship-man-ro' }, el('summary', { title: 'Dane, które Selly wpisało do formularza (np. odbiorca) — wyślemy je bez zmian; zmienisz je w zamówieniu' }, 'Pozostałe dane formularza Selly (' + ro.length + ', tylko podgląd)'),
     el('dl', null, ro.map(f => [el('dt', null, f.label || f.name), el('dd', null, f.type === 'select' || f.type === 'radio' ? ((f.options || []).find(o => o.value === f.value) || { text: f.value }).text : f.type === 'checkbox' ? (f.checked ? 'tak' : 'nie') : f.value)]))) : null;
 }
 
-/**
- * Okno Furgonetki w `box`. o: { carrier, name, orderId, orderNo, sellyHref?, onCreated?(data), onClose() }.
- * onCreated — po utworzeniu (albo wyniku niepewnym) do odświeżenia listy / karty; onClose — „Anuluj” / „Zamknij”.
- */
+
+
+
+
 export async function furgoFlow(box, o) {
   const key = o.carrier, name = o.name, orderId = String(o.orderId), cost = costText('create', name);
   const title = () => el('h3', null, 'Utwórz przesyłkę — ' + name + ', zamówienie ' + (o.orderNo || orderId));
@@ -73,7 +73,7 @@ export async function furgoFlow(box, o) {
       return;
     }
     Object.assign(quoteBtn, { className: 'secondary', textContent: 'Wyceń ponownie', title: 'Pobierz ceny jeszcze raz (np. po zmianie wagi lub wymiarów)' });
-    const opId = newOpId();   // jeden klucz na tę wycenę: ponowienie po błędzie połączenia nie utworzy drugiej przesyłki
+    const opId = newOpId();
     const createBtn = el('button', { type: 'button', class: 'primary', write: 'przesylki', id: 'shipTwoCreate', disabled: true,
       title: 'Utworzy przesyłkę wybraną usługą (płatne) — najpierw pokażemy podsumowanie do potwierdzenia', onclick: () => confirmCreate() }, 'Utwórz przesyłkę (płatne)');
     const list = el('fieldset', { class: 'ship-offers', id: 'shipOfferList' },
@@ -115,3 +115,4 @@ export async function furgoFlow(box, o) {
         r.created ? null : sellyBtn(), closeBtn('Zamknij', 'shipClose')));
   }
 }
+//osa:hbbc2b36db20c

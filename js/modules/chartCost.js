@@ -1,11 +1,11 @@
-// Słupek kosztu zakupu wewnątrz słupka sprzedaży (tryb „wartość”): raport „Okres”, rodziny rok do roku i wykres 30 dni na pulpicie.
-// Węższy słupek na tej samej podstawie = koszt zakupu brutto sprzedanego towaru; widoczna reszta słupka ≈ marża (i dostawa).
-// Brak ceny zakupu części towaru → słupek kreskowany (koszt zaniżony), brak ceny dla całości → kreskowany obrys całego słupka („nieznany”).
-// Włącznik „Pokaż koszt zakupu” w legendzie, zapamiętany w przeglądarce (domyślnie włączony). Logika liczb: chartCostLogic.js.
-import { el, money, store } from '../core/ui.js?v=56c844f7';
-import { costInfo } from './chartCostLogic.js?v=56c844f7';
 
-export { costInfo, costValue } from './chartCostLogic.js?v=56c844f7';
+
+
+
+import { el, money, store } from '../core/ui.js?v=hcbe944f0c1e4';
+import { costInfo } from './chartCostLogic.js?v=h6978a13dbb0b';
+
+export { costInfo, costValue } from './chartCostLogic.js?v=h6978a13dbb0b';
 
 const KEY = 'osa-chart-cost';
 const zl = v => money(v) + ' zł';
@@ -17,7 +17,7 @@ export const costShown = () => store(KEY) !== false;
 export const COST_SOURCE = 'Koszt zakupu = sprzedane sztuki × BIEŻĄCA cena zakupu z karty produktu (nie cena z dnia sprzedaży). Cena zakupu jest netto, '
   + 'więc doliczamy stawkę VAT produktu (brak stawki → 23%) — koszt jest brutto, porównywalny z wartością na wykresie.';
 
-/** Wzór kreskowania (koszt niepełny / nieznany) — osobne id na wykres, bo na stronie może być kilka wykresów. */
+ 
 export function costDefs(svg) {
   const id = 'ccHatch' + (++seq);
   const defs = svg('defs', null, svg('pattern', { id, width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -25,10 +25,10 @@ export function costDefs(svg) {
   return { defs, fill: 'url(#' + id + ')' };
 }
 
-/**
- * Słupek kosztu dla słupka wartości: x, w = pozycja i szerokość słupka wartości, base = y podstawy, k = piksele na złotówkę,
- * barH = wysokość słupka wartości, top = najwyższe dozwolone y (koszt większy od skali jest przycinany).
- */
+
+
+
+
 export function costBar(svg, { x, w, base, k, barH, top, cost, hatch }) {
   const i = costInfo(cost);
   if (i.state === 'none') return null;
@@ -39,7 +39,7 @@ export function costBar(svg, { x, w, base, k, barH, top, cost, hatch }) {
   return svg('rect', { x: cx, y: base - h, width: cw, height: h, class: 'cc-bar' + (i.state === 'partial' ? ' part' : ''), fill: i.state === 'partial' ? hatch : null });
 }
 
-/** Linie podpowiedzi słupka: koszt, marża, ostrzeżenie o niepełnym koszcie. value = wartość słupka (z dostawą, gdy withShipping). */
+ 
 export function costTip(cost, { value, withShipping } = {}) {
   const i = costInfo(cost);
   if (i.state === 'none') return [];
@@ -57,7 +57,7 @@ export function costTip(cost, { value, withShipping } = {}) {
   return out;
 }
 
-/** To samo co costTip, jako zwykły tekst (do <title> słupka SVG). */
+ 
 export function costTipText(cost) {
   const i = costInfo(cost);
   if (i.state === 'none') return '';
@@ -66,10 +66,10 @@ export function costTipText(cost) {
     + (i.state === 'partial' ? '\nKoszt niepełny: ' + qtyTxt(i.missQty) + ' bez ceny zakupu (' + pct(i.missShare * 100) + ' wartości towaru, ' + zl(i.missValue) + ') — koszt zaniżony, marża tylko z pozycji z ceną zakupu.' : '');
 }
 
-/**
- * Pozycje legendy: włącznik „Pokaż koszt zakupu” ze wzorem słupka i (gdy jakiś przedział ma braki) wzór „koszt niepełny”.
- * costs = koszty przedziałów wykresu (do sprawdzenia, czy są braki); onToggle(shown) przerysowuje wykres.
- */
+
+
+
+
 export function costLegend(costs, onToggle, id) {
   const infos = (costs || []).map(costInfo), any = infos.some(x => x.state !== 'none');
   if (!any) return null;
@@ -82,3 +82,4 @@ export function costLegend(costs, onToggle, id) {
       + 'Kreskowany obrys całego słupka = koszt nieznany (żaden produkt nie ma ceny zakupu). Szczegóły po najechaniu na słupek. Przedziałów z brakami: ' + gaps + '.' },
     el('i', { class: 'cc-sw part', 'aria-hidden': 'true' }), 'koszt niepełny') : null);
 }
+//osa:h33770af17ca7

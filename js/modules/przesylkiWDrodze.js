@@ -1,12 +1,12 @@
-// Przesyłki → „W drodze” (#/przesylki/w-drodze): paczki nadane z panelu, które od N dni roboczych nie dotarły (etap A — bez zapytań
-// do Selly i przewoźników; spec .plan/spec/wysylka.md §1). Dane: shipping:watch (dziennik ship_log + status zamówienia z kopii
-// + doręczenie z „Statusów przesyłek FedEx”, gdy jest), ręczny stan paczki: shipping:watchMark, ustawienia: shipping:watchSet.
-// Wiadomość dla klienta składa przeglądarka (numer zamówienia, przewoźnik, link śledzenia) — bez danych osobowych z serwera.
-import { el, flash, cnt, isUnavailable, copyToClipboard } from '../core/ui.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { S, MSG_UNAVAILABLE, TRACK_URL, courierName, couriers, manuals, statuses, statusName } from './przesylkiStan.js?v=56c844f7';
-import { rowMenu } from './przesylkiKolejka.js?v=56c844f7';
+
+
+
+
+import { el, flash, cnt, isUnavailable, copyToClipboard } from '../core/ui.js?v=hcbe944f0c1e4';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { S, MSG_UNAVAILABLE, TRACK_URL, courierName, couriers, manuals, statuses, statusName } from './przesylkiStan.js?v=h5a47c44ed148';
+import { rowMenu } from './przesylkiKolejka.js?v=hb54ebf8abf26';
 
 export const RULE_TIP = 'Liczone od utworzenia listu w panelu, w dniach roboczych (pon–pt, bez świąt); paczki nadane poza panelem nie są tu widoczne.';
 const STATE = {
@@ -17,7 +17,7 @@ const daysOf = () => (S.meta && S.meta.watchDays) || 3;
 const trackUrl = r => (r.tracking && Object.hasOwn(TRACK_URL, r.carrier) ? TRACK_URL[r.carrier] + encodeURIComponent(r.tracking) : '');
 const plDate = ms => new Date(ms).toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
-/** Treść wiadomości dla klienta (do wklejenia w e-mail / SMS). */
+ 
 export function customerMessage(r) {
   const url = trackUrl(r);
   return ['Dzień dobry,', '',
@@ -99,7 +99,7 @@ export function watchList() {
   return lv;
 }
 
-// ─── Ustawienia (zwijane, #/przesylki/ustawienia) ───────────────────────────
+
 export function watchCard() {
   const res = el('span', { class: 'muted small', id: 'shipwSetRes', role: 'status' });
   const days = el('input', { type: 'number', id: 'shipwDays', min: '1', max: '30', step: '1', value: String(daysOf()), 'aria-label': 'Próg w dniach roboczych',
@@ -145,3 +145,4 @@ export function watchCard() {
     el('div', { class: 'ord-actions' }, save, res));
   return el('div', { class: 'card', id: 'shipwSetCard' }, fold);
 }
+//osa:ha8849587a687

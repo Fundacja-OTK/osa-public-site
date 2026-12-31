@@ -1,9 +1,9 @@
-// Administracja i system (podgląd) — ekrany Selly tylko do odczytu (bez zapisu): konta administratorów, grupy, dane osobowe (zdarzenia),
-// zgłoszenia, płatności, zlecenia, usługi, rozszerzenia, wizyty, pliki, automatyzacje, integrator, Rest API / Front API (bez wartości kluczy), przesyłki
-// Furgonetka i Suus. Uprawnienia grup — osobny edytor (modules/uprawnienia.js). Dane: serwer główny czyta Selly sesją użytkownika; sekrety są maskowane po stronie serwera (extension/lib/sellyNative.js).
-// Konfiguracja: screen = id ekranu (SCREENS), headerTips = wyjaśnienia kolumn. Nowy ekran: wpis tu + SCREENS + nav.js + shell.js (LAZY).
-import { createNative } from './sellyNative.js?v=56c844f7';
-import { cenyHarmonogram } from './cenyHarmonogram.js?v=56c844f7';
+
+
+
+
+import { createNative } from './sellyNative.js?v=h7b70cb5d1e50';
+import { cenyHarmonogram } from './cenyHarmonogram.js?v=h599e25befe0d';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...extra });
 
@@ -30,7 +30,7 @@ export const views = {
   transfer: ro('transfer', 'Statystyki transferu', 'statistics.transfer', 'transfer', { 'Dzień': 'Dzień miesiąca; kolejne kolumny to transfer w tym dniu' }),
   pliki: ro('pliki', 'Menadżer plików', 'filemanager', 'pliki'),
   automatyzacje: ro('automatyzacje', 'Automatyzacje zadań', 'automation', 'automatyzacje'),
-  'ceny-auto': cenyHarmonogram,   // strona Selly to aplikacja JSON — własna lista (modules/cenyHarmonogram.js)
+  'ceny-auto': cenyHarmonogram,
   'int-eksporty': ro('int-eksporty', 'Integracje — historia eksportów', 'configuration.integracjeEksporty', 'eksporty', { 'Początek eksportu': 'Kiedy eksport się rozpoczął', 'Czas eksportu': 'Jak długo trwał eksport', 'Liczba produktów': 'Ile produktów trafiło do pliku eksportu' }),
   integrator: ro('integrator', 'Integrator XML/CSV', 'integrator', 'integracje'),
   api: ro('api', 'Rest API', 'api', 'klucze', { 'Scope': 'Zakres uprawnień klucza: odczyt (READ), zapis (WRITE) albo oba (READWRITE)', 'Aktywny': 'Czy klucz jest włączony' }),
@@ -38,3 +38,4 @@ export const views = {
   furgonetka: ro('furgonetka', 'Przesyłki Furgonetka.pl', 'furgonetka.przesylki', 'przesyłki'),
   suus: ro('suus', 'Przesyłki Suus', 'suus.przesylki', 'przesyłki'),
 };
+//osa:hd27d7d6e6d83

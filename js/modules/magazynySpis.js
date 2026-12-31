@@ -1,13 +1,13 @@
-// Magazyny → „Spis z natury” (#/magazyny/spis[?d=RRRR-MM-DD]) — tylko administrator (wartość zapasu = finanse; serwer: mag:stocktake → ADMIN).
-// Stan produkt × magazyn na koniec dnia z ewidencji panelu (rejestr ruchów) × koszt zakupu z BIEŻĄCEJ karty produktu, sumy netto / brutto
-// wg magazynu (własny / SpeedMail) i stawki VAT, różnica względem bieżącego stanu Selly (kopia panelu), eksport CSV i arkusz A4 do podpisu.
-// Tylko odczyt, bez zapytań do Selly. Ładowany leniwie tylko na tej trasie (magazyny.js → LOADERS.Spis).
-import { el, money, plural, downloadCsv, loadingBox } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { listView } from '../core/listView.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { dateInput, isoToPl, localToday } from '../core/datepicker.js?v=56c844f7';
-import { mag, magRender, nf, PRODUCTS_NOUN, SIZES, SM_TIP } from './magazyny.js?v=56c844f7';
+
+
+
+
+import { el, money, plural, downloadCsv, loadingBox } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { listView } from '../core/listView.js?v=h9dc92c63c152';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { dateInput, isoToPl, localToday } from '../core/datepicker.js?v=hd76c3ab167c0';
+import { mag, magRender, nf, PRODUCTS_NOUN, SIZES, SM_TIP } from './magazyny.js?v=h4ecce0ad6c70';
 
 const COST_TIP = 'Koszt zakupu netto za sztukę wg BIEŻĄCEJ karty produktu (cena zakupu w Selly) — panel nie zna historii cen zakupu, więc spis na dawny dzień jest wyceniany dzisiejszą ceną';
 const KIND = { own: 'własny', sm: 'SpeedMail' };
@@ -18,7 +18,7 @@ const REASON = {
 };
 const S = { date: '', data: null, err: '', loading: '', lv: null, lvData: null };
 
-/** Domyślny dzień spisu: 31.12 bieżącego roku (w styczniu — poprzedniego, bo wtedy robi się spis za miniony rok). */
+ 
 export function defaultDate(today = localToday()) {
   const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
   return (m === 1 ? y - 1 : y) + '-12-31';
@@ -37,7 +37,7 @@ const pln = v => (v == null ? '—' : money(v) + ' zł');
 const whLabel = (d, id) => { const w = d.warehouses.find(x => x.id === id); return w ? w.name : id; };
 const asOf = d => (d.mode === 'date' ? 'na koniec dnia ' + isoToPl(d.date) : d.mode === 'selly' ? 'wg Selly (stan bieżący)' : 'stan bieżący z ewidencji');
 
-/** Widok trasy #/magazyny/spis (wywoływany przez magRender). */
+ 
 export function magSpis() {
   const q = mag.query && mag.query.get('d');
   const date = isIso(q) ? q : defaultDate();
@@ -103,7 +103,7 @@ function list(d) {
   };
   const lv = listView({
     id: 'stk', route: '/magazyny/spis', noun: PRODUCTS_NOUN, sizes: SIZES, defaultSize: 100, sizeStore: 'osa-stk-size', fresh: false,
-    extra: { read: g => ({ d: g('d') || '' }), write: (st, u) => { if (st.d) u.set('d', st.d); }, clear: {}, active: () => 0 },   // dzień spisu zostaje w adresie przy filtrach i sortowaniu
+    extra: { read: g => ({ d: g('d') || '' }), write: (st, u) => { if (st.d) u.set('d', st.d); }, clear: {}, active: () => 0 },
     title: 'Pozycje spisu (' + asOf(d) + ')',
     search: { placeholder: 'Szukaj po nazwie lub kodzie…', label: 'Szukaj produktu', tip: 'Szuka w nazwie i kodzie produktu' },
     local: { searchFields: r => [r.name, r.code], match: filt },
@@ -151,7 +151,7 @@ function csv(d) {
   downloadCsv(rows, 'spis-z-natury-' + d.date);
 }
 
-// Arkusz A4 w tej samej karcie: kopia dokumentu w <body>, reszta ukryta przez @media print (css/speedmail.css → body.stk-printing)
+
 function sheet(d) {
   const t = d.totals;
   const th = (txt, n) => el('th', { class: n ? 'n' : null }, txt);
@@ -183,3 +183,4 @@ function print(d) {
   window.addEventListener('afterprint', done);
   try { window.print(); } finally { setTimeout(() => { if (document.body.classList.contains('stk-printing') && !matchMedia('print').matches) done(); }, 1000); }
 }
+//osa:h45966e94c974

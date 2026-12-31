@@ -1,10 +1,10 @@
-// Moduł „Magazyny” — widok „Zmień stan”. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, flash, isOffline as offlineNow } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { createSaveQueue, STALE_MS, isNetError as netErr } from '../core/saveQueue.js?v=56c844f7';
-import { go } from '../core/router.js?v=56c844f7';
-import { stepper } from './magazynyKrok.js?v=56c844f7';
-import { findProduct, magRender, mag, nf, whName, prodLabel, magTime, isSm, SM_TIP, magLoadSelly, magLoad } from './magazyny.js?v=56c844f7';
+
+import { $, el, flash, isOffline as offlineNow } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { createSaveQueue, STALE_MS, isNetError as netErr } from '../core/saveQueue.js?v=hd158bb63a510';
+import { go } from '../core/router.js?v=h33e912fb8931';
+import { stepper } from './magazynyKrok.js?v=hbe9e345214cc';
+import { findProduct, magRender, mag, nf, whName, prodLabel, magTime, isSm, SM_TIP, magLoadSelly, magLoad } from './magazyny.js?v=h4ecce0ad6c70';
 
 export const CHG_TIPS = {
   przyjecie: 'Towar dotarł (dostawa, produkcja) — stan w Selly w wybranym magazynie rośnie o podaną ilość',
@@ -13,7 +13,7 @@ export const CHG_TIPS = {
 };
 export const CHG_NAMES = { przyjecie: 'Przyjęcie', przesuniecie: 'Przesunięcie', ustaw: 'Popraw stan' };
 
-/** Plan zapisów w Selly z bieżącego stanu (odczyt na żywo): [{ wh, was, will, attached }] albo błąd. */
+ 
 export function chgPlan(f, live) {
   const qty = parseFloat(String(f.qty).replace(',', '.'));
   const was = wid => Number(live.wh[wid]) || 0, att = wid => live.attached.includes(wid);
@@ -24,13 +24,13 @@ export function chgPlan(f, live) {
   return { rows: [{ wh: f.from, was: was(f.from), will: was(f.from) - qty, attached: att(f.from) }, { wh: f.to, was: was(f.to), will: was(f.to) + qty, attached: att(f.to) }] };
 }
 
-// ─── Kolejka zapisu (core/saveQueue.js): poprawka stanu jednego magazynu (products:setStock — zapis bezwzględny) ────────
-// przetrwa brak zasięgu i zamknięcie strony; wysyła się sama po powrocie sieci z tym samym opId. Przyrost (stockAdd — produkt nieprzypięty
-// do magazynu) i przesunięcie (dwa zapisy, kolejność ma znaczenie) idą na żywo; bez sieci — komunikat „spróbuj ponownie”.
+
+
+
 export const MAG_QKEY = 'osa-mag-queue';
 const MSG_NO_NET = 'Brak zasięgu — tej zmiany nie da się zapisać bez sieci. Spróbuj ponownie po powrocie połączenia (wpisane dane zostają).';
 let Q = null;
-const waits = new Map();   // qid → resolve({ state: 'ok' | 'waiting' | 'rejected', error })
+const waits = new Map();
 const settle = (qid, out) => { const w = waits.get(qid); if (w) { waits.delete(qid); w(out); } };
 export function magQueue() {
   if (!Q) Q = createSaveQueue({ key: MAG_QKEY, opPrefix: 'mag-', allow: ['products:setStock'], owner: (ctx.boot && ctx.boot.login) || '',
@@ -47,12 +47,12 @@ export function magQueue() {
     onChange: q => { for (const it of q.items()) if (waits.has(it.qid) && (it.state === 'retry' || it.state === 'rejected')) settle(it.qid, it.state === 'rejected' ? { state: 'rejected', error: it.error } : { state: 'waiting' }); } });
   return Q;
 }
-/** Dodaje zapis do kolejki i czeka na pierwszy wynik: wysłany / czeka na zasięg / odrzucony (odrzucony znika z kolejki — błąd widać w formularzu). */
+ 
 function sendQueued(item) {
   const q = magQueue(), it = q.add(item);
   return new Promise(resolve => {
     waits.set(it.qid, resolve);
-    const now = q.items().find(i => i.qid === it.qid);   // bez sieci kolejka oznacza „czeka” już w add() — zanim zapisaliśmy oczekiwanie
+    const now = q.items().find(i => i.qid === it.qid);
     if (now && (now.state === 'retry' || now.state === 'rejected')) settle(it.qid, now.state === 'rejected' ? { state: 'rejected', error: now.error } : { state: 'waiting' });
   }).then(out => { if (out.state === 'rejected') q.drop(it.qid); return out; });
 }
@@ -114,7 +114,7 @@ export function magZmiana() {
   });
   save.addEventListener('click', async () => {
     const plan = f.plan; if (!plan || !plan.rows) return;
-    const queued = plan.rows.length === 1 && plan.rows[0].attached;   // jeden zapis bezwzględny → kolejka (powtórka nic nie psuje)
+    const queued = plan.rows.length === 1 && plan.rows[0].attached;
     if (!queued && offlineNow()) { f.plan = null; f.err = MSG_NO_NET; paintPlan(); return; }
     f.busy = true; paintPlan();
     if (queued) {
@@ -132,7 +132,7 @@ export function magZmiana() {
       return;
     }
     const done = [], failed = [];
-    for (const r of plan.rows) {   // ubytek pierwszy (przesunięcie): przy błędzie drugiego zapisu towar nie „rozmnaża się” w Selly
+    for (const r of plan.rows) {
       try {
         if (r.attached) await api('products:setStock', { id: plan.id, whId: r.wh, qty: r.will });
         else await api('products:stockAdd', { id: plan.id, whId: r.wh, qty: r.will });
@@ -158,4 +158,5 @@ export function magZmiana() {
   return box;
 }
 
-/** Ile produktów ma już znane stany magazynów wg Selly, jak świeże są dane i „Uzupełnij z Selly”. */
+ 
+//osa:h80db83187a8d

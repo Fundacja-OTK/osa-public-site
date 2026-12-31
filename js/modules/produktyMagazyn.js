@@ -1,16 +1,16 @@
-// Produkty → „Tryb magazynowy” (#/produkty/tryb-magazynowy): praca z telefonem / tabletem / laptopem przy regale.
-// Szybkie wyszukiwanie (nazwa, kod, EAN, ID; skan kamerą przez BarcodeDetector, jeśli przeglądarka go ma), duże pola do poprawy lokalizacji,
-// wagi, wymiarów, EAN i stanu, „Zapisz i następny” jednym ruchem. Zapisy idą przez kolejkę (core/saveQueue.js): odporną na słaby zasięg,
-// z ponawianiem tym samym opId i wyraźnym stanem „Nie zapisano”. Wpisane wartości są w szkicu (sessionStorage) — przeładowanie ich nie gubi.
-// Tryby: „Szukaj / skanuj” (?q=), „Regał” (?tryb=regal&lok=H), „Braki” (?tryb=braki&brak=loc|weight|dims|ean); bieżący produkt: &id=.
-// Backend: products:list (q / location / missing, sort 'loc'), products:update (pola + opId), products:setStock (stan w jednym magazynie + opId).
-import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=56c844f7';
-import { api, canWriteSection, ctx } from '../core/client.js?v=56c844f7';
-import { dirtyTracker, normValue } from '../core/dirty.js?v=56c844f7';
-import { addLeaveGuard } from '../core/router.js?v=56c844f7';
-import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
-import { createSaveQueue } from '../core/saveQueue.js?v=56c844f7';
-import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=56c844f7';
+
+
+
+
+
+
+import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, canWriteSection, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { dirtyTracker, normValue } from '../core/dirty.js?v=h41ed22072945';
+import { addLeaveGuard } from '../core/router.js?v=h33e912fb8931';
+import { registerListKeys } from '../core/shortcuts.js?v=h7d66b8be4ab6';
+import { createSaveQueue } from '../core/saveQueue.js?v=hd158bb63a510';
+import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=h820d39402abd';
 
 const HASH = '#/produkty/tryb-magazynowy';
 const QKEY = 'osa-pwm-queue', DKEY = 'osa-pwm-draft:', RKEY = 'osa-pwm-recent';
@@ -22,7 +22,7 @@ const MODES = [
 ];
 const MISSING = [['loc', 'Lokalizacji', 'Produkty bez lokalizacji w magazynie'], ['weight', 'Wagi', 'Produkty bez wagi (lub z wagą 0)'],
   ['dims', 'Wymiarów', 'Produkty bez kompletu wymiarów (długość, szerokość, wysokość)'], ['ean', 'EAN', 'Produkty bez kodu EAN']];
-/** Pola zapisywane przez products:update. num = liczba (przecinek i kropka), api = nazwa pola w Selly, row = nazwa w wierszu listy. */
+ 
 const FIELDS = [
   { k: 'loc', api: 'warehouse_localisation', row: 'location', label: 'Lokalizacja', tip: 'Miejsce składowania w magazynie, np. regał i półka (H-3-2)' },
   { k: 'weight', api: 'weight', row: 'weight', label: 'Waga (kg)', num: true, tip: 'Waga produktu w kilogramach — z niej liczony jest koszt dostawy' },
@@ -33,23 +33,23 @@ const FIELDS = [
 ];
 const BY_API = Object.fromEntries(FIELDS.map(f => [f.api, f]));
 
-// ─── Pamięć przeglądarki (zawsze w try — tryb prywatny / zablokowane dane) ──────────────────────────
+
 const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
-const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* bez szkicu */ } };
-const ssDel = k => { try { sessionStorage.removeItem(k); } catch (e) { /* ok */ } };
+const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {  } };
+const ssDel = k => { try { sessionStorage.removeItem(k); } catch (e) {  } };
 const readJson = (k, d) => { try { const v = JSON.parse(ssGet(k) || ''); return v == null ? d : v; } catch (e) { return d; } };
 
-// ─── Kolejka zapisu (jedna na kartę przeglądarki; działa dalej po zejściu z ekranu) ────────────────────
+
 let Q = null, LIVE = null;
 const onQ = new Set(), onSaved = new Set();
 function queue() {
   if (!Q) Q = createSaveQueue({ key: QKEY, owner: (ctx.boot && ctx.boot.login) || '', allow: ['products:update', 'products:setStock'],
     label: 'Tryb magazynowy', href: HASH,
-    send: async it => { const r = await api(it.action, it.params); for (const f of onSaved) { try { f(it); } catch (e) { /* widok zamknięty */ } } return r; },
-    onChange: q => { for (const f of onQ) { try { f(q); } catch (e) { /* widok zamknięty */ } } } });
+    send: async it => { const r = await api(it.action, it.params); for (const f of onSaved) { try { f(it); } catch (e) {  } } return r; },
+    onChange: q => { for (const f of onQ) { try { f(q); } catch (e) {  } } } });
   return Q;
 }
-// Wyjście z ekranu / strony: pytamy tylko o to, co mogłoby przepaść (niezapisane pola; zapisy, które nie poszły z powodu braku zasięgu)
+
 addLeaveGuard(hash => {
   if (!LIVE || String(hash || '').startsWith(HASH)) return null;
   const d = LIVE.dirtyCount(), n = Q ? Q.pending().filter(i => i.state === 'retry').length : 0;
@@ -58,19 +58,19 @@ addLeaveGuard(hash => {
     (n ? 'Zapisy czekające na zasięg (' + n + ') są bezpieczne w kolejce — wyślą się po powrocie zasięgu, a po zamknięciu strony — po ponownym otwarciu Trybu magazynowego.' : '');
 });
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', ev => {
-  if (LIVE && LIVE.dirtyCount()) { ev.preventDefault(); ev.returnValue = ''; }   // niewysłane zapisy z kolejki — ostrzeżenie w core/saveQueue.js (netStatus)
+  if (LIVE && LIVE.dirtyCount()) { ev.preventDefault(); ev.returnValue = ''; }
 });
 
-// ─── Pomocnicze ────────────────────────────────────────────────────────────────────────────────
+
 const str = v => (v == null ? '' : String(v).trim());
-const n0 = v => (Number(v) ? String(Number(v)) : '');     // 0 / brak w Selly = „nie ustawiono”
+const n0 = v => (Number(v) ? String(Number(v)) : '');
 const num = s => Number(String(s).trim().replace(/\s+/g, '').replace(',', '.'));
 const okNum = s => { const t = String(s).trim(); if (t === '') return true; const n = num(t); return isFinite(n) && n >= 0; };
 const isEan = s => /^\d{8,14}$/.test(s);
 const baseOf = (f, r) => (f.k === 'loc' ? str(r.location) : f.k === 'ean' ? str(r.ean) : n0(r[f.row]));
 const stockBaseOf = r => (r.stockWh == null || r.stockWh === '' ? '' : String(Number(r.stockWh)));
 const pid = r => String(r.id);
-/** Wiersz z naniesionymi zapisami czekającymi w kolejce (żeby karta i lista od razu pokazywały nowe wartości, a odrzucone wracały do starych). */
+ 
 function applyItem(row, it) {
   if (!it || it.id !== pid(row)) return row;
   if (it.action === 'products:update') for (const [a, v] of Object.entries((it.params && it.params.fields) || {})) { const f = BY_API[a]; if (f) row[f.row] = v; }
@@ -79,7 +79,7 @@ function applyItem(row, it) {
 }
 const effRow = r => queue().pending().reduce((row, it) => applyItem(row, it), { ...r });
 
-// ─── Ekran ──────────────────────────────────────────────────────────────────────────────────────
+
 export function mount(box, o0) {
   const q = queue();
   const ro = !canWriteSection('produkty');
@@ -87,7 +87,7 @@ export function mount(box, o0) {
     tr: null, inputs: {}, stockChk: null, stockInp: null, stockBase: '', done: new Set(), scan: null, tick: 0, errMsg: '' };
   const $ = id => root.querySelector('#' + id);
 
-  // ── Szkielet ──
+
   const modeSeg = segmented({ id: 'pwmMode', label: 'Co robisz', cls: 'pwm-seg', options: MODES.map(([v, l, t]) => [v, l, t, 'pwmMode-' + v]), value: S.mode, onChange: v => setMode(v) });
   const ctrl = el('div', { class: 'pwm-ctrl' });
   const video = el('video', { class: 'pwm-video', playsinline: '', muted: '', autoplay: '', 'aria-label': 'Podgląd z aparatu' });
@@ -111,7 +111,7 @@ export function mount(box, o0) {
   box.replaceChildren(root);
   if (ro) root.prepend(el('div', { class: 'notice info', id: 'pwmRo' }, 'Tylko podgląd: zmiany w produktach wymagają zgody administratora panelu. Możesz wyszukiwać i przeglądać produkty, ale nie zapiszesz zmian.'));
 
-  // ── Adres ↔ stan ──
+
   function readQuery(qp) {
     const g = k => (qp && qp.get ? qp.get(k) || '' : '');
     const t = g('tryb');
@@ -126,10 +126,10 @@ export function mount(box, o0) {
     if (S.mode === 'braki') p.set('brak', S.brak);
     if (S.cur) p.set('id', pid(S.cur));
     const h = HASH + (p.toString() ? '?' + p.toString() : '');
-    if (location.hash !== h && location.hash.split('?')[0] === HASH) { try { history.replaceState(history.state, '', h); } catch (e) { /* bez zapisu adresu */ } }
+    if (location.hash !== h && location.hash.split('?')[0] === HASH) { try { history.replaceState(history.state, '', h); } catch (e) {  } }
   }
 
-  // ── Skróty (dołączone do skrótów listy produktów — ten sam ekran) ──
+
   function registerKeys(withMine) {
     registerListKeys({ screen: 'produkty', table: 'prodTable', filters: 'prodFiltersBtn', export: 'prodExport', cols: 'prodCols', search: 'prodSearch', back: 'prodBack',
       extra: [{ keys: ['d'], label: 'D', desc: 'Karta: duplikuj produkt', id: 'prodDup' }].concat(withMine ? [
@@ -139,7 +139,7 @@ export function mount(box, o0) {
         { keys: ['ctrl+s'], label: 'Ctrl S', desc: 'Tryb magazynowy: zapisz i przejdź do następnego (Enter w polu robi to samo)', id: 'pwmNext' }] : []) });
   }
 
-  // ── Sterowanie trybem ──
+
   function setMode(v) {
     if (S.mode === v && ctrl.firstChild) return;
     S.mode = v; S.seq++; S.list = []; S.cur = null; S.idx = -1; S.state = 'idle'; S.wantId = '';
@@ -147,7 +147,7 @@ export function mount(box, o0) {
     if (v === 'braki') load(); else if (v === 'regal' && S.lok) load(); else if (v === 'szukaj' && S.q) load();
   }
   function scanBtn(label, onclick, id, cls) {
-    // bez BarcodeDetector (iPhone / iPad, Firefox, zwykle komputer) przycisk aparatu znika — zostaje pole, w które wpisuje też czytnik kodów
+
     return el('button', { type: 'button', id, class: cls || 'secondary pwm-btn', hidden: !scanSupported(), title: 'Zeskanuj kod kreskowy aparatem', onclick }, label);
   }
   function paintCtrl() {
@@ -169,7 +169,7 @@ export function mount(box, o0) {
     }
   }
 
-  // ── Wczytywanie ──
+
   function search(text) {
     const t = String(text || '').trim();
     if (!t) return;
@@ -208,7 +208,7 @@ export function mount(box, o0) {
     }
   }
 
-  // ── Rysowanie ──
+
   function render() { renderCard(); renderList(); paintBar(); paintStatus(); }
   function resetRef() { S.tr = null; S.inputs = {}; S.stockChk = null; S.stockInp = null; }
   function placeholder() {
@@ -246,7 +246,7 @@ export function mount(box, o0) {
         el('span', { class: 'pwm-row-s' }, (str(r.location) || 'brak lokalizacji') + ' · stan ' + (r.stockWh == null ? (r.qty == null ? '—' : r.qty) : r.stockWh))),
       m ? el('span', { class: 'pwm-mark ' + m[1], title: m[2] }, m[0]) : null);
     }));
-    const c = listUl.querySelector('.cur'); if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ok */ } }
+    const c = listUl.querySelector('.cur'); if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: 'nearest' }); } catch (e) {  } }
   }
   function renderCard() {
     resetRef();
@@ -267,15 +267,15 @@ export function mount(box, o0) {
       tr.add(f.k, { read: () => inp.value, write: v => { inp.value = v; }, kind: f.num ? 'num' : 'text', label: f.label });
       return el('div', { class: 'pwm-f pwm-f-' + f.k + (extraCls ? ' ' + extraCls : ''), 'data-k': f.k }, el('label', { class: 'pwm-fl tip', for: 'pwmF-' + f.k, title: f.tip }, f.label), inp, err(f.k));
     };
-    // Lokalizacja + podpowiedzi z ostatnio użytych
+
     const recent = readJson(RKEY, []).filter(x => x && x !== str(r.location)).slice(0, 6);
     const locF = mk(FIELDS[0]);
     if (recent.length) locF.append(el('span', { class: 'pwm-chips', role: 'group', 'aria-label': 'Ostatnio użyte lokalizacje' },
       recent.map(x => el('button', { type: 'button', class: 'pwm-chip', disabled: ro, title: 'Wpisz tę lokalizację: ' + x, onclick: () => { S.inputs.loc.value = x; S.inputs.loc.dispatchEvent(new Event('input')); } }, x))));
-    // EAN + skan do pola
+
     const eanF = mk(FIELDS[5]);
     eanF.append(scanBtn('Skanuj do pola', () => openScan(code => { S.inputs.ean.value = code; S.inputs.ean.dispatchEvent(new Event('input')); S.inputs.ean.focus(); }), 'pwmScanEan', 'secondary pwm-btn pwm-scan-ean'));
-    // Stan w magazynie domyślnym — tylko do odczytu, dopóki nie zaznaczysz „Zmieniam stan”
+
     S.stockBase = stockBaseOf(r);
     const stockInp = el('input', { type: 'text', id: 'pwmF-stock', class: 'pwm-in num', value: S.stockBase, inputmode: 'numeric', autocomplete: 'off', readonly: true, enterkeyhint: 'done', maxlength: '9', 'aria-label': 'Stan w magazynie domyślnym', 'aria-describedby': 'pwmE-stock',
       title: whId ? 'Stan w magazynie domyślnym. Żeby go zmienić, zaznacz „Zmieniam stan”.' : 'Ustaw magazyn domyślny w karcie produktu' });
@@ -297,7 +297,7 @@ export function mount(box, o0) {
     const draftNote = el('div', { class: 'notice info pwm-draft', id: 'pwmDraft', hidden: true }, 'Przywrócono wpisane wcześniej wartości (szkic) — zapisz je albo cofnij zmiany.',
       el('button', { type: 'button', class: 'ghost pwm-btn', onclick: () => { tr.reset(); chk.input.checked = false; stockInp.readOnly = true; tr.notify(); } }, 'Cofnij zmiany'));
     cardBox.replaceChildren(head, draftNote, locF, mk(FIELDS[1]), el('div', { class: 'pwm-dims', role: 'group', 'aria-label': 'Wymiary w centymetrach' }, mk(FIELDS[2]), mk(FIELDS[3]), mk(FIELDS[4])), eanF, stockF);
-    // Szkic z poprzedniej wizyty / przeładowania
+
     const d = readJson(DKEY + pid(r), null);
     if (d && typeof d === 'object') {
       let any = false;
@@ -308,7 +308,7 @@ export function mount(box, o0) {
     onDirty(true);
   }
 
-  // ── Zmiany w polach ──
+
   function validate(show) {
     let first = null;
     const check = (k, ok, msg, warn) => {
@@ -345,12 +345,12 @@ export function mount(box, o0) {
   }
   const dirtyCount = () => (S.tr && S.cur ? S.tr.count() : 0);
 
-  // ── Przejścia ──
+
   const hasNext = () => S.list.length > 1 && S.idx < S.list.length - 1;
   function openAt(i) {
     if (i < 0 || i >= S.list.length) return;
     S.idx = i; S.cur = S.list[i]; render(); setUrl();
-    try { cardBox.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ok */ }
+    try { cardBox.scrollIntoView({ block: 'nearest' }); } catch (e) {  }
   }
   function step(d) {
     if (d > 0 && !hasNext()) return;
@@ -386,7 +386,7 @@ export function mount(box, o0) {
     resetSearch(ch.length ? 'Dodano do zapisu: ' + label : '');
   }
 
-  // ── Pasek akcji i stan zapisu ──
+
   function paintBar() {
     const dirty = dirtyCount() > 0, nxt = hasNext(), has = !!S.cur;
     bPrev.disabled = !(S.idx > 0 || (S.idx >= S.list.length && S.list.length > 0));
@@ -432,7 +432,7 @@ export function mount(box, o0) {
     S.mode = 'szukaj'; S.q = ''; S.wantId = it.id; S.list = []; S.cur = null; S.idx = -1; paintCtrl(); load();
   }
 
-  // ── Skaner kodów (core/scan.js: BarcodeDetector + kamera; strumień zawsze zatrzymywany) — podgląd w ramce .pwm-scan nad kartą ──
+
   function closeScan() {
     const sc = S.scan; S.scan = null;
     if (sc) sc.close();
@@ -452,10 +452,10 @@ export function mount(box, o0) {
       } });
   }
 
-  // ── Podłączenie ──
+
   const qHandler = () => { if (!S.dead) { paintStatus(); renderList(); paintBar(); } };
   const savedHandler = it => {
-    for (const r of S.list) applyItem(r, it);   // wiersz lokalny dostaje zapisane wartości („Poprzedni” pokazuje nowe)
+    for (const r of S.list) applyItem(r, it);
     S.done.add(it.id);
     if (!S.dead) renderList();
   };
@@ -483,3 +483,4 @@ export function mount(box, o0) {
     },
   };
 }
+//osa:hdd9cf9508fe9

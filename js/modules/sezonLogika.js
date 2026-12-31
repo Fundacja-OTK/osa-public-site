@@ -1,27 +1,27 @@
-// „Sezon” — czysta logika widoku (bez DOM): opisy pozycji listy przed sezonem, stan rozszerzenia, wiersze podsumowania / CSV.
-// Serwer: panel/worker/src/modules/season.js (season:get, season:summary, season:mark, season:close). Testy: tests/unit/sezon.test.js.
 
-/** Wersja rozszerzenia OSA w repo (extension/manifest.json) — test jednostkowy pilnuje zgodności; podbij razem z manifestem. */
+
+
+ 
 export const EXT_VERSION = '0.3.2';
 
 const pad = n => String(n).padStart(2, '0');
 export const nf = n => Number(n || 0).toLocaleString('pl-PL');
 export const zl = v => Number(v || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const plDate = iso => (iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '');
-/** Chwila (ms) → „dd.mm.rrrr gg:mm” w czasie sklepu. */
+ 
 export function plTime(ms) {
   if (!ms) return '';
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return p.day + '.' + p.month + '.' + p.year + ' ' + p.hour + ':' + p.minute;
 }
-/** Sezon S = orszaki 6 stycznia roku S, sprzedaż od 1 września S−1 (jak serwer). */
+ 
 export const currentSeason = today => (Number(today.slice(5, 7)) >= 9 ? Number(today.slice(0, 4)) + 1 : Number(today.slice(0, 4)));
 export const seasonLabel = s => 'Sezon ' + s + ' (IX ' + (s - 1) + ' – VIII ' + s + ')';
-/** Sezony do wyboru: następny, bieżący i 4 wcześniejsze. */
+ 
 export const seasonChoices = today => { const c = currentSeason(today); return [c + 1, c, c - 1, c - 2, c - 3, c - 4]; };
 
-/** Porównanie wersji „1.2.3”: < 0, 0, > 0. */
+ 
 export function cmpVer(a, b) {
   const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
@@ -30,10 +30,10 @@ export function cmpVer(a, b) {
 
 const TEST_NAMES = { product: 'produkt 9002', order: 'zamówienie 261/2022', coupon: 'kupon TEST3', client: 'klient „Test Test”' };
 
-/**
- * Pozycja automatyczna z serwera → { id, state, label, text, tip, href }. browserExt — wersja rozszerzenia w tej przeglądarce
- * (atrybut data-osa-ext strony; '' = brak). state: ok | warn | bad.
- */
+
+
+
+
 export function autoItem(a, browserExt) {
   const x = { id: a.id, state: a.state };
   switch (a.id) {
@@ -73,7 +73,7 @@ export function autoItem(a, browserExt) {
   }
 }
 
-/** Pozycje ręczne (id = MANUAL_IDS serwera): nazwa i podpowiedź. */
+ 
 export const MANUAL = {
   stock: ['Stany magazynowe sprawdzone', 'Spis z natury albo porównanie stanów w Magazynach z rzeczywistością przed pierwszym szczytem'],
   products: ['Produkty nowego rocznika w sklepie', 'Nowe produkty (śpiewniki, licencje na nowy rok) dodane, widoczne i z poprawnymi cenami'],
@@ -86,14 +86,14 @@ export const MANUAL = {
   contacts: ['Kontakty na szczyt spisane', 'Telefony do przewoźników, SpeedMail, drukarni i wsparcia Selly w jednym miejscu'],
 };
 
-/** Skąd kwota w migawce sprzed 23.12.2026 (bez odjętych rabatów): przeliczona albo zostawiona „po staremu”. */
+ 
 export function grossNote(s) {
   if (s && s.basis === 'old') return 'Liczone po staremu: migawka nie ma odjętych rabatów i kuponów, a kopia panelu zmieniła się od jej zapisania, więc nie da się jej przeliczyć. Nie porównuj jej wprost z nowymi liczbami. ';
   if (s && s.basis === 'recalc') return 'Przeliczone po nowemu: w migawce zapisano ' + zl(s.grossSaved) + ' zł bez odjętych rabatów i kuponów. ';
   return '';
 }
 
-/** Liczby sezonu → wiersze [etykieta, wartość, podpowiedź]. snap — migawka z archiwum (opcjonalnie: druga kolumna). */
+ 
 export function summaryRows(s) {
   if (!s) return [];
   return [
@@ -107,7 +107,7 @@ export function summaryRows(s) {
   ];
 }
 
-/** CSV: same liczby (bez danych klientów). live — liczby bieżące, snap — migawka sezonu (albo null). */
+ 
 export function csvRows(live, snap) {
   const base = live || snap;
   if (!base) return [];
@@ -117,8 +117,9 @@ export function csvRows(live, snap) {
   return [[seasonLabel(base.season)], ['Okres', plDate(base.from) + ' – ' + plDate(base.until || base.to)], head, ...rows];
 }
 
-/** Postęp listy: ile pozycji gotowych (auto: ok; ręczne: odhaczone) z ilu. */
+ 
 export function progress(auto, manual) {
   const done = auto.filter(a => a.state === 'ok').length + manual.filter(m => m.done).length;
   return { done, all: auto.length + manual.length };
 }
+//osa:h70faae3bd9b0

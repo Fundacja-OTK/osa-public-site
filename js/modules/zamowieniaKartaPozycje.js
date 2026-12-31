@@ -1,12 +1,13 @@
-// Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=56c844f7';
-import { allowRepeat, api, ctx } from '../core/client.js?v=56c844f7';
-import { orderLink } from './zamowieniaKarta.js?v=56c844f7';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=56c844f7';
-import { importRetry } from '../core/preload.js?v=56c844f7';
-import { orderDue } from '../lib/payState.js?v=56c844f7';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=56c844f7');
+import { el, flash, money, dl, sellyLink, thumb } from '../core/ui.js?v=hcbe944f0c1e4';
+import { allowRepeat, api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { orderLink } from './zamowieniaKarta.js?v=h77664662bc60';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=h79bc05419a6b';
+import { importRetry } from '../core/preload.js?v=h8209b9a76af5';
+import { productPicker } from './wyszukiwarkaProduktu.js?v=had538efa7e24';
+import { orderDue } from '../lib/payState.js?v=h7b888ba00e3f';
+
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=h37eb3013e94d');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -15,42 +16,20 @@ function itemDeleteButton(C, p) {
   return btn;
 }
 
-// ─── Wyszukiwarka produktów (karta: dodawanie pozycji; lista: filtr „Produkt”) ──
 
-/** { node, clear() }; onPick(wiersz z products:list: id, name, code, price, qty, hasVariants). */
-export function productPicker({ id, onPick, placeholder, tip, exclude }) {   // exclude?() → Set id już wybranych (nie pokazujemy ich w wynikach)
-  let seq = 0;
-  const list = el('div', { class: 'ord-pick-list', hidden: true, role: 'listbox', 'aria-label': 'Wyniki wyszukiwania produktów' });
-  const input = el('input', { type: 'search', id, placeholder: placeholder || 'Szukaj produktu: nazwa, kod, EAN…', 'aria-label': 'Szukaj produktu', autocomplete: 'off',
-    title: tip || 'Wpisz co najmniej 2 znaki: nazwę, kod lub EAN produktu', oninput: debounce(() => search(), 250) });
-  async function search() {
-    const q = input.value.trim(), my = ++seq;
-    if (q.length < 2) { list.hidden = true; list.replaceChildren(); return; }
-    list.hidden = false; list.replaceChildren(el('div', { class: 'muted small ord-pick-msg' }, 'Szukam…'));
-    try {
-      const skip = exclude ? exclude() : null;
-      const r = await api('products:list', { q, pageSize: skip && skip.size ? 10 + Math.min(skip.size, 20) : 10 });
-      if (my !== seq) return;
-      const rows = (r.rows || []).filter(p => !(skip && skip.has(String(p.id)))).slice(0, 10);
-      list.replaceChildren(...(rows.length ? rows.map(p => el('button', { type: 'button', role: 'option', class: 'ord-pick-item', 'data-pid': p.id,
-        title: 'Wybierz: ' + p.name + (p.code ? ' (' + p.code + ')' : ''), onclick: () => { list.hidden = true; input.value = ''; onPick(p); } },
-      el('strong', null, p.name || ('Produkt ' + p.id)), el('span', { class: 'muted small' }, [p.code, p.price != null && p.price !== '' ? money(p.price) + ' zł' : '', p.qty != null ? 'stan: ' + p.qty : ''].filter(Boolean).join(' · ')))) :
-        [el('div', { class: 'muted small ord-pick-msg' }, 'Brak produktów pasujących do „' + q + '”.')]));
-    } catch (e) { if (my === seq) list.replaceChildren(el('div', { class: 'notice error ord-pick-msg' }, 'Nie udało się wyszukać produktów: ' + (e.message || 'błąd'))); }
-  }
-  return { node: el('div', { class: 'ord-pick' }, input, list), input, clear: () => { input.value = ''; list.hidden = true; list.replaceChildren(); } };
-}
 
-// ─── Sumy ───────────────────────────────────────────────────────────────────
+export { productPicker };
+
+
 
 export function orderTotals(o) {
   const items = (o.products || []).reduce((a, p) => a + (isFinite(Number(p.price_total)) && p.price_total !== '' && p.price_total != null ? Number(p.price_total) : (Number(p.price_with_tax) || 0) * (Number(p.quantity) || 0)), 0);
   const delivery = Number(o.delivery_price) || 0, payment = Number(o.payment_price) || 0, discount = Number(o.discount_price) || 0, paid = Number(o.paid_price) || 0;
-  const total = orderDue(items + delivery, payment, discount);   // nie mniej niż 0, jak lista i raporty
+  const total = orderDue(items + delivery, payment, discount);
   return { items: r2(items), delivery, payment, discount, total, paid, diff: r2(total - paid) };
 }
 
-// ─── Pozycje ────────────────────────────────────────────────────────────────
+
 
 export function itemsCard(C) {
   const host = el('div', { class: 'card', id: 'ordItemsCard' });
@@ -99,14 +78,14 @@ export function itemsCard(C) {
       const d = num(row.disc.value); if (!isFinite(d) || d < 0 || d > 100) return 'Rabat musi być między 0 a 100%.';
       return '';
     };
-    // zdjęcie z kopii panelu (wiersz listy zamówień — C.photos, dochodzi po chwili); brak zdjęć w całym zamówieniu = bez pustych kwadratów
+
     const ph = editing ? null : el('span', { class: 'ord-it-ph' });
     row.photo = () => { if (ph) ph.replaceChildren(thumb(C.photos.get(String(p.product_id)) || '', p.name, 44)); };
     row.photo();
     const sub = [p.producer_code || p.symbol, textFeat(p.variant_features)].filter(Boolean).join(' · ');
     const nm = el('div', { class: 'ord-it-name' }, ph, el('div', { class: 'ord-it-txt' }, el('div', { class: 'cell-name' }, p.name || '—'),
       sub ? el('div', { class: 'cell-sub' }, sub) : null, row.err,
-      editing ? itemDeleteButton(C, p) : null));   // usunięcie pozycji formularzem Selly — tylko administrator, tylko w „Edytuj pozycje” (zamowieniaKartaSelly.js)
+      editing ? itemDeleteButton(C, p) : null));
     row.tr = el('tr', { 'data-pid': pid },
       el('td', { class: 'n ord-it-nr' }, String(idx + 1)), el('td', { class: 'ord-it-prod' }, nm), el('td', { class: 'n', 'data-label': 'Ilość' }, str(p.quantity)),
       editing ? el('td', { 'data-label': 'Nowa ilość' }, row.qty) : null,
@@ -133,7 +112,7 @@ export function itemsCard(C) {
       editing ? el('td', { class: 'n nw', title: 'Suma pozycji po wprowadzonych (jeszcze niezapisanych) zmianach' }, changed ? el('strong', { id: 'ordItemsNew' }, money(r2(nu))) : '') : null, tail ? el('td', { colspan: String(tail), class: 'ord-it-tail' }) : null);
   }
 
-  // Opis zmian pozycji do podglądu: [etykieta, było, będzie]
+
   function diffRows(r) {
     const f = r.fields() || {}, nm = r.p.name || ('Pozycja ' + r.p.product_order_id), out = [];
     if ('quantity' in f) out.push([nm + ' — ilość', String(r.qty0), String(f.quantity)]);
@@ -151,7 +130,7 @@ export function itemsCard(C) {
     for (const x of host.querySelectorAll('#ordBulkItems input, #ordBulkItems select, #ordBulkItems button')) x.disabled = on;
   };
 
-  // „Zapisz zmiany w pozycjach…” → walidacja → podgląd (pola zablokowane) → zatwierdzenie → zapis
+
   function preview(actions, pv, box) {
     const todo = rows.filter(r => r.fields());
     let bad = 0;
@@ -172,7 +151,7 @@ export function itemsCard(C) {
       const id = String(r.p.product_order_id), fields = r.fields(), nm = r.p.name || id;
       try { await api('orders:updateItem', { id: C.id, productOrderId: id, fields }); done++; } catch (e) { if (e && e.uncertain) unsure.push({ id, fields, nm }); else fails.push(nm + ' — ' + (e.message || 'błąd')); }
     }
-    if (unsure.length) {   // bez potwierdzenia: panel sam porównuje pozycje ze świeżym zamówieniem z Selly
+    if (unsure.length) {
       try {
         const r = await api('orders:get', { id: C.id, events: false, fresh: true });
         if (r.liveError || !r.order) throw new Error('');
@@ -182,16 +161,16 @@ export function itemsCard(C) {
         unsure = [];
       } catch (e) { for (const u of unsure) fails.push(u.nm + ' — bez potwierdzenia z Selly'); }
     }
-    if (!done && !unsure.length) throw new Error(fails.join('; '));   // nic się nie zapisało → błąd zostaje w podglądzie
+    if (!done && !unsure.length) throw new Error(fails.join('; '));
     flash('', 'Pozycje: zapisano ' + done + ' z ' + todo.length + (fails.length ? ', błędy: ' + fails.length : ''));
     let fresh = true;
-    try { await C.refresh(); } catch (e) { fresh = false; /* karta zostaje; dane odświeży ponowne otwarcie */ }
+    try { await C.refresh(); } catch (e) { fresh = false;  }
     editing = C.editDefault; render();
     if (fails.length) { const b = host.querySelector('#ordItemsMsg'); if (b) { b.hidden = false; b.replaceChildren(el('strong', null, unsure.length ? 'Bez potwierdzenia zapisu: ' + fails.length + ' z ' + todo.length + ' pozycji. ' + (fresh ? 'Tabela poniżej pokazuje aktualne wartości z Selly — porównaj je, zanim zapiszesz ponownie:' : 'Otwórz zamówienie ponownie i sprawdź wartości, zanim zapiszesz jeszcze raz:')
       : 'Nie zapisano ' + fails.length + ' z ' + todo.length + ' pozycji:'), el('ul', null, fails.map(f => el('li', null, f)))); } }
   }
 
-  // „Zmień wszystkie pozycje naraz” (jak „Ustaw rabat na produkty” i „Zmień VAT” w Selly) — wypełnia pola, zapis jak zwykle (podgląd → zatwierdzenie)
+
   function bulkTools() {
     const disc = el('input', { type: 'text', inputmode: 'decimal', id: 'ordBulkDisc', class: 'ord-in disc', placeholder: '%', 'aria-label': 'Rabat % dla wszystkich pozycji' });
     const vat = el('select', { id: 'ordBulkVat', class: 'ord-in vat', 'aria-label': 'Stawka VAT dla wszystkich pozycji' }, el('option', { value: '' }, '— wybierz —'), (C.meta.vat || []).map(v => el('option', { value: String(v.id) }, v.name)));
@@ -215,13 +194,13 @@ export function itemsCard(C) {
   function addPanel() {
     const box = el('div', { class: 'ord-add', id: 'ordAddBox' });
     const picked = el('div', { class: 'ord-add-form', hidden: true });
-    let pick = null;   // wariant i cena dla klienta (wyborProduktu.js); klient zamówienia z wiersza listy, bez konta = ceny detaliczne
+    let pick = null;
     let cid = null;
-    // wybór wariantu i ceny (wyborProduktu.js + logika) wczytuje się dopiero z tym panelem — karta i lista zamówień go nie potrzebują (budżet plików: tests/e2e/perf.e2e.js)
+
     let lib = null, libJob = null, terms = null, choice = 0;
-    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=56c844f7'), import.meta.url).then(m => {
+    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=h7daef8120fe3'), import.meta.url).then(m => {
       lib = m;
-      // wiersz listy (konto klienta) może dojść po otwarciu tego panelu — bez niego podpowiadalibyśmy po cichu cenę detaliczną
+
       const client = () => {
         const now = C.row && C.row.clientId;
         if (now && now === cid) return;
@@ -232,7 +211,7 @@ export function itemsCard(C) {
       client();
       if (!C.row) C.onRow.push(client);
     }, e => { libJob = null; throw e; }));
-    loadLib().catch(() => { /* ponowimy przy wyborze produktu */ });
+    loadLib().catch(() => {  });
     const wait = el('div', { class: 'muted small', id: 'ordAddWait', role: 'status', hidden: true });
     async function choose(p) {
       const my = ++choice;
@@ -276,18 +255,18 @@ export function itemsCard(C) {
       if (cmt.value.trim()) fields.personel_comment = cmt.value.trim();
       submit.disabled = true; err.hidden = true;
       try { await api('orders:addItem', { id: C.id, fields }); } catch (e) {
-        if (e && e.uncertain) { await checkAdded(fields, e); return; }   // przycisk zostaje wyłączony, dopóki panel nie sprawdzi: drugi klik dodałby pozycję drugi raz
+        if (e && e.uncertain) { await checkAdded(fields, e); return; }
         err.textContent = 'Nie udało się dodać produktu: ' + (e.message || 'błąd'); err.hidden = false; submit.disabled = false; return;
       }
       flash('', 'Dodano produkt do zamówienia'); addOpen = false;
       try { await C.refresh(); } catch (e) { flash('', 'Produkt jest dodany, ale nie udało się odświeżyć karty — otwórz zamówienie ponownie. Nie dodawaj go drugi raz.', 'error'); }
       render();
     } }, 'Dodaj do zamówienia'));
-    /** Dodanie bez potwierdzenia: panel sam czyta zamówienie z Selly — jest nowa pozycja = gotowe, nie ma (dwa odczyty) = „Dodaj” znowu działa.
-     *  Produkt był w zamówieniu już wcześniej = nie da się rozstrzygnąć (Selly mogło powiększyć ilość): pokazujemy, ile go teraz jest, a decyduje człowiek. */
+
+
     async function checkAdded(f, e) {
       err.replaceChildren('Selly nie potwierdziło dodania — sprawdzam pozycje zamówienia…'); err.hidden = false;
-      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=56c844f7');
+      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=h5f45fdfb160c');
       let now = null;
       const s = await lookTwice(async () => {
         const r = await api('orders:get', { id: C.id, events: false, fresh: true });
@@ -298,7 +277,7 @@ export function itemsCard(C) {
       if (!box.isConnected) return;
       if (s === 'saved') {
         flash('', 'Produkt jest w zamówieniu — sprawdziliśmy to w Selly'); addOpen = false;
-        try { await C.refresh(); } catch (e) { /* karta odświeży się przy ponownym otwarciu */ }
+        try { await C.refresh(); } catch (e) {  }
         render(); return;
       }
       const again = text => { allowRepeat('orders:addItem'); err.textContent = text; submit.disabled = false; submit.focus(); };
@@ -317,9 +296,9 @@ export function itemsCard(C) {
 
   function render() {
     const prods = C.o.products || [];
-    // podgląd: kolumny „Rabat”, „Komentarz”, „Magazyn” tylko, gdy którakolwiek pozycja ma w nich dane; edycja — zawsze wszystkie
+
     host.classList.toggle('ord-sheet', editing && !C.editDefault);
-    if (editing) { const tile = host.closest('.ord-tile.folded'), fb = tile && tile.querySelector('.ord-fold'); if (fb) fb.click(); }   // edycja zwiniętej sekcji (telefon: domyślnie zwinięte) — rozwiń, inaczej arkusz bez formularza
+    if (editing) { const tile = host.closest('.ord-tile.folded'), fb = tile && tile.querySelector('.ord-fold'); if (fb) fb.click(); }
     show = editing ? { disc: true, cmt: true, wh: true } : { disc: prods.some(p => discOf(p) > 0), cmt: prods.some(p => str(p.personel_comment)), wh: prods.some(p => (p.warehouses || []).length) };
     rows = prods.map(mkRow);
     const addBtn = gw(el('button', { type: 'button', class: 'secondary', id: 'ordAddToggle', disabled: sec.dirty(), title: 'Wyszukaj produkt i dodaj go jako nową pozycję zamówienia', onclick: () => { addOpen = !addOpen; render(); } }, addOpen ? 'Zwiń dodawanie' : 'Dodaj produkt'));
@@ -356,12 +335,12 @@ export function itemsCard(C) {
     sec.onChange();
   }
   render();
-  // zdjęcia pozycji dochodzą z wiersza listy (kopia panelu) — podmiana w miejscu, bez przerysowania tabeli (edycja nie traci fokusu)
+
   C.onRow.push(() => { for (const r of rows) r.photo(); const t = host.querySelector('#ordItems.ord-it-view'); if (t) t.classList.toggle('no-ph', ![...C.photos.values()].some(Boolean)); });
   return sec;
 }
 
-// ─── Podsumowanie płatności ─────────────────────────────────────────────────
+
 
 export function totalsCard(C) {
   const host = el('div', { class: 'card', id: 'ordTotals' });
@@ -383,7 +362,7 @@ export function totalsCard(C) {
   return { host, render, dirty: () => false, setEditing: () => {} };
 }
 
-/** Wiersz podsumowania płatności: całe pierwotne zamówienie (zamówienie wydzielone widzi tylko kwotę swoich pozycji). */
+ 
 function parentTotalsRow(C) {
   const p = C.split && C.split.parent;
   if (!p || p.total == null) return null;
@@ -391,3 +370,4 @@ function parentTotalsRow(C) {
   return [el('span', { class: 'tip', title: 'Zamówienie wydzielono z ' + p.number + '. Klient zwykle płaci za całe pierwotne zamówienie — tu jego wartość i kwota zapłacona (z kopii panelu).' }, 'Całe pierwotne zamówienie'),
     el('span', { id: 'ordParentSum' }, money(p.total) + ' zł, zapłacono ' + (p.paid == null ? '—' : money(p.paid) + ' zł') + (paidAll ? ' (opłacone w całości)' : '') + ' · ', orderLink(p))];
 }
+//osa:h69e4521b258e

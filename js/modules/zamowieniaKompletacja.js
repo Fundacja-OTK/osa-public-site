@@ -1,10 +1,10 @@
-// Lista kompletacyjna do druku (#/zamowienia/kompletacja?ids=1,2,3): zbiorcza lista produktów + kartki pakowania per zamówienie.
-// Dane: orders:get z kopii D1 (live:false — bez zapytań do Selly) i products:list (lokalizacja magazynowa, też D1). Tylko odczyt;
-// adres odbiorcy jest wyłącznie na kartce (potrzebny fizycznie), renderowany z wczytanych danych — nic nie jest zapisywane ani logowane.
-import { el, loadingBox, downloadCsv, plural, dateStr, fullName, money } from '../core/ui.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { buildPicking, stopPicking } from './zamowieniaZbieranie.js?v=56c844f7';
-import { payInfo } from './kompletacjaLogic.js?v=56c844f7';
+
+
+
+import { el, loadingBox, downloadCsv, plural, dateStr, fullName, money } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { buildPicking, stopPicking } from './zamowieniaZbieranie.js?v=h2eea91b085bc';
+import { payInfo } from './kompletacjaLogic.js?v=h5256e0182894';
 
 const MAX_ORDERS = 100, MAX_LOOKUPS = 80, PAR = 4;
 const V = { box: null, seq: 0 };
@@ -12,10 +12,10 @@ const V = { box: null, seq: 0 };
 const txt = v => (v == null ? '' : String(v).trim());
 const featText = v => (v == null ? '' : typeof v === 'object' ? (Array.isArray(v) ? v.map(featText).filter(Boolean).join(', ') : Object.values(v).map(featText).filter(Boolean).join(', ')) : String(v));
 const qtyOf = p => { const n = Number(p.quantity); return isFinite(n) && n > 0 ? n : 0; };
-const locKey = s => (s ? [0, s] : [1, '']);   // pusta lokalizacja na końcu
+const locKey = s => (s ? [0, s] : [1, '']);
 const cmpPl = (a, b) => String(a).localeCompare(String(b), 'pl', { numeric: true });
 
-/** Czysta logika: zamówienia (JSON z Selly) + słownik { productId: { location, code, ean } } → wiersze listy zbiorczej (lokalizacja, potem nazwa). */
+ 
 export function aggregate(orders, info) {
   const m = new Map();
   for (const o of orders) for (const p of (o.products || [])) {
@@ -83,7 +83,7 @@ function doc(d) {
     d.orders.map((o, i) => slip(o, (i + 1) + '/' + d.orders.length)));
 }
 
-/** Kontrola paczki: jedno zamówienie → lista do skanowania; kilka → wybór zamówienia (linki). */
+ 
 function packCheck(d, ids, back, note) {
   if (d.orders.length === 1) {
     const o = d.orders[0];
@@ -97,7 +97,7 @@ function packCheck(d, ids, back, note) {
       title: 'Skanuj zawartość paczki tego zamówienia' }, txt(o.order_number || o.order_id)))));
 }
 
-/** Wywoływane przez zamowienia.js: pokazuje (on) albo chowa widok listy kompletacyjnej w kontenerze modułu. */
+ 
 export function showPick(host, on, query) {
   if (!V.box && !on) return null;
   if (!V.box) { V.box = el('div', { id: 'pickRoot', class: 'pk-root' }); host.append(V.box); }
@@ -129,7 +129,7 @@ export function showPick(host, on, query) {
   return V.box;
 }
 
-// Wydruk w tej samej karcie: kopia dokumentu w <body>, reszta ukryta przez css/faktury.css (body.pk-printing)
+
 function print(content) {
   const host = el('div', { id: 'pickPrint' }, content);
   document.body.append(host);
@@ -138,3 +138,4 @@ function print(content) {
   window.addEventListener('afterprint', done);
   try { window.print(); } finally { setTimeout(() => { if (document.body.classList.contains('pk-printing') && !matchMedia('print').matches) done(); }, 1000); }
 }
+//osa:h55e61ede9147

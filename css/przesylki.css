@@ -1,6 +1,5 @@
-/* Moduł Przesyłki: przewoźnik (przełącznik z linków), pasek „Następny krok”, parametry w „Więcej ▾”, tabela kolejki, wynik partii */
+
 .ship-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
-/* Przewoźnik = przełącznik segmentowy (.seg), ale z linków <a href> — to nawigacja (środkowy klik, nowa karta) */
 .ship-navrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .ship-segs { flex-wrap: wrap; }
 .ship-segs:empty { display: none; }
@@ -14,7 +13,6 @@
 .ship-ico { display: inline-block; min-width: 22px; padding: 0 4px; border-radius: var(--r1); background: var(--surface-2); color: var(--muted);
   font-size: var(--fs-xs); font-weight: 700; line-height: 18px; text-align: center; letter-spacing: .02em; }
 .ship-segs > a[aria-current=page] .ship-ico { background: rgba(0, 0, 0, .14); color: inherit; }
-/* Pasek „Następny krok”: etapy (✓ zrobione · bieżący · dalsze) + jedno zdanie + jedna akcja główna */
 .ship-next { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface-2); }
 .ship-next:empty { display: none; }
 .ship-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: 0; padding: 0; list-style: none; }
@@ -28,9 +26,7 @@
 .ship-next-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
 .ship-next-txt { flex: 1 1 320px; margin: 0; font-size: var(--fs-sm); }
 .ship-next-act { display: flex; flex-wrap: wrap; gap: var(--s2); }
-/* Pusta kolejka: sam komunikat, bez nagłówków kolumn */
 #shipTable:has(> tbody > tr.lv-empty) > thead { display: none; }
-/* Wynik partii: liczby OK / odrzucone, odrzucone z powodem */
 .ship-res-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--fs-md); }
 .ship-res strong { font-size: var(--fs-lg); }
 .ship-res.ok strong { color: var(--ok); }
@@ -39,7 +35,6 @@
 .ship-fails li a { font-weight: 700; }
 .ship-done-box { margin: var(--s2) 0; }
 .ship-done-box > summary { cursor: pointer; font-weight: 600; }
-/* Parametry listu (w „Więcej ▾”) */
 .ship-params-box { margin-top: var(--s3); }
 .ship-params { border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s2) var(--s3); }
 .ship-params-h { margin: 0; font-size: var(--fs-md); }
@@ -55,7 +50,6 @@
 .ship-status-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s3); }
 .ship-vrange { display: flex; gap: var(--s2); align-items: center; }
 .ship-num { width: 7em; }
-/* Przewoźnicy bez API: formularz Selly (parametry paczki), podgląd „było → będzie” */
 .ship-man-fields { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin: var(--s2) 0; align-items: flex-end; }
 .ship-man-field { display: flex; flex-direction: column; gap: 2px; min-width: 160px; }
 .ship-man-field textarea { min-width: 260px; }
@@ -66,14 +60,12 @@
 .ship-man-ro dd { margin: 0; overflow-wrap: anywhere; }
 .ship-man-preview { margin-top: var(--s2); }
 .ship-man-diff { margin: var(--s1) 0 var(--s2); padding-left: var(--s4); }
-/* Tabela: gęstość jak w Selly, ale czytelnie */
 #shipTable tr.sel { background: var(--accent-soft); }
 #shipTable td { vertical-align: top; }
 .ship-addr { min-width: 160px; }
 .ship-prods { max-width: 240px; }
 .ship-notes { max-width: 220px; font-size: var(--fs-sm); }
 .ship-attn { color: var(--warn); }
-/* „Sprawdź przed nadaniem”: znacznik ⚠ w wierszu kolejki i lista reguł w ustawieniach */
 .ship-warn { color: var(--warn); font-weight: 600; }
 .ship-dl { font-weight: 600; }
 .ship-dl.ok { color: var(--ok); }
@@ -89,11 +81,9 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .ship-acts > :first-child { margin-top: 0; }
 .ship-rowmenu .menu-pop { min-width: 220px; }
 .ship-rowmenu a.menu-item { text-decoration: none; }
-/* Pasek akcji masowych — przyklejony do dołu ekranu (jak „Zapisz” w Selly); bazowy wygląd: .save-bar */
 @media (max-width: 640px) {
   .ship-f, .ship-man-field { min-width: 0; flex: 1 1 100%; }
   .ship-man-field textarea { min-width: 0; }
-  /* Dwa przyciski w rzędzie zamiast jednego — pasek przyklejony do dołu (wspólny .lv-bar) nie zasłania połowy ekranu */
   #shipBulk > button, #shipBulk > a { flex: 1 1 calc(50% - var(--s2)); min-width: 0; white-space: normal; }
 }
 .ship-insp-fields { font-size: var(--fs-sm); }
@@ -101,12 +91,10 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .ord-ship-insp { display: inline-block; }
 .ship-insp-src { max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .ship-insp-msgtext { margin: 2px 0 6px; }
-/* Furgonetka (tryb dwuetapowy): oferty przewoźników z wyceny */
 .ship-offers { border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s2) var(--s3); margin: var(--s3) 0; display: grid; gap: 2px; }
 .ship-offer { display: grid; grid-template-columns: auto minmax(5em, max-content) minmax(0, 1fr) auto; gap: var(--s2); align-items: center; padding: 4px 0; cursor: pointer; }
 .ship-offer-car { font-weight: 600; }
 .ship-offer-price { white-space: nowrap; }
-/* Parametry przesyłki (wzorzec ustawień raportu): nagłówek mówi, co obowiązuje; opcje z jednozdaniowym opisem; rzadsze w „Więcej opcji” */
 .ship-params > summary .sum { font-weight: 400; color: var(--muted); font-size: var(--fs-sm); }
 .ship-hint { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); font-weight: 400; line-height: 1.4; max-width: 44ch; }
 .ship-params > div > .ship-hint { max-width: none; margin: var(--s2) 0 0; }
@@ -115,7 +103,6 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .ship-more { margin-top: var(--s3); }
 .ship-more > summary .sum { font-weight: 400; color: var(--warn); font-size: var(--fs-xs); }
 .ship-params-foot { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--border); }
-/* Ustawienia przewoźników: „Bez przewoźnika” na pierwszym planie, przewoźnicy jako zwijane grupy */
 .ship-map { display: grid; gap: var(--s4); margin-top: var(--s3); }
 .ship-map-qh { margin: 0 0 var(--s2); font-size: var(--fs-md); font-weight: 600; justify-self: start; }
 .ship-map-q { display: grid; gap: var(--s1); }
@@ -134,18 +121,12 @@ td.ship-old { color: var(--no); font-weight: 700; }
   .ship-map-chg { display: none; }
   .ship-map-row.chg .ship-map-chg { display: inline; }
 }
-
-/* Okno boczne „Utwórz list przewozowy” w karcie zamówienia (Furgonetka: wycena → oferta → potwierdzenie); potwierdzenie (.cf-overlay, 1100) nad nim */
 .ord-drawer-shade { position: fixed; inset: 0; z-index: 1000; background: var(--scrim); display: flex; justify-content: flex-end; }
 .ord-drawer { width: min(560px, 100vw); height: 100%; overflow: auto; padding: var(--s3); background: var(--bg, var(--surface)); box-shadow: var(--shadow-pop); }
 .ord-drawer > .ord-dialog { margin-top: 0; }
 @media (max-width: 640px) { .ord-drawer { padding: var(--s2); } }
-
-/* ═══ Telefon i tablet (≤ 979 px): cele dotyku 44 px, przewoźnik w jednym przewijanym rzędzie, kolejka jako karty ═══ */
 @media (max-width: 979px) {
   .ship-wrap { --ctl-h: 44px; --ctl-h-sm: 44px; }
-  /* wysokości tylko z tokenu (--ctl-h = 44 px wyżej), bez własnych liczb; wspólna reguła tabletu z dotykiem (css/speedmail.css, fala 2)
-     daje 40 px — kolejka nadawania ma wysokość celu dotyku wszędzie */
   #mod-przesylki .ship-wrap :is(.seg button, .ship-segs > a, .stick-toggle, .small-btn, button.small, .ghost.small, summary, td > a.cell-name) { min-height: var(--ctl-h); }
   #mod-przesylki .ship-wrap td > a.cell-name { display: inline-flex; align-items: center; }
   .ship-navrow { flex-wrap: nowrap; }
@@ -157,12 +138,10 @@ td.ship-old { color: var(--no); font-weight: 700; }
   .ship-next-act > * { flex: 1 1 auto; }
 }
 @media (max-width: 640px) {
-  .ship-segs { -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }   /* sygnał, że zakładki się przewijają */
-  /* kroki w jednym rzędzie: pełna nazwa tylko bieżącego (pozostałe — numer / ✓, nazwa w tooltipie) */
+  .ship-segs { -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
   .ship-steps { flex-wrap: nowrap; }
   .ship-step:not(.cur) :is(.ship-step-l, .ship-step-c) { display: none; }
 }
-/* Tablet (641–979 px): karty kolejki w dwóch kolumnach (telefon — wspólne karty listView z base.css) */
 @media (min-width: 641px) and (max-width: 979px) {
   .table-wrap:has(> #shipTable.lv-cards) { max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   #shipTable.lv-cards { display: block; width: 100% !important; min-width: 0 !important; border: 0; }
@@ -196,15 +175,9 @@ td.ship-old { color: var(--no); font-weight: 700; }
   #shipTable.lv-cards > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
   #shipTable.lv-cards .ship-acts { justify-content: flex-start; }
 }
-/* Ekran dotykowy (także tablet poziomo, 1024 px): przewoźnik (linki) na wysokość celu dotyku z tokenu; przyciski .seg — wspólna reguła base.css */
 @media (pointer: coarse) { #mod-przesylki .ship-segs > a { min-height: var(--ctl-h); } }
-
 .ship-next.unconfigured { border-style: dashed; }
-
-/* G2: komunikat po pobraniu partii etykiet z przyciskiem „Pobierz jako ZIP / jeden PDF” (toasty mają pointer-events: none) */
 .toast-item.ship-lbl-toast { pointer-events: auto; display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
-
-/* Zegar odbioru kuriera (pasek nad kolejką) i ustawienia godzin odbioru */
 .ship-pickup { display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s3); margin-bottom: var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); }
 .ship-pickup.warn { border-color: var(--warn-border); background: var(--warn-soft); color: var(--warn); }
 .ship-pickup.alarm { border-color: var(--no); background: var(--no-soft); color: var(--no); font-weight: 600; }
@@ -215,8 +188,6 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .ship-pick-name { min-width: 120px; font-weight: 600; }
 .ship-pick-days { display: inline-flex; gap: var(--s2); flex-wrap: wrap; }
 .ship-pick-day { display: inline-flex; gap: 4px; align-items: center; }
-
-/* Protokół nadania: podgląd w oknie i wydruk A4 (body.ship-printing) */
 .ship-proto-doc h2 { margin: 0 0 var(--s2); }
 .ship-proto-meta { display: flex; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s3); }
 .ship-proto-tbl { width: 100%; border-collapse: collapse; margin-bottom: var(--s4); }
@@ -228,7 +199,6 @@ td.ship-old { color: var(--no); font-weight: 700; }
 @media print {
   @page { size: A4; margin: 15mm; }
   body.ship-printing > *:not(#shipPrint) { display: none !important; }
-  /* Wydruk zawsze czarno na białym, także w ciemnym motywie: tokeny motywu tu nie pasują, więc kolory systemowe przy wymuszonym jasnym schemacie */
   body.ship-printing { color-scheme: light; background: Canvas !important; }
   body.ship-printing #shipPrint { display: block; color: CanvasText; background: Canvas; font: 11pt/1.4 var(--font, sans-serif); }
   body.ship-printing #shipPrint * { color: CanvasText !important; background: transparent !important; }
@@ -236,8 +206,6 @@ td.ship-old { color: var(--no); font-weight: 700; }
   body.ship-printing .ship-proto-tbl tr { break-inside: avoid; }
   body.ship-printing .ship-proto-line { border-bottom-color: CanvasText; height: 36px; }
 }
-
-/* „W drodze” (przesylkiWDrodze.js): zakładka z licznikiem, stan paczki, ustawienia progu i statusów końcowych */
 .ship-segs > a.ship-seg-watch { margin-left: var(--s2); }
 .ship-segs > a .ord-n.warn { background: var(--warn-soft); color: var(--warn); }
 .shipw-state { display: inline-block; padding: 0 6px; border-radius: var(--r1); background: var(--surface-2); font-size: var(--fs-sm); }
@@ -249,3 +217,4 @@ td.ship-old { color: var(--no); font-weight: 700; }
 .shipw-fin { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-top: var(--s2); }
 .shipw-st { display: inline-flex; gap: 4px; align-items: center; min-height: 30px; }
 @media (pointer: coarse) { .shipw-st { min-height: 44px; } }
+/*osa:hd8146994f8de*/

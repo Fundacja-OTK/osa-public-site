@@ -1,4 +1,4 @@
-/* Natywne ekrany Selly przez rozszerzenie (js/modules/sellyNative.js): Reklamacje, Oferty */
+
 .nat-frow { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
 .nat-opts { margin-top: var(--s3); }
 .nat-opts summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); }
@@ -17,15 +17,10 @@
 .nat-dlg-actions { justify-content: flex-end; }
 .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; font-weight: inherit; }
 .nat-extra { margin-top: var(--s3); }
-
-/* ═══ Ogólny ekran natywny (lista → karta, strona ustawień; ok. 120 ekranów): telefon, tablet, dostępność ═══ */
-/* tablet z dotykiem: kontrolki jak na telefonie (wzór Zamówień) */
 @media (pointer: coarse) { .nat-mod { --ctl-h: 44px; --ctl-h-sm: 40px; } }
-/* plakietka „tylko podgląd — zmiany w Selly ↗” (link do Selly, powód w podpowiedzi) — w linii opisu pod tytułem */
 .nat-ro { display: inline-flex; align-items: center; min-height: 26px; margin: 0 var(--s2) 4px 0; padding: 1px 10px; border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--surface-2); color: var(--text); font-size: var(--fs-xs); font-weight: 600; text-decoration: none; vertical-align: middle; }
 .nat-ro.tip { cursor: help; }
-/* filtry listy: każdy z etykietą nad polem; przyciski na końcu rzędu */
 .nat-frow { align-items: flex-end; }
 .nat-qf { flex: 1 1 170px; min-width: 0; max-width: 320px; }
 .nat-qf :is(input, select) { width: 100%; }
@@ -33,20 +28,15 @@
 .nat-fold > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .nat-fold[open] > summary { margin-bottom: var(--s2); }
 @media (min-width: 641px) { .nat-fold > summary { display: none; } }
-/* nagłówki kolumn z Selly bywają długie — zawijają się zamiast rozpychać tabelę */
 @media (min-width: 641px) { #natTable > thead > tr > th, #natTable thead .th-sort { white-space: normal; text-align: left; } #natTable > thead > tr > th { min-width: 7ch; } }
-/* „Wczytano N z Selly · Wczytaj kolejne” pod tabelą */
 .nat-loaded { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); font-size: var(--fs-sm); }
 .nat-loaded:focus { outline: none; }
-/* karta / formularz: grupy pól, przełączniki jako klikalne wiersze, gwiazdka pola wymaganego */
-/* grupa = podpis na linii oddzielającej, bez ramki i wcięcia — pola wszystkich grup i pola luzem stoją w jednej siatce (równe kolumny) */
 .nat-group { margin: var(--s4) 0 0; padding: var(--s2) 0 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
 .nat-group > legend { padding: 0 var(--s2) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
 .nat-form + .nat-form, .nat-group + .nat-form { margin-top: var(--s3); }
 .nat-form .nat-field :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; }
 .nat-form .nat-field:has(> textarea) { grid-column: 1 / -1; }
 .nat-flags .nat-checks { margin-top: 0; gap: 0 var(--s4); }
-/* rząd pod paskiem karty: powrót, kopiowanie; usuwanie odsunięte na koniec */
 .nat-recbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); }
 .nat-recbar > .danger { margin-left: auto; }
 .nat-lbl-wrap { color: var(--muted); }
@@ -54,11 +44,9 @@
 .nat-switchrow { flex-direction: row; align-items: center; gap: var(--s2); min-height: 36px; color: var(--text); cursor: pointer; }
 .nat-switchrow input { margin: 0; flex: none; }
 .nat-quick { padding-top: var(--s3); border-top: 1px solid var(--border); }
-/* pasek zapisu: tylko gdy coś zmieniono; przyklejony u dołu ekranu (akcja główna ostatnia) */
 .nat-savebar { position: sticky; bottom: var(--s2); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) var(--s3);
   margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r2); box-shadow: var(--shadow-pop); }
 .nat-savebar[hidden] { display: none; }
-/* „było → będzie” na ekranie zamiast w oknie: 3 zmiany (telefon: 1), reszta po rozwinięciu */
 .nat-chgs { flex: 1 1 100%; min-width: 0; font-size: var(--fs-sm); margin: var(--s2) 0; }
 .nat-savebar > .nat-chgs { margin: 0; }
 .nat-chgs[hidden] { display: none; }
@@ -76,12 +64,10 @@
   .nat-loaded > button { width: 100%; }
   .nat-switchrow { min-height: 44px; }
   .nat-flags .nat-checks { flex-direction: column; gap: 0; }
-  /* karty listy: przyciski kolumn „Karta” / „Usuń” na całą szerokość karty (cel dotyku), link w pierwszej kolumnie jako duży nagłówek */
   #natTable.lv-cards > tbody > tr > td.nat-open > :is(button, a) { width: 100%; justify-content: center; }
   #natTable.lv-cards > tbody > tr > td a { display: inline-flex; align-items: center; min-height: 44px; }
   .nat-fold > summary { margin: calc(-1 * var(--s2)) 0; }
-  /* „arkusz” edycji na telefonie: pasek zapisu tej samej szerokości co karta, przy dolnej krawędzi, przyciski równe i duże */
-  .card > .nat-savebar { margin-inline: calc(-1 * var(--s4) - 1px); }   /* odstęp i ramka karty */
+  .card > .nat-savebar { margin-inline: calc(-1 * var(--s4) - 1px); }
   .nat-savebar { bottom: 0; border-radius: var(--r2) var(--r2) 0 0; padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }
   .nat-chgs:not(.open) li:nth-child(n+2) { display: none; }
   .nat-chgs[data-n="few"] > button { display: inline-flex; }
@@ -89,10 +75,8 @@
   .nat-chg { flex: 1 1 100%; }
   .nat-savebar > button { flex: 1 1 0; }
 }
-/* Podgląd treści HTML z Selly (L3): zamknięty w ramce — żaden element nie wyjdzie poza nią ani nie nakryje panelu */
 .nat-html { position: relative; overflow: hidden; contain: paint; max-height: 480px; overflow-y: auto; }
 .nat-html * { position: static !important; max-width: 100%; }
-/* Edytor treści HTML (strony, bloki, aktualności): kod + podgląd obok (na telefonie pod spodem); różnica wierszy w oknie potwierdzenia */
 .nat-content { margin-top: var(--s4); }
 .nat-cgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); margin-top: var(--s2); }
 @media (min-width: 900px) { .nat-cgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -108,8 +92,6 @@
 .nat-ld-add { background: var(--ok-soft); }
 .nat-ld-del { background: var(--no-soft); }
 .nat-ld-gap { padding: 2px var(--s2); color: var(--muted); font-style: italic; }
-
-/* ─── Edytor uprawnień grup Selly (modules/uprawnienia.js) ─── */
 .pe-groups { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; }
 .pe-groups .chip { display: inline-flex; align-items: center; text-decoration: none; }
 .pe-head { display: flex; flex-direction: column; gap: var(--s2); }
@@ -153,8 +135,6 @@
   .pe-tog button { min-height: 44px; }
 }
 .pe-state { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-
-/* ─── Konta i uprawnienia (modules/konta.js): konta administratorów Selly, grupy, macierz uprawnień ─── */
 .kt-tabs { margin: 0 0 var(--s3); }
 .pe-top { display: flex; flex-direction: column; }
 .kt-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
@@ -193,7 +173,6 @@ tr.kt-blocked td { color: var(--muted); }
 .kt-diff { width: 100%; border-collapse: collapse; margin-top: var(--s2); }
 .kt-diff :is(th, td) { text-align: left; padding: 4px var(--s2); border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
 .kt-diff tr.kt-minus td { color: var(--no); }
-/* macierz uprawnień: pierwsza kolumna przyklejona, komórki-linki (klawiatura: Tab po komórkach) */
 .kt-mx-bar { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin-bottom: var(--s2); }
 .kt-mx-bar input[type=search] { flex: 1 1 240px; min-width: 0; }
 .kt-mx-wrap { overflow-x: auto; max-height: 70vh; }
@@ -217,7 +196,6 @@ tr.kt-blocked td { color: var(--muted); }
   .kt-check { min-height: 44px; }
   .kt-mx :is(tbody th, td.kt-key) { min-width: 150px; max-width: 200px; }
 }
-/* Zwroty i reklamacje (modules/sprawy.js, sprawyKarta.js): karta na wzór karty zamówienia */
 .cs-head .ord-dl { grid-template-columns: max-content 1fr max-content 1fr; }
 .cs-next { border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .cs-next h3 { margin-top: 0; }
@@ -226,10 +204,9 @@ tr.kt-blocked td { color: var(--muted); }
 .cs-pos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 #csDiff tr.cs-danger td { color: var(--no); }
 @media (max-width: 640px) { .cs-head .ord-dl { grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--s3); } .cs-head .ord-dl dd { margin-bottom: 0; } }
-
-/* Karta zwrotu / reklamacji: dodawanie pozycji i załącznika (sprawyDodaj.js); układ pól jak „Dodaj plik” w produkcie (.pk-upload z produkt.css) */
 .cs-add { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--border, currentColor); }
 .cs-add h4 { margin: 0; }
 .cs-add input[type=text] { min-height: var(--ctl-h); }
 .nat-safe { border-color: var(--line, var(--border)); background: var(--soft, transparent); }
 .nat-safe-tech summary { cursor: pointer; font-size: var(--fs-sm); }
+/*osa:h328cb64df20e*/

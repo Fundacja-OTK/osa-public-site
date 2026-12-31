@@ -1,11 +1,11 @@
-// Zamówienia → Kolumny ▾ → „Ustawienia listy…”: kolory komentarzy (własne tej przeglądarki albo — administrator — dla całego sklepu)
-// i nazwy poziomów cen klientów (sklep, administrator), które nazwy statusów pokazywać (Selly: dla klienta / dla administratora). Zapis sklepu: orders:prefsSave (D1, tylko administrator — serwer sprawdza);
-// odczyt: orders:meta → prefs. Kolory działają też w Wysyłce SpeedMail i karcie zamówienia (lib/orderCells.js).
-import { el, store, flash } from '../core/ui.js?v=56c844f7';
-import { api, ctx } from '../core/client.js?v=56c844f7';
-import { COMMENT_TYPES, DEFAULT_COLORS, USER_COLORS_KEY, normColors, applyCommentColors, PRICE_LEVELS, commentNote, applyPrefs, shopPrefsNow } from '../lib/orderCells.js?v=56c844f7';
 
-/** Okno ustawień w `host`. o: { prefs() → bieżące ustawienia sklepu, statusNames() → orders:meta.statusNames, onSaved(prefs, { namesChanged }) — po zapisie sklepu / zmianie własnych kolorów }. */
+
+
+import { el, store, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { api, ctx } from '../core/client.js?v=h05b4f10cf3f5';
+import { COMMENT_TYPES, DEFAULT_COLORS, USER_COLORS_KEY, normColors, applyCommentColors, PRICE_LEVELS, commentNote, applyPrefs, shopPrefsNow } from '../lib/orderCells.js?v=hb149c7cfe0d3';
+
+ 
 export function openPrefs(host, o) {
   const admin = !!(ctx.boot && ctx.boot.isAdmin);
   const shop = (o.prefs && o.prefs()) || shopPrefsNow() || {};
@@ -21,7 +21,7 @@ export function openPrefs(host, o) {
   });
   const lvInputs = PRICE_LEVELS.map((d, i) => el('input', { type: 'text', id: 'ordPrefL' + i, maxlength: '60', value: (shop.levels && shop.levels[i]) || '', placeholder: (shop.sellyLevels && shop.sellyLevels[i]) || d,
     disabled: !admin, 'aria-label': 'Nazwa poziomu cen ' + i, title: admin ? 'Puste = nazwa z Selly (jeśli pobrana), inaczej domyślna („' + d + '”)' : 'Nazwy poziomów cen zmienia administrator panelu' }));
-  // Nazwy statusów: Selly ma „Nazwa w sklepie” (widzi klient) i „Nazwa w panelu” (administrator). Druga nazwa jest znana tylko, gdy podaje ją API Selly.
+
   const sn = (o.statusNames && o.statusNames()) || {}, curMode = shop.statusNames === 'panel' ? 'panel' : 'shop';
   const noPanel = !sn.both ? 'API Selly nie podaje drugiej nazwy statusu („Nazwa w panelu”) — panel pokazuje nazwę z API. Gdy Selly ją udostępni, opcja włączy się sama po odświeżeniu statusów.' : '';
   const nameOpt = (v, label, tip, dis) => el('label', { class: 'field-inline', title: dis || tip },
@@ -32,7 +32,7 @@ export function openPrefs(host, o) {
   const msg = el('div', { role: 'status', class: 'muted small' });
   const colors = () => Object.fromEntries(COMMENT_TYPES.map(t => [t.key, inputs[t.key].value.toLowerCase()]));
   const saveMine = () => { store(USER_COLORS_KEY, colors()); applyPrefs(); if (o.onSaved) o.onSaved(null); host.replaceChildren(); flash('', 'Zapisano Twoje kolory komentarzy (ta przeglądarka)'); };
-  const resetMine = () => { try { localStorage.removeItem(USER_COLORS_KEY); } catch (e) { /* bez pamięci */ } applyPrefs(); if (o.onSaved) o.onSaved(null); host.replaceChildren(); flash('', 'Przywrócono kolory sklepu'); };
+  const resetMine = () => { try { localStorage.removeItem(USER_COLORS_KEY); } catch (e) {  } applyPrefs(); if (o.onSaved) o.onSaved(null); host.replaceChildren(); flash('', 'Przywrócono kolory sklepu'); };
   const saveShop = async () => {
     const levels = lvInputs.map(x => x.value.trim().slice(0, 60));
     try {
@@ -61,3 +61,4 @@ export function openPrefs(host, o) {
   host.replaceChildren(box);
   inputs.client.focus();
 }
+//osa:h9759813c20fa

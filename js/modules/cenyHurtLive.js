@@ -1,9 +1,9 @@
-// „Sprawdź, czy Selly samo przełączy ceny (detal + hurt)” — przycisk administratora w Ustawieniach cennika → „Kto przełącza okresy cen”.
-// Serwer (Worker: modules/priceHurtLive.js, akcja price:hurtLiveTest) prowadzi przebieg krokami (kontrola widoku, sposoby na hurt, automatyzacja); tu tylko: potwierdzenie, wołanie kroków (z przerwą,
-// gdy serwer czeka na Selly), postęp (krok, czas), „Przerwij i posprzątaj” oraz wynik: jeden wniosek + tabele. Treści z serwera wstawiane przez el().
-import { el, flash } from '../core/ui.js?v=56c844f7';
-import { confirmDialog } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
+
+
+
+import { el, flash } from '../core/ui.js?v=hcbe944f0c1e4';
+import { confirmDialog } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
 
 const opId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'op' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const zl = gr => (Number.isSafeInteger(gr) ? (gr / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
@@ -15,7 +15,7 @@ const GROUP_WHY = { used: 'Selly pokazuje, że grupa jest jeszcze używana', unk
 const OUTCOME = { error: 'Sprawdzenie przerwał błąd — panel posprzątał (szczegóły niżej).', aborted: 'Sprawdzenie przerwano — panel posprzątał.' };
 const MODE_CLASS = { levels: 'info', cand: 'info', no: 'warn', view: 'warn', unknown: 'warn' };
 
-/** Sekcja (tylko administrator). → { node } */
+ 
 export function hurtLiveBox() {
   const node = el('div', { class: 'cu-check', id: 'cuHurtLive' });
   let st = null, busy = false, err = '', t0 = 0, tick = null;
@@ -27,7 +27,7 @@ export function hurtLiveBox() {
     tick = tick || setInterval(() => { if (!document.contains(node) || !(st && st.running)) { clearInterval(tick); tick = null; return; } const p = node.querySelector('#cuHurtLiveTime'); if (p) p.textContent = mmss(Date.now() - t0); }, 1000);
     try {
       for (let i = 0; i < 600 && st && st.running; i++) {
-        if (!document.contains(node)) break;   // widok zamknięty — przebieg można dokończyć później („Kontynuuj”)
+        if (!document.contains(node)) break;
         render();
         if (st.pollMs) await sleep(st.pollMs);
         seen(await api('price:hurtLiveTest', { mode: 'step', opId: opId() }));
@@ -84,7 +84,7 @@ export function hurtLiveBox() {
   const VERDICT = { follows: ['ok', 'idzie za automatyzacją'], fixed: ['warn', 'nie idzie za automatyzacją'], preonly: ['info', 'działa (bez automatyzacji)'], retail: ['warn', 'detal'], other: ['warn', 'inna cena'], unread: ['warn', 'nie odczytano'], skip: ['', 'pominięto'] };
   function candTable(last) {
     const p = last.autoPct;
-    // cena główna = koszyk (gdy odczytany), pod nią osobno karta produktu i koszyk
+
     const cell = (c, x, w) => el('td', { title: 'Oczekiwane: ' + zl(c && c.exp) }, zl(c && c.read), c && c.ok != null ? ' ' : null,
       tag(c && c.ok, 'zgodne', 'inne', 'Odczyt = cena detaliczna pomniejszona o rabat (±1 gr)', 'Odczyt inny niż cena detaliczna pomniejszona o rabat'),
       x.page && x.cart ? el('div', { class: 'muted small' }, 'karta ' + zl(x.page[w]) + ' · koszyk ' + zl(x.cart[w])) : null);
@@ -154,3 +154,4 @@ export function hurtLiveBox() {
   api('price:hurtLiveTest', { mode: 'get' }).then(x => { seen(x); render(); }).catch(e => { err = (e && e.message) || 'błąd'; render(); });
   return { node };
 }
+//osa:h17e46a76c020

@@ -1,16 +1,16 @@
-// Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
-// Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=56c844f7';
-import { askConfirm } from '../core/confirm.js?v=56c844f7';
-import { api } from '../core/client.js?v=56c844f7';
-import { imageUploadCard } from '../core/imageUpload.js?v=56c844f7';
+
+
+import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=hcbe944f0c1e4';
+import { askConfirm } from '../core/confirm.js?v=hf025088611f5';
+import { api } from '../core/client.js?v=h05b4f10cf3f5';
+import { imageUploadCard } from '../core/imageUpload.js?v=h62f9ab6c6b7c';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
 const variantLabel = v => (Array.isArray(v.features) ? v.features.map(x => (x && x.name ? x.name + ': ' : '') + (x && x.value != null ? x.value : '')).filter(Boolean).join(', ') : '')
   || (typeof v.name === 'string' && v.name) || 'Wariant ' + (v.variant_id != null ? v.variant_id : v.id);
 const fmtQty = v => (v == null ? '—' : String(Math.round(Number(v) * 1000) / 1000));
 
-/** Logo / obrazek tylko z adresu http(s) — inne wartości (np. javascript:) nie trafiają do src. */
+ 
 export function imageBox(url) {
   const u = String(url || '');
   if (!/^https?:\/\//i.test(u)) return el('div', { class: 'muted zs-img-none' }, 'Brak logo');
@@ -18,11 +18,11 @@ export function imageBox(url) {
     el('div', { class: 'muted zs-img-url', title: u }, u.length > 70 ? u.slice(0, 70) + '…' : u));
 }
 
-/**
- * Karta „Składniki zestawu”: tabela składników z nazwą, stanem i ilością w zestawie (edycja ilości, zwiększania, usuwanie),
- * wiersz dodawania z wyszukiwarką produktów oraz podsumowanie: ile zestawów da się złożyć ze stanów i ile wynosi suma cen składników.
- * data = odpowiedź res:get (items z polami _name/_stock/_can, setStock, item).
- */
+
+
+
+
+
 export function setComponentsCard(id, data, reload) {
   const items = data.items || [], st = data.setStock || {}, set = data.item || {};
   const host = el('div', { class: 'card zs-sec', id: 'zsItems' });
@@ -64,7 +64,7 @@ export function setComponentsCard(id, data, reload) {
       el('td', { class: 'nw' }, btn, ' ', del));
   };
 
-  // wiersz dodawania: wyszukiwarka produktów (kopia katalogu w D1 — bez zapytań do Selly)
+
   const search = el('input', { type: 'search', id: 'zsCompSearch', placeholder: 'Szukaj produktu: nazwa, kod, EAN lub ID', 'aria-label': 'Szukaj produktu do dodania', title: 'Wpisz co najmniej 2 znaki — pokażę pasujące produkty z katalogu' });
   const pick = el('select', { id: 'zsCompPick', 'aria-label': 'Wybierz produkt', title: 'Wybierz produkt do dodania do zestawu', disabled: true }, el('option', { value: '' }, '— najpierw wyszukaj —'));
   const qty = el('input', { type: 'number', id: 'zsCompQty', step: 'any', min: '0', value: '1', 'aria-label': 'Ilość', title: 'Ile sztuk w jednym zestawie', class: 'zs-pos' });
@@ -74,7 +74,7 @@ export function setComponentsCard(id, data, reload) {
   const more = el('details', { class: 'zs-comp-more' });
   const resetVariant = () => { variant.replaceChildren(el('option', { value: '0' }, 'bez wariantu')); variant.disabled = true; };
   let variantSeq = 0;
-  /** Po wyborze produktu pobiera jego warianty z Selly; „Dodaj” odblokowuje dopiero, gdy je znamy. */
+ 
   async function loadVariants(productId) {
     const my = ++variantSeq;
     resetVariant(); add.disabled = true;
@@ -103,7 +103,7 @@ export function setComponentsCard(id, data, reload) {
     if (q.length < 2) { pick.replaceChildren(el('option', { value: '' }, '— najpierw wyszukaj —')); pick.disabled = true; add.disabled = true; return; }
     try {
       const r = await api('products:list', { q, page: 1, pageSize: 20 });
-      if (my !== findSeq) return;   // starsza odpowiedź: lista wyboru zmieniłaby się pod wybranym już produktem
+      if (my !== findSeq) return;
       found = (r.rows || []).filter(x => String(x.id) !== String(id));
       pick.replaceChildren(el('option', { value: '' }, found.length ? '— wybierz (' + found.length + ') —' : '— brak wyników —'),
         ...found.map(x => el('option', { value: String(x.id) }, x.name + (x.code ? ' (' + x.code + ')' : '') + ' · stan ' + fmtQty(x.qty))));
@@ -140,7 +140,7 @@ export function setComponentsCard(id, data, reload) {
   return host;
 }
 
-/** Przycisk „Ukryj / Pokaż” opinii w wierszu listy (moderacja jednym kliknięciem); onDone(nowaWartość) po zapisie. */
+ 
 export function reviewToggle(row, productId, onDone) {
   const on = row.active === true || row.active === 1 || row.active === '1';
   if (!productId) return el('span', { class: 'muted', title: 'Wpisz w filtrze „Produkt (ID)” numer jednego produktu, aby moderować jego opinie' }, on ? 'tak' : 'nie');
@@ -153,10 +153,10 @@ export function reviewToggle(row, productId, onDone) {
   return el('span', { class: 'nw' }, el('span', { class: on ? 'tag ok' : 'muted' }, on ? 'tak' : 'nie'), ' ', b);
 }
 
-/**
- * Karta „Marża minimalna producenta” — zapis przez PUT /producers/{id}/margins (NIEZWERYFIKOWANE; Selly nie pozwala tej wartości odczytać,
- * więc pole startuje puste i zapisuje się tylko po wpisaniu). Rabaty wg poziomów cen są w sekcji „Marże wg poziomów cen” formularza.
- */
+
+
+
+
 export function marginsCard(id, producerId, canEdit) {
   const inp = el('input', { type: 'text', inputmode: 'decimal', id: 'zsMarginMin', 'aria-label': 'Marża minimalna (%)', disabled: !canEdit, class: 'zs-pos', placeholder: 'np. 15',
     title: 'Najniższa dozwolona marża produktów tego producenta (%). Selly nie pozwala odczytać aktualnej wartości — wpisz nową, aby ją ustawić.' });
@@ -166,7 +166,7 @@ export function marginsCard(id, producerId, canEdit) {
     if (!inp.value.trim()) { msg.replaceChildren(el('div', { class: 'notice warn' }, 'Wpisz wartość marży minimalnej.')); return; }
     const v = Number(inp.value.trim().replace(',', '.'));
     if (!isFinite(v)) { msg.replaceChildren(el('div', { class: 'notice warn' }, 'Wpisz liczbę, np. 15.')); inp.focus(); return; }
-    // zwykła marża: jeden klik; okno tylko przy wartości, która wyłącza ochronę (0 i mniej) albo jest nie do wiary (100% i więcej)
+
     if ((v <= 0 || v >= 100) && !await askConfirm(v <= 0 ? 'Marża ' + inp.value.trim() + '% oznacza, że produkty tego producenta można sprzedawać bez zysku.' : 'Marża ' + inp.value.trim() + '% jest nietypowo wysoka. Sprawdź, czy przecinek jest w dobrym miejscu.', { title: 'Na pewno taka marża?', cancelLabel: 'Wróć i popraw', confirmLabel: 'Ustaw ' + inp.value.trim() + '%', id: 'zsMarginAsk' })) return;
     save.disabled = true;
     try { await api('res:marginsSave', { res: id, id: producerId, fields: { margin_minimal: inp.value.trim() } }); flash('', 'Zapisano marżę minimalną w Selly: ' + inp.value.trim() + '%'); msg.replaceChildren(); save.disabled = false; }
@@ -178,10 +178,10 @@ export function marginsCard(id, producerId, canEdit) {
     el('div', { class: 'zs-margin-row' }, el('label', { class: 'field-inline', for: 'zsMarginMin' }, 'Marża minimalna (%)'), inp, save), msg);
 }
 
-/**
- * Karta „Logo” producenta: aktualne logo, wybór pliku z podglądem, okno potwierdzenia, wgranie przez res:logoUpload
- * (serwer sprawdza typ z zawartości, rozmiar, wymiary i limit wgrań). Ten sam komponent (core/imageUpload.js) nadaje się do zdjęć produktów.
- */
+
+
+
+
 export function logoCard(id, producerId, currentUrl, canEdit) {
   return imageUploadCard({
     id: 'zsLogo', write: id, title: 'Logo', canEdit, currentUrl, alt: 'Logo producenta',
@@ -192,7 +192,7 @@ export function logoCard(id, producerId, currentUrl, canEdit) {
 }
 
 export const VALUES_MAX = 50;
-/** Wklejona lista wartości (każda w osobnej linii) → { add: nowe bez powtórzeń, skip: już są w grupie albo dwa razy na liście, long: za długie }. Bez rozróżniania wielkości liter. */
+ 
 export function parseValues(text, existing) {
   const seen = new Set((existing || []).map(x => String(x).trim().toLowerCase())), add = [], skip = [], long = [];
   for (const line of String(text || '').split(/\r?\n/)) {
@@ -202,10 +202,10 @@ export function parseValues(text, existing) {
   }
   return { add, skip, long };
 }
-/**
- * „Dodaj kilka wartości naraz” (np. wszystkie rozmiary). Zapis po kolei, na końcu listy. Przy błędzie stop: niedodane zostają w polu.
- * o: { write, names: [nazwy z grupy], last: najwyższa kolejność albo null, save(fields) → Promise, done(), text: wpisane przed odświeżeniem, keep(text) }.
- */
+
+
+
+
 export function valuesBox(o) {
   const ta = el('textarea', { id: 'zsManyText', rows: '6', 'aria-label': 'Nowe wartości, każda w osobnej linii', title: 'Każda wartość w osobnej linii, np. S, M, L, XL. Powtórzone i już istniejące pominiemy' });
   const info = el('p', { class: 'muted small', id: 'zsManyInfo', role: 'status' });
@@ -236,3 +236,4 @@ export function valuesBox(o) {
   return el('details', { id: 'zsMany', open: o.text || o.msg ? true : null }, el('summary', { title: 'Np. wszystkie rozmiary albo kolory za jednym razem' }, 'Dodaj kilka wartości naraz'),
     el('label', { class: 'field' }, el('span', null, 'Każda wartość w osobnej linii'), ta), info, el('div', { class: 'ord-actions' }, btn));
 }
+//osa:ha91675de5e9a
