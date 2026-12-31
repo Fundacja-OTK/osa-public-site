@@ -1,15 +1,15 @@
 // Formularz klienta (dodawanie i edycja) — walidacja po stronie przeglądarki lustrzana do Workera (clients.js), który i tak sprawdza wszystko.
 // Podstawy na wierzchu, reszta w zwijanych sekcjach (faktura, ceny i grupa, zaawansowane). Zapis wysyła tylko zmienione pola.
-import { el, dateInput, plural } from '../core/ui.js?v=e1beff35';
-import { sameValue } from '../core/dirty.js?v=e1beff35';
-import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { el, dateInput, plural } from '../core/ui.js?v=56c844f7';
+import { sameValue } from '../core/dirty.js?v=56c844f7';
+import { askConfirm } from '../core/confirm.js?v=56c844f7';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 const DISC = 'disc';   // „Indywidualny rabat” w wyborze poziomu cen (jak radio w Selly); zapis: price_level 0 + discount X (docs/verification.md)
 const pctText = v => String(v).replace('.', ',');
 // Walidatory (czysta logika, wspólna z importem CSV): klienciValid.js
-export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=e1beff35';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=e1beff35';
+export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=56c844f7';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=56c844f7';
 
 // ─── Rabat klienta a marża minimalna ───
 // Jedno pytanie dla wszystkich dróg zapisu; rozstrzyga serwer (modules/clientDiscount.js Workera): rabat zbyt wysoki dla części produktów wraca jako odmowa 409
@@ -72,8 +72,8 @@ const SPEC = [
   { key: 'subclient_permission', label: 'Poziom uprawnień subkonta', kind: 'select', sec: 'adv', opts: [['', '—'], ['FULL', 'dostęp pełny'], ['MEDIUM', 'poziom średni'], ['LOW', 'poziom niski']] },
   { key: 'shop_restriction_login', label: 'Ograniczenia logowania', kind: 'select', sec: 'adv', opts: [['0', 'brak'], ['1', 'tylko sklep podstawowy']] },
   { key: 'acronym', label: 'Akronim', sec: 'adv', tip: 'Krótka nazwa klienta (np. do wyszukiwania w Selly).' },
-  { key: 'label', label: 'Etykieta / PESEL', sec: 'adv', tip: 'Pole „PESEL / etykieta” z Selly. Wpisuj tylko, gdy to konieczne (dane osobowe).' },
-  { key: 'birth_date', label: 'Data urodzenia', kind: 'date', sec: 'adv' }, { key: 'identification', label: 'Numer dokumentu tożsamości', sec: 'adv' },
+  { key: 'label', label: 'Etykieta / PESEL', sec: 'adv', hide: 1, tip: 'Pole „PESEL / etykieta” z Selly. Wpisuj tylko, gdy to konieczne (dane osobowe). Wpisanej wartości panel nie pokazuje.' },
+  { key: 'birth_date', label: 'Data urodzenia', kind: 'date', sec: 'adv', hide: 1 }, { key: 'identification', label: 'Numer dokumentu tożsamości', sec: 'adv', hide: 1 },
 ];
 const SECTIONS = { base: 'Dane podstawowe', inv: 'Dane do faktury', acc: 'Konto i zgody', note: 'Notatka', price: 'Ceny, grupa i opiekun', adv: 'Zaawansowane' };
 const FOLDED = { inv: 'Faktura, NIP, VAT UE', price: 'Poziom cen, rabat, grupa, opiekun', adv: 'Subkonta, PESEL, dodatkowe pola' };
@@ -84,7 +84,7 @@ const FOLDED = { inv: 'Faktura, NIP, VAT UE', price: 'Poziom cen, rabat, grupa, 
  */
 export function clientForm(o) {
   const c = o.client || {}, creating = !!o.creating;
-  const ctl = {}, errBox = {}, orig = {};
+  const ctl = {}, errBox = {}, orig = {}, wipe = {}, hiddenSet = Array.isArray(c.hiddenSet) ? c.hiddenSet : [];
   const raw = k => (k === 'acronym' ? (c.additional_data && c.additional_data.acronym) : c[k]);
   const initial = f => {
     const v = raw(f.key);
@@ -116,6 +116,11 @@ export function clientForm(o) {
     else if (f.kind === 'date') ctl[f.key] = dateInput({ id, value: orig[f.key] || '', label: f.label, title: tip });
     else ctl[f.key] = el('input', { type: f.kind === 'email' ? 'email' : f.kind === 'tel' ? 'tel' : f.kind === 'num' || f.kind === 'int' ? 'text' : 'text', id, value: orig[f.key],
       placeholder: f.ph || null, inputmode: f.kind === 'num' ? 'decimal' : f.kind === 'int' ? 'numeric' : null, autocomplete: 'off', maxlength: f.kind === 'int' || f.kind === 'num' ? '10' : '200' });
+    // Wartość jest w Selly, ale do przeglądarki nie przychodzi (serwer podaje tylko, że jest): puste pole = bez zmian, usunięcie osobnym zaznaczeniem
+    if (f.hide && hiddenSet.includes(f.key)) {
+      wipe[f.key] = el('input', { type: 'checkbox', id: id + '_wipe' });
+      wipe[f.key].addEventListener('change', () => { const x = ctl[f.key], on = wipe[f.key].checked; if (on) x.value = ''; for (const n of [x, ...x.querySelectorAll('input, button')]) n.disabled = on; });
+    }
     errBox[f.key] = el('div', { class: 'kf-err', id: 'cfe_' + f.key, role: 'alert', hidden: true });
     ctl[f.key]._f = f;
   }
@@ -125,14 +130,14 @@ export function clientForm(o) {
   const fieldNode = f => {
     const x = ctl[f.key];
     if (f.kind === 'flag') return el('label', { class: 'kf-check', title: f.tip || null }, x, el('span', null, f.label));
-    return el('div', { class: 'kf-field' + (f.kind === 'area' ? ' wide' : '') }, el('label', { for: 'cf_' + f.key, class: f.tip ? 'tip' : null, title: f.tip || null }, f.label + (f.req && creating ? ' *' : '')), x, errBox[f.key]);
+    return el('div', { class: 'kf-field' + (f.kind === 'area' ? ' wide' : '') }, el('label', { for: 'cf_' + f.key, class: f.tip ? 'tip' : null, title: f.tip || null }, f.label + (f.req && creating ? ' *' : '')), x, wipe[f.key] ? el('div', { class: 'muted small' }, 'Wpisane w Selly, ukryte. Puste pole = bez zmian. ', el('label', { class: 'kf-check' }, wipe[f.key], el('span', null, 'Usuń z Selly'))) : null, errBox[f.key]);
   };
   const section = sec => {
     const fs = SPEC.filter(f => f.sec === sec);
     const grid = el('div', { class: 'kf-grid' }, fs.map(fieldNode));
     const extra = sec === 'price' ? discBox : null;
     if (!FOLDED[sec]) return el('section', { class: 'card kf-sec', id: 'cfSec_' + sec }, el('div', { class: 'card-head' }, el('h2', null, SECTIONS[sec])), grid, extra);
-    const dirty = fs.some(f => (f.kind === 'flag' ? false : orig[f.key] !== '' && orig[f.key] !== '0' && orig[f.key] !== 'CLIENT') || (f.key === 'invoice_as_ship' && orig[f.key] === 1));
+    const dirty = fs.some(f => (f.kind === 'flag' ? false : orig[f.key] !== '' && orig[f.key] !== '0' && orig[f.key] !== 'CLIENT') || hiddenSet.includes(f.key) || (f.key === 'invoice_as_ship' && orig[f.key] === 1));
     return el('details', { class: 'card kf-sec fold', id: 'cfSec_' + sec, open: dirty && !creating ? true : null },
       el('summary', { title: 'Zaawansowane — rozwiń, aby edytować: ' + FOLDED[sec] }, el('h2', null, SECTIONS[sec]), el('span', { class: 'muted small' }, FOLDED[sec])), grid, extra);
   };
@@ -240,6 +245,7 @@ export function clientForm(o) {
     const out = {};
     for (const f of SPEC) {
       if (f.key === 'price_level' || f.key === 'discount') continue;
+      if (wipe[f.key] && wipe[f.key].checked) { out[f.key] = ''; continue; }
       if (ctl[f.key].disabled && f.key !== 'invoice_as_ship') continue;
       const v = read(f);
       if (!sameValue(f.kind === 'flag' ? 'flag' : f.kind === 'num' || f.kind === 'int' ? 'num' : f.kind === 'select' || f.kind === 'group' ? 'select' : 'text', v, orig[f.key])) out[f.key] = f.kind === 'flag' ? v : (f.kind === 'num' ? String(v).replace(',', '.') : String(v).trim());

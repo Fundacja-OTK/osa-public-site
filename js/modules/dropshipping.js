@@ -1,17 +1,17 @@
 // Moduł „Dropshipping”: paczki dropshipping i produkty w paczkach (Selly REST API /api/dropshipping/packages…).
 // Lista paczek (filtr dat utworzenia, status, sortowanie, strony) → karta paczki (edycja danych, zmiana statusu, produkty: dodawanie,
 // zmiana ilości i magazynu, usuwanie) → nowa paczka (#/dropshipping/nowa). Backend: dropshipping:* (Worker, token READWRITE do zapisów).
-import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=e1beff35';
-import { confirmDialog as coreConfirm } from '../core/confirm.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { sortRows } from '../core/listLogic.js?v=e1beff35';
-import { allowRepeat, api } from '../core/client.js?v=e1beff35';
-import { lookTwice, rowsAdded, slowWrite } from '../core/settle.js?v=e1beff35';
-import { go, placeMark } from '../core/router.js?v=e1beff35';
-import { guardForm } from '../core/dirty.js?v=e1beff35';
-import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=e1beff35';
-import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
-import { uncertainWrite, statusNeedsConfirm, allPackages, cardHas } from './dropshippingLogic.js?v=e1beff35';
+import { el, emptyState, cnt, isUnavailable, loadingBox, pageToolbar, flash, dateStr, norm, statusPill, field, dateInput } from '../core/ui.js?v=56c844f7';
+import { confirmDialog as coreConfirm } from '../core/confirm.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { sortRows } from '../core/listLogic.js?v=56c844f7';
+import { allowRepeat, api } from '../core/client.js?v=56c844f7';
+import { lookTwice, rowsAdded, slowWrite } from '../core/settle.js?v=56c844f7';
+import { go, placeMark } from '../core/router.js?v=56c844f7';
+import { guardForm } from '../core/dirty.js?v=56c844f7';
+import { matchSearch, SEARCH_TIP } from '../core/ui.js?v=56c844f7';
+import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
+import { uncertainWrite, statusNeedsConfirm, allPackages, cardHas } from './dropshippingLogic.js?v=56c844f7';
 
 const STATUS = {
   '-1': { label: 'skasowana', tone: 'bad', tip: 'Paczka skasowana / ignorowana — nie jest brana pod uwagę.' },

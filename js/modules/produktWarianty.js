@@ -5,11 +5,11 @@
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
 // Zapis wiersza i przesunięcie: jedno kliknięcie (Enter w polu), „było → będzie” i wynik w wierszu; okno tylko przy ryzyku wskazanym przez serwer (cena poza normą,
 // stawka VAT, stan spada do 0). Nowy wariant, usunięcie i zmiana kolejności wielu naraz: podgląd i potwierdzenie.
-import { el, flash, money, filterSection, changeList } from '../core/ui.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { cachedRead } from '../core/cache.js?v=e1beff35';
-import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=e1beff35';
-import { rowKeys } from './produktMagazyny.js?v=e1beff35';
+import { el, flash, money, filterSection, changeList } from '../core/ui.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { cachedRead } from '../core/cache.js?v=56c844f7';
+import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=56c844f7';
+import { rowKeys } from './produktMagazyny.js?v=56c844f7';
 
 /** Pola cen z wpisanym 0 zł: ostrzeżenie w oknie podglądu + zgoda dla serwera (bez drugiego okna). keys: które pola sprawdzić. */
 const ZERO_KEYS = ['price', 'price_discount_group_1', 'price_discount_group_2', 'price_discount_group_3'];
@@ -80,7 +80,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=e1beff35').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=56c844f7').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   if (!variantsError && vs.length) {   // zdjęcie wariantu: z galerii produktu albo z dysku — moduł i opcje z Selly wczytywane dopiero po rozwinięciu
@@ -90,7 +90,7 @@ export function variantsPanel(host, o) {
     det.addEventListener('toggle', () => {
       if (!det.open) return;
       if (photo) { photo.load(); return; }
-      import('./produktKartaPliki.js?v=e1beff35').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
+      import('./produktKartaPliki.js?v=56c844f7').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
     });
     host.append(det);
   }

@@ -4,15 +4,15 @@
 // w silniku) → native:save z opId (ponowienie nie zdubluje wpisu w historii). „Było → będzie” i wynik widać przy przycisku zapisu; usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, flash, loadingBox, statusPill, changeList } from '../core/ui.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { go, addLeaveGuard } from '../core/router.js?v=e1beff35';
-import { sellyCall, nativeErrTitle, saveOrAsk, SAVE_TIP } from './sellyNative.js?v=e1beff35';
-import { sellyUrl } from './_placeholder.js?v=e1beff35';
-import { caseTone, nextStep } from './sprawy.js?v=e1beff35';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=e1beff35';
-import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=e1beff35';
+import { el, flash, loadingBox, statusPill, changeList } from '../core/ui.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { go, addLeaveGuard } from '../core/router.js?v=56c844f7';
+import { sellyCall, nativeErrTitle, saveOrAsk, SAVE_TIP } from './sellyNative.js?v=56c844f7';
+import { sellyUrl } from './_placeholder.js?v=56c844f7';
+import { caseTone, nextStep } from './sprawy.js?v=56c844f7';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=56c844f7';
+import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=56c844f7';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));

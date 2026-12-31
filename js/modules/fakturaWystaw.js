@@ -5,10 +5,10 @@
 // i pilnuje limitu) — panel/worker/src/modules/invoiceIssue.js. Prawo zmian: sekcja „faktury” (administrator albo zgoda administratora).
 // Korekta: tylko zmniejszenie ilości / kwot pozycji (podgląd „było → będzie” na pozycję). Faktura zbiorcza (batchPanel) i usuwanie faktury
 // (deleteInvoice, tylko administrator) — na końcu pliku. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { sellyUrl } from './_placeholder.js?v=e1beff35';
+import { gateWrite, el, flash, money, dl, sellyLink, cnt, loadingBox } from '../core/ui.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { sellyUrl } from './_placeholder.js?v=56c844f7';
 
 export const BATCH_MAX = 10;   // faktur w jednej partii (serwer i tak ma twardy limit na osobę)
 const newOpId = () => 'invi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);

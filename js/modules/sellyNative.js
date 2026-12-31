@@ -3,17 +3,17 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // a okno potwierdzenia — tylko przy ryzyku wskazanym przez serwer (saveOrAsk; docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite, canWrite, flash, sellyLink, changeList } from '../core/ui.js?v=e1beff35';
-import { nativeWriteGate, TITLES } from '../lib/panelAuth.js?v=e1beff35';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=e1beff35';
-import { allowRepeat, api, ctx } from '../core/client.js?v=e1beff35';
-import { freshStamp } from '../core/liveRefresh.js?v=e1beff35';
-import { sellyUrl } from './_placeholder.js?v=e1beff35';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=e1beff35';
-import { addLeaveGuard, go } from '../core/router.js?v=e1beff35';
-import { rememberList, listHashOf, listMem } from '../core/recents.js?v=e1beff35';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=e1beff35';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=e1beff35';
+import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite, canWrite, flash, sellyLink, changeList } from '../core/ui.js?v=56c844f7';
+import { nativeWriteGate, TITLES } from '../lib/panelAuth.js?v=56c844f7';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=56c844f7';
+import { allowRepeat, api, ctx } from '../core/client.js?v=56c844f7';
+import { freshStamp } from '../core/liveRefresh.js?v=56c844f7';
+import { sellyUrl } from './_placeholder.js?v=56c844f7';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=56c844f7';
+import { addLeaveGuard, go } from '../core/router.js?v=56c844f7';
+import { rememberList, listHashOf, listMem } from '../core/recents.js?v=56c844f7';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=56c844f7';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=56c844f7';
 
 /**
  * Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). Zapis bez pewnej odpowiedzi panel
@@ -25,7 +25,7 @@ export const nativeErrTitle = (code, fallback = 'Nie udało się pobrać danych 
 export async function sellyCall(req, o) {
   const r = await rawCall(req);
   if (!WRITE_OPS.has(req.op) || req.dryRun || r.ok || r.refused || !(isUnsure(r) || ['network', 'http'].includes(r.code))) return r;
-  try { return await (await import('./sellySprawdz.js?v=e1beff35')).checkNative(rawCall, req, r, o); } catch (e) { return r; }
+  try { return await (await import('./sellySprawdz.js?v=56c844f7')).checkNative(rawCall, req, r, o); } catch (e) { return r; }
 }
 const WRITE_OPS = new Set(['save', 'create', 'delete', 'bulk']);
 function rawCall(req) {

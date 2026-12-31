@@ -2,9 +2,9 @@
 // Bez okien: pozycja = jedno kliknięcie albo Enter, plik = przeciągnij albo wybierz i gotowe. Serwer sprawdza kartę w Selly, plik i przycisk zapisu przed wysłaniem, a potem czyta
 // kartę (sam mówi „dodano” / „nie zapisało się”). Podgląd zostaje tylko dla administratora, gdy Selly pokazuje nieznany przycisk (przyciskSelly.js). E-mail do klienta nie wychodzi.
 // Treść z Selly i od użytkownika wyłącznie przez el() / textContent.
-import { el, flash } from '../core/ui.js?v=e1beff35';
-import { fileToBase64 } from './produktKartaPliki.js?v=e1beff35';
-import { sendDirect, unsureLine } from './przyciskSelly.js?v=e1beff35';
+import { el, flash } from '../core/ui.js?v=56c844f7';
+import { fileToBase64 } from './produktKartaPliki.js?v=56c844f7';
+import { sendDirect, unsureLine } from './przyciskSelly.js?v=56c844f7';
 
 export const ATTACH_MAX_MB = 6;
 const ACCEPT = '.pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/zip,image/jpeg,image/png,image/webp,image/gif';

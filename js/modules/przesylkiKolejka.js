@@ -1,11 +1,11 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=e1beff35';
-import { ctx, api } from '../core/client.js?v=e1beff35';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=e1beff35';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=e1beff35';
-import { startManual, startInspect } from './przesylkiReczne.js?v=e1beff35';
-import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=e1beff35';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=56c844f7';
+import { ctx, api } from '../core/client.js?v=56c844f7';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=56c844f7';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=56c844f7';
+import { startManual, startInspect } from './przesylkiReczne.js?v=56c844f7';
+import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=56c844f7';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).

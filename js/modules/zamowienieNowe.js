@@ -3,13 +3,13 @@
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
 // ?oferta=<nr> — pozycje i ceny z oferty (ofertaZamowienie.js); reszta formularza i potwierdzenie bez zmian.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=e1beff35';
-import { askConfirm } from '../core/confirm.js?v=e1beff35';
-import { allowRepeat, api } from '../core/client.js?v=e1beff35';
-import { go, addLeaveGuard, placeMark } from '../core/router.js?v=e1beff35';
-import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=e1beff35';
-import { priceLevelName } from '../lib/orderCells.js?v=e1beff35';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=e1beff35';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=56c844f7';
+import { askConfirm } from '../core/confirm.js?v=56c844f7';
+import { allowRepeat, api } from '../core/client.js?v=56c844f7';
+import { go, addLeaveGuard, placeMark } from '../core/router.js?v=56c844f7';
+import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=56c844f7';
+import { priceLevelName } from '../lib/orderCells.js?v=56c844f7';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=56c844f7';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 
@@ -38,7 +38,7 @@ async function openOffer(id) {
   if (!V.visible) return;
   V.root = null; V.dirty = false; V.offer = id;
   await start(async meta => {
-    const m = await import('./ofertaZamowienie.js?v=e1beff35');
+    const m = await import('./ofertaZamowienie.js?v=56c844f7');
     try {
       const o = await m.loadOffer(id, meta);
       return { note: m.offerNote(o), fill: () => V.fill(o.lines.filter(l => l.product)) };

@@ -2,8 +2,8 @@
 // i stan automatu cen; „Co nie gra” i odpowiednik z poprzedniego roku (counterpartStatus) oraz opcje tworzenia (bez wysyłki / cena później).
 // Reguły i progi: lib/productCheck.js (ładowany po pokazaniu karty — nie wydłuża startu); odpowiednik: products:counterpart (odczyt z kopii panelu).
 // Przeniesione z produktKarta.js bez zmian zachowania (k = stan karty); jeden plik = jedno żądanie przy otwarciu karty (budżet perf).
-import { el, money, flash, cnt } from '../core/ui.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
+import { el, money, flash, cnt } from '../core/ui.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
 
 const isUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
@@ -104,7 +104,7 @@ export function cardHead(k) {
   async function loadAuto() {
     const set = (...kids) => autoFact.replaceChildren(autoFact.firstChild, ...kids);
     try {
-      const [d, { autoKey, autoText, autoWhy }] = await Promise.all([api('price:list', { q: String(id), pageSize: 10 }), import('./cenyAutoTeksty.js?v=e1beff35')]);
+      const [d, { autoKey, autoText, autoWhy }] = await Promise.all([api('price:list', { q: String(id), pageSize: 10 }), import('./cenyAutoTeksty.js?v=56c844f7')]);
       if (!live()) return;
       const row = ((d && d.rows) || []).find(x => String(x.id) === String(id));
       const a = (row && row.auto) || { state: 'none' }, key = autoKey(a), [text, tip, tone] = autoText(a), label = key === 'none' ? 'bez kalkulacji' : text, why = autoWhy(a);
@@ -228,7 +228,7 @@ export function counterpartStatus(k) {
   async function lookupRef(refId) {
     const seq = ++RS.seq, name = String(valOf('name')).trim();
     try {
-      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=e1beff35')).PC;
+      if (!RS.PC) RS.PC = (await import('../lib/productCheck.js?v=56c844f7')).PC;
       let d = { ref: null, candidates: [] };
       if (!creating || name.length >= 3) d = await api('products:counterpart', { ...(creating ? { name } : { id }), ...(refId ? { refId } : {}) });
       if (seq !== RS.seq || !live()) return;

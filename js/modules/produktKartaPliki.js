@@ -2,11 +2,11 @@
 // Serwer (Worker, modules/productFiles.js + lib/imageUpload.js) rozpoznaje typ z zawartości, nadaje nazwę i pilnuje limitów — tu tylko wygoda:
 // plik do pobrania: wybrany albo przeciągnięty wysyła się od razu, wynik przy nazwie pliku (wspólne pole fileAddBox); zdjęcie wariantu z dysku zastępuje poprzednie,
 // więc idzie przez podgląd (dryRun: nazwa i typ z serwera, nic nie idzie do Selly) → potwierdzenie → wgranie → wynik odczytu kontrolnego.
-import { el, flash, money } from '../core/ui.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { previewModal } from './produktPodglad.js?v=e1beff35';
-import { fileAddBox } from './sprawyDodaj.js?v=e1beff35';
+import { el, flash, money } from '../core/ui.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { previewModal } from './produktPodglad.js?v=56c844f7';
+import { fileAddBox } from './sprawyDodaj.js?v=56c844f7';
 
 export const PHOTO_MAX_MB = 5;
 const KINDS = [

@@ -1,12 +1,12 @@
 // Widok „Ceneo”: produkty widoczne w sklepie — które trafiają do plików dla porównywarek cen (pole „Eksportuj do porównywarek cen”)
 // i którym brakuje danych potrzebnych Ceneo. Dane z kopii w D1 (ceneo:overview, bez zapytań do Selly).
 // Zmiana flagi dla zaznaczonych produktów: ta sama masowa zmiana danych co w „Masowa zmiana danych” (bulk:* — podgląd, potwierdzenie, audyt, cofanie).
-import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { denyReason } from '../lib/panelAuth.js?v=e1beff35';
-import { batchLabel, runBatch, activeBatch, isActive } from './masowePartia.js?v=e1beff35';
+import { el, money, plural, isUnavailable, flash, progressToast } from '../core/ui.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { denyReason } from '../lib/panelAuth.js?v=56c844f7';
+import { batchLabel, runBatch, activeBatch, isActive } from './masowePartia.js?v=56c844f7';
 
 const CAP = 200;   // produktów na jedno wywołanie z tego widoku (większe zmiany: Masowa zmiana danych)
 const VIEWS = [['feed', 'w feedzie Ceneo'], ['notfeed', 'poza feedem'], ['missing', 'w feedzie, z brakami danych']];

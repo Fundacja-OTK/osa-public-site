@@ -1,11 +1,11 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { TITLES, GRANTABLE, GRANT_ONLY, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { sessionsBox, endByLoginBox } from './sesje.js?v=e1beff35';
+import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { TITLES, GRANTABLE, GRANT_ONLY, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { sessionsBox, endByLoginBox } from './sesje.js?v=56c844f7';
 
 const MSG_UNAVAILABLE = 'Lista logowań jest w bazie panelu, która ma teraz przerwę.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';

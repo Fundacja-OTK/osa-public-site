@@ -1,12 +1,12 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=e1beff35';
-import { allowRepeat, api, ctx } from '../core/client.js?v=e1beff35';
-import { orderLink } from './zamowieniaKarta.js?v=e1beff35';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=e1beff35';
-import { importRetry } from '../core/preload.js?v=e1beff35';
-import { orderDue } from '../lib/payState.js?v=e1beff35';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=56c844f7';
+import { allowRepeat, api, ctx } from '../core/client.js?v=56c844f7';
+import { orderLink } from './zamowieniaKarta.js?v=56c844f7';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=56c844f7';
+import { importRetry } from '../core/preload.js?v=56c844f7';
+import { orderDue } from '../lib/payState.js?v=56c844f7';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=e1beff35');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=56c844f7');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -219,7 +219,7 @@ export function itemsCard(C) {
     let cid = null;
     // wybór wariantu i ceny (wyborProduktu.js + logika) wczytuje się dopiero z tym panelem — karta i lista zamówień go nie potrzebują (budżet plików: tests/e2e/perf.e2e.js)
     let lib = null, libJob = null, terms = null, choice = 0;
-    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=e1beff35'), import.meta.url).then(m => {
+    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=56c844f7'), import.meta.url).then(m => {
       lib = m;
       // wiersz listy (konto klienta) może dojść po otwarciu tego panelu — bez niego podpowiadalibyśmy po cichu cenę detaliczną
       const client = () => {
@@ -287,7 +287,7 @@ export function itemsCard(C) {
      *  Produkt był w zamówieniu już wcześniej = nie da się rozstrzygnąć (Selly mogło powiększyć ilość): pokazujemy, ile go teraz jest, a decyduje człowiek. */
     async function checkAdded(f, e) {
       err.replaceChildren('Selly nie potwierdziło dodania — sprawdzam pozycje zamówienia…'); err.hidden = false;
-      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=e1beff35');
+      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=56c844f7');
       let now = null;
       const s = await lookTwice(async () => {
         const r = await api('orders:get', { id: C.id, events: false, fresh: true });

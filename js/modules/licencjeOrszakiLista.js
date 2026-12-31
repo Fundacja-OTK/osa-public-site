@@ -2,10 +2,10 @@
 // Lista na core/listView.js (docs/list-view.md): szukanie, sortowanie nagłówkiem, strony i karty na telefonie; dane liczy widok orszaków
 // (licencjeOrszaki.js → renderDetail(C)), lista tylko je pokazuje (`local`). W adresie: ?stan=…&q=…&sort=…&dir=…&page=…&size=…;
 // województwo (klik w tabelę sekcji 1), zakładka liczone / pozostałe i menu „Filtry” zostają w pamięci widoku (ors), jak dotąd.
-import { el, norm, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { sortRows } from '../core/listLogic.js?v=e1beff35';
-import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, cycleInfo, cyclePill, cycleTip, rowKeys, foldDesc } from './licencjeWspolne.js?v=e1beff35';
+import { el, norm, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { sortRows } from '../core/listLogic.js?v=56c844f7';
+import { hooks, state, orszakow, seasonLabel, yearsLabel, packsActive, srcText, srcTag, LIC_WORD, licPills, contactLines, WOJ_LABEL, UNLINKED, wojGroup, isOrszak, ors, cap, checkMenu, cycleInfo, cyclePill, cycleTip, rowKeys, foldDesc } from './licencjeWspolne.js?v=56c844f7';
 
 // Kolejność stanów przy sortowaniu kolumny „Stan” (od najlepszego do utraconych)
 const CYC_ORDER = ['odnowil', 'pozno', 'odzyskany', 'nowy', 'czeka', 'zagrozony', 'utracony1', 'utracony2'];

@@ -3,7 +3,7 @@
 // tylko zmienione, sprawdzone pola (bulk:preview / bulk:start z op.kind = 'csv'). Serwer i tak sprawdza wszystko od nowa (lib/csvImport.js w Workerze).
 // Parser CSV, kodowanie i nagłówki: wspólne z importem wpłat (wplatyCsv.js); Excel: lib/xlsxRead.js. Kolumny = CSV_SPEC z Workera (pilnuje test).
 // Zasada bezpieczeństwa: pusta komórka = „bez zmian” (domyślnie), nieznane kolumny są pomijane (nie wysyłane), wartości tylko jako tekst / liczba.
-import { decodeBytes, detectSeparator, parseCsv, normHeader } from './wplatyCsv.js?v=e1beff35';
+import { decodeBytes, detectSeparator, parseCsv, normHeader } from './wplatyCsv.js?v=56c844f7';
 
 export const MAX_ROWS = 1000;                 // = CSV_MAX_ROWS w Workerze; większy plik — podziel
 export const MAX_BYTES = 5 * 1024 * 1024;

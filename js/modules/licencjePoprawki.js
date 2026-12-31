@@ -1,9 +1,9 @@
 // Raport licencji — sekcja 3 widoku orszaków: „Dane do poprawienia w Selly” (anomalie zakupów licencji, licencje bez danych,
 // poziom cen klientów z licencją i korony / śpiewniki bez licencji — akcja licfix), filtry grup i eksport.
-import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=e1beff35';
+import { $, el, plural, store, norm, downloadMenuButton, copyToClipboard } from '../core/ui.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { hooks, state, seasonLabel, commonParams, canonParams, panelClientUrl, orderLink, clientLink, SRC_FIELD, fix, WOJ_LABEL, WOJ, checkMenu, AN_LIMIT, statusName, foldDesc } from './licencjeWspolne.js?v=56c844f7';
 
 /**
  * Tabela grupy „Dane do poprawienia” na wspólnej liście osadzonej (core/listView.js, `embedded`): kilka list na jednej trasie, stan

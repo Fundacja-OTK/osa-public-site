@@ -5,14 +5,14 @@
 // Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
 // zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { askConfirm } from '../core/confirm.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { go, placeMark } from '../core/router.js?v=e1beff35';
-import { S, SM, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState, stoppedText, smFrom } from './speedmailKit.js?v=e1beff35';
-import { shipCard } from './speedmailImport.js?v=e1beff35';
+import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { askConfirm } from '../core/confirm.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { go, placeMark } from '../core/router.js?v=56c844f7';
+import { S, SM, WRITE, STATUS_WRITE, seenFiles, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
+  zlPill, ZL_OPTS, hooks, batchState, stoppedText, smFrom } from './speedmailKit.js?v=56c844f7';
+import { shipCard } from './speedmailImport.js?v=56c844f7';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
@@ -268,7 +268,7 @@ function dialog() {
           const text = noteIn.value.trim(), ids = picked(), here = placeMark();
           if (!text) { noteIn.focus(); return; }
           if (!ids.length) return;
-          const r = await save('sm:batch', { orderIds: ids, resend: ids, resendNote: text, ...(d.live ? { replace: d.no } : {}), ...(trkOn.checked ? { withTracking: trk.map(o => o.id) } : {}) });
+          const r = await save('sm:batch', { orderIds: ids, resend: ids, resendNote: text, ...seenFiles(), ...(d.live ? { replace: d.no } : {}), ...(trkOn.checked ? { withTracking: trk.map(o => o.id) } : {}) });
           S.dlg = null;
           // odmowa (np. ktoś był szybszy): powód zostaje na ekranie, a widok sam pokazuje stan faktyczny
           if (!r) { const why = S.err; details.clear(); S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
@@ -295,9 +295,10 @@ function dialog() {
       el('button', { type: 'button', class: 'primary danger', id: 'smDlgOk', disabled: jobBusy(), onclick: async () => {
         const text = noteIn.value.trim(), target = stOn.checked ? stSel.value : '';
         const p = d.batchNos ? { batchNos: d.batchNos, note: text, confirm: true } : d.orderIds.length === 1 ? { orderId: d.orderIds[0], note: text } : { orderIds: d.orderIds, note: text, confirm: true };
-        const r = await save('sm:cancel', p, x => 'Anulowano: ' + cnt(x.cancelled || 1, 'zlecenie', 'zlecenia', 'zleceń') + ' — towar wrócił na stan');
+        const r = await save('sm:cancel', { ...p, ...seenFiles() }, x => 'Anulowano: ' + cnt(x.cancelled || 1, 'zlecenie', 'zlecenia', 'zleceń') + ' — towar wrócił na stan');
         S.dlg = null;
-        if (!r) { S.rerender(); return; }
+        // odmowa (np. plik już pobrano): powód zostaje, a widok sam pokazuje stan faktyczny — następne kliknięcie jest już świadome
+        if (!r) { const why = S.err; details.clear(); S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
         const ids = r.orderIds || [r.orderId];
         details.clear();
         for (const k of ['batches', 'orders']) if (lvs[k]) lvs[k].lv.clearSelection();

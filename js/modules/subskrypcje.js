@@ -3,10 +3,10 @@
 // ofertyPozycje.js — wyszukiwarka karty Selly, opId), usunięcie pozycji i całej subskrypcji (tylko administrator, tylko przycisk pokazany przez Selly, potwierdzenie).
 // Dane klienta, status, płatność, dostawa i cykl subskrypcji edytuje dotychczasowy widok „Subskrypcje” (API).
 // Tworzenie subskrypcji: Selly nie ma formularza (subskrypcja powstaje z zamówienia produktu-subskrypcji) — panel też nie tworzy.
-import { createNative, sellyCall } from './sellyNative.js?v=e1beff35';
-import { panelLink } from './koszyki.js?v=e1beff35';
-import { el, flash } from '../core/ui.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { createNative, sellyCall } from './sellyNative.js?v=56c844f7';
+import { panelLink } from './koszyki.js?v=56c844f7';
+import { el, flash } from '../core/ui.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
 
 const ITEM = /^(ilosc|komentarz)(\d{1,9})$/;
 const SCREEN = 'subskrypcje-pozycje';
@@ -56,7 +56,7 @@ export default createNative({
     effect: true, body: id => 'Subskrypcja nr ' + id + ' zniknie z Selly i nie utworzy już zamówień; zamówienia, które utworzyła, zostają. Żeby ją tylko zatrzymać, wystarczy status „Anulowane”. Tego nie da się cofnąć z panelu.' },
   recordExtra: o => {
     const host = el('div', { id: 'subExtra' }, positionsDelete(o));
-    import('./ofertyPozycje.js?v=e1beff35').then(m => host.append(m.offerAddBox(o, 'sub'))).catch(() => {});
+    import('./ofertyPozycje.js?v=56c844f7').then(m => host.append(m.offerAddBox(o, 'sub'))).catch(() => {});
     return host;
   },
   labelOf: f => { const m = ITEM.exec(f.name); return m ? (m[1] === 'ilosc' ? 'Ilość' : 'Komentarz') + ' — pozycja ' + m[2] + (f.label ? ' (' + String(f.label).slice(0, 50) + ')' : '') : /^notatki_grupy\[/.test(f.name) ? 'Widzi grupa: ' + (f.label && f.label !== f.name ? f.label : f.name.replace(/\D/g, '')) : null; },

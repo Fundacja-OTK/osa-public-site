@@ -1,7 +1,7 @@
 // Przerwa bazy albo serwera głównego: które ekrany działają na serwerze zapasowym (Apps Script), a które nie (docs/failover.md → „Co działa w czasie przerwy”).
 // Ekran niedostępny dostaje nad treścią krótką kartę (czego nie ma, kiedy wróci, link do Selly), a jego pozycja w menu znacznik „przerwa”.
 // Bez zapytań: stan wynika z odpowiedzi, które i tak przychodzą (core/api.js → onInfo).
-import { el } from './ui.js?v=e1beff35';
+import { el } from './ui.js?v=56c844f7';
 
 /** Ekrany działające na zapasie. SpeedMail i „Kto się logował” same mówią, czego im brakuje. */
 export const WORKS = new Set(['pulpit', 'zamowienia', 'klienci', 'produkty', 'przesylki', 'licencje', 'magazyny', 'speedmail', 'pomoc', 'sesje', 'uzytkownicy', 'zgloszenia-osa',

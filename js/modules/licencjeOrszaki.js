@@ -2,12 +2,12 @@
 // lista orszaków (licencjeOrszakiLista.js) i „Dane do poprawienia w Selly” (licencjePoprawki.js).
 // Serwer zwraca fakty o każdym orszaku (lata licencji, sezony z zamówieniem, notatka, tagi); kryteria liczymy tutaj, więc przełączanie
 // opcji działa od razu. Każdy orszak liczy się w zestawieniu raz — także gdy spełnia kilka kryteriów naraz (nie sumujemy kryteriów).
-import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=e1beff35';
-import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=e1beff35';
-import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=e1beff35';
-import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=e1beff35';
-import { cycleInfo, todayIso } from './licencjeWspolne.js?v=e1beff35';
-import { renderAnomalies } from './licencjePoprawki.js?v=e1beff35';
+import { $, el, plural, downloadMenuButton, sortMark } from '../core/ui.js?v=56c844f7';
+import { hooks, state, seasonLabel, yearsLabel, countNotes, orszakow, orList, year, packsActive, setAdvanced, LIC_WORD, WOJ, WOJ_LABEL, NO_WOJ, UNKNOWN, UNLINKED, wojGroup, isOrszak, ors, saveOrs, licStatus, rangeYears, cap, checkMenu, statusName, asCards } from './licencjeWspolne.js?v=56c844f7';
+import { renderDetail, mountDetail, clearSearch } from './licencjeOrszakiLista.js?v=56c844f7';
+import { licCycle, CYCLE_KEYS, cleanLateDays, LATE_DAYS_MAX } from '../lib/licCycle.js?v=56c844f7';
+import { cycleInfo, todayIso } from './licencjeWspolne.js?v=56c844f7';
+import { renderAnomalies } from './licencjePoprawki.js?v=56c844f7';
 
 /**
  * Warunki zestawienia = kolumny tabeli województw: każdy rok licencji z zakresu osobno, potem

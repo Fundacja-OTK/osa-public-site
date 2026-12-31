@@ -1,9 +1,9 @@
 // Wspólne kawałki partii masowych zmian (bulk:*) dla ekranów „Masowa zmiana…”, „Import z pliku”, „Edytuj w tabeli” i „Ceneo”:
 // prawdziwy opis stanu (także przerwanego zapisu), pętla kroków, szukanie partii blokującej kolejne oraz wybór „co z automatem cen okresów”.
-import { el, plural } from '../core/ui.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { autoPriceNote } from './produktPodglad.js?v=e1beff35';
+import { el, plural } from '../core/ui.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { autoPriceNote } from './produktPodglad.js?v=56c844f7';
 
 export const isActive = b => !!b && ['running', 'paused', 'undoing'].includes(b.status);
 const RUN = { running: 'Trwa zapisywanie…', undoing: 'Trwa cofanie…' };

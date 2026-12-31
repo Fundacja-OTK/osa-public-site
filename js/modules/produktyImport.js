@@ -6,13 +6,13 @@
 // kontrola „przed” przy zapisie) → raport z „Ponów nieudane” i „Cofnij tę partię” (7 dni). Logika bez DOM: produktyImportLogic.js.
 // Prawa: „Masowa zmiana danych” (zmiana-danych), kolumny cen dodatkowo „Masowa zmiana cen” — rozstrzyga serwer (modules/bulk.js).
 // Treść z pliku trafia do DOM wyłącznie przez textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkCsv.test.js).
-import { el, flash, plural, canWrite, downloadCsv } from '../core/ui.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { batchLabel, autoChoice, askBatch } from './masowePartia.js?v=e1beff35';
-import { addLeaveGuard } from '../core/router.js?v=e1beff35';
-import { readXlsx, isZip } from '../lib/xlsxRead.js?v=e1beff35';
-import * as L from './produktyImportLogic.js?v=e1beff35';
+import { el, flash, plural, canWrite, downloadCsv } from '../core/ui.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { batchLabel, autoChoice, askBatch } from './masowePartia.js?v=56c844f7';
+import { addLeaveGuard } from '../core/router.js?v=56c844f7';
+import { readXlsx, isZip } from '../lib/xlsxRead.js?v=56c844f7';
+import * as L from './produktyImportLogic.js?v=56c844f7';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;

@@ -4,13 +4,13 @@
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=e1beff35';
-import { confirmDialog } from '../core/confirm.js?v=e1beff35';
-import { ctx } from '../core/client.js?v=e1beff35';
-import { sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP, isUnsure, unsureBody } from './sellyNative.js?v=e1beff35';
-import { showWhenDirty, guardForm } from '../core/dirty.js?v=e1beff35';
-import { fileUploadBox } from './produktKartaPliki.js?v=e1beff35';
-import { sellyIdQuery } from './_placeholder.js?v=e1beff35';
+import { el, sellyLink, flash } from '../core/ui.js?v=56c844f7';
+import { confirmDialog } from '../core/confirm.js?v=56c844f7';
+import { ctx } from '../core/client.js?v=56c844f7';
+import { sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP, isUnsure, unsureBody } from './sellyNative.js?v=56c844f7';
+import { showWhenDirty, guardForm } from '../core/dirty.js?v=56c844f7';
+import { fileUploadBox } from './produktKartaPliki.js?v=56c844f7';
+import { sellyIdQuery } from './_placeholder.js?v=56c844f7';
 
 /** Zapis w drodze blokuje drugie kliknięcie (bez drugiego żądania). */
 function once(fn) { let busy = false; return async () => { if (busy) return; busy = true; try { return await fn(); } finally { busy = false; } }; }

@@ -1,11 +1,11 @@
 // Moduł „Zgłoszenia z panelu” (tylko administrator): uwagi z przycisku „Zgłoś” (feedback:list / feedback:status),
 // błędy z przeglądarek z ostatnich 7 dni (client:errors:list) i stan zdrowia Workera (health:get).
-import { el, flash, loadingBox, isUnavailable, dateStr, cnt, sortTh } from '../core/ui.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { sortRows } from '../core/listLogic.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { sellyExitsCard } from './sellyExitsCard.js?v=e1beff35';
-import { intHealthCard } from './intHealthCard.js?v=e1beff35';
+import { el, flash, loadingBox, isUnavailable, dateStr, cnt, sortTh } from '../core/ui.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { sortRows } from '../core/listLogic.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { sellyExitsCard } from './sellyExitsCard.js?v=56c844f7';
+import { intHealthCard } from './intHealthCard.js?v=56c844f7';
 
 const STATUS = { nowe: 'Nowe', w_toku: 'W toku', zamkniete: 'Zamknięte' };
 const STATUS_TIP = 'Nowe — jeszcze nikt się nie zajął; W toku — ktoś nad tym pracuje; Zamknięte — załatwione (zostaje na liście).';

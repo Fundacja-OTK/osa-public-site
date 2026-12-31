@@ -6,9 +6,9 @@
 //  - usuwanie produktu (DELETE /api/products/{id} — products:delete, tylko administrator panelu).
 // Stan, cena zakupu i przypięcie: jedno kliknięcie albo Enter, wynik w wierszu; okno tylko przy ryzyku wskazanym przez serwer (stan spada do 0, cena zakupu 0 zł albo ≥ 5× inna).
 // Odpięcie, usuwanie i ustawienia magazynu: podgląd i potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
-import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=e1beff35';
+import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=56c844f7';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const sellyRoute = route => ((ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK) + '?a=' + route;

@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, cnt, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=e1beff35';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=e1beff35';
-import { SM } from '../lib/speedmailLogic.js?v=e1beff35';
+import { $, el, cnt, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=56c844f7';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=56c844f7';
+import { SM } from '../lib/speedmailLogic.js?v=56c844f7';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -106,6 +106,16 @@ export function ensure(kind, force) {
   return running[kind];
 }
 /** Po zapisie: pobierz ponownie to, co zapis zmienił (równolegle). */
+/**
+ * Do sm:cancel i ponownego przekazania (sm:batch z resend): paczki, które ekran zna jako pobrane — z listy paczek i ze znacznika `file` przy zamówieniach (także anulowanych).
+ * Serwer odmawia, gdy plik pobrano, a ekran o tym nie wiedział. Starszy serwer nie zna tego pola.
+ */
+export function seenFiles() {
+  if (!(S.d && S.d.v.batchOpts >= 2)) return {};
+  const nos = new Set(((S.list && S.list.v.batches) || []).filter(b => b.fileMs > 0).map(b => Number(b.no)));
+  for (const x of Object.values(S.d.v.sent || {})) if (x.file || x.state === 'pobrane' || x.state === 'przeslane') nos.add(Number(x.no));
+  return { fileSeen: [...nos].sort((a, b) => b - a).slice(0, 400) };
+}
 export const reload = (...kinds) => Promise.all(kinds.map(k => ensure(k, true)));
 
 // ─── Świeżość zamówień (core/liveRefresh.js): znacznik wersji co 30 s, powrót do karty, „Odśwież” = zmiany z Selly teraz ──

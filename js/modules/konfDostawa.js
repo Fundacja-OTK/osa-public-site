@@ -2,14 +2,14 @@
 // Trasa #/dostawa/<id>; wejście z listy „Formy dostawy” (zasob.js → listView) i karty formy dostawy. Edycja: nazwa, aktywność, sposób liczenia,
 // progi kosztów (w tym darmowa dostawa = koszt 0), limity wagi / wartości, płatności z dopłatą, kraje. Zapis: tylko zmienione pola → podgląd (dryRun)
 // z różnicą → okno potwierdzenia (koszty = okno „niebezpieczne”) → zapis → ponowny odczyt. Usuwanie: tylko administrator (native:delete) z wpisaniem numeru.
-import { el, loadingBox } from '../core/ui.js?v=e1beff35';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=e1beff35';
-import { ctx } from '../core/client.js?v=e1beff35';
-import { addLeaveGuard } from '../core/router.js?v=e1beff35';
-import { invalidate } from '../core/cache.js?v=e1beff35';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=e1beff35';
-import { sellyUrl } from './_placeholder.js?v=e1beff35';
-import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, SAVE_TIP, changeList } from './sellyNative.js?v=e1beff35';
+import { el, loadingBox } from '../core/ui.js?v=56c844f7';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=56c844f7';
+import { ctx } from '../core/client.js?v=56c844f7';
+import { addLeaveGuard } from '../core/router.js?v=56c844f7';
+import { invalidate } from '../core/cache.js?v=56c844f7';
+import { sellyCall, nativeErrTitle } from './sellyNative.js?v=56c844f7';
+import { sellyUrl } from './_placeholder.js?v=56c844f7';
+import { sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, SAVE_TIP, changeList } from './sellyNative.js?v=56c844f7';
 
 const SCREEN = 'dostawa';
 const LABELS = { delivery: 'Nazwa w sklepie', paramters_active: 'Aktywna w sklepie', cost_by: 'Koszt liczony według', min_weight: 'Waga minimalna (kg)', max_weight: 'Waga maksymalna (kg)',

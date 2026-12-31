@@ -1,10 +1,10 @@
 // „Wysyłka SpeedMail” → Zamówienia: kolumny i komórki listy (core/listView.js), pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy.
-import { payState } from '../lib/payState.js?v=e1beff35';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=e1beff35';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=e1beff35';
-import { askConfirm } from '../core/confirm.js?v=e1beff35';
-import { go } from '../core/router.js?v=e1beff35';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=e1beff35';
+import { payState } from '../lib/payState.js?v=56c844f7';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=56c844f7';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=56c844f7';
+import { askConfirm } from '../core/confirm.js?v=56c844f7';
+import { go } from '../core/router.js?v=56c844f7';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, seenFiles, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=56c844f7';
 
 // stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
 let u = null;
@@ -264,7 +264,7 @@ export function dialog(v) {
   }
   // paczka zleceń
   const rows = planSel(S.sel).rows.filter(r => d.ids.includes(String(r.o.orderId)));
-  const again = d.ids.filter(id => v.sent[id]);
+  const again = d.ids.filter(id => v.sent[id]), taken = [...new Set(again.filter(id => v.sent[id].file).map(id => v.sent[id].no))];
   const short = rows.filter(r => r.missing.length).length, waits = rows.filter(r => r.waits).length;
   const sum = SM.selectionUse(rows, new Set(d.ids), v.totals, v.cfg).use;
   const packs = Object.keys(sum).map(k => { const p = prodOf(k); return p.name + ': ' + nf(sum[k] / p.pack) + ' ' + (p.packName || p.unit) + (p.pack !== 1 ? ' (' + nf(sum[k]) + ' ' + p.unit + ')' : ''); });
@@ -274,7 +274,7 @@ export function dialog(v) {
     el('details', { class: 'fold' }, el('summary', null, el('span', null, 'Co zawiera paczka'), el('span', { class: 'sum' }, ' — ' + packs.length + ' produktów, w opakowaniach SpeedMail')), el('ul', { class: 'small', id: 'smDlgSum' }, packs.map(t => el('li', null, t)))),
     waits ? el('p', { class: 'muted small' }, cnt(waits, 'zamówienie', 'zamówienia', 'zamówień') + ' z przedsprzedażą — SpeedMail wyśle je od ' + dmy(v.cfg.dates.presaleStart) + '.') : null,
     short ? notice('warn', 'Uwaga: ' + cnt(short, 'zamówienie przekazujesz', 'zamówienia przekazujesz', 'zamówień przekazujesz') + ' mimo braku towaru w SpeedMail (ręczne oznaczenie) — stan zejdzie poniżej zera.') : null,
-    again.length ? el('div', null, notice('warn', cnt(again.length, 'zamówienie było', 'zamówienia były', 'zamówień było') + ' już w paczce zleceń (zlecenie anulowano). Żeby SpeedMail nie dostał tego samego zamówienia dwa razy, sprawdź, czy nie realizuje wcześniejszego zlecenia. Powód możesz zmienić:'),
+    again.length ? el('div', null, notice('warn', cnt(again.length, 'zamówienie było', 'zamówienia były', 'zamówień było') + ' już w paczce zleceń (zlecenie anulowano). ' + (taken.length ? 'Plik wcześniejszej paczki (nr ' + taken.slice(0, 5).join(', ') + ') był już pobrany. ' : '') + 'Żeby SpeedMail nie dostał tego samego zamówienia dwa razy, sprawdź, czy nie realizuje wcześniejszego zlecenia. Powód możesz zmienić:'),
       noteIn('Powód ponownego przekazania', true, 'wcześniejsze zlecenie anulowano')) : null,
     el('div', { class: 'ord-actions' },
       el('button', { type: 'button', class: 'secondary', id: 'smDlgCancel', onclick: close }, 'Anuluj'),
@@ -305,10 +305,11 @@ async function mark(ids, to, note) {
 async function send(ids, again, note) {
   const numOf = new Map(plan().rows.map(r => [String(r.o.orderId), r.o.orderNumber]));
   const p = { orderIds: ids };
-  if (again.length) { p.resend = again; p.resendNote = note; }
+  if (again.length) { p.resend = again; p.resendNote = note; Object.assign(p, seenFiles()); }
   if (S.d.v.batchOpts) p.skipStopped = true;   // anulowane przed chwilą nie blokują reszty: serwer pomija je sam i podaje w `left` (starszy serwer: jak dotąd odmowa)
   const r = await save('sm:batch', p);
-  if (!r) { S.dlg = null; S.rerender(); return; }
+  // odmowa (np. plik wcześniejszej paczki już pobrano): powód zostaje, a ekran wczytuje stan faktyczny — następna próba jest już świadoma
+  if (!r) { const why = S.err; S.dlg = null; S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
   S.dlg = null; S.lastBatch = r;
   for (const id of ids) S.sel.delete(id);
   const st = S.d.v.use.sm;

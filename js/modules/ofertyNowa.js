@@ -1,8 +1,8 @@
 // „+ Utwórz ofertę” (#/oferty): Selly zaczyna od wyboru klienta (offersAdm.add), a kolejnego kroku panel nie zna. Panel pomaga znaleźć klienta w swojej kopii
 // i odsyła do Selly. Danych klienta nie dopisujemy do adresu (historia przeglądarki) — e-mail do wyszukiwarki Selly kopiuje się przyciskiem.
-import { el, debounce, copyToClipboard } from '../core/ui.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { sellyUrl } from './_placeholder.js?v=e1beff35';
+import { el, debounce, copyToClipboard } from '../core/ui.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { sellyUrl } from './_placeholder.js?v=56c844f7';
 
 export function newOffer({ back }) {
   let seq = 0;

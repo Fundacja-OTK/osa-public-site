@@ -1,13 +1,13 @@
 // Przesyłki — tworzenie listów przewozowych (porcje, potwierdzenie), czytelny wynik partii (ile OK / które odrzucone i dlaczego, „Ponów nieudane”),
 // etykiety (PDF / ZIP) i zmiana statusu („Oznacz wysłane”). Treść z Selly i od serwera wyłącznie przez el() / textContent.
-import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=e1beff35';
-import { api } from '../core/client.js?v=e1beff35';
-import { askConfirm } from '../core/confirm.js?v=e1beff35';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=e1beff35';
-import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=e1beff35';
-import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=e1beff35';
-import { gateBox } from './przesylkiKontrola.js?v=e1beff35';
-import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=e1beff35';
+import { el, flash, cnt, saveBlob, zipStored, today, store } from '../core/ui.js?v=56c844f7';
+import { api } from '../core/client.js?v=56c844f7';
+import { askConfirm } from '../core/confirm.js?v=56c844f7';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=56c844f7';
+import { joinPdfs, joinReason } from '../lib/pdfJoin.js?v=56c844f7';
+import { S, courierName, manualOf, maxBatch, statuses, statusName, sentStatusGuess, lockerOf, lockerChange, LOCKER_RE, numOf, markDownloaded, noteMade, noteSent } from './przesylkiStan.js?v=56c844f7';
+import { gateBox } from './przesylkiKontrola.js?v=56c844f7';
+import { buildParams, paramsText, isCourierService } from './przesylkiParametry.js?v=56c844f7';
 
 const safeFile = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-');
 const orderLink = id => el('a', { href: '#/zamowienia/' + encodeURIComponent(id), title: 'Otwórz zamówienie ' + numOf(id) + ' (popraw dane i wróć do kolejki)' }, String(numOf(id)));

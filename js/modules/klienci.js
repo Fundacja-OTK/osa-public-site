@@ -1,23 +1,23 @@
 // Moduł „Klienci”: lista z wyszukiwarką (#/klienci?q=..&page=..) i szczegóły (#/klienci/<id>).
 // Dane i zapisy: backend Cloudflare (akcje clients:list, clients:get, clients:update — notatka klienta).
 // Grupy (ekran, zmiana na karcie, masowo z listy) i limit zamówień: klienciGrupy.js; import CSV (#/klienci/import): klienciImport.js.
-import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=e1beff35';
-import { freshStamp } from '../core/liveRefresh.js?v=e1beff35';
-import { showWhenDirty } from '../core/dirty.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { go, addLeaveGuard, placeMark } from '../core/router.js?v=e1beff35';
-import { importRetry } from '../core/preload.js?v=e1beff35';
-import { noteVisit } from '../core/recents.js?v=e1beff35';
-import { listHashOf, backLabel } from '../core/recents.js?v=e1beff35';
-import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
-import { clientForm, saveWithMargin } from './klienciForm.js?v=e1beff35';
-import { mountBlockToggle } from './klienciBlokada.js?v=e1beff35';
-import { askConfirm } from '../core/confirm.js?v=e1beff35';
-import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=e1beff35';
-import { renderGroups, leaveGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=e1beff35';
-import { noteStatusFold, clientPaymentsFold, producerDiscountsFold, blockedProducersFold, subaccountsFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, leaveNative, READ_VIEW_IDS } from './klienciNatywne.js?v=e1beff35';
-import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=e1beff35';
+import { el, flash, store, menuButton, downloadXlsx, downloadCsv, tableMatrix, dateStr, fullName, isUnavailable, loadingBox, sellyLink, dl, fetchAllRows, copyToClipboard, money } from '../core/ui.js?v=56c844f7';
+import { freshStamp } from '../core/liveRefresh.js?v=56c844f7';
+import { showWhenDirty } from '../core/dirty.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { go, addLeaveGuard, placeMark } from '../core/router.js?v=56c844f7';
+import { importRetry } from '../core/preload.js?v=56c844f7';
+import { noteVisit } from '../core/recents.js?v=56c844f7';
+import { listHashOf, backLabel } from '../core/recents.js?v=56c844f7';
+import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
+import { clientForm, saveWithMargin } from './klienciForm.js?v=56c844f7';
+import { mountBlockToggle } from './klienciBlokada.js?v=56c844f7';
+import { askConfirm } from '../core/confirm.js?v=56c844f7';
+import { addressesFold, pricesFold, affiliateFold, relatedBlock, sellyOnlyBlock } from './klienciExtra.js?v=56c844f7';
+import { renderGroups, leaveGroups, cardGroup, limitFold, bulkGroupDialog, sellyGroups, mergeGroups, groupName } from './klienciGrupy.js?v=56c844f7';
+import { noteStatusFold, clientPaymentsFold, producerDiscountsFold, blockedProducersFold, subaccountsFold, erpInvoicesFold, renderNotes, renderSubPerms, renderReadView, leaveNative, READ_VIEW_IDS } from './klienciNatywne.js?v=56c844f7';
+import { OSA_CLEAR, readOsa, writeOsa, osaParams, osaActive, osaBar, osaBadges, osaExport, osaDetailPairs, applyBadgePrefs } from '../core/osa.js?v=56c844f7';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 // Filtry z Selly (lista klientów): nazwy jak w parametrach akcji clients:list
@@ -588,7 +588,7 @@ function mountRoute() {
     const meta = S.meta ? Promise.resolve(S.meta) : api('clients:meta').then(m => (S.meta = m || {})).catch(() => ({}));
     S.detailBox.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję…')));
     // import z pliku (~60 KB kodu) wczytywany dopiero tutaj — lista i karta klienta go nie potrzebują
-    Promise.all([importRetry(() => import('./klienciImport.js?v=e1beff35'), import.meta.url), meta])
+    Promise.all([importRetry(() => import('./klienciImport.js?v=56c844f7'), import.meta.url), meta])
       .then(([im, m]) => { if (my === S.routeSeq) im.renderImport(S.detailBox, { back: S.listHash, meta: m, isCurrent: () => my === S.routeSeq }); })
       .catch(() => { if (my === S.routeSeq) S.detailBox.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'empty error', role: 'alert' }, 'Nie udało się wczytać importu — sprawdź połączenie. ',
         el('button', { type: 'button', class: 'secondary', onclick: () => mountRoute() }, 'Spróbuj ponownie')))); });

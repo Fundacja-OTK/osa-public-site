@@ -1,16 +1,16 @@
 // Moduł „Produkty”: lista z filtrami (#/produkty?q=..&seg=..&page=..), szczegóły (#/produkty/<id>), „Co nie gra” i tryb magazynowy (osobne moduły).
 // Dane i zapisy: backend Cloudflare (akcje products:list, products:get, products:update, products:setStock).
-import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=e1beff35';
-import { dirtyTracker } from '../core/dirty.js?v=e1beff35';
-import { listView } from '../core/listView.js?v=e1beff35';
-import { api, ctx } from '../core/client.js?v=e1beff35';
-import { cachedRead } from '../core/cache.js?v=e1beff35';
-import { go, addLeaveGuard } from '../core/router.js?v=e1beff35';
-import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=e1beff35';
-import { warehousesScreen } from './produktMagazyny.js?v=e1beff35';
-import { WIDOKI_PRESETS, SELLY_FACETS, sellyFilters, sellyParams, liveFilterNotice } from './produktyFiltry.js?v=e1beff35';
-import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
-import { listHashOf } from '../core/recents.js?v=e1beff35';
+import { el, flash, menuButton, downloadXlsx, downloadCsv, tableMatrix, money, cnt, isUnavailable, sellyLink, syncedLabel, fetchAllRows, field, filterSection, saveBar, inlineInput, thumb, placePop, loadingBox, store } from '../core/ui.js?v=56c844f7';
+import { dirtyTracker } from '../core/dirty.js?v=56c844f7';
+import { listView } from '../core/listView.js?v=56c844f7';
+import { api, ctx } from '../core/client.js?v=56c844f7';
+import { cachedRead } from '../core/cache.js?v=56c844f7';
+import { go, addLeaveGuard } from '../core/router.js?v=56c844f7';
+import { renderProductCard, closeProductCard, productCardDirty } from './produktKarta.js?v=56c844f7';
+import { warehousesScreen } from './produktMagazyny.js?v=56c844f7';
+import { WIDOKI_PRESETS, SELLY_FACETS, sellyFilters, sellyParams, liveFilterNotice } from './produktyFiltry.js?v=56c844f7';
+import { registerListKeys } from '../core/shortcuts.js?v=56c844f7';
+import { listHashOf } from '../core/recents.js?v=56c844f7';
 
 // Wskaźnik kompletności produktu (0–100%; dawniej produktKompletnosc.js): pasek + liczba. Wynik liczy Worker wg shared/productCheck.js (score) — tu tylko wygląd.
 /** Poziom do koloru: 100 = ok, od 80 = uwaga, poniżej = słabo. */
@@ -42,12 +42,12 @@ const S = { root: null, listBox: null, detailBox: null, lv: null, ui: {}, edits:
 // (domyślna lista i telefon go nie pobierają). Podgląd = ta sama karta co #/produkty/<id> (produktKarta.js z { preview }), wybór w adresie ?sel=<id>.
 const SPLIT = { key: 'osa-split-produkty', mq: '(min-width: 1100px), (min-width: 1000px) and (orientation: landscape) and (pointer: coarse)', ctl: null, p: null, btn: null };
 function splitLoad() {
-  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=e1beff35').then(m => (SPLIT.ctl = m.splitView({
+  return SPLIT.p || (SPLIT.p = import('../core/splitView.js?v=56c844f7').then(m => (SPLIT.ctl = m.splitView({
     key: SPLIT.key, route: '/produkty', table: 'prodTable', root: S.root, listBox: S.listBox, detailBox: S.detailBox, btn: SPLIT.btn, noun: 'karta produktu',
     render: (id, box) => renderProductCard(box, id, { listHash: S.listHash, unavailable: unavailableBox, tab: '', step: '', preview: true }),
     clear: () => { renderProductCard.seq = (renderProductCard.seq || 0) + 1; closeProductCard(); },   // stara odpowiedź karty nie narysuje się; bez strażnika zmian
     dirty: productCardDirty,
-    confirmLeave: () => import('../core/confirm.js?v=e1beff35').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
+    confirmLeave: () => import('../core/confirm.js?v=56c844f7').then(m => m.askConfirm('W podglądzie produktu są niezapisane zmiany — odrzucić je i pokazać inny produkt?', { title: 'Niezapisane zmiany', confirmLabel: 'Odrzuć zmiany' })),
     onUrl: h => { S.listHash = h; } }))).catch(e => { SPLIT.p = null; flash('', 'Nie udało się włączyć podglądu — odśwież stronę. ' + ((e && e.message) || ''), 'error'); throw e; }));
 }
 /** Wejście na listę: podgląd tylko, gdy włączony i ekran szeroki (inaczej bez wczytywania pliku). */
@@ -137,7 +137,7 @@ function refreshDirty() {
   S.ui.bar.set(rows.length);
   S.ui.bar.diff(rows.flatMap(e => Object.entries(e.t.values()).map(([k, v]) => ({ label: e.label + ', ' + (EDIT_LABEL[k] || k), before: showEdit(k, e.t.base(k)), after: showEdit(k, v) }))));
   const auto = rows.filter(e => e.priceAuto && 'price' in e.t.values()).length;
-  if (auto !== S.autoNote) { S.autoNote = auto; if (!auto) S.ui.bar.note(null); else import('./produktPodglad.js?v=e1beff35').then(m => { if (S.autoNote === auto) S.ui.bar.note(m.autoPriceHint(auto)); }); }
+  if (auto !== S.autoNote) { S.autoNote = auto; if (!auto) S.ui.bar.note(null); else import('./produktPodglad.js?v=56c844f7').then(m => { if (S.autoNote === auto) S.ui.bar.note(m.autoPriceHint(auto)); }); }
 }
 // Niezapisane zmiany w tabeli: przejście gdziekolwiek indziej (zmiana filtra, strony, karta produktu) wymaga potwierdzenia
 addLeaveGuard(() => (dirtyCount() ? 'Masz niezapisane zmiany w tabeli produktów. Odrzucić je i przejść dalej?' : null));
@@ -177,7 +177,7 @@ async function saveAll() {
   };
   const risky = await send(rows);
   if (risky.length) {
-    const { askRisk, riskParams } = await import('./produktPodglad.js?v=e1beff35');
+    const { askRisk, riskParams } = await import('./produktPodglad.js?v=56c844f7');
     if (await askRisk(risky.map(x => ({ name: x.e.label, items: x.items, was: { price: x.e.t.base('price') } })))) await send(risky.map(x => x.e), new Map(risky.map(x => [x.e, riskParams(x.items)])));
     else skipped = risky.length;
   }
@@ -462,11 +462,11 @@ async function exportAll(kind) {
 // „Co nie gra” (#/produkty/co-nie-gra) i tryb magazynowy (#/produkty/tryb-magazynowy): ładowane dopiero po wejściu (osobne moduły).
 // Umowa modułu widoku: export function mount(box, { query: URLSearchParams, listHash, unavailable }) → { stop(), update?(o) }.
 const SUB = {
-  'co-nie-gra': () => import('./produktyCoNieGra.js?v=e1beff35'),
-  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=e1beff35'),
-  'konczy-sie': () => import('./produktyWidoki.js?v=e1beff35'),
-  siatka: () => import('./produktySiatka.js?v=e1beff35'),   // „Edytuj w tabeli” (#/produkty/siatka?<parametry products:list>)
-  import: () => import('./produktyImport.js?v=e1beff35'),   // „Import z pliku” (#/produkty/import): zmiany wielu produktów z CSV / Excela
+  'co-nie-gra': () => import('./produktyCoNieGra.js?v=56c844f7'),
+  'tryb-magazynowy': () => import('./produktyMagazyn.js?v=56c844f7'),
+  'konczy-sie': () => import('./produktyWidoki.js?v=56c844f7'),
+  siatka: () => import('./produktySiatka.js?v=56c844f7'),   // „Edytuj w tabeli” (#/produkty/siatka?<parametry products:list>)
+  import: () => import('./produktyImport.js?v=56c844f7'),   // „Import z pliku” (#/produkty/import): zmiany wielu produktów z CSV / Excela
 };
 // Parametry products:list przenoszone do siatki (ta sama allowlista czyta produktySiatka.js → Q)
 const GRID_Q = ['q', 'searchIn', 'stock', 'lowBelow', 'visible', 'photo', 'categoryId', 'producerId', 'whId', 'location', 'weightFrom', 'weightTo', 'qtyFrom', 'qtyTo', 'priceFrom', 'priceTo', 'promo', 'availabilityId', 'compare', 'stockWhId', 'issue', 'compl', 'missing', 'sort', 'dir'];

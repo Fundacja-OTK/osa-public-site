@@ -176,7 +176,7 @@ function createRouter() {
       if (msg) {
         asking++;
         let leave = false;
-        try { leave = await (await import('./confirm.js?v=e1beff35')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' }); } finally { asking--; }
+        try { leave = await (await import('./confirm.js?v=56c844f7')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' }); } finally { asking--; }
         if (seq !== resolveSeq) return;   // w trakcie pytania adres znów się zmienił — rozstrzyga nowsze przejście
         if (!leave) { appNav = false; stay(pushed); return; }
       }
