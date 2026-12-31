@@ -2,8 +2,8 @@
 // zgłoszenia, płatności, zlecenia, usługi, rozszerzenia, wizyty, pliki, automatyzacje, integrator, Rest API / Front API (bez wartości kluczy), przesyłki
 // Furgonetka i Suus. Uprawnienia grup — osobny edytor (modules/uprawnienia.js). Dane: serwer główny czyta Selly sesją użytkownika; sekrety są maskowane po stronie serwera (extension/lib/sellyNative.js).
 // Konfiguracja: screen = id ekranu (SCREENS), headerTips = wyjaśnienia kolumn. Nowy ekran: wpis tu + SCREENS + nav.js + shell.js (LAZY).
-import { createNative } from './sellyNative.js?v=8393ab54';
-import { cenyHarmonogram } from './cenyHarmonogram.js?v=8393ab54';
+import { createNative } from './sellyNative.js?v=9e08d673';
+import { cenyHarmonogram } from './cenyHarmonogram.js?v=9e08d673';
 
 const ro = (id, title, a, noun, headerTips, extra) => createNative({ id, title, screen: id, a, noun, recordTitle: i => title + ' nr ' + i, headerTips: headerTips || {}, ...extra });
 

@@ -2,9 +2,9 @@
 // oferty w Selly i używa przycisku dodania TEGO produktu; potem czyta kartę). Bez okna: pozycję widać na karcie, a usunąć ją można. Funkcję „uczy” pierwszy podgląd administratora panelu; do tego czasu
 // i po zmianie w Selly serwer odmawia z wyjaśnieniem (wtedy: Selly ↗). Klient nie dostaje e-maila. Treść z Selly i od użytkownika wyłącznie przez el().
 // Ten sam blok dla karty subskrypcji (subskrypcje.js: Worker subs:itemAdd) — parametr `kind` (KINDS).
-import { el, flash } from '../core/ui.js?v=8393ab54';
-import { sendDirect, unsureLine } from './przyciskSelly.js?v=8393ab54';
-import { productPicker } from './zamowieniaKartaPozycje.js?v=8393ab54';
+import { el, flash } from '../core/ui.js?v=9e08d673';
+import { sendDirect, unsureLine } from './przyciskSelly.js?v=9e08d673';
+import { productPicker } from './zamowieniaKartaPozycje.js?v=9e08d673';
 
 const str = v => (v == null ? '' : String(v));
 

@@ -3,7 +3,7 @@
 //   • serwer panelu nie odpowiedział (limit czasu, zerwane połączenie): to samo pytanie z TYM SAMYM opId idzie do TEGO SAMEGO serwera — wykonane oddaje zapamiętany
 //     wynik, trwające czeka, nieotrzymane wykona się raz; nigdy nie powstaje drugi zapis;
 //   • serwer odpowiedział „nie wiadomo” → on już sprawdzał w Selly (Worker lib/settle.js) — tu nie ma czego powtarzać, błąd idzie do modułu.
-import { flash } from './ui.js?v=8393ab54';
+import { flash } from './ui.js?v=9e08d673';
 
 export const ASK_MS = [2000, 5000, 10000];
 export const MSG_CHECKING = 'Brak potwierdzenia zapisu — sprawdzam, czy się zapisało…';

@@ -5,15 +5,15 @@
 // Przebieg: dane z Selly dopiero po rozwinięciu sekcji (jedna strona Selly) → zmiany („było → będzie” nad przyciskiem) → „Zapisz” (jedno kliknięcie, Enter albo Ctrl+S)
 // → zapis z kluczem opId → weryfikacja. Okno tylko przy cenie zakupu poza normą (0 zł albo zmiana ≥ 5×). Zapis bez potwierdzenia panel sprawdza sam (ponowny odczyt karty).
 // Zmiana tych samych pól w Selly w międzyczasie = nic nie zapisano, karta pokazuje aktualne wartości, a wpisane zostają. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=8393ab54';
-import { confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { guardForm } from '../core/dirty.js?v=8393ab54';
-import { lookTwice } from '../core/settle.js?v=8393ab54';
-import { changesLanded } from './sellySprawdz.js?v=8393ab54';
-import { dateInput } from '../core/datepicker.js?v=8393ab54';
-import { api } from '../core/client.js?v=8393ab54';
-import { newOpId } from '../core/api.js?v=8393ab54';
-import { fileAddBox } from './sprawyDodaj.js?v=8393ab54';
+import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=9e08d673';
+import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { guardForm } from '../core/dirty.js?v=9e08d673';
+import { lookTwice } from '../core/settle.js?v=9e08d673';
+import { changesLanded } from './sellySprawdz.js?v=9e08d673';
+import { dateInput } from '../core/datepicker.js?v=9e08d673';
+import { api } from '../core/client.js?v=9e08d673';
+import { newOpId } from '../core/api.js?v=9e08d673';
+import { fileAddBox } from './sprawyDodaj.js?v=9e08d673';
 
 const gw = e => gateWrite(e, 'zamowienia');
 const GROUP = /^notatki_grupy\[\d+\]$/;

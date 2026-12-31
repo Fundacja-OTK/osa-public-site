@@ -1,11 +1,11 @@
 // „Utwórz zamówienie” z oferty (#/zamowienia/nowe?oferta=<nr>): czyta kartę oferty z Selly, dopasowuje produkty i oddaje pozycje do formularza
 // zamowienieNowe.js. Tylko odczyt: nic nie zapisuje ani w ofercie, ani w zamówieniach.
-import { el, money } from '../core/ui.js?v=8393ab54';
-import { api } from '../core/client.js?v=8393ab54';
-import { sellyCall } from './sellyNative.js?v=8393ab54';
-import { sellyUrl } from './_placeholder.js?v=8393ab54';
-import { r2, discounted, num } from './zamowienieNoweLogika.js?v=8393ab54';
-import { offerLines, matchProduct, vatId, searchWords } from './ofertaZamowienieLogika.js?v=8393ab54';
+import { el, money } from '../core/ui.js?v=9e08d673';
+import { api } from '../core/client.js?v=9e08d673';
+import { sellyCall } from './sellyNative.js?v=9e08d673';
+import { sellyUrl } from './_placeholder.js?v=9e08d673';
+import { r2, discounted, num } from './zamowienieNoweLogika.js?v=9e08d673';
+import { offerLines, matchProduct, vatId, searchWords } from './ofertaZamowienieLogika.js?v=9e08d673';
 
 const MAX = 60, AT_ONCE = 4;   // pozycji z jednej oferty / wyszukiwań produktów naraz (kopia panelu, bez zapytań do Selly)
 export const offerId = q => { const v = (q && q.get('oferta')) || ''; return /^\d{1,12}$/.test(v) ? v : ''; };

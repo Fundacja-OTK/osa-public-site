@@ -1,10 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=8393ab54';
-import { freshToken } from './auth.js?v=8393ab54';
-import { reportApiFailure } from './errorHook.js?v=8393ab54';
-import { perf } from './sellyExits.js?v=8393ab54';
-import { bindWriteState, flash } from './ui.js?v=8393ab54';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=8393ab54';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=9e08d673';
+import { freshToken } from './auth.js?v=9e08d673';
+import { reportApiFailure } from './errorHook.js?v=9e08d673';
+import { perf } from './sellyExits.js?v=9e08d673';
+import { bindWriteState, flash } from './ui.js?v=9e08d673';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=9e08d673';
 // odczyt = także każda akcja z jawnej listy odczytów serwera (bez opId, bez blokady „zapis w toku”) — nowe odczyty nie wymagają dopisywania wzorca w api.js
 // wyjątek: shipping:label (GET etykiety z tokenem zapisu) — celowo bez powtórki na zapasowym serwerze, jak dotąd
 setReadList(a => a !== 'shipping:label' && !isWriteAction(a));
@@ -31,7 +31,7 @@ export function api(action, params, retried) {
   let p = write && wire ? client.api(action, params, retried).catch(e => resumeAfterOffline(e, action, () => client.api(action, params, retried))) : client.api(action, params, retried);
   // bez odpowiedzi serwera: panel sam pyta o wynik (ten sam opId, ten sam serwer), zanim pokaże „nie wiadomo” (core/settle.js)
   if (write && wire && KEYED.test(action) && !(params && (params.dryRun || params.dry))) {
-    p = p.catch(e => (e && e.uncertain && e.server ? import('./settle.js?v=8393ab54').then(m => m.settle(e, url => client.api(action, params, retried, url)), () => { throw e; }) : Promise.reject(e)));
+    p = p.catch(e => (e && e.uncertain && e.server ? import('./settle.js?v=9e08d673').then(m => m.settle(e, url => client.api(action, params, retried, url)), () => { throw e; }) : Promise.reject(e)));
   }
   const perfEnd = perf.apiStart();   // czasy ekranów (próbka sesji): liczba i czas wywołań do chwili treści
   if (perfEnd) p.then(perfEnd, perfEnd);

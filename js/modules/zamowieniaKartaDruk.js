@@ -3,7 +3,7 @@
 // Dane: zamówienie już wczytane na karcie (C.o) — bez zapytań do Selly i bez zapisu. Treść wyłącznie przez el() / textContent.
 // Druk w tej samej karcie: kopia dokumentu w <body>, reszta ukryta przez @media print (css/zamowienie-nowe.css → body.ord-printing). Wydruk ZAWSZE
 // czarno na białym, także w ciemnym motywie (kolory wydruku zdefiniowane w #ordPrint, nie ze zmiennych motywu).
-import { el, money, dateStr, fullName } from '../core/ui.js?v=8393ab54';
+import { el, money, dateStr, fullName } from '../core/ui.js?v=9e08d673';
 
 const txt = v => (v == null ? '' : String(v).trim());
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };

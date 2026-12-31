@@ -2,14 +2,14 @@
 // edycja tylko pól dozwolonych (allowlista w extension/lib/sellyNative.js), zmiany „było → będzie” w pasku zapisu, zapis jednym kliknięciem; okno tylko przy ryzyku wskazanym przez serwer (saveOrAsk).
 // Pola poufne (hasła, klucze, SMTP…) Worker maskuje po stronie serwera — tu widać tylko „••• (ustawione)” / „(puste)”, bez edycji.
 // Użycie: createSettings({ id, title, screen, a, intro? }) → moduł panelu (mount / unmount), tak jak createNative.
-import { el, loadingBox } from '../core/ui.js?v=8393ab54';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=8393ab54';
-import { addLeaveGuard } from '../core/router.js?v=8393ab54';
-import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle, sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=8393ab54';
-import { ctx } from '../core/client.js?v=8393ab54';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=8393ab54';
-import { sellyUrl } from './_placeholder.js?v=8393ab54';
-import { invalidate } from '../core/cache.js?v=8393ab54';
+import { el, loadingBox } from '../core/ui.js?v=9e08d673';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=9e08d673';
+import { addLeaveGuard } from '../core/router.js?v=9e08d673';
+import { sellyCall, isRawName, prettyName, tidyLabel, nativeErrTitle, sellyDrift, driftTable, putValues, lostNote, showConflict, unsureNote, saveOrAsk, changeList, SAVE_TIP } from './sellyNative.js?v=9e08d673';
+import { ctx } from '../core/client.js?v=9e08d673';
+import { nativeWriteGate } from '../lib/panelAuth.js?v=9e08d673';
+import { sellyUrl } from './_placeholder.js?v=9e08d673';
+import { invalidate } from '../core/cache.js?v=9e08d673';
 
 /** cfg: { id, title, screen (klucz w SCREENS), a (trasa strony w Selly), intro? (krótki opis ekranu), links?: [{ href:'#/…', label, tip }] (powiązane widoki panelu),
  *        rowRemove?: { noun: 'status' } — przy sekcjach z polem usun[n] przycisk „Usuń” (tylko administrator; serwer: native:delete, ekran z del.row),

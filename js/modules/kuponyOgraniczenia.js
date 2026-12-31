@@ -2,8 +2,8 @@
 // nie wyjaśnia przypisywania produktów i tagów ani znaczenia części opcji, więc edycja zostaje w Selly.
 // Kopia kuponu nie przenosi żadnego z nich, dlatego wypisujemy brakujące ograniczenia i kopia powstaje WYŁĄCZONA (koniec ważności = wczoraj),
 // dopóki użytkownik nie potwierdzi, że je sprawdził.
-import { el } from '../core/ui.js?v=8393ab54';
-import { DATES, couponLimits, copyPlan, endedBefore } from './kuponyLogika.js?v=8393ab54';
+import { el } from '../core/ui.js?v=9e08d673';
+import { DATES, couponLimits, copyPlan, endedBefore } from './kuponyLogika.js?v=9e08d673';
 
 const NOT_READ = 'Panel nie widzi produktów, tagów ani form dostawy przypisanych do kuponu. Sprawdź je w Selly.';
 const line = x => (x.values.length === 1 && x.values[0] === 'tak' ? x.label : x.label + ': ' + (x.values.length > 3 ? x.values.length : x.values.join(', ')));

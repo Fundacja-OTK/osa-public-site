@@ -5,13 +5,13 @@
 // odczyt kontrolny, przywrócenie — serwer wymusza rekord testowy, limit, opId) albo instrukcja ręczna i „Oznacz jako sprawdzone” (verify:mark).
 // „Samosprawdzenie codzienne”: wyniki sond odczytu z crona (05:30, ≤ 15 zapytań do Selly) i wyłącznik (verify:config { autoDaily }).
 // Treść z serwera wyłącznie przez el() (textContent); linki tylko do własnych widoków (#/…).
-import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=8393ab54';
-import { sortRows } from '../core/listLogic.js?v=8393ab54';
-import { api, ctx } from '../core/client.js?v=8393ab54';
-import { go } from '../core/router.js?v=8393ab54';
-import { listView } from '../core/listView.js?v=8393ab54';
-import { confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { nextSteps, sortLearn, learnHint, LEARN_STATE } from './weryfikacjaLogic.js?v=8393ab54';
+import { el, flash, loadingBox, dateStr, statusPill, pageToolbar, sortTh } from '../core/ui.js?v=9e08d673';
+import { sortRows } from '../core/listLogic.js?v=9e08d673';
+import { api, ctx } from '../core/client.js?v=9e08d673';
+import { go } from '../core/router.js?v=9e08d673';
+import { listView } from '../core/listView.js?v=9e08d673';
+import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { nextSteps, sortLearn, learnHint, LEARN_STATE } from './weryfikacjaLogic.js?v=9e08d673';
 
 const STATUS = {
   todo: ['niesprawdzone', 'neutral', 'Nikt jeszcze nie potwierdził, że ten zapis działa na prawdziwym Selly.'],

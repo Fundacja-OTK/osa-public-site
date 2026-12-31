@@ -3,14 +3,14 @@
 // stany pusto / błąd, karty na telefonie, skróty, lista bez stron rysowana porcjami, pole „zaznacz wszystkie pasujące”). Własne zostają: zakładki
 // decyzji, filtry wielokrotnego wyboru z licznikami, plan przeliczany z zaznaczeniem (`select.onChange`), pasek zaznaczenia ze stanem SpeedMail (`select.bar`),
 // ręczna zmiana decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payMatches, PAY_FILTERS } from '../lib/payState.js?v=8393ab54';
-import { registerListKeys } from '../core/shortcuts.js?v=8393ab54';
-import { el, cnt, multiSelect, filterSection, dateRange, store, matchSearch } from '../core/ui.js?v=8393ab54';
-import { listView } from '../core/listView.js?v=8393ab54';
-import { commentsOf, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=8393ab54';
-import { PN } from '../lib/paymentNote.js?v=8393ab54';
-import { S, SM, plan, planSel, nf, notice, statusName, prodOf, liveCtl } from './speedmailKit.js?v=8393ab54';
-import { bindU, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, changeCell, dialog, batchDone } from './speedmailZamRows.js?v=8393ab54';
+import { payMatches, PAY_FILTERS } from '../lib/payState.js?v=9e08d673';
+import { registerListKeys } from '../core/shortcuts.js?v=9e08d673';
+import { el, cnt, multiSelect, filterSection, dateRange, store, matchSearch } from '../core/ui.js?v=9e08d673';
+import { listView } from '../core/listView.js?v=9e08d673';
+import { commentsOf, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=9e08d673';
+import { PN } from '../lib/paymentNote.js?v=9e08d673';
+import { S, SM, plan, planSel, nf, notice, statusName, prodOf, liveCtl } from './speedmailKit.js?v=9e08d673';
+import { bindU, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, changeCell, dialog, batchDone } from './speedmailZamRows.js?v=9e08d673';
 
 // Filtry modułu w adresie (poza q / sort / dir, które prowadzi lista) — te same nazwy co dotąd, stare linki i zakładki działają dalej
 const FKEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'nr'];

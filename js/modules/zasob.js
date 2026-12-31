@@ -1,15 +1,15 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=8393ab54';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { listView } from '../core/listView.js?v=8393ab54';
-import { api, ctx } from '../core/client.js?v=8393ab54';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=8393ab54';
-import { go, addLeaveGuard } from '../core/router.js?v=8393ab54';
-import { guardForm } from '../core/dirty.js?v=8393ab54';
-import { RESOURCES } from '../core/resources.js?v=8393ab54';
-import { registerListKeys } from '../core/shortcuts.js?v=8393ab54';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=8393ab54';
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=9e08d673';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { listView } from '../core/listView.js?v=9e08d673';
+import { api, ctx } from '../core/client.js?v=9e08d673';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=9e08d673';
+import { go, addLeaveGuard } from '../core/router.js?v=9e08d673';
+import { guardForm } from '../core/dirty.js?v=9e08d673';
+import { RESOURCES } from '../core/resources.js?v=9e08d673';
+import { registerListKeys } from '../core/shortcuts.js?v=9e08d673';
+import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=9e08d673';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -316,7 +316,7 @@ export function createResource(id) {
         let r;
         try { r = await send({}); } catch (e) {   // cena zestawu: 0 zł, poniżej minimum albo zmiana ≥ 5× — serwer odmawia i podaje powody
           if (!e || !e.detail || e.detail.kind !== 'priceRisk') throw e;
-          const { askRisk, riskParams } = await import('./produktPodglad.js?v=8393ab54');
+          const { askRisk, riskParams } = await import('./produktPodglad.js?v=9e08d673');
           if (!await askRisk([{ items: e.detail.items, was: { price: item.price } }], { write: id }) || !form.isConnected) { save.disabled = false; return; }
           r = await send(riskParams(e.detail.items));
         }

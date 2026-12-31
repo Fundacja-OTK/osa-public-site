@@ -1,9 +1,9 @@
 // Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
 // Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=8393ab54';
-import { askConfirm } from '../core/confirm.js?v=8393ab54';
-import { api } from '../core/client.js?v=8393ab54';
-import { imageUploadCard } from '../core/imageUpload.js?v=8393ab54';
+import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=9e08d673';
+import { askConfirm } from '../core/confirm.js?v=9e08d673';
+import { api } from '../core/client.js?v=9e08d673';
+import { imageUploadCard } from '../core/imageUpload.js?v=9e08d673';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
 const variantLabel = v => (Array.isArray(v.features) ? v.features.map(x => (x && x.name ? x.name + ': ' : '') + (x && x.value != null ? x.value : '')).filter(Boolean).join(', ') : '')

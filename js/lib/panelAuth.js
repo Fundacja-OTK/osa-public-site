@@ -490,8 +490,8 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
   // Krótki (20 min, odświeżany przez Workera) i z identyfikatorem sesji (s) — Apps Script odrzuca tokeny sesji unieważnionej
   // (wylogowanie, śmierć sesji Selly, odebrane uprawnienia) wydane przed chwilą unieważnienia (PanelSession.gs).
   const GAS_TOKEN_TTL_MS = 20 * 60e3;
-  function gasPayload(login, perms, admin, nowMs, ttlMs, write, sid) {
-    return { v: 1, l: String(login), s: String(sid || ''), p: (perms || []).slice(), w: (write || []).slice(), a: !!admin, iat: Math.floor(nowMs / 1000), exp: Math.floor((nowMs + (ttlMs || GAS_TOKEN_TTL_MS)) / 1000) };
+  function gasPayload(login, perms, admin, nowMs, ttlMs, write, sid, emergency) {
+    return { v: 1, l: String(login), s: String(sid || ''), p: (perms || []).slice(), w: (write || []).slice(), a: !!admin, iat: Math.floor(nowMs / 1000), exp: Math.floor((nowMs + (ttlMs || GAS_TOKEN_TTL_MS)) / 1000), ...(emergency ? { e: 1 } : {}) };   // e: sesja awaryjna — EMERGENCY_BLOCKED obowiązuje też na zapasie
   }
   /** Sprawdzenie ładunku po weryfikacji podpisu: → { login, perms, admin } albo { error, code }. */
   function checkPayload(p, nowMs) {
@@ -499,7 +499,7 @@ globalThis.OSA_NATIVE_ACCESS = {"gpsr":{"access":"write","del":true},"produkt-gp
     if (p.exp * 1000 <= nowMs) return { error: 'Sesja wygasła — zaloguj się ponownie.', code: 401 };
     if (p.iat && p.iat * 1000 > nowMs + 5 * 60e3) return { error: 'Nieprawidłowa sesja — zaloguj się ponownie.', code: 401 };
     if (typeof p.s !== 'string' || !p.s) return { error: 'Nieprawidłowa sesja — zaloguj się ponownie.', code: 401 };   // bez identyfikatora sesji nie da się unieważnić
-    return { login: p.l, perms: p.p.map(String), write: Array.isArray(p.w) ? p.w.map(String) : [], admin: p.a === true, sid: p.s, iat: p.iat || 0 };
+    return { login: p.l, perms: p.p.map(String), write: Array.isArray(p.w) ? p.w.map(String) : [], admin: p.a === true, sid: p.s, iat: p.iat || 0, ...(p.e === 1 ? { emergency: true } : {}) };
   }
 
   const api = { EMERGENCY_BLOCKED, EMERGENCY_MSG, bulkSection, SECTION_ROUTES, SESSION_WRITE, GRANTABLE, GRANT_PRESETS, GRANT_TERMS, grantUntil, VIEW_REDIRECTS, READONLY_SECTIONS, ADMIN_ROUTE, DERIVED, ADMIN_SECTIONS, DICTS, RULES, TITLES, ANY, ADMIN, NATIVE, SELLY_APPS, NATIVE_SCREENS, NATIVE_READ_ONLY, READ_ACTIONS, WRITE_ACTIONS, GAS_TOKEN_TTL_MS,

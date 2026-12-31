@@ -2,13 +2,13 @@
 // gdzie konto jest zalogowane do panelu OSA, zakończenie jednej sesji, „Wyloguj pozostałe” / „Wyloguj wszędzie”.
 // Serwer rozstrzyga (modules/secAdmin.js): nie-administrator widzi i kończy tylko własne sesje. Bez adresów — tylko 6-znakowy znacznik.
 // Ekran #/sesje = wspólna lista (core/listView.js); panel przy loginie (sessionsBox) to mała tabela wewnątrz wiersza innej listy.
-import { el, emptyState, loadingBox, isUnavailable, flash } from '../core/ui.js?v=8393ab54';
-import { api, ctx } from '../core/client.js?v=8393ab54';
-import { confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { signOut } from '../core/auth.js?v=8393ab54';
-import { listView } from '../core/listView.js?v=8393ab54';
+import { el, emptyState, loadingBox, isUnavailable, flash } from '../core/ui.js?v=9e08d673';
+import { api, ctx } from '../core/client.js?v=9e08d673';
+import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { signOut } from '../core/auth.js?v=9e08d673';
+import { listView } from '../core/listView.js?v=9e08d673';
 
-const MSG_UNAVAILABLE = 'Lista sesji wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
+const MSG_UNAVAILABLE = 'Lista sesji jest w bazie panelu, która ma teraz przerwę.';
 const CACHE_NOTE = 'Zakończona sesja przestaje działać od razu; w rzadkich przypadkach (inna lokalizacja serwera) — najpóźniej do minuty.';
 const TAKEOVER = 'Jeśli podejrzewasz przejęcie konta — zmień hasło w Selly (panel OSA hasła nie zna i go nie zmieni).';
 const IP_TIP = 'Znacznik sieci, z której zalogowano (skrót adresu, nie sam adres). Ten sam znacznik = ta sama sieć (dom, biuro); inny = inna sieć lub urządzenie mobilne.';
@@ -32,18 +32,23 @@ async function endSessions(list, what, foreign) {
     body: what.body + '\n\n' + CACHE_NOTE + (foreign ? '\n\n' + TAKEOVER : '') });
   if (!ok) return false;
   try {
-    let n = 0, self = false;
+    let n = 0, self = false, all = '';   // all: login, którego wszystkie sesje zakończył serwer zapasowy (bez listy, więc bez liczby)
     for (const params of list) {
       let r = await api('sessions:end', params);
       n += r.ended || 0;
       for (let i = 0; i < 20 && r.more; i++) { r = await api('sessions:end', params); n += r.ended || 0; }   // > 10 sesji: porcjami po 10
+      if (r.ended == null) all = params.login;
       if (r.self) self = true;
     }
     if (self) { flash('', 'Wylogowano — zakończono też tę sesję.', 'info'); await signOut(); return true; }
-    flash('', 'Zakończono sesje: ' + n + '.' + (foreign ? ' ' + TAKEOVER : ''), 'info');
+    flash('', (all ? 'Zakończono sesje konta ' + all : 'Zakończono sesje: ' + n) + '.' + (foreign ? ' ' + TAKEOVER : ''), 'info');
   } catch (e) { flash('', 'Nie udało się zakończyć sesji: ' + (e.message || 'błąd'), 'error'); }
   return true;
 }
+/** Przycisk na czas przerwy bazy: bez listy sesji da się zakończyć wszystkie naraz (serwer zapasowy). keep: oprócz tej przeglądarki. */
+const endAllBtn = (login, keep, done) => el('button', { type: 'button', class: 'danger', title: 'Działa także bez listy sesji: wszystkie ' + (keep ? 'inne ' : '') + 'przeglądarki tego konta stracą dostęp od razu',
+  onclick: async () => { if (await endSessions([{ login, all: true, ...(keep ? { keepCurrent: true } : {}) }], { title: keep ? 'Wylogować pozostałe sesje?' : 'Wylogować ' + login + ' wszędzie?', label: keep ? 'Wyloguj pozostałe' : 'Wyloguj wszędzie',
+    body: 'Lista sesji jest teraz niedostępna, więc zakończysz wszystkie ' + (keep ? 'oprócz tej przeglądarki.' : 'sesje konta ' + login + '.') }, login !== me())) done(); } }, keep ? 'Wyloguj pozostałe' : 'Wyloguj wszędzie');
 const endOne = s => ({ title: s.current ? 'Wylogować tę przeglądarkę?' : 'Zakończyć sesję?', label: s.current ? 'Wyloguj' : 'Zakończ',
   body: s.current ? 'To Twoja bieżąca sesja — zostaniesz wylogowany.' : 'Sesja rozpoczęta ' + fmt(s.createdMs) + ' zostanie zakończona; to urządzenie zostanie wylogowane z panelu OSA i z Selly.' });
 const startCell = s => el('span', { class: 'ses-start' }, fmt(s.createdMs), s.current ? el('span', { class: 'tag', title: 'Sesja w tej przeglądarce' }, 'ta sesja') : null);
@@ -66,8 +71,9 @@ export function sessionsBox(o) {
       const r = own ? await api('sessions:mine', {}) : await api('sessions:list', { login: o.login });
       render(r.sessions || []);
     } catch (e) {
-      box.replaceChildren(el('div', { class: 'empty error' }, isUnavailable(e) ? MSG_UNAVAILABLE : 'Nie udało się pobrać sesji: ' + (e.message || 'błąd'),
-        el('div', null, el('button', { type: 'button', class: 'secondary', onclick: load }, 'Spróbuj ponownie'))));
+      const off = isUnavailable(e) || e.code === 503;   // bez bazy nie ma listy, ale zakończenie wszystkich sesji konta działa (serwer zapasowy)
+      box.replaceChildren(el('div', { class: 'empty error' }, off ? MSG_UNAVAILABLE : 'Nie udało się pobrać sesji: ' + (e.message || 'błąd'),
+        el('div', null, el('button', { type: 'button', class: 'secondary', onclick: load }, 'Spróbuj ponownie'), ' ', off ? endAllBtn(o.login, own, load) : null)));
     }
   };
   const end = async (params, what) => { if (await endSessions([params], what, !own && o.login !== me())) load(); };
@@ -91,6 +97,15 @@ export function sessionsBox(o) {
   };
   load();
   return box;
+}
+
+/** „Kto się logował” bez bazy panelu: listy nie ma, ale konto o znanym loginie można wylogować wszędzie (administrator; serwer zapasowy). */
+export function endByLoginBox() {
+  const input = el('input', { type: 'text', id: 'offLogin', maxlength: '100', autocomplete: 'off', spellcheck: 'false' });
+  const slot = el('div', { id: 'offSes' });
+  return el('form', { class: 'ses-off', id: 'offForm', onsubmit: ev => { ev.preventDefault(); const l = input.value.trim().toLowerCase(); if (l) slot.replaceChildren(sessionsBox({ login: l })); } },
+    el('label', { for: 'offLogin' }, 'Chcesz odebrać komuś dostęp teraz? Podaj login Selly: '), input, ' ',
+    el('button', { type: 'submit', class: 'secondary' }, 'Dalej'), slot);
 }
 
 // ─── Ekran „Moje sesje” (#/sesje): wspólna lista — sortowanie, filtry, strony, zaznaczenie („Zakończ zaznaczone”) ───
@@ -147,7 +162,7 @@ const build = () => listView({
   empty: 'Brak aktywnych sesji.', emptyHint: 'Sesje pojawiają się po zalogowaniu i znikają po wylogowaniu albo 12 h bezczynności.',
   emptyFiltered: 'Żadna sesja nie pasuje do wyszukiwania i filtrów',
   errorBox: (e, retry) => el('div', { class: 'empty error', role: 'alert' }, isUnavailable(e) ? MSG_UNAVAILABLE : 'Nie udało się pobrać sesji: ' + (e.message || 'błąd'),
-    el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie'))),
+    el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie'), ' ', isUnavailable(e) || e.code === 503 ? endAllBtn(me(), true, retry) : null)),
 });
 
 export default {

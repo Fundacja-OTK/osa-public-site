@@ -1,7 +1,7 @@
 // Ankieta do zamówień: eksport odpowiedzi z okresu do CSV. Plik składa Selly (formularz „Pobierz CSV”, serwer: native:read z `export`);
 // panel zapisuje go od nowa przez downloadCsv, które unieszkodliwia komórki zaczynające się jak formuły arkusza (odpowiedzi wpisują klienci).
-import { el, downloadCsv } from '../core/ui.js?v=8393ab54';
-import { parseCsv, detectSeparator } from './wplatyCsv.js?v=8393ab54';
+import { el, downloadCsv } from '../core/ui.js?v=9e08d673';
+import { parseCsv, detectSeparator } from './wplatyCsv.js?v=9e08d673';
 
 export function surveyExport({ query, call }) {
   const day = d => d.toISOString().slice(0, 10), now = new Date();

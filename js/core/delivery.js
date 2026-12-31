@@ -4,7 +4,7 @@
 // Błędy „merytoryczne” (4xx: zła treść, limit) NIE przełączają ścieżki — na B byłyby takie same.
 // Bez zależności od przeglądarki — fetch, token i zegar wstrzykiwane (testy w node).
 
-import { backendList, requestFor } from './api.js?v=8393ab54';
+import { backendList, requestFor } from './api.js?v=9e08d673';
 
 export const TIMEOUT_MS = 10000;
 
@@ -43,7 +43,10 @@ export async function deliver(o) {
   if (!paths.length) return { ok: false, errors, fatal: 'brak skonfigurowanych serwerów' };
   for (const [key, b] of paths) {
     let token;
-    try { token = await o.getToken(false, b.kind); } catch (e) { return { ok: false, errors, fatal: 'nie jesteś zalogowany' }; }
+    try { token = await o.getToken(false, b.kind); } catch (e) {
+      if (e && e.code === 'no-fallback') { errors[key] = 'chwilowo niedostępny'; continue; }
+      return { ok: false, errors, fatal: 'nie jesteś zalogowany' };
+    }
     try {
       let data;
       try { data = await post(b, o.action, o.params, token, opts); }

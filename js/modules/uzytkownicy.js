@@ -1,13 +1,13 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=8393ab54';
-import { listView } from '../core/listView.js?v=8393ab54';
-import { api, ctx } from '../core/client.js?v=8393ab54';
-import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=8393ab54';
-import { confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { sessionsBox } from './sesje.js?v=8393ab54';
+import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=9e08d673';
+import { listView } from '../core/listView.js?v=9e08d673';
+import { api, ctx } from '../core/client.js?v=9e08d673';
+import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=9e08d673';
+import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { sessionsBox, endByLoginBox } from './sesje.js?v=9e08d673';
 
-const MSG_UNAVAILABLE = 'Ten widok wymaga serwera głównego panelu (Cloudflare) — chwilowo niedostępny.';
+const MSG_UNAVAILABLE = 'Lista logowań jest w bazie panelu, która ma teraz przerwę.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
 const ADMIN_TIP = 'Administrator panelu OSA = konto, które w Selly ma dostęp do „Konta administratorów” (albo jest wpisane w konfiguracji Workera, ADMIN_LOGINS). Widzi zgłoszenia, zmiany w Selly i ten widok.';
 
@@ -176,7 +176,7 @@ function build() {
     empty: 'Nikt jeszcze nie zalogował się kontem Selly.', emptyHint: 'Wpis pojawi się po pierwszym logowaniu do panelu.',
     emptyFiltered: 'Żadne konto nie pasuje do wyszukiwania.',
     errorBox: (e, retry) => el('div', { class: 'empty error', role: 'alert' }, isUnavailable(e) ? MSG_UNAVAILABLE : (e.code === 403 ? 'Ten widok jest dostępny tylko dla administratora panelu.' : 'Nie udało się pobrać listy: ' + (e.message || 'błąd')),
-      el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie'))),
+      el('div', null, el('button', { type: 'button', class: 'secondary', onclick: retry }, 'Spróbuj ponownie')), isUnavailable(e) || e.code === 503 ? endByLoginBox() : null),
   });
 }
 

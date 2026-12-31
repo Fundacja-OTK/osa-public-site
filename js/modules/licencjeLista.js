@@ -2,9 +2,9 @@
 // kafelki (cztery listy), wyszukiwarka, filtr województwa, sortowanie nagłówkiem, strony, telefon: karty, duplikaty, kopiowanie i eksport.
 // Dane: jedna odpowiedź „report” (state.report) — szukanie, filtr, sortowanie i strony po stronie przeglądarki (`local`).
 // Stan w adresie: ?lista=kupili|nowi|wszyscy&woj=…&q=…&sort=…&dir=…&page=…&size=… (domyślne wartości pomijane).
-import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=8393ab54';
-import { listView } from '../core/listView.js?v=8393ab54';
-import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, countNotes, orszakow, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=8393ab54';
+import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=9e08d673';
+import { listView } from '../core/listView.js?v=9e08d673';
+import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, countNotes, orszakow, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=9e08d673';
 
 // ─── Listy (kafelki) i ich nazwy w adresie ─────────────────────────────────
 const LISTS = { notBought: '', bought: 'kupili', first: 'nowi', all: 'wszyscy' };

@@ -1,10 +1,10 @@
 // Przesyłki — zegar odbioru kuriera (ustawienia + pasek nad kolejką) i protokół nadania (podgląd + wydruk).
 // Czysta logika odliczania: przesylkiZegar.js. Dane: shipping:meta (pickup), shipping:pickupSet (WRITE), shipping:protocol (READ, z ship_log).
 // Protokół ma tylko numery zamówień i przesyłek — bez danych odbiorców. Obejmuje wyłącznie paczki utworzone w panelu (od wdrożenia dziennika).
-import { el, flash, isUnavailable } from '../core/ui.js?v=8393ab54';
-import { api } from '../core/client.js?v=8393ab54';
-import { S, courierName, couriers, shownManuals, deadlineFor, deadlineCfg } from './przesylkiStan.js?v=8393ab54';
-import { DAY_SHORT, DAY_NAMES, pickupBar, warsawDate, paczek } from './przesylkiZegar.js?v=8393ab54';
+import { el, flash, isUnavailable } from '../core/ui.js?v=9e08d673';
+import { api } from '../core/client.js?v=9e08d673';
+import { S, courierName, couriers, shownManuals, deadlineFor, deadlineCfg } from './przesylkiStan.js?v=9e08d673';
+import { DAY_SHORT, DAY_NAMES, pickupBar, warsawDate, paczek } from './przesylkiZegar.js?v=9e08d673';
 
 export const pickupCfg = () => (S.meta && S.meta.pickup) || {};
 

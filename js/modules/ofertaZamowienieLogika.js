@@ -1,6 +1,6 @@
 // Oferta → pozycje nowego zamówienia, bez DOM (testy: tests/unit/ofertaZamowienie.test.js). Dane: karta oferty z native:read (pola ilosc<n>, discountProcentage<n>,
 // cena<n>, stawka_vat_id<n>, wartosc<n>). Nie zgadujemy: cena trafia do formularza tylko wtedy, gdy daje wartość pozycji pokazaną przez Selly.
-import { num, r2, discounted } from './zamowienieNoweLogika.js?v=8393ab54';
+import { num, r2, discounted } from './zamowienieNoweLogika.js?v=9e08d673';
 
 const str = v => (v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
 const near = (a, b) => Math.abs(a - b) < 0.006;

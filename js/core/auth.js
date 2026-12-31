@@ -2,15 +2,18 @@
 // (#cardSignIn); hasło idzie wyłącznie do serwera głównego (Worker), który przekazuje je do Selly i nigdzie go nie zapisuje.
 // Po zalogowaniu: token sesji (256 bitów) w localStorage — wspólny dla kart (nowa karta otwiera panel od razu; zalogowanie / wylogowanie
 // w jednej karcie dociera do pozostałych przez zdarzenie „storage”) + krótki token dla serwera zapasowego (Apps Script), odświeżany w tle.
-import { $ } from './ui.js?v=8393ab54';
-import { isOffline, MSG_NO_INTERNET } from './api.js?v=8393ab54';
+import { $ } from './ui.js?v=9e08d673';
+import { isOffline, MSG_NO_INTERNET, loginText, RELOGIN_TEXT } from './api.js?v=9e08d673';
 
 const ENV = () => window.OSA_CONFIG || {};
 export const SESSION_KEY = 'osa-sess';
 const LEGACY_KEYS = ['osa-idt'];   // dawny token Google — usuwany przy starcie
 const GAS_MIN_LEFT_MS = 5 * 60 * 1000;
+const TICKET_FRESH_MS = 60 * 60 * 1000;   // używany panel odświeża bilet na czas przerwy bazy co godzinę (docs/auth.md → „Awaria bazy D1”)
+const RENEW_RETRY_MS = 60 * 1000;         // po nieudanym odnowieniu: następna próba najwcześniej za minutę
 const AUTH_TIMEOUT_MS = 45000;      // logowanie sprawdza uprawnienia w Selly (kilka stron) — może potrwać kilka sekund
 
+let renewErr = null, renewFailMs = 0, reloginMs = 0;   // ostatnie nieudane odnowienie dostępu zapasowego; ostatnie logowanie wymuszone odmową zapasu
 let sess = null, waiters = [], pending = null, refreshing = null, resume = null;   // resume: { login, hidden } gdy trwa wstrzymanie po 401
 
 const store = () => { try { return localStorage; } catch (e) { try { return sessionStorage; } catch (e2) { return null; } } };
@@ -77,6 +80,8 @@ function guardSession() {
 function noteActivity() {
   if (!sess) return;
   try { const n = Date.now(); if (n - (Number(localStorage.getItem(ACT_KEY)) || 0) > 5000) localStorage.setItem(ACT_KEY, String(n)); } catch (e) { /* ok */ }
+  // tylko przy prawdziwym użyciu panelu (nieużywana karta nie trzyma sesji przy życiu)
+  if (sess.k && Date.now() - (sess.kAt || 0) > TICKET_FRESH_MS && Date.now() - renewFailMs > 10 * RENEW_RETRY_MS) refreshGas();
 }
 if (typeof window !== 'undefined') {
   for (const ev of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(ev, noteActivity, { passive: true, capture: true });
@@ -113,7 +118,10 @@ export async function authCall(action, params, token, { fetchImpl = (...a) => fe
   let body = null;
   try { body = await res.json(); } catch (e) { /* niżej */ }
   if (!body || typeof body !== 'object' || res.status >= 500) throw Object.assign(new Error('Serwer panelu chwilowo nie działa, więc nie można się zalogować. Pracuj w Selly i spróbuj za kilka minut.'), { code: 'network' });
-  if (!body.ok) throw Object.assign(new Error(body.code === 'd1_unavailable' ? 'Baza panelu chwilowo nie działa, więc nie można się zalogować. Zwykle wraca najpóźniej w nocy — do tego czasu pracuj w Selly.' : (body.error || 'Nie udało się zalogować.')), { code: body.code });
+  if (!body.ok) {
+    const outage = body.code === 'd1_unavailable' ? { limit: !!body.limit, untilMs: Number(body.untilMs) || 0 } : null;
+    throw Object.assign(new Error(outage ? loginText(outage) : (body.error || 'Nie udało się zalogować.')), { code: body.code, outage, relogin: body.relogin === true });
+  }
   return body.data;
 }
 
@@ -130,18 +138,20 @@ export async function completePerms(data, onStep) {
   const token = data.session || (sess && sess.t);
   for (let i = 0; i < 12 && d.permsComplete === false; i++) {
     if (onStep) onStep(i);
-    const n = await authCall('auth:perms', {}, token);
-    d = n.permsComplete === false ? { ...d } : { ...n, session: data.session };
+    const n = await authCall('auth:perms', d.probe ? { probe: d.probe } : {}, token);   // probe: stan sprawdzania u nas, gdy baza ma przerwę
+    d = n.permsComplete === false ? { ...d, probe: n.probe } : { ...n, session: data.session };
   }
   if (d.permsComplete === false) throw Object.assign(new Error('Nie udało się sprawdzić uprawnień w Selly — spróbuj zalogować się ponownie.'), { code: 'perms' });
   return d;
 }
 
+/** Bilet odnowienia dostępu zapasowego (zaszyfrowany, czyta go tylko serwer główny i tylko przy awarii bazy). */
+const ticketOf = d => (d.ticket ? { k: d.ticket, kAt: Date.now() } : {});
 /** Zapamiętanie sesji po zalogowaniu (data = odpowiedź auth:login). */
 export function adoptLogin(data) {
   // em: termin sesji awaryjnej (baner także wtedy, gdy dane startowe przyjdą z serwera zapasowego, który trybu awaryjnego nie zna)
   try { localStorage.setItem(ACT_KEY, String(Date.now())); sessionStorage.removeItem(NOTE_KEY); } catch (e) { /* ok */ }
-  save({ t: data.session, login: data.login || '', g: data.gasToken || '', gExp: gasExp(data), em: data.emergency === true ? Number(data.emergencyUntilMs) || 1 : 0 });
+  save({ t: data.session, login: data.login || '', g: data.gasToken || '', gExp: gasExp(data), ...ticketOf(data), of: data.outage === true ? 1 : 0, em: data.emergency === true ? Number(data.emergencyUntilMs) || 1 : 0 });
   const r = resume; resume = null;
   if (r && r.login !== (data.login || '')) { waiters = []; try { location.reload(); } catch (e) { /* bez przeglądarki */ } return; }   // inna osoba: świeży panel
   hideLogin(r ? r.hidden : null);
@@ -150,31 +160,60 @@ export function adoptLogin(data) {
 /** Świeży token zapasowy z whoami / auth:refresh. */
 export function adoptBoot(data) {
   if (!sess || !data || !data.gasToken) return;
-  save({ ...sess, g: data.gasToken, gExp: gasExp(data) });
+  renewErr = null; renewFailMs = 0;
+  save({ ...sess, g: data.gasToken, gExp: gasExp(data), ...ticketOf(data) });
 }
 
 export const sessionLogin = () => (sess ? sess.login : '');
+/** Zalogowano w czasie przerwy bazy (bez zgód na zmiany — docs/auth.md → „Awaria bazy D1”). */
+export const sessionOffline = () => !!(sess && sess.of);
 /** Termin sesji awaryjnej (ms) albo 0 — zwykła sesja. */
 export const sessionEmergency = () => (sess && sess.em ? Number(sess.em) || 0 : 0);
 /** Czy jesteśmy zalogowani (bez pokazywania ekranu logowania) — dla raportów w tle. */
 export const hasToken = () => !!sess;
 
 function refreshGas() {
-  if (!refreshing) refreshing = authCall('auth:refresh', {}, sess.t, { timeoutMs: 15000 }).then(adoptBoot).catch(() => {}).finally(() => { refreshing = null; });
+  const t = sess.t, same = () => !!sess && sess.t === t;   // w międzyczasie mógł zalogować się ktoś inny — wynik starej sesji przepada
+  if (!refreshing) refreshing = authCall('auth:refresh', sess.k ? { ticket: sess.k } : {}, t, { timeoutMs: 15000 }).then(d => { if (same()) adoptBoot(d); }).catch(e => { if (same()) { renewErr = e; renewFailMs = Date.now(); } }).finally(() => { refreshing = null; });
   return refreshing;
 }
 
 /**
- * Token dla backendu: kind 'cloudflare' (domyślnie) → token sesji; 'gas' → token zapasowy (odświeżany przez Worker, gdy kończy się ważność;
- * gdy Worker nie działa — zostaje dotychczasowy, ważny najwyżej 20 min — GAS_TOKEN_TTL_MS). force = poprzedni token odrzucony (401): sesja się skończyła →
- * ekran logowania; obietnica czeka na ponowne zalogowanie (także w innej karcie).
+ * Token zapasowy: odnawiany po cichu przez Workera (gdy zostaje < 5 min albo zapas go odrzucił), także przy niedostępnej bazie (bilet sess.k).
+ * Nie da się odnowić, a stary już nie działa: ekran logowania — tylko gdy logowanie może pomóc (sesja się skończyła albo przerwa bazy bez biletu);
+ * w innych przypadkach wyjątek { code: 'no-fallback' } i czytelny komunikat zamiast „zaloguj się ponownie”.
+ * force 'login': zapas odrzucił świeżo odnowiony token (sesję zakończono albo odebrano uprawnienia).
  */
-export async function freshToken(force, kind) {
-  if (kind === 'gas') {
-    if (!sess) await waitLogin();
-    if (force || !sess.g || sess.gExp - Date.now() < GAS_MIN_LEFT_MS) await refreshGas();
+async function gasToken(force) {
+  if (!sess) await waitLogin();
+  const live = () => !!(sess && sess.g && sess.gExp > Date.now());
+  const none = () => Object.assign(new Error('Brak dostępu do serwera zapasowego.'), { code: 'no-fallback' });
+  if (force === 'login') {
+    if (!resume) {
+      if (sess.em || renewErr || Date.now() - reloginMs < 10 * 60e3) throw none();
+      reloginMs = Date.now();
+    }
+    await pauseForLogin('Dostęp do panelu został zakończony albo zmieniły się uprawnienia. Zaloguj się, żeby pracować dalej.');
     return (sess && sess.g) || '';
   }
+  if ((force || !sess.g || sess.gExp - Date.now() < GAS_MIN_LEFT_MS) && Date.now() - renewFailMs > RENEW_RETRY_MS) await refreshGas();
+  if (live() && !(force && renewErr)) return sess.g;
+  if (resume) { await pauseForLogin(); return (sess && sess.g) || ''; }   // równoległe zapytanie już pokazało ekran logowania — czekamy razem z nim
+  const e = renewErr;
+  if (sess && e && (e.code === 401 || (e.relogin && e.outage.limit && !sess.em))) {
+    renewErr = null; renewFailMs = 0;
+    await pauseForLogin(e.code === 401 ? MSG_EXPIRED : RELOGIN_TEXT);
+    return (sess && sess.g) || '';
+  }
+  throw none();
+}
+
+/**
+ * Token dla backendu: kind 'cloudflare' (domyślnie) → token sesji; 'gas' → token zapasowy (gasToken). force = poprzedni token odrzucony (401):
+ * sesja się skończyła → ekran logowania; obietnica czeka na ponowne zalogowanie (także w innej karcie).
+ */
+export async function freshToken(force, kind) {
+  if (kind === 'gas') return gasToken(force);
   if (sess && !force) return sess.t;
   if (sess && force) return pauseForLogin();
   return waitLogin('');
@@ -185,12 +224,12 @@ export async function freshToken(force, kind) {
  * a wstrzymane zapytanie (z tym samym opId, więc bez dubli) czeka i rusza dalej po zalogowaniu TĄ SAMĄ osobą.
  * Inna osoba → przeładowanie (świeży panel, wstrzymane zapytania giną). Kolejne 401 w czasie oczekiwania dołączają do tego samego oczekiwania.
  */
-function pauseForLogin() {
+function pauseForLogin(reason = MSG_EXPIRED) {
   if (!resume) {
     const hidden = ['cardStart', 'modules', 'pageHead'].filter(id => { const x = $(id); return x && !x.hidden; });
     resume = { login: sess ? sess.login : '', hidden };
     sess = null; save(null); wipeLocal();
-    try { sessionStorage.setItem(NOTE_KEY, MSG_EXPIRED + ' Przerwana operacja ruszy dalej po zalogowaniu.'); } catch (e) { /* bez magazynu */ }
+    try { sessionStorage.setItem(NOTE_KEY, reason + ' Przerwana operacja ruszy dalej po zalogowaniu.'); } catch (e) { /* bez magazynu */ }
   }
   return new Promise(resolve => { waiters.push(resolve); showLogin(''); });
 }
@@ -207,7 +246,10 @@ function busy(form, on, label) {
   const b = form.querySelector('button[type=submit]');
   if (b) b.textContent = on && label ? label : b.dataset.label;
 }
-function showError(id, msg) { const e = $(id); if (!e) return; e.textContent = msg || ''; e.hidden = !msg; }
+function showError(id, msg) {
+  const e = $(id); if (e) { e.textContent = msg || ''; e.hidden = !msg; }
+  if (id === 'loginErr') { const s = $('loginSelly'); if (s) s.hidden = true; }
+}
 
 function hideLogin(restore) {
   const c = $('cardSignIn');
@@ -331,12 +373,12 @@ function startCode(r) {
 
 /** Wylogowanie: koniec sesji w panelu (i w Selly — po stronie serwera), na wszystkich kartach tej przeglądarki. */
 export async function signOut() {
-  const t = sess && sess.t;
+  const t = sess && sess.t, proof = sess ? { ...(sess.k ? { ticket: sess.k } : {}), ...(sess.g ? { gasToken: sess.g } : {}) } : {};   // przy przerwie bazy to dowód sesji
   save(null);
   // dane startowe i „Ostatnie” (nazwy klientów, numery zamówień) nie zostają w przeglądarce po wylogowaniu
   wipeLocal();
   // kolejki zapisu (core/saveQueue.js) nie przechodzą na następną osobę na tym urządzeniu — przy samym wygaśnięciu sesji zostają (wyślą się po zalogowaniu tej samej osoby)
   try { const n = globalThis.__osaNet; if (n) n.clearAll(); for (const k of QUEUE_KEYS) { localStorage.removeItem(k); localStorage.removeItem(k + '-who'); } } catch (e) { /* bez magazynu */ }
-  if (t) { try { await authCall('auth:logout', {}, t, { timeoutMs: 4000 }); } catch (e) { /* sesja i tak wygaśnie */ } }
+  if (t) { try { await authCall('auth:logout', proof, t, { timeoutMs: 6000 }); } catch (e) { /* sesja i tak wygaśnie */ } }
   location.reload();
 }

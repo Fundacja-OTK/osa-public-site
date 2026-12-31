@@ -2,7 +2,7 @@
 // Każda wpłata dostaje listę kandydatów z punktacją 0–100 i listą powodów; poziom: pewne / prawdopodobne / brak dopasowania.
 // Reguły są konfigurowalne (wagi, progi, tolerancja kwoty) — domyślne wartości i opisy: RULES.
 
-import { orderDue } from '../lib/payState.js?v=8393ab54';
+import { orderDue } from '../lib/payState.js?v=9e08d673';
 
 /** Reguły: klucz → { def, min, max, step, label, tip }. Wagi sumują się do maks. 100. */
 export const RULES = {

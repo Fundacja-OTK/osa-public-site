@@ -6,6 +6,7 @@
 // ZAPIS po takim błędzie mógł się już wykonać: na drugi serwer idą wtedy tylko zapisy z WRITE_RETRY_SAFE, reszta kończy się błędem
 // uncertain („mogła się zapisać — sprawdź”), a identyczna powtórka akcji z NO_REPEAT idzie z poprzednim opId na ten sam serwer (docs/failover.md).
 // Błędy aplikacyjne (ok:false z kodem, np. 401/403) NIE przełączają backendu.
+// Baza panelu (D1) niedostępna: odpowiedź d1_unavailable → zapas; gdy i on nie wpuści → błąd z tekstem dbDownText (co nie działa, do kiedy).
 // Bez zależności od przeglądarki — fetch, storage i zegar można wstrzyknąć (testy w node).
 
 export const D1_UNAVAILABLE = 'd1_unavailable';
@@ -22,7 +23,6 @@ export function requestFor(b, token, action, params, signal) {
 // Żaden serwer nie odpowiedział: rozróżnione przyczyny (bez obwiniania internetu użytkownika); pasek z linkiem do Selly rysuje core/shell.js (onDown)
 export const MSG_NETWORK = 'Serwer panelu chwilowo nie odpowiada. Pracuj w Selly — zmiany zrobione w Selly pojawią się w panelu, gdy wróci.';
 export const MSG_NO_INTERNET = 'Brak internetu. Sprawdź połączenie i spróbuj ponownie.';
-export const MSG_DB_DOWN = 'Baza panelu chwilowo nie działa — zwykle wraca najpóźniej w nocy. Pracuj w Selly — zmiany zrobione w Selly pojawią się w panelu, gdy wróci.';
 export const MSG_NO_BACKUP = 'Ta funkcja jest teraz niedostępna, bo serwer zapasowy nie odpowiada. Zrób to w Selly albo spróbuj później.';
 export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 export const MSG_TIMEOUT_WRITE = 'Serwer nie odpowiedział na czas. Zmiana mogła się zapisać — odśwież widok i sprawdź, zanim spróbujesz ponownie.';
@@ -59,6 +59,22 @@ export const MAIN_FIRST = /^mag:(moves|packs|confirm)$/;
 // Wyłącznik obwodu: BREAKER_FAILS błędów w BREAKER_WINDOW_MS otwiera obwód backendu na BREAKER_OPEN_MS (potem próba „half-open”)
 export const BREAKER_FAILS = 3, BREAKER_WINDOW_MS = 60 * 1000, BREAKER_OPEN_MS = 2 * 60 * 1000;
 export const MSG_BAD_REPLY = 'Serwer raportu zwrócił nieoczekiwaną odpowiedź. Administrator: sprawdź wdrożenie backendu („Wykonuj jako: Ja”, „Kto ma dostęp: Każdy”).';
+
+// ─── Komunikaty na czas przerwy bazy panelu (docs/auth.md → „Awaria bazy D1”): paski (shell.js), ekran logowania (auth.js), błędy zapytań ───
+// outage: { limit, untilMs } z odpowiedzi d1_unavailable Workera — limit = wyczerpany dzienny limit (koniec o 00:00 UTC), inaczej chwilowa awaria.
+/** „ok. 01:00” czasu polskiego; pusty, gdy koniec nieznany. */
+export const backAt = o => (o && o.limit && o.untilMs > 0 ? 'ok. ' + new Date(o.untilMs).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }) : '');
+const pause = o => (backAt(o) ? 'Baza panelu ma przerwę (wyczerpany dzienny limit) i wróci sama ' + backAt(o) + '.' : 'Baza panelu chwilowo nie działa.');
+/** Zapas pokazuje dane prosto z Selly. */
+export const servedText = (o, readOnly) => pause(o) + ' Dane pokazujemy prosto z Selly i możesz pracować dalej, tylko część ekranów (np. Raporty, SpeedMail) wróci po przerwie.'
+  + (readOnly ? ' Logowanie było już w czasie przerwy, więc na razie możesz oglądać, ale nie zapisywać zmian.' : '');
+/** Zapas też nie wpuszcza → [nagłówek, reszta]. */
+export const dbDownText = o => (backAt(o) ? [pause(o), 'Do tego czasu pracuj w Selly — zmiany zrobione w Selly pojawią się w panelu, gdy wróci.']
+  : [pause(o), 'Zwykle wraca najpóźniej w nocy. Pracuj w Selly — zmiany zrobione w Selly pojawią się w panelu, gdy wróci.']);
+/** Ekran / akcja, której zapas nie ma. */
+export const mainOnlyText = (o, isWrite) => pause(o) + (isWrite ? ' Tej zmiany nie da się teraz zapisać — nic nie zapisano.' : ' Ta część panelu wróci razem z nią.');
+export const loginText = o => pause(o) + ' Logowanie w tym czasie też nie działa. ' + (backAt(o) ? 'Do tego czasu' : 'Zwykle wraca najpóźniej w nocy — do tego czasu') + ' pracuj w Selly.';
+export const RELOGIN_TEXT = 'Baza panelu ma przerwę, a dostęp zapasowy się skończył. Zaloguj się, żeby pracować dalej.';
 
 /** Lista backendów z konfiguracji: OSA_CONFIG.backends albo [{ url: backendUrl }]. */
 export function backendList(config) {
@@ -162,10 +178,10 @@ export function createApi(o) {
 
   const downListeners = [];
   /** Nikt nie odpowiedział: reason 'offline' | 'server' | 'db' → pasek w shell; błąd bez code dla sieci (rozpoznaje go kolejka zapisów, core/saveQueue.js). */
-  const down = reason => {
+  const down = (reason, outage) => {
     const r = isOffline() ? 'offline' : reason;
-    downListeners.forEach(f => { try { f(r); } catch (e) { /* słuchacz nie psuje zapytania */ } });
-    return r === 'offline' ? new Error(MSG_NO_INTERNET) : r === 'db' ? Object.assign(new Error(MSG_DB_DOWN), { code: D1_UNAVAILABLE }) : new Error(MSG_NETWORK);
+    downListeners.forEach(f => { try { f(r, outage); } catch (e) { /* słuchacz nie psuje zapytania */ } });
+    return r === 'offline' ? new Error(MSG_NO_INTERNET) : r === 'db' ? Object.assign(new Error(dbDownText(outage).join(' ')), { code: D1_UNAVAILABLE }) : new Error(MSG_NETWORK);
   };
 
   /** retried: rodzaj backendu, który odrzucił token (401) — tylko jego token jest wymieniany (true = wszystkie). only: adres serwera — pytanie o wynik wysłanego już zapisu (bez przechodzenia na inny). */
@@ -173,7 +189,7 @@ export function createApi(o) {
     if (!backends.length) throw new Error(MSG_NOT_CONFIGURED);
     const isWrite = !READ_ACTION.test(action);
     if (isWrite && !(params && params.opId)) params = Object.assign({}, params, { opId: newOpId() });
-    let lastErr = new Error(MSG_NETWORK), d1Down = false, declined = null, maybe = false, mainAlive = false;
+    let lastErr = new Error(MSG_NETWORK), d1Down = false, outage = null, denied = false, onlyMain = false, declined = null, maybe = false, mainAlive = false;
     let list = candidates();
     const before = isWrite ? unsureBefore(action, params) : null;
     if (before && before.until <= now()) throw unsureError(MSG_UNSURE_WRITE + MSG_AFTER_CHECK);
@@ -183,11 +199,17 @@ export function createApi(o) {
     if (mainFirst) list = list.filter(b => b.kind === 'cloudflare').concat(list.filter(b => b.kind !== 'cloudflare'));
     /** Zapis wysłany do b, wynik nieznany → wyjątek (nie idziemy dalej); zapis powtarzalny → można próbować następnego serwera. */
     const unsureAt = b => { if (!isWrite) return; if (!WRITE_RETRY_SAFE.test(action)) { noteUnsure(action, params, b); throw unsureError('', b); } maybe = true; };
+    /** Ta sama akcja od nowa z nowym tokenem. Jeśli wcześniejszy serwer mógł już zapisać (maybe), niepowodzenie powtórki nie kasuje „nie wiadomo”. */
+    const again = r => api(action, params, r, only).catch(e => { throw maybe && !(e && (e.uncertain || (e.code >= 400 && e.code < 500))) ? unsureError() : e; });
     for (const b of list) {
-      if (mainFirst && b.kind !== 'cloudflare' && lastErr.code !== 501) { lastErr = new Error(MSG_MAIN_ONLY); break; }
-      if (WORKER_ONLY.test(action) && b.kind !== 'cloudflare') continue;
-      if (unsupported.has(b.url + '|' + action)) { lastErr = Object.assign(new Error('Akcja niedostępna na żadnym backendzie: ' + action), { code: 501 }); continue; }
-      const token = await o.getToken(retried === true || retried === b.kind, b.kind);
+      if (mainFirst && b.kind !== 'cloudflare' && lastErr.code !== 501) { lastErr = new Error(MSG_MAIN_ONLY); onlyMain = true; break; }
+      if (WORKER_ONLY.test(action) && b.kind !== 'cloudflare') { onlyMain = true; continue; }
+      if (unsupported.has(b.url + '|' + action)) { onlyMain = true; lastErr = Object.assign(new Error('Akcja niedostępna na żadnym backendzie: ' + action), { code: 501 }); continue; }
+      let token;
+      try { token = await o.getToken(retried === true || retried === b.kind, b.kind); } catch (e) {
+        if (!e || e.code !== 'no-fallback') throw e;
+        denied = true; continue;   // dostęp zapasowy się skończył i nie da się go teraz odnowić — nic nie wysłano
+      }
       let res, body, timer = 0, timedOut = false;
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const limit = (o.timeouts || TIMEOUT_MS)[b.kind] || TIMEOUT_MS.gas;
@@ -225,15 +247,25 @@ export function createApi(o) {
       const dbDown = !body.ok && body.code === D1_UNAVAILABLE;
       info = { url: b.url, kind: b.kind, label: backendLabel(b), fallback: b.url !== backends[0].url, at: now(),
         // baza panelu (D1) niedostępna, a dane i tak przyszły: z innego backendu albo z Selly na żywo / z kopii (sama odmowa to nie praca „na zapasie”)
-        degraded: !!body.ok && (d1Down || !!(body.data && body.data.degraded)) };
+        // outage: { limit, untilMs } — kiedy baza wróci (pasek w core/shell.js)
+        degraded: !!body.ok && (d1Down || !!(body.data && body.data.degraded)), outage };
       if (!dbDown) listeners.forEach(f => { try { f(info); } catch (e) { /* słuchacz nie psuje zapytania */ } });
       if (!body.ok) {
-        if (body.code === 401 && !retried) return api(action, params, b.kind, only);
+        if (body.code === 401 && !retried) return again(b.kind);
+        if (body.code === 401 && b.kind === 'gas') {
+          // baza ma przerwę, a zapas odrzucił świeżo odnowiony token: sesję zakończono — logowanie działa także teraz; bez tego: czytelna odmowa
+          if (d1Down && retried === 'gas') {
+            let ok = true;
+            try { await o.getToken('login', 'gas'); } catch (e) { if (!e || e.code !== 'no-fallback') throw e; ok = false; }
+            if (ok) return again('login');
+          }
+          denied = true; continue;
+        }
         // 501 = ten backend nie zna (jeszcze) tej akcji — moduły przenoszone na Cloudflare pojedynczo;
         // próbujemy następnego backendu, bez oznaczania tego jako niezdrowy
-        if (body.code === 501) { if (b.kind === 'cloudflare') mainAlive = true; if (!VARYING_501.test(action)) unsupported.add(b.url + '|' + action); lastErr = Object.assign(new Error(body.error), { code: 501 }); continue; }
+        if (body.code === 501) { onlyMain = true; if (b.kind === 'cloudflare') mainAlive = true; if (!VARYING_501.test(action)) unsupported.add(b.url + '|' + action); lastErr = Object.assign(new Error(body.error), { code: 501 }); continue; }
         // d1_unavailable = baza panelu chwilowo niedostępna (np. dzienny limit Cloudflare D1) — jak 501: próbujemy zapasowego backendu
-        if (dbDown) { d1Down = true; info.degraded = true; lastErr = Object.assign(new Error(body.error), { code: D1_UNAVAILABLE }); continue; }
+        if (dbDown) { d1Down = true; info.degraded = true; info.outage = outage = { limit: !!body.limit, untilMs: Number(body.untilMs) || 0 }; lastErr = Object.assign(new Error(body.error), { code: D1_UNAVAILABLE }); continue; }
         if (body.code >= 500 && body.code !== 503) failed(b, action, String(body.error || 'błąd serwera').slice(0, 150), body.code);
         const err = new Error(body.error + (before && body.uncertain ? MSG_AFTER_CHECK : ''));
         err.code = body.code;
@@ -256,9 +288,15 @@ export function createApi(o) {
       return d;
     }
     if (maybe) throw unsureError();   // któryś serwer dostał zapis i nie potwierdził — „nie udało się” byłoby nieprawdą
-    if (d1Down) { const e = down('db'); throw declined || (lastErr.message === MSG_MAIN_ONLY ? lastErr : e); }   // „nic nie zapisano” ważniejsze niż ogólny powód
+    // pytanie o wynik wysłanego już zapisu (only): „nie da się teraz sprawdzić” to nadal „nie wiadomo”, nie „nie zapisano”
+    if (only && isWrite && (d1Down || denied)) throw unsureError('', { url: only });
+    if (d1Down) {
+      // zapas odpowiedział, tylko tej części panelu nie obsługuje — reszta działa, więc bez paska „pracuj w Selly”
+      if (!denied && !before && (declined || onlyMain)) throw Object.assign(new Error(mainOnlyText(outage, isWrite)), { code: D1_UNAVAILABLE });
+      throw down('db', outage);
+    }
     if (declined) throw declined;
-    if (lastErr.message !== MSG_NETWORK && lastErr.message !== MSG_BAD_REPLY) throw lastErr;
+    if (!denied && lastErr.message !== MSG_NETWORK && lastErr.message !== MSG_BAD_REPLY) throw lastErr;
     if (mainAlive && !isOffline()) throw Object.assign(new Error(MSG_NO_BACKUP), { code: 501 });   // główny działa, tylko nie zna tej akcji
     throw down('server');
   }

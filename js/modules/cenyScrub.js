@@ -3,7 +3,7 @@
 // Etykieta przy kursorze pokazuje ustawianą wartość; Esc anuluje. Menu kontekstowe blokujemy tylko, gdy był ruch
 // (zwykłe prawe kliknięcie nadal je otwiera). Moduł nie dotyka window / document przy imporcie.
 
-import { T } from './cenyTeksty.js?v=8393ab54';
+import { T } from './cenyTeksty.js?v=9e08d673';
 
 const STEP_PX = 3;
 

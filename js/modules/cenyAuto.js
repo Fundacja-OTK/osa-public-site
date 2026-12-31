@@ -2,11 +2,11 @@
 // kalkulatora i w oknie zapisu (autoSwitchBlock); teksty stanów — modules/cenyAutoTeksty.js.
 // Treść z serwera wstawiana przez el() (textContent) — bez innerHTML.
 
-import { el, flash, toggleSwitch } from '../core/ui.js?v=8393ab54';
-import { api } from '../core/client.js?v=8393ab54';
-import { confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { badge } from './cenyFormat.js?v=8393ab54';
-import { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, hurtTip, logReason, alertParts } from './cenyAutoTeksty.js?v=8393ab54';   // jeden słownik tekstów (tryb panel / Selly)
+import { el, flash, toggleSwitch } from '../core/ui.js?v=9e08d673';
+import { api } from '../core/client.js?v=9e08d673';
+import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { badge } from './cenyFormat.js?v=9e08d673';
+import { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, hurtTip, logReason, alertParts } from './cenyAutoTeksty.js?v=9e08d673';   // jeden słownik tekstów (tryb panel / Selly)
 export { AUTO_STATE, AUTO_CODE, HURT_CODE, autoKey, autoText, autoWhy, logReason, alertParts };
 
 const PL_MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];

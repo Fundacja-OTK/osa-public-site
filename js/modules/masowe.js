@@ -2,11 +2,11 @@
 // Przebieg: 1) wybór produktów (filtry albo zaznaczenie) → 2) co zmienić → 3) OBOWIĄZKOWY podgląd „przed → po” → potwierdzenie z liczbą →
 // 4) wykonanie partiami z paskiem postępu (wstrzymaj / zatrzymaj, błędy per produkt) → 5) podsumowanie i „Cofnij” (do 7 dni).
 // Backend: akcje bulk:* (Worker, token READWRITE, tempo ≤ 120 zapisów/min do Selly).
-import { el, canWrite, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=8393ab54';
-import { confirmDialog } from '../core/confirm.js?v=8393ab54';
-import { api, ctx } from '../core/client.js?v=8393ab54';
-import { shortcuts } from '../core/shortcuts.js?v=8393ab54';
-import { batchLabel, runBatch, activeBatch, isActive, autoChoice, askBatch } from './masowePartia.js?v=8393ab54';
+import { el, canWrite, emptyState, money, cnt, plural, isUnavailable, loadingBox, pageToolbar, flash, dateStr, sellyLink } from '../core/ui.js?v=9e08d673';
+import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { api, ctx } from '../core/client.js?v=9e08d673';
+import { shortcuts } from '../core/shortcuts.js?v=9e08d673';
+import { batchLabel, runBatch, activeBatch, isActive, autoChoice, askBatch } from './masowePartia.js?v=9e08d673';
 
 /** Nagłówek kolumny z tooltipem (bez wyjaśnienia tooltip = nazwa, bez kropkowanego podkreślenia). */
 
