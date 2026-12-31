@@ -1,11 +1,12 @@
 // Karta zamówienia — pozycje (edycja inline, dodawanie produktu, usuwanie przez administratora), sumy i podsumowanie płatności (część zamowieniaKarta.js).
-import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=9e08d673';
-import { allowRepeat, api, ctx } from '../core/client.js?v=9e08d673';
-import { orderLink } from './zamowieniaKarta.js?v=9e08d673';
-import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=9e08d673';
-import { importRetry } from '../core/preload.js?v=9e08d673';
+import { el, flash, money, dl, sellyLink, debounce, thumb } from '../core/ui.js?v=e1beff35';
+import { allowRepeat, api, ctx } from '../core/client.js?v=e1beff35';
+import { orderLink } from './zamowieniaKarta.js?v=e1beff35';
+import { gw, r2, num, isMoney, fmtIn, str, EMPTY, previewBox } from './zamowieniaKartaDostawa.js?v=e1beff35';
+import { importRetry } from '../core/preload.js?v=e1beff35';
+import { orderDue } from '../lib/payState.js?v=e1beff35';
 
-export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=9e08d673');
+export const kartaSelly = () => import('./zamowieniaKartaSelly.js?v=e1beff35');
 function itemDeleteButton(C, p) {
   if (!(ctx.boot && ctx.boot.isAdmin) || p.product_order_id == null) return null;
   const btn = gw(el('button', { type: 'button', class: 'secondary danger small-btn', id: 'ordItemDel-' + p.product_order_id,
@@ -45,7 +46,7 @@ export function productPicker({ id, onPick, placeholder, tip, exclude }) {   // 
 export function orderTotals(o) {
   const items = (o.products || []).reduce((a, p) => a + (isFinite(Number(p.price_total)) && p.price_total !== '' && p.price_total != null ? Number(p.price_total) : (Number(p.price_with_tax) || 0) * (Number(p.quantity) || 0)), 0);
   const delivery = Number(o.delivery_price) || 0, payment = Number(o.payment_price) || 0, discount = Number(o.discount_price) || 0, paid = Number(o.paid_price) || 0;
-  const total = r2(items + delivery + payment - discount);
+  const total = orderDue(items + delivery, payment, discount);   // nie mniej niż 0, jak lista i raporty
   return { items: r2(items), delivery, payment, discount, total, paid, diff: r2(total - paid) };
 }
 
@@ -215,12 +216,21 @@ export function itemsCard(C) {
     const box = el('div', { class: 'ord-add', id: 'ordAddBox' });
     const picked = el('div', { class: 'ord-add-form', hidden: true });
     let pick = null;   // wariant i cena dla klienta (wyborProduktu.js); klient zamówienia z wiersza listy, bez konta = ceny detaliczne
-    const cid = C.row && C.row.clientId;
+    let cid = null;
     // wybór wariantu i ceny (wyborProduktu.js + logika) wczytuje się dopiero z tym panelem — karta i lista zamówień go nie potrzebują (budżet plików: tests/e2e/perf.e2e.js)
     let lib = null, libJob = null, terms = null, choice = 0;
-    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=9e08d673'), import.meta.url).then(m => {
-      lib = m; terms = !cid && Number(C.o.user_id) > 0 ? m.UNKNOWN_TERMS : null;
-      if (cid) m.loadClientTerms(cid).catch(() => m.UNKNOWN_TERMS).then(t => { terms = t; if (pick) pick.refresh(); });
+    const loadLib = () => (libJob = libJob || importRetry(() => import('./wyborProduktu.js?v=e1beff35'), import.meta.url).then(m => {
+      lib = m;
+      // wiersz listy (konto klienta) może dojść po otwarciu tego panelu — bez niego podpowiadalibyśmy po cichu cenę detaliczną
+      const client = () => {
+        const now = C.row && C.row.clientId;
+        if (now && now === cid) return;
+        cid = now; terms = !cid && Number(C.o.user_id) > 0 ? m.UNKNOWN_TERMS : null;
+        if (cid) m.loadClientTerms(cid).catch(() => m.UNKNOWN_TERMS).then(t => { terms = t; if (pick) pick.refresh(); });
+        if (pick) pick.refresh();
+      };
+      client();
+      if (!C.row) C.onRow.push(client);
     }, e => { libJob = null; throw e; }));
     loadLib().catch(() => { /* ponowimy przy wyborze produktu */ });
     const wait = el('div', { class: 'muted small', id: 'ordAddWait', role: 'status', hidden: true });
@@ -277,7 +287,7 @@ export function itemsCard(C) {
      *  Produkt był w zamówieniu już wcześniej = nie da się rozstrzygnąć (Selly mogło powiększyć ilość): pokazujemy, ile go teraz jest, a decyduje człowiek. */
     async function checkAdded(f, e) {
       err.replaceChildren('Selly nie potwierdziło dodania — sprawdzam pozycje zamówienia…'); err.hidden = false;
-      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=9e08d673');
+      const { lookTwice, rowsAdded, slowWrite } = await import('../core/settle.js?v=e1beff35');
       let now = null;
       const s = await lookTwice(async () => {
         const r = await api('orders:get', { id: C.id, events: false, fresh: true });
@@ -365,7 +375,7 @@ export function totalsCard(C) {
       dl([[tip('Pozycje (zł)', 'Suma wartości wszystkich pozycji'), money(t.items)], [tip('Dostawa (zł)', 'Koszt dostawy'), money(t.delivery)],
         t.payment ? [tip('Koszt płatności (zł)', 'Dopłata za wybrany sposób płatności (np. pobranie)'), money(t.payment)] : null,
         [tip('Rabat (zł)', 'Rabat na całe zamówienie — odejmowany od sumy'), t.discount ? '− ' + money(t.discount) : money(0)],
-        [tip('Razem do zapłaty (zł)', 'Pozycje + dostawa + koszt płatności − rabat'), el('strong', { id: 'ordTotalSum' }, money(t.total))], [tip('Zapłacono (zł)', 'Kwota, którą Selly uznaje za zapłaconą'), el('span', { id: 'ordPaidSum' }, money(t.paid))], ['Stan', verdict],
+        [tip('Razem do zapłaty (zł)', 'Pozycje + dostawa + koszt płatności − rabat (gdy rabat jest większy, do zapłaty zostaje 0 zł)'), el('strong', { id: 'ordTotalSum' }, money(t.total))], [tip('Zapłacono (zł)', 'Kwota, którą Selly uznaje za zapłaconą'), el('span', { id: 'ordPaidSum' }, money(t.paid))], ['Stan', verdict],
         parentTotalsRow(C)]));
   }
   render();

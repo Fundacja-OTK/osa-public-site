@@ -5,12 +5,12 @@
 // Pola: EAN, waga, wymiary (domyślnie) + tytuł i opis SEO („Kolumny ▾”). Ceny, VAT i nazwa celowo poza siatką (ryzyko pomyłki przy wklejaniu).
 // Siatka to edytor, nie lista — świadome odstępstwo od core/listView.js (docs/list-view.md). Ładowana tylko na tej trasie (produkty.js → SUB).
 // Treść z komórek i schowka trafia do DOM wyłącznie przez value / textContent (el()), nigdy jako HTML (pilnuje tests/sec/bulkGrid.test.js).
-import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { addLeaveGuard } from '../core/router.js?v=9e08d673';
-import { batchLabel } from './masowePartia.js?v=9e08d673';
-import * as G from '../lib/gridPaste.js?v=9e08d673';
+import { el, flash, plural, menuButton, loadingBox, emptyState, isUnavailable } from '../core/ui.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { addLeaveGuard } from '../core/router.js?v=e1beff35';
+import { batchLabel } from './masowePartia.js?v=e1beff35';
+import * as G from '../lib/gridPaste.js?v=e1beff35';
 
 const WRITE = ['zmiana-danych'];
 const STEP = 4;

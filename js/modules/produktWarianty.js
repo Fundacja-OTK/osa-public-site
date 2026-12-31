@@ -3,11 +3,13 @@
 // sekcja „Zdjęcie wariantu” (z galerii produktu albo z dysku — produktKartaPliki.variantPhotoSection, wczytywana po rozwinięciu).
 // API Selly: PUT/POST/DELETE /api/products/{id}/variants[/{variant_id}] (akcje products:variantUpdate / variantAdd / variantDelete).
 // Wartości wariantu (np. Kolor: czerwony) pochodzą z „Warianty i opcje” (res:options / res:get 'atrybuty' — słownik dostępny dla każdego).
-// Każdy zapis: walidacja → podgląd zmian (było → będzie) → potwierdzenie.
-import { el, flash, money, filterSection } from '../core/ui.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { cachedRead } from '../core/cache.js?v=9e08d673';
-import { previewModal } from './produktPodglad.js?v=9e08d673';
+// Zapis wiersza i przesunięcie: jedno kliknięcie (Enter w polu), „było → będzie” i wynik w wierszu; okno tylko przy ryzyku wskazanym przez serwer (cena poza normą,
+// stawka VAT, stan spada do 0). Nowy wariant, usunięcie i zmiana kolejności wielu naraz: podgląd i potwierdzenie.
+import { el, flash, money, filterSection, changeList } from '../core/ui.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { cachedRead } from '../core/cache.js?v=e1beff35';
+import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=e1beff35';
+import { rowKeys } from './produktMagazyny.js?v=e1beff35';
 
 /** Pola cen z wpisanym 0 zł: ostrzeżenie w oknie podglądu + zgoda dla serwera (bez drugiego okna). keys: które pola sprawdzić. */
 const ZERO_KEYS = ['price', 'price_discount_group_1', 'price_discount_group_2', 'price_discount_group_3'];
@@ -78,7 +80,7 @@ export function variantsPanel(host, o) {
   if (!variantsError && vs.length) {   // sposób wyświetlania wariantów — ekran Selly, ładowany dopiero po rozwinięciu (bez kosztu przy otwarciu karty)
     const body = el('div', { class: 'pz-body' });
     const det = el('details', { class: 'pz-sec', id: 'prodVarShow' }, el('summary', { title: 'Jak klient wybiera wariant na stronie produktu — ustawienie Selly' }, 'Sposób wyświetlania wariantów'), body);
-    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=9e08d673').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
+    det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) { det.dataset.loaded = '1'; import('./produktZakladki.js?v=e1beff35').then(m => m.mountSellySection(body, id, 'warianty-ust')); } });
     host.append(det);
   }
   if (!variantsError && vs.length) {   // zdjęcie wariantu: z galerii produktu albo z dysku — moduł i opcje z Selly wczytywane dopiero po rozwinięciu
@@ -88,11 +90,11 @@ export function variantsPanel(host, o) {
     det.addEventListener('toggle', () => {
       if (!det.open) return;
       if (photo) { photo.load(); return; }
-      import('./produktKartaPliki.js?v=9e08d673').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
+      import('./produktKartaPliki.js?v=e1beff35').then(m => { if (photo) return; photo = m.variantPhotoSection({ id, variants: vs }); if (photo) { body.append(photo.node); photo.load(); } });
     });
     host.append(det);
   }
-  host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” (z podglądem); kolejność — strzałkami ▲ ▼. Blokady importu i blokady form dostawy wariantu — w Selly: ',
+  host.append(el('div', { class: 'pk-note' }, 'Zmiany wiersza zapisujesz jego przyciskiem „Zapisz” albo klawiszem Enter; kolejność — strzałkami ▲ ▼. Blokady importu i blokady form dostawy wariantu — w Selly: ',
     el('a', { href: sellyRoute('produkty.produktWarianty', id), target: '_blank', rel: 'noopener', class: 'btn-link', title: 'Otwiera warianty tego produktu w Selly' }, 'Warianty w Selly ↗')));
 }
 
@@ -109,26 +111,47 @@ export function reorderPlan(order, vid, d) {
   [ids[i], ids[j]] = [ids[j], ids[i]];
   return ids.map((id, k) => ({ vid: id, from: str(order.find(v => vidOf(v) === id).position), to: String(k + 1) })).filter(x => x.from !== x.to);
 }
+/** Wynik przy wierszu wariantu (także po odświeżeniu karty) i fokus tam, skąd poszedł zapis. */
+function tell(vid, text, bad, focus) {
+  const row = document.querySelector('#prodVariants tr[data-variant="' + vid + '"]'), n = row && row.querySelector('[data-done]');
+  if (!n) { if (text) flash('', text, bad ? 'error' : undefined); return; }
+  n.textContent = text; n.className = bad ? 'pk-err' : 'muted small'; n.hidden = !text;
+  const f = focus && document.querySelector('#prodVariants ' + focus); if (f) f.focus({ preventScroll: true });
+}
+const CHANGED = 'Nic nie zapisano: te dane zmieniły się w Selly po otwarciu karty. Pokazujemy aktualne';
+/** Zapis pól wariantu jednym kliknięciem: expect = wartości z ekranu; ryzyko wskazane przez serwer = jedno okno. null = użytkownik wrócił do poprawiania. */
+const quickVariant = (id, vid, fields, expect, name) => saveWithRisk(ok => api('products:variantUpdate', { id, variantId: vid, fields, quick: true, expect, ...ok }), { was: expect, name });
+/** Czy w innym wierszu (wariantu, magazynu) coś jeszcze wpisano — wtedy nie wczytujemy karty od nowa. */
+const othersTyped = () => !!document.querySelector('#prodVariants tr.dirty-row, #prodStock tr.dirty-row');
+
 function moveBtns(vid, name, o) {
   const { id, order, reload, textVal } = o;
   const k = order.findIndex(v => vidOf(v) === vid);
+  let busy = false;
   const mv = d => {
     const plan = reorderPlan(order, vid, d);
     if (!plan.length) return;
-    const nm = x => variantName(order.find(v => vidOf(v) === x), textVal);
+    const nm = x => variantName(order.find(v => vidOf(v) === x), textVal), btn = d < 0 ? '[data-vup="' + vid + '"]' : '[data-vdown="' + vid + '"]';
+    const send = async () => { let n = 0; try { for (const x of plan) { await quickVariant(id, x.vid, { position: x.to }, { position: x.from }); n++; } } catch (e) { e.saved = n; throw e; } };
+    if (plan.length <= 2) {   // zwykła zamiana sąsiadów — od razu; odwracalna drugą strzałką
+      if (busy) return;
+      busy = true; tell(vid, 'Zapisuję kolejność…');
+      send().then(() => reload(false, () => tell(vid, '✓ Zapisano kolejność', false, btn)),
+        e => { const t = changedInSelly(e) ? CHANGED + '.' : 'Zapisano ' + e.saved + ' z ' + plan.length + ' pozycji. ' + (e.message || 'błąd'); return e.saved || changedInSelly(e) ? reload(false, () => tell(vid, t, true, btn)) : tell(vid, t, true); }).finally(() => { busy = false; });
+      return;
+    }
     previewModal({ id: 'prodVarOrder', title: 'Zmienić kolejność wariantów?', write: 'produkty', okLabel: 'Zapisz kolejność',
       intro: 'Wariant „' + name + '” przesunie się ' + (d < 0 ? 'wyżej' : 'niżej') + '. Panel zapisze nowe pozycje wariantów (1, 2, 3…) w Selly.',
       rows: plan.map(x => ({ label: 'Pozycja: ' + nm(x.vid), before: x.from || '(brak)', after: x.to })),
       note: 'Zapis pozycja po pozycji — przy błędzie część wariantów może mieć już nową pozycję (zobaczysz to po odświeżeniu).',
       onOk: async (close, fail) => {
-        let n = 0;
-        try { for (const x of plan) { await api('products:variantUpdate', { id, variantId: x.vid, fields: { position: x.to } }); n++; } close(); flash('', 'Kolejność wariantów zapisana'); reload(); }
-        catch (e) { fail('Zapisano ' + n + ' z ' + plan.length + ' pozycji. Błąd: ' + (e.message || 'błąd')); if (n) reload(); }
+        try { await send(); close(); reload(false, () => tell(vid, '✓ Zapisano kolejność', false, btn)); }
+        catch (e) { fail('Zapisano ' + e.saved + ' z ' + plan.length + ' pozycji. Błąd: ' + (e.message || 'błąd')); if (e.saved) reload(); }
       } });
   };
   return el('span', { class: 'pk-vmove' },
-    el('button', { type: 'button', class: 'ghost small', write: 'produkty', 'data-vup': vid, disabled: k <= 0 ? true : null, 'aria-label': 'Przesuń wariant ' + name + ' wyżej', title: k <= 0 ? 'Ten wariant jest już pierwszy' : 'Przesuń wyżej na liście wariantów (z podglądem)', onclick: () => mv(-1) }, '▲'),
-    el('button', { type: 'button', class: 'ghost small', write: 'produkty', 'data-vdown': vid, disabled: k >= order.length - 1 ? true : null, 'aria-label': 'Przesuń wariant ' + name + ' niżej', title: k >= order.length - 1 ? 'Ten wariant jest już ostatni' : 'Przesuń niżej na liście wariantów (z podglądem)', onclick: () => mv(1) }, '▼'));
+    el('button', { type: 'button', class: 'ghost small', write: 'produkty', 'data-vup': vid, disabled: k <= 0 ? true : null, 'aria-label': 'Przesuń wariant ' + name + ' wyżej', title: k <= 0 ? 'Ten wariant jest już pierwszy' : 'Przesuń wyżej na liście wariantów (zapis od razu)', onclick: () => mv(-1) }, '▲'),
+    el('button', { type: 'button', class: 'ghost small', write: 'produkty', 'data-vdown': vid, disabled: k >= order.length - 1 ? true : null, 'aria-label': 'Przesuń wariant ' + name + ' niżej', title: k >= order.length - 1 ? 'Ten wariant jest już ostatni' : 'Przesuń niżej na liście wariantów (zapis od razu)', onclick: () => mv(1) }, '▼'));
 }
 
 function variantRows(v, o) {
@@ -144,6 +167,7 @@ function variantRows(v, o) {
   for (const [k, label, kind, tip] of MORE) more[k] = input(kind, orig[k], label + ' — wariant ' + vid, { 'data-k': k, id: 'prodV' + vid + '_' + k, title: tip });
   const def = el('input', { type: 'checkbox', checked: orig.default, 'aria-label': 'Wariant domyślny ' + vid, 'data-k': 'default' });
   const promo = el('input', { type: 'checkbox', checked: orig.is_promotion, 'aria-label': 'Promocja ' + vid, 'data-k': 'is_promotion' });
+  const rowsOf = f => Object.keys(f).map(k => ({ label: LABEL[k] || k, before: showVal(k, orig[k]), after: showVal(k, f[k]) }));
   const kindOf = k => ([...MAIN, ...MORE].find(x => x[0] === k) || [])[2];
   const changes = () => {
     const f = {};
@@ -153,20 +177,32 @@ function variantRows(v, o) {
     if (promo.checked !== orig.is_promotion) f.is_promotion = promo.checked;
     return f;
   };
-  const err = el('div', { class: 'pk-err', role: 'alert', hidden: true });
-  const save = el('button', { type: 'button', class: 'secondary small', write: 'produkty', 'data-variant': vid, disabled: true, title: 'Pokazuje podgląd zmian tego wariantu i zapisuje je w Selly', onclick: () => {
+  const err = el('div', { class: 'muted small', role: 'status', 'data-done': vid, hidden: true }), chgs = changeList('prodVarChgs' + vid);
+  const say = (text, bad) => { err.textContent = text; err.className = bad ? 'pk-err' : 'muted small'; err.hidden = !text; };
+  /** Pole wiersza po nazwie — wpisana wartość wraca do niego po konflikcie. */
+  const put = f => { const box = [document.querySelector('#prodVariants tr[data-variant="' + vid + '"]'), document.getElementById('prodVMore' + vid)];
+    for (const [k, v] of Object.entries(f)) for (const b of box) { const i = b && b.querySelector('[data-k="' + k + '"]'); if (i) { if (i.type === 'checkbox') i.checked = v; else i.value = v; if (b === box[1] && b.hidden) document.querySelector('[data-vmore="' + vid + '"]').click(); i.dispatchEvent(new Event('input', { bubbles: true })); } } };
+  let saving = false;
+  const save = el('button', { type: 'button', class: 'secondary small', write: 'produkty', 'data-variant': vid, disabled: true, title: 'Od razu zapisuje zmiany tego wariantu w Selly (Enter w polu też). Zapytamy tylko przy cenie poza normą, zmianie VAT albo gdy stan spadnie do 0.', onclick: async () => {
+    if (saving) return;   // pisanie w trakcie zapisu odblokowuje przycisk — ten sam zapis nie wychodzi drugi raz
     const f = changes();
     const bad = Object.keys(f).map(k => (k === 'default' || k === 'is_promotion' ? '' : checkVariantValue(kindOf(k), f[k], LABEL[k]))).find(Boolean);
-    err.textContent = bad || ''; err.hidden = !bad;
+    say(bad || '', true);
     if (bad) { if (moreRow.hidden && MORE.some(m => m[1] === bad.split(':')[0])) toggleMore(); return; }
-    const z = zeroAsk(f);
-    previewModal({ id: 'prodVarPreview', title: 'Zapisać wariant „' + name + '”?', write: 'produkty', okLabel: z.warn ? 'Zapisz z ceną 0 zł' : 'Zapisz w Selly', danger: !!z.warn, warn: z.warn,
-      rows: Object.keys(f).map(k => ({ label: LABEL[k] || k, before: showVal(k, orig[k]), after: showVal(k, f[k]) })),
-      note: 'default' in f && f.default ? 'Ten wariant stanie się domyślnym — Selly zdejmie oznaczenie z poprzedniego.' : 'Zmiana trafi od razu do sklepu.',
-      onOk: async (close, fail) => {
-        try { await api('products:variantUpdate', { id, variantId: vid, fields: f, ...z.ok }); close(); flash('', 'Wariant zapisany w Selly'); reload(); }
-        catch (e) { fail('Nie udało się zapisać wariantu: ' + (e.message || 'błąd')); }
-      } });
+    const a = document.activeElement, k0 = a && a.dataset && (tr.contains(a) || moreRow.contains(a)) ? a.dataset.k : '', at = k0 && k0 in more ? '' : k0 ? 'tr[data-variant="' + vid + '"] [data-k="' + k0 + '"]' : 'button[data-variant="' + vid + '"]';
+    const back = k0 && k0 in more ? () => { const b = document.querySelector('[data-vmore="' + vid + '"]'), i = document.getElementById('prodV' + vid + '_' + k0); if (i && !i.offsetParent && b) b.click(); if (i) i.focus({ preventScroll: true }); } : () => {};
+    saving = save.disabled = true; say('Zapisuję w Selly…');
+    try {
+      const r = await quickVariant(id, vid, f, Object.fromEntries(Object.keys(f).map(k => [k, orig[k]])), name);
+      if (!r) { say('Nic nie zapisano.'); return; }
+      const text = '✓ Zapisano: ' + rowsOf(f).map(x => x.label + ' ' + (x.before === '' ? 'puste' : x.before) + ' → ' + (x.after === '' ? 'puste' : x.after)).join(', ');
+      Object.assign(orig, f); chg();
+      if (othersTyped() || !tr.isConnected) tell(vid, text); else await reload(false, () => { tell(vid, text, false, at); back(); });
+    } catch (e) {
+      if (!changedInSelly(e)) { tell(vid, 'Nie udało się zapisać: ' + (e.message || 'błąd'), true); return; }
+      if (!tr.isConnected) { flash('', 'Wariant „' + name + '”: nic nie zapisano, bo dane zmieniły się w Selly.', 'error'); return; }
+      await reload(false, () => { put(f); tell(vid, CHANGED + ', a Twoje wartości zostały w polach — porównaj i zapisz ponownie.', true, at); back(); });
+    } finally { saving = false; chg(); }
   } }, 'Zapisz');
   const del = el('button', { type: 'button', class: 'secondary small danger', write: 'produkty', 'data-vdel': vid, title: 'Usuwa ten wariant z Selly (zapytamy o potwierdzenie)', 'aria-label': 'Usuń wariant ' + name, onclick: () =>
     previewModal({ id: 'prodVarDel', title: 'Usunąć wariant „' + name + '”?', danger: true, write: 'produkty', okLabel: 'Usuń wariant',
@@ -180,10 +216,12 @@ function variantRows(v, o) {
   const moreRow = el('tr', { class: 'pk-vmore', id: 'prodVMore' + vid, hidden: true }, el('td', { colspan: '9' },
     el('div', { class: 'pk-grid' }, MORE.map(([k, label, , tip]) => el('label', { class: 'pk-f', title: tip }, el('span', { class: 'pk-l tip' }, label), more[k])))));
   function toggleMore() { moreRow.hidden = !moreRow.hidden; moreBtn.setAttribute('aria-expanded', String(!moreRow.hidden)); moreBtn.textContent = moreRow.hidden ? 'Więcej ▾' : 'Mniej ▴'; }
-  const chg = () => { const d = Object.keys(changes()).length > 0; save.disabled = !d; tr.classList.toggle('dirty-row', d); moreRow.classList.toggle('dirty-row', d); };
-  const tr = el('tr', { 'data-variant': vid }, el('td', { class: 'pk-ct' }, name, err), el('td', { 'data-label': 'Kod' }, ins.code), el('td', { 'data-label': 'EAN' }, ins.ean), el('td', { class: 'n', 'data-label': 'Cena (zł)' }, ins.price), el('td', { class: 'n', 'data-label': 'Stan' }, ins.quantity),
+  const chg = () => { const f = changes(), d = Object.keys(f).length > 0; chgs.set(rowsOf(f)); save.disabled = !d; tr.classList.toggle('dirty-row', d); moreRow.classList.toggle('dirty-row', d); };
+  const tr = el('tr', { 'data-variant': vid }, el('td', { class: 'pk-ct' }, name, chgs.node, err), el('td', { 'data-label': 'Kod' }, ins.code), el('td', { 'data-label': 'EAN' }, ins.ean), el('td', { class: 'n', 'data-label': 'Cena (zł)' }, ins.price), el('td', { class: 'n', 'data-label': 'Stan' }, ins.quantity),
     el('td', { class: 'n nw', 'data-label': 'Pozycja' }, ins.position, moveBtns(vid, name, o)), el('td', { 'data-label': 'Domyślny' }, def), el('td', { 'data-label': 'Promocja' }, promo), el('td', { class: 'nw pk-vact' }, moreBtn, save, del));
-  for (const n of [tr, moreRow]) { n.addEventListener('input', chg); n.addEventListener('change', chg); }
+  const undo = () => { for (const [k, i] of Object.entries({ ...ins, ...more })) i.value = orig[k]; def.checked = orig.default; promo.checked = orig.is_promotion; say(''); chg(); };
+  for (const n of [tr, moreRow]) { n.addEventListener('input', () => { say(''); chg(); }); n.addEventListener('change', chg); }
+  for (const i of [...Object.values(ins), ...Object.values(more), def, promo]) i.addEventListener('keydown', rowKeys(save, undo, () => tr.classList.contains('dirty-row')));
   return [tr, moreRow];
 }
 

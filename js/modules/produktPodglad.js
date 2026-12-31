@@ -1,18 +1,29 @@
 // Okno „podgląd zmian przed zapisem” dla karty produktu, wariantów i ustawień magazynów (było → będzie, potwierdzenie).
 // Jedno okno naraz; Esc / „Wróć do edycji” zamyka bez zapisu. Opcjonalnie wymaga wpisania tekstu (np. ID przy usuwaniu).
-import { el, plural, money } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
+import { el, plural, money } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
 
 const short = (v, max = 120) => { const s = v == null || v === '' ? '—' : String(v); return s.length > max ? s.slice(0, max - 1) + '…' : s; };
 
 // ─── Ryzykowna cena: jedno okno ze wszystkimi ostrzeżeniami (serwer odmówił zapisu i podał listę: detail.kind 'priceRisk') ───
-const PRICE_NAME = f => (f === 'price' ? 'Cena sklepowa' : 'Cena hurtowa, poziom ' + String(f).slice(-1));
+const NAMES = { price: 'Cena sklepowa', quantity: 'Stan', purchase_price: 'Cena zakupu', vat: 'Stawka VAT', paid_price: 'Zapłacono', delivery_price: 'Koszt dostawy', payment_price: 'Koszt płatności', discount_price: 'Rabat na zamówienie' };
+const PRICE_NAME = f => NAMES[f] || 'Cena hurtowa, poziom ' + String(f).slice(-1);
 const zl = v => money(v) + ' zł';
+const shownAs = (f, v) => (f === 'quantity' ? Number(v) + ' szt.' : f === 'vat' ? Number(v) + '%' : zl(v));
+/** Ryzyka zapisu jednym kliknięciem (serwer: quickGate w shared/failover.js): tytuł okna i skutek. */
+const QUICK_RISK = {
+  empty: ['Stan spadnie do 0?', 'Klienci nie kupią produktu, chyba że sklep pozwala sprzedawać mimo braku.'],
+  free: ['Cena zakupu 0 zł?', 'Marża w raportach będzie zawyżona.'],
+  vat: ['Zmienić stawkę VAT?', 'Nowa stawka trafi na następne zamówienia i faktury.'],
+  money: ['Zmienić kwotę w zamówieniu?', ''],
+};
 export const riskItems = e => { const d = e && e.detail; return d && d.kind === 'priceRisk' && Array.isArray(d.items) && d.items.length ? d.items : null; };
 /** Zgoda dla serwera: dokładnie to, co było w oknie. */
 export const riskParams = items => { const z = items.filter(i => i.why === 'zero').map(i => i.field), r = items.filter(i => i.why !== 'zero').map(i => i.field + ':' + i.why);
   return { ...(z.length ? { confirmZero: z } : {}), ...(r.length ? { confirmRisk: r } : {}) }; };
 function riskWhy(i) {
+  if (i.why === 'money') return i.field === 'paid_price' ? 'Od tej kwoty zależy, czy zamówienie jest opłacone.' : 'Zmienia kwotę, którą klient ma zapłacić.';
+  if (QUICK_RISK[i.why]) return QUICK_RISK[i.why][1];
   if (i.why === 'unknown') return 'Panel nie może teraz sprawdzić, czy ta grupa nie obniża cen hurtowych. Jeśli produkt ma też ceny poziomów 1–3, klient hurtowy może dostać oba rabaty naraz.';
   if (i.why === 'double') return 'Ta grupa rabatowa obniża ceny hurtowe, a produkt ma też wpisane ceny poziomów 1–3. Klient hurtowy może dostać oba rabaty naraz. Zwykle zostawia się tylko jedno: grupę albo ceny poziomów.';
   if (i.why === 'zero') return i.field === 'price' ? 'Produkt widoczny w sklepie klienci kupią za darmo.' : 'Klienci z tym poziomem stracą swoją cenę hurtową i najpewniej zapłacą cenę sklepową (sprawdź w sklepie po zapisie).';
@@ -24,18 +35,20 @@ function riskWhy(i) {
  * groups: [{ name?, items, was?: { pole: kwota teraz } }] (jeden wpis = jeden produkt) → Promise<boolean>. Najgroźniejsze u góry: 0 zł, podwójny rabat, poniżej minimum, duża zmiana.
  */
 export function askRisk(groups, o = {}) {
-  const RANK = { zero: 0, double: 1, unknown: 1, below: 2, jump: 3 };
+  const RANK = { zero: 0, double: 1, unknown: 1, empty: 1, below: 2, free: 2, jump: 3, vat: 3, money: 3 };
   const rows = groups.flatMap(g => [...new Set(g.items.map(i => i.field))].map(f => { const it = g.items.filter(i => i.field === f).sort((a, b) => RANK[a.why] - RANK[b.why]);
     const from = it.map(i => i.from).find(v => v != null), was = from != null ? from : g.was && g.was[f];
     return { name: g.name, f, it, was, rank: RANK[it[0].why] }; })).sort((a, b) => a.rank - b.rank);
-  const zero = rows.some(r => r.rank === 0), n = rows.length, one = rows[0];
-  return confirmDialog({ id: 'priceRiskDlg', title: n === 1 ? (one.f === 'discount_group_id' ? 'Podwójny rabat?' : 'Na pewno taka cena?') : 'Sprawdź te ceny: ' + n, danger: zero, focus: rows.some(r => r.rank <= 1) ? 'cancel' : 'ok', write: o.write || 'produkty', cancelLabel: 'Wróć i popraw',
-    confirmLabel: n === 1 ? (one.f === 'discount_group_id' ? 'Zapisz mimo to' : zero && one.f !== 'price' ? 'Usuń cenę poziomu' : 'Zapisz ' + zl(one.it[0].to)) : 'Zapisz ' + n + ' ' + plural(n, 'cenę', 'ceny', 'cen') + ' mimo to',
+  const zero = rows.some(r => r.rank === 0), n = rows.length, one = rows[0], prices = rows.every(r => !QUICK_RISK[r.it[0].why]);
+  return confirmDialog({ id: 'priceRiskDlg', title: n === 1 ? (one.f === 'discount_group_id' ? 'Podwójny rabat?' : prices ? 'Na pewno taka cena?' : QUICK_RISK[one.it[0].why][0]) : (prices ? 'Sprawdź te ceny: ' : 'Sprawdź przed zapisem: ') + n, danger: zero, focus: rows.some(r => r.rank <= 1) ? 'cancel' : 'ok', write: o.write || 'produkty', cancelLabel: 'Wróć i popraw',
+    confirmLabel: n === 1 ? (one.f === 'discount_group_id' ? 'Zapisz mimo to' : zero && one.f !== 'price' ? 'Usuń cenę poziomu' : 'Zapisz ' + shownAs(one.f, one.it[0].to)) : !prices ? 'Zapisz mimo to' : 'Zapisz ' + n + ' ' + plural(n, 'cenę', 'ceny', 'cen') + ' mimo to',
     body: el('ul', { class: 'risk-list', id: 'priceRiskList' }, rows.slice(0, 30).map(r => el('li', { 'data-why': r.it.map(i => i.why).join(' ') },
       r.name ? el('div', { class: 'risk-name' }, r.name) : null,
-      el('div', { class: 'risk-price' }, r.f === 'discount_group_id' ? el('strong', null, 'Grupa rabatowa nr ' + r.it[0].to + ' i ceny poziomów 1–3') : [PRICE_NAME(r.f) + ': ', r.was != null && r.was !== '' ? [el('span', { class: 'pk-before' }, zl(r.was)), ' → '] : null, el('strong', null, zl(r.it[0].to))]),
+      el('div', { class: 'risk-price' }, r.f === 'discount_group_id' ? el('strong', null, 'Grupa rabatowa nr ' + r.it[0].to + ' i ceny poziomów 1–3') : [PRICE_NAME(r.f) + ': ', r.was != null && r.was !== '' ? [el('span', { class: 'pk-before' }, shownAs(r.f, r.was)), ' → '] : null, el('strong', null, shownAs(r.f, r.it[0].to))]),
       r.it.map(i => el('div', { class: 'risk-why' }, riskWhy(i))))), rows.length > 30 ? el('li', null, '… i ' + (rows.length - 30) + ' więcej') : null) });
 }
+/** Pola, które zmieniły się w Selly po otwarciu karty (serwer odmówił zapisu jednym kliknięciem) — lista nazw albo null. */
+export const changedInSelly = e => { const d = e && e.detail; return d && d.kind === 'changed' ? d.fields || [] : null; };
 /** Zapis z jednym oknem przy ryzyku: send(zgoda) → wynik; null = użytkownik wrócił do poprawiania. was: ceny sprzed zmiany (do okna). */
 export async function saveWithRisk(send, o = {}) {
   let ok = {};

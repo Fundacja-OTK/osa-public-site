@@ -1,10 +1,10 @@
 // „Wysyłka SpeedMail” → Zamówienia: kolumny i komórki listy (core/listView.js), pasek zaznaczenia, braki towaru, okna potwierdzeń i zapisy.
-import { payState } from '../lib/payState.js?v=9e08d673';
-import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=9e08d673';
-import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
-import { go } from '../core/router.js?v=9e08d673';
-import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=9e08d673';
+import { payState } from '../lib/payState.js?v=e1beff35';
+import { el, cnt, statusPill, menuButton, store } from '../core/ui.js?v=e1beff35';
+import { itemsCell, commentsCell, commentColumns, deliveryTag, paymentTag } from '../lib/orderCells.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { go } from '../core/router.js?v=e1beff35';
+import { S, SM, WRITE, STATUS_WRITE, plan, planSel, nf, dmy, notice, statusName, prodOf, needText, save, reload, runStatus, jobBusy, downloadBatch, zlPill, smFrom } from './speedmailKit.js?v=e1beff35';
 
 // stan widoku (obiekt tworzony w build() speedmailZam.js — tu tylko odczyt)
 let u = null;
@@ -229,7 +229,7 @@ export function colDefs(v) {
     { key: 'dec', label: 'Kto pakuje', sort: 'dec', locked: true, tipHeader: true, tip: 'Podpowiedź panelu: SpeedMail albo my. Zamówienia nie dzielimy — pakuje je w całości jedna strona. Decyzję możesz zmienić w ostatniej kolumnie',
       cell: x => { const d = DEC[x.result], r = x.r; return el('td', { class: 'nw' }, statusPill(d[0], d[1], d[2]), r.manual ? el('span', { class: 'ord-st warn', title: 'Decyzja oznaczona ręcznie' + ((S.d.v.marks[x.id] || {}).author ? ' przez: ' + S.d.v.marks[x.id].author : '') }, 'ręcznie') : null); } },
     { key: 'reason', label: 'Dlaczego', sort: 'reason', tipHeader: true, tip: 'Powód decyzji: która reguła zdecydowała (forma dostawy, lista produktów, terminy, ręczne oznaczenie, stan SpeedMail)',
-      cell: x => el('td', { class: 'sm-why' }, x.r.rule ? el('span', { class: 'muted small tip', title: 'Numer reguły ze specyfikacji (1 forma dostawy, 2 lista produktów, 3 terminy, 4 ręcznie „my”, 5 stan SpeedMail)' }, 'reguła ' + x.r.rule + ' · ') : null, x.reason) },
+      cell: x => el('td', { class: 'sm-why' }, el('div', null, x.r.rule ? el('span', { class: 'muted small tip', title: 'Numer reguły ze specyfikacji (1 forma dostawy, 2 lista produktów, 3 terminy, 4 ręcznie „my”, 5 stan SpeedMail)' }, 'reguła ' + x.r.rule + ' · ') : null, x.reason)) },
     { key: 'info', label: 'Komentarze', tipHeader: true, unavailable: notesNa, tip: 'Komentarz klienta i notatka wewnętrzna — jeden pod drugim, każdy rodzaj w swoim kolorze. Osobne kolumny dla rodzajów włączysz w „Kolumny ▾”.',
       cell: x => el('td', null, commentsCell(x.r.o)) },
     ...cm.map(c => ({ ...c, cell: x => el('td', null, c.cell(x.r.o)) })),

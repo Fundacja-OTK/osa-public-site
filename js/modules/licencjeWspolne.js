@@ -1,7 +1,7 @@
 // Raport licencji — wspólny stan i pomocnicze (wszystkie widoki: przedłużenia, orszaki, dane do poprawienia, zmiany).
 // BOOT: konfiguracja z „init” (żywe powiązanie ES — po setBoot widzą ją wszystkie moduły). hooks: funkcje widoków ładowanych leniwie
 // (renderOrszaki) i pliku wejściowego (run, updateTexts, renderBanners) — bez cyklicznych importów.
-import { $, el, plural, store } from '../core/ui.js?v=9e08d673';
+import { $, el, plural, store } from '../core/ui.js?v=e1beff35';
 // = LATE_DAYS_DEFAULT z lib/licCycle.js (kopia, żeby lista licencji nie ładowała tego pliku przy otwarciu; zgodność pilnuje tests/unit/licCycle.test.js)
 const LATE_DAYS_DEFAULT = 14;
 
@@ -198,7 +198,7 @@ export function cycleInfo(Y, N) {
     utracony2: { label: 'Nie ma ich 2+ sezony (ostatnia ' + (Y - 3) + ' lub wcześniej)', short: 'brak 2+ sezony', cls: 'no',
       tip: 'Ostatnia licencja z roku ' + (Y - 3) + ' lub starsza: nie kupili ' + (Y - 2) + ', ' + (Y - 1) + ' ani ' + Y + '.' },
     odzyskany: { label: 'Wrócili w ' + Y + ' po przerwie', short: 'wrócił po przerwie', cls: 'yes',
-      tip: 'Kupili ' + L + ' ' + Y + ', nie mieli ' + (Y - 1) + ', ale mieli starszą (' + (Y - 2) + ' lub wcześniej).' },
+      tip: 'Kupili ' + L + ' ' + Y + ', nie mieli ' + (Y - 1) + ', ale mieli starszą (' + (Y - 2) + ' lub wcześniej). W „Przedłużeniach” ci z licencją ' + (Y - 2) + ' są w „przedłużyło”.' },
     nowy: { label: 'Nowi w ' + Y, short: 'nowy', cls: 'yes',
       tip: 'Pierwsza licencja w danych to ' + Y + ' — wcześniej nie kupowali (w zakresie danych ze sklepu).' },
   };

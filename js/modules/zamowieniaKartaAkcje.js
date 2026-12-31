@@ -7,10 +7,10 @@
 //   Dodatkowo wydruki Selly: zamowieniaWydruki.js (znane trasy → link do dokumentu Selly); nieznane → link ↗ do karty w Selly z wyjaśnieniem.
 // Uprawnienie: zgłoszenia tylko z prawem zmian w sekcji „Zwroty” (decyzja właściciela) — bez prawa pozycja jest wyłączona z wyjaśnieniem.
 // Ukrycie w przeglądarce to nie ochrona: zapis rozstrzyga serwer (native:create / native:save reklamacji i zwrotów wymagają prawa zmian w „Zwrotach” — shared/panelAuth.js).
-import { el } from '../core/ui.js?v=9e08d673';
-import { canWriteSection, api } from '../core/client.js?v=9e08d673';
-import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=9e08d673';
-import { DOCS as PANEL_DOCS, printOrderDoc } from './zamowieniaKartaDruk.js?v=9e08d673';
+import { el } from '../core/ui.js?v=e1beff35';
+import { canWriteSection, api } from '../core/client.js?v=e1beff35';
+import { PRINT_DOCS, adminBase, printHref, loadPrintDocs } from './zamowieniaWydruki.js?v=e1beff35';
+import { DOCS as PANEL_DOCS, printOrderDoc } from './zamowieniaKartaDruk.js?v=e1beff35';
 
 const SECTION = 'zwroty';
 const NO_RIGHT = 'Wyłączone: zgłaszanie zwrotów i reklamacji wymaga prawa zmian w sekcji „Zwroty” (nadaje administrator panelu)';
@@ -41,7 +41,7 @@ export function afterSaleItems(C, item, docs = PRINT_DOCS) {
     : off('ordComplaint', 'Zgłoś reklamację…', 'wymaga prawa zmian w „Zwrotach”'));
   out.push(can
     ? item('button', { type: 'button', id: 'ordReturnCreate', title: 'Otwiera formularz nowego zwrotu z Selly dla tego zamówienia (pozycje, kwota, status). Przed zapisem pokażemy podsumowanie; e-mail, etykieta i formularz zwrotu do klienta nie wychodzą.',
-      onclick: () => import('./zamowieniaZwrot.js?v=9e08d673').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
+      onclick: () => import('./zamowieniaZwrot.js?v=e1beff35').then(m => m.openReturnCreate(C)) }, 'Utwórz zwrot…', 'nowy zwrot do tego zamówienia')
     : off('ordReturnCreate', 'Utwórz zwrot…', 'wymaga prawa zmian w „Zwrotach”'));
   // wydruki z panelu — dostępne dla każdego, kto widzi kartę (tylko odczyt danych zamówienia)
   for (const [k, d] of Object.entries(PANEL_DOCS)) out.push(item('button', { type: 'button', id: 'ordDocPrint_' + k, title: d.tip, onclick: () => printOrderDoc(C.o, k) }, d.label, d.desc));

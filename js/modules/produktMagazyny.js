@@ -4,10 +4,11 @@
 //  - ekran #/produkty/magazyny: lista magazynów Selly z ustawieniami (domyślny, sprzedaż mimo braku, ukrywanie przy braku, czas dostawy),
 //    edycja i dodawanie (GET/POST/PUT /api/warehouses — products:warehouses / warehouseSave; zapis wymaga prawa do sekcji „Magazyny”),
 //  - usuwanie produktu (DELETE /api/products/{id} — products:delete, tylko administrator panelu).
-// Każdy zapis: walidacja → podgląd zmian → potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
-import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { previewModal } from './produktPodglad.js?v=9e08d673';
+// Stan, cena zakupu i przypięcie: jedno kliknięcie albo Enter, wynik w wierszu; okno tylko przy ryzyku wskazanym przez serwer (stan spada do 0, cena zakupu 0 zł albo ≥ 5× inna).
+// Odpięcie, usuwanie i ustawienia magazynu: podgląd i potwierdzenie. Fizyczne stany i ruchy prowadzi osobny moduł Magazyny (js/modules/magazyny.js).
+import { el, flash, money, filterSection, loadingBox, sellyLink, isUnavailable, sortMark } from '../core/ui.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { previewModal, saveWithRisk, changedInSelly } from './produktPodglad.js?v=e1beff35';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const sellyRoute = route => ((ctx.boot && ctx.boot.adminUrl) || SELLY_FALLBACK) + '?a=' + route;
@@ -26,6 +27,13 @@ export function checkAmount(v, label, { int = false, allowEmpty = false } = {}) 
   return '';
 }
 
+/** Klawiatura w polach wiersza: Enter = przycisk zapisu, Esc = przywraca wartości z Selly (gdy coś zmieniono; bez zmian Esc działa jak wszędzie). */
+export const rowKeys = (btn, undo, dirty) => ev => {
+  if (ev.isComposing) return;
+  if (ev.key === 'Enter') { ev.preventDefault(); if (!btn.disabled) btn.click(); }
+  else if (ev.key === 'Escape' && undo && dirty()) { ev.preventDefault(); ev.stopPropagation(); undo(); }
+};
+
 // ─── Karta produktu: stany w magazynach ────────────────────────────────────────────────────────
 export function stockPanel(o) {
   const { id, stock, stockError, warehouses, whName, reload, textVal } = o;
@@ -33,35 +41,62 @@ export function stockPanel(o) {
   const err = el('div', { class: 'pk-err', role: 'alert', hidden: true, id: 'prodStockErr' });
   const say = t => { err.textContent = t || ''; err.hidden = !t; };
   const done = (okMsg, close) => async () => { close(); flash('', okMsg); reload(); };
+  const table = () => document.querySelector('#prodStock[data-product="' + id + '"]');   // tylko karta TEGO produktu: spóźniony wynik nie trafia do wiersza innego (numery magazynów są wspólne)
+  /** Wynik w wierszu magazynu (także po odświeżeniu karty) i fokus tam, skąd poszedł zapis. */
+  const tell = (wid, text, bad, focus) => {
+    const n = table() && table().querySelector('[data-done="' + wid + '"]');
+    if (!n) { if (text) flash('', text, bad ? 'error' : undefined); return; }
+    n.textContent = text; n.className = bad ? 'pk-err' : 'muted small'; n.hidden = !text;
+    const f = focus && table().querySelector(focus); if (f) f.focus({ preventScroll: true });
+  };
   const rows = list.map(s => {
     const wid = str(s.warehouse_id != null ? s.warehouse_id : s.id), name = s.name || whName(wid);
     const qty = el('input', { type: 'number', min: '0', step: '1', value: str(s.quantity == null ? 0 : s.quantity), 'aria-label': 'Nowy stan w magazynie ' + name, 'data-wh': wid, class: 'qty-in' });
     const pp = el('input', { type: 'number', min: '0', step: '0.01', value: s.purchase_price == null ? '' : str(s.purchase_price), 'aria-label': 'Cena zakupu w magazynie ' + name, 'data-pp': wid, class: 'qty-in', title: 'Cena zakupu (netto) tego produktu w tym magazynie — do liczenia marży' });
-    const set = el('button', { type: 'button', class: 'secondary', write: 'produkty', 'data-wh': wid, title: 'Zapisuje wpisany stan i cenę zakupu (najpierw pokażemy podgląd). ' + STOCK_TIP, onclick: () => {
+    /** Co wpisano: { qty?, purchasePrice? } — tylko zmienione. */
+    const typed = () => { const q1 = Number(qty.value), t = pp.value.trim(), p1 = t === '' ? '' : Number(t.replace(',', '.')), p0 = s.purchase_price == null || s.purchase_price === '' ? '' : Number(s.purchase_price);
+      return { ...(q1 !== (Number(s.quantity) || 0) || qty.value.trim() === '' ? { qty: q1 } : {}), ...(p1 !== '' && p1 !== p0 ? { purchasePrice: p1 } : {}) }; };
+    const mark = () => tr.classList.toggle('dirty-row', Object.keys(typed()).length > 0);
+    const save = async () => {
       const bad = checkAmount(qty.value, 'Stan w „' + name + '”') || checkAmount(pp.value, 'Cena zakupu w „' + name + '”', { allowEmpty: true });
-      say(bad); if (bad) return;
-      const ch = [];
-      const q0 = Number(s.quantity) || 0, q1 = Number(qty.value);
-      if (q1 !== q0) ch.push({ label: 'Stan (szt.)', before: num(q0), after: num(q1) });
-      const p0 = s.purchase_price == null || s.purchase_price === '' ? '' : Number(s.purchase_price), p1 = pp.value.trim() === '' ? '' : Number(pp.value.replace(',', '.'));
-      if (p1 !== '' && p1 !== p0) ch.push({ label: 'Cena zakupu (zł)', before: p0 === '' ? '—' : money(p0), after: money(p1) });
-      if (!ch.length) { say('Nic nie zmieniono w magazynie „' + name + '”.'); return; }
-      previewModal({ id: 'prodStockConfirm', title: 'Zmienić dane w magazynie „' + name + '”?', rows: ch, write: 'produkty', okLabel: 'Zapisz w Selly',
-        note: 'Zmiana trafi do Selly. Nie tworzy ruchu w module Magazyny.',
-        onOk: async (close, fail) => {
-          const params = { id, whId: wid };
-          if (q1 !== q0) params.qty = q1;
-          if (p1 !== '' && p1 !== p0) params.purchasePrice = p1;
-          try { await api('products:setStock', params); await done('Zapisano w Selly', close)(); } catch (e) { fail('Nie udało się zapisać: ' + (e.message || 'błąd')); }
-        } });
-    } }, 'Ustaw');
+      say(''); if (bad) { tell(wid, bad, true); return; }
+      const ch = typed(), had = { quantity: Number(s.quantity) || 0, purchase_price: s.purchase_price == null ? null : s.purchase_price };
+      if (!Object.keys(ch).length) { tell(wid, 'Nic nie zmieniono w tym magazynie.'); return; }
+      const at = document.activeElement === pp ? 'input[data-pp="' + wid + '"]' : document.activeElement === qty ? 'input[data-wh="' + wid + '"]' : 'button[data-wh="' + wid + '"]';
+      const expect = { ...('qty' in ch ? { quantity: had.quantity } : {}), ...('purchasePrice' in ch ? { purchase_price: had.purchase_price } : {}) };
+      set.disabled = true; tell(wid, 'Zapisuję w Selly…');
+      try {
+        const r = await saveWithRisk(ok => api('products:setStock', { id, whId: wid, ...ch, quick: true, expect, ...ok }), { was: { quantity: had.quantity, purchase_price: had.purchase_price }, name });
+        if (!r) { tell(wid, 'Nic nie zapisano.'); return; }
+        const text = '✓ Zapisano: ' + ['qty' in ch ? 'stan ' + num(had.quantity) + ' → ' + num(ch.qty) : '', 'purchasePrice' in ch ? 'cena zakupu ' + (had.purchase_price == null || had.purchase_price === '' ? '—' : money(had.purchase_price)) + ' → ' + money(ch.purchasePrice) + ' zł' : ''].filter(Boolean).join(', ');
+        if ('qty' in ch) { s.quantity = ch.qty; nowQ.textContent = num(ch.qty); }
+        if ('purchasePrice' in ch) { s.purchase_price = ch.purchasePrice; nowP.textContent = money(ch.purchasePrice); }
+        mark();
+        // w innym wierszu coś jeszcze wpisano: nie wczytujemy karty od nowa, żeby tego nie zgubić
+        if (document.querySelector('#prodStock tr.dirty-row, #prodVariants tr.dirty-row') || !tr.isConnected) tell(wid, text, false, at); else await reload(false, () => tell(wid, text, false, at));
+      } catch (e) {
+        if (!changedInSelly(e)) { tell(wid, 'Nie udało się zapisać: ' + (e.message || 'błąd'), true); return; }
+        if (!tr.isConnected) { flash('', 'Magazyn „' + name + '”: nic nie zapisano, bo dane zmieniły się w Selly.', 'error'); return; }
+        const mine = [qty.value, pp.value];
+        await reload(false, () => {
+          const q = table() && table().querySelector('input[data-wh="' + wid + '"]'), p = table() && table().querySelector('input[data-pp="' + wid + '"]');
+          if (q && 'qty' in ch) q.value = mine[0]; if (p && 'purchasePrice' in ch) p.value = mine[1];
+          if (q) q.dispatchEvent(new Event('input', { bubbles: true }));
+          tell(wid, 'Nic nie zapisano: te dane zmieniły się w Selly po otwarciu karty. Obok są aktualne, Twoja wartość została w polu — sprawdź i kliknij „Ustaw”.', true, at);
+        });
+      } finally { set.disabled = false; }
+    };
+    const set = el('button', { type: 'button', class: 'secondary', write: 'produkty', 'data-wh': wid, title: 'Od razu zapisuje w Selly wpisany stan i cenę zakupu (Enter w polu też). Zapytamy tylko, gdy stan spadnie do 0 albo cena zakupu wygląda na pomyłkę. ' + STOCK_TIP, onclick: save }, 'Ustaw');
+    for (const i of [qty, pp]) { i.addEventListener('input', () => { mark(); tell(wid, ''); }); i.addEventListener('keydown', rowKeys(set, () => { qty.value = str(s.quantity == null ? 0 : s.quantity); pp.value = str(s.purchase_price); mark(); tell(wid, ''); }, () => tr.classList.contains('dirty-row'))); }
     const rm = el('button', { type: 'button', class: 'secondary small danger', write: 'produkty', 'data-whdel': wid, title: 'Odpina produkt od tego magazynu w Selly (zapytamy o potwierdzenie)', 'aria-label': 'Odepnij od magazynu ' + name, onclick: () =>
       previewModal({ id: 'prodStockDel', title: 'Odpiąć produkt od magazynu „' + name + '”?', danger: true, write: 'produkty', okLabel: 'Odepnij',
         intro: 'Produkt przestanie być prowadzony w tym magazynie w Selly' + (Number(s.quantity) ? ' — jego stan (' + num(s.quantity) + ' szt.) zniknie z sumy' : '') + '.',
         note: 'Ruchy w module Magazyny zostają bez zmian. Produkt możesz przypiąć ponownie.',
         onOk: async (close, fail) => { try { await api('products:stockRemove', { id, whId: wid }); await done('Odpięto od magazynu', close)(); } catch (e) { fail('Nie udało się odpiąć: ' + (e.message || 'błąd')); } } }) }, 'Odepnij');
-    return el('tr', null, el('td', { class: 'pk-ct' }, name), el('td', { class: 'n', 'data-label': 'Stan' }, num(s.quantity)), el('td', { class: 'n nw', 'data-label': 'Cena zakupu (zł)' }, s.purchase_price != null && s.purchase_price !== '' ? money(s.purchase_price) : '—'),
+    const nowQ = el('td', { class: 'n', 'data-label': 'Stan' }, num(s.quantity)), nowP = el('td', { class: 'n nw', 'data-label': 'Cena zakupu (zł)' }, s.purchase_price != null && s.purchase_price !== '' ? money(s.purchase_price) : '—');
+    const tr = el('tr', null, el('td', { class: 'pk-ct' }, name, el('div', { class: 'muted small', role: 'status', 'data-done': wid, hidden: true })), nowQ, nowP,
       el('td', { class: 'nw', 'data-label': 'Nowy stan' }, qty), el('td', { class: 'nw', 'data-label': 'Nowa cena zakupu' }, pp), el('td', { class: 'nw pk-vact' }, set, rm));
+    return tr;
   });
   // Przypięcie do magazynu, w którym produktu jeszcze nie ma
   const have = new Set(list.map(s => str(s.warehouse_id != null ? s.warehouse_id : s.id)));
@@ -71,17 +106,19 @@ export function stockPanel(o) {
     const wsel = el('select', { id: 'prodStockAddWh', 'aria-label': 'Magazyn' }, el('option', { value: '' }, '— wybierz magazyn —'), free.map(w => el('option', { value: str(w.id) }, w.name || 'Magazyn ' + w.id)));
     const aq = el('input', { type: 'number', min: '0', step: '1', value: '0', id: 'prodStockAddQty', 'aria-label': 'Stan początkowy', class: 'qty-in' });
     const ap = el('input', { type: 'number', min: '0', step: '0.01', id: 'prodStockAddPp', 'aria-label': 'Cena zakupu', class: 'qty-in', placeholder: 'opcjonalnie' });
-    const addBtn = el('button', { type: 'button', class: 'secondary', write: 'produkty', id: 'prodStockAddGo', title: 'Przypina produkt do wybranego magazynu w Selly (z podglądem)', onclick: () => {
+    const addBtn = el('button', { type: 'button', class: 'secondary', write: 'produkty', id: 'prodStockAddGo', title: 'Od razu przypina produkt do wybranego magazynu w Selly (Enter w polu też). Możesz go potem odpiąć.', onclick: async () => {
       const wName = wsel.value ? wsel.options[wsel.selectedIndex].textContent : '';
       const bad = (!wsel.value ? 'Wybierz magazyn.' : '') || checkAmount(aq.value, 'Stan początkowy', { int: true }) || checkAmount(ap.value, 'Cena zakupu', { allowEmpty: true });
       say(bad); if (bad) return;
-      previewModal({ id: 'prodStockAddConfirm', title: 'Przypiąć produkt do magazynu „' + wName + '”?', write: 'produkty', okLabel: 'Przypnij w Selly',
-        rows: [{ label: 'Magazyn', before: '', after: wName }, { label: 'Stan (szt.)', before: '', after: num(aq.value) }].concat(ap.value.trim() ? [{ label: 'Cena zakupu (zł)', before: '', after: money(ap.value.replace(',', '.')) }] : []),
-        onOk: async (close, fail) => {
-          try { await api('products:stockAdd', { id, whId: wsel.value, qty: Number(aq.value), ...(ap.value.trim() ? { purchasePrice: Number(ap.value.replace(',', '.')) } : {}) }); await done('Produkt przypięty do magazynu', close)(); }
-          catch (e) { fail('Nie udało się przypiąć: ' + (e.message || 'błąd')); }
-        } });
+      const wid = wsel.value, q = Number(aq.value);
+      addBtn.disabled = true;
+      try {
+        await api('products:stockAdd', { id, whId: wid, qty: q, ...(ap.value.trim() ? { purchasePrice: Number(ap.value.replace(',', '.')) } : {}) });
+        wsel.value = ''; aq.value = '0'; ap.value = '';
+        await reload(false, () => tell(wid, '✓ Przypięto do „' + wName + '”: stan ' + num(q) + ' szt.', false, 'input[data-wh="' + wid + '"]'));
+      } catch (e) { say('Nie udało się przypiąć: ' + (e.message || 'błąd')); } finally { addBtn.disabled = false; }
     } }, 'Przypnij');
+    for (const i of [aq, ap]) i.addEventListener('keydown', rowKeys(addBtn, null));
     addBox = filterSection('Przypnij do innego magazynu', el('div', { class: 'pk-upload' },
       el('label', { class: 'pk-f', title: 'Magazyn Selly, w którym produktu jeszcze nie ma' }, el('span', { class: 'pk-l tip' }, 'Magazyn'), wsel),
       el('label', { class: 'pk-f', title: 'Ile sztuk jest w tym magazynie na start' }, el('span', { class: 'pk-l tip' }, 'Stan (szt.)'), aq),
@@ -89,7 +126,7 @@ export function stockPanel(o) {
   }
   return el('div', { class: 'pk-sec' }, el('h3', null, 'Stany w magazynach ', el('span', { class: 'sub tip', title: STOCK_TIP }, '(na żywo z Selly)')),
     stockError || !Array.isArray(stock) ? el('div', { class: 'notice warn', role: 'status' }, 'Nie udało się pobrać stanów z Selly' + (stockError ? ' (' + textVal(stockError) + ')' : '') + '. Reszta danych jest aktualna.')
-      : rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'prodStock', class: 'pk-cards' }, el('thead', null, el('tr', null, th('Magazyn', 'Magazyn'), th('Stan', 'Stan w Selly (szt.)', 'n'),
+      : rows.length ? el('div', { class: 'table-wrap' }, el('table', { id: 'prodStock', 'data-product': str(id), class: 'pk-cards' }, el('thead', null, el('tr', null, th('Magazyn', 'Magazyn'), th('Stan', 'Stan w Selly (szt.)', 'n'),
         th('Cena zakupu (zł)', 'Cena zakupu przypisana do tego magazynu w Selly', 'n'), th('Nowy stan', STOCK_TIP), th('Nowa cena zakupu', 'Cena zakupu (netto) do zapisania; puste = bez zmiany'), th('Akcje', 'Zapis zmian albo odpięcie produktu od magazynu'))), el('tbody', null, rows)))
         : el('div', { class: 'empty' }, 'Produkt nie jest przypisany do żadnego magazynu.'),
     err, addBox,

@@ -26,6 +26,13 @@
 @media (max-width: 640px) {
   #modSm td.sm-items, #modSm td.sm-why { min-width: 160px; }
 }
+/* laptop (1366 px): „Kto pakuje” mieści się bez przewijania; dalsze kolumny — po przewinięciu (cień przy ostatniej kolumnie) */
+@media (min-width: 1100px) and (max-width: 1500px) {
+  #smTable :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  #modSm td.sm-items { min-width: 165px; }
+  #modSm #smTable td.sm-client { max-width: 110px; overflow-wrap: anywhere; }
+  #modSm #smTable td.sm-stock { min-width: 8em; }
+}
 /* „Towar w SM”: jeden produkt w wierszu, zawijanie zamiast wielokropka, kolor tylko na liczbie */
 #modSm td.sm-stock { min-width: 9.5em; max-width: 17em; }
 #modSm .sm-have { display: grid; gap: 1px; line-height: 1.3; }
@@ -139,9 +146,9 @@
 /* ── Telefon (≤ 640 px) ── */
 @media (max-width: 640px) {
   /* zakładki ekranu (Magazyny, SpeedMail): jeden rząd przewijany palcem zamiast kilku wierszy */
-  :is(#magnav, #magLedgerNav, #smNav).viewnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; padding-right: 36px; }
+  :is(#magnav, #magLedgerNav, #smNav).viewnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
   :is(#magnav, #magLedgerNav, #smNav).viewnav::-webkit-scrollbar { display: none; }
-  :is(#magnav, #magLedgerNav, #smNav).viewnav > :is(a, button) { flex: 0 0 auto; display: inline-flex; align-items: center; white-space: nowrap; }
+  :is(#magnav, #magLedgerNav, #smNav).viewnav > :is(a, button:not(.stick-toggle)) { flex: 0 0 auto; display: inline-flex; align-items: center; white-space: nowrap; }
   :is(#magnav, #magLedgerNav, #smNav).viewnav > a.wh-aside { margin-left: 0; flex: 0 0 auto; }
 
   /* sortowanie kart: jeden przewijany rząd */
@@ -188,6 +195,7 @@
   #smTable.lv-cards > tbody > tr > td.c + td { font-size: var(--fs-lg); font-weight: 700; }
   #smTable.lv-cards > tbody > tr > td:is(.sm-items, .sm-why, .sm-stock) { min-width: 0; max-width: none; }
   #smTable.lv-cards > tbody > tr#smMore > td { display: block; }
+  #smTable.lv-cards > tbody > tr > td:last-child > button.ghost { justify-self: start; padding-left: 0; }
   #smTable.lv-cards > thead > tr > th.c { min-width: 44px; min-height: 44px; justify-content: center; }
   #modSm .sm-picks > .spacer { display: none; }
   #modSm .seg, #modSm .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -267,3 +275,6 @@
   .mg-legend { flex-direction: column; }
   #mod-magazyny .row > button.primary, #mod-magazyny .row > button.secondary { flex: 1 1 auto; }
 }
+
+/* Przerwa bazy panelu: zostaje tylko to, co serwer zapasowy umie zapisać (plik paczki i „przesłane”) */
+#modSm.sm-zapas [data-write-section]:not(#smBatchSent) { display: none; }

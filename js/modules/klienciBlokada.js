@@ -1,9 +1,9 @@
 // Przełącznik „Blokada zamówień” w karcie klienta: stan i zapis przez natywny ekran `klient-blokada` (sesja Selly zalogowanego użytkownika;
 // formularz klienta w Selly, zmieniane tylko pole blokada_zamawiania). Zapis: podgląd zmian (dryRun) → przy zakładaniu blokady potwierdzenie → zapis → weryfikacja.
 // Gdy odczyt się nie uda (brak uprawnień, serwer niedostępny) zostaje zwykły link do karty w Selly.
-import { el, sellyLink, flash } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { sellyCall, saveOrAsk } from './sellyNative.js?v=9e08d673';
+import { el, sellyLink, flash } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { sellyCall, saveOrAsk } from './sellyNative.js?v=e1beff35';
 
 const SCREEN = 'klient-blokada', FIELD = 'blokada_zamawiania';
 let savedAt = 0;   // po zapisie w tym samym miejscu stoi przycisk o odwrotnym działaniu: drugi klik dwukliku nie może go trafić

@@ -1,6 +1,6 @@
 // Wspólne drobiazgi ekranu „Raporty sprzedaży” (raporty.js = powłoka i widok „Okres”, raportyLata.js = widok „Lata”): formaty liczb i dat,
 // różnica między okresem bieżącym a porównawczym, wykresy SVG w kolorach motywu.
-import { el, money } from '../core/ui.js?v=9e08d673';
+import { el, money } from '../core/ui.js?v=e1beff35';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const svg = (tag, attrs, ...kids) => {
@@ -18,8 +18,8 @@ export const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', '
 export const MONTHS_LONG = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 
 // ─── Daty (yyyy-MM-dd, południe UTC — bez przesunięć strefy) ────────────────
-export { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=9e08d673';
-import { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=9e08d673';
+export { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=e1beff35';
+import { isoOf, addDays, daysBetween, addYears, validIso } from './raportyDaty.js?v=e1beff35';
 const pad = n => String(n).padStart(2, '0');
 const parse = s => new Date(s + 'T12:00:00Z');
 export const ddmm = d => d.slice(8, 10) + '.' + d.slice(5, 7);
@@ -90,7 +90,10 @@ export function zoomButton(target, title, legend) {
     const dlg = el('dialog', { class: 'rp-zoom', 'aria-label': 'Powiększony wykres: ' + title }, el('div', { class: 'rp-zoom-head' }, el('h2', null, title), close), lg ? lg.cloneNode(true) : null, el('div', { class: 'rp-zoom-body' }));
     node.replaceWith(mark);
     dlg.lastChild.append(node);
-    const done = () => { if (mark.isConnected) mark.replaceWith(node); dlg.remove(); btn.focus(); };
+    const done = () => { if (mark.isConnected) mark.replaceWith(node); dlg.remove();
+      // raport przerysowany w międzyczasie: fokus na ten sam przycisk nowego wykresu
+      const b = btn.isConnected ? btn : [...document.querySelectorAll('.rp-zoombtn')].find(x => x.getAttribute('aria-label') === btn.getAttribute('aria-label'));
+      if (b) b.focus(); };
     close.onclick = () => dlg.close();
     dlg.addEventListener('close', done);
     dlg.addEventListener('click', ev => { if (ev.target === dlg) dlg.close(); });

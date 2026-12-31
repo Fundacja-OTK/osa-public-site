@@ -1,18 +1,18 @@
 // „Kto się logował” (tylko administrator panelu): konta Selly, które logowały się do panelu OSA — login, kiedy, do których części
 // panelu miały dostęp (wg uprawnień w Selly). Tylko do odczytu: dostęp nadaje się w Selly (Konto → Uprawnienia), nie tutaj (docs/auth.md).
-import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { TITLES, GRANTABLE, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { sessionsBox, endByLoginBox } from './sesje.js?v=9e08d673';
+import { el, isUnavailable, dateStr, flash } from '../core/ui.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { TITLES, GRANTABLE, GRANT_ONLY, GRANT_PRESETS, grantUntil } from '../lib/panelAuth.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { sessionsBox, endByLoginBox } from './sesje.js?v=e1beff35';
 
 const MSG_UNAVAILABLE = 'Lista logowań jest w bazie panelu, która ma teraz przerwę.';
 const PERMS_TIP = 'Panel OSA nie ma własnej listy uprawnionych: każdy loguje się swoim kontem Selly i widzi te części panelu, do których ma dostęp w Selly. Zmiany danych — kolumna „Może zmieniać”. Uprawnienia zmienia administrator sklepu w Selly (Konto → Grupy użytkowników / Uprawnienia); panel odczytuje je przy logowaniu i co godzinę.';
 const ADMIN_TIP = 'Administrator panelu OSA = konto, które w Selly ma dostęp do „Konta administratorów” (albo jest wpisane w konfiguracji Workera, ADMIN_LOGINS). Widzi zgłoszenia, zmiany w Selly i ten widok.';
 
 // Opis musi zgadzać się z regułami serwera (writePerm w shared/native/*.js) — pilnuje tests/sec/writeGates.test.js
-const GRANTS_COL_TIP = 'W których sekcjach ta osoba może zmieniać dane: administrator panelu we wszystkich, które widzi w Selly, inni tylko za Twoją zgodą tutaj. Zgoda obejmuje też: zwroty, reklamacje, dodatki na karcie klienta (blokada, limit, rabaty), zakładki produktu, pozycje subskrypcji oraz mapowanie statusów i dostaw Allegro (zgoda „Zamówienia”), a zgody „Producenci”, „Warianty i opcje” i „Blog” — także ich ekrany z Selly (prowizje, nazwy atrybutów, kategorie, tagi i komentarze bloga). Bez zgody w panelu, jeśli pozwala na to konto Selly tej osoby: kupony, oferty, stawki VAT, kraje, statusy, formy dostawy, przekierowania, strony i aktualności oraz pozostała konfiguracja sklepu. Dostęp do nich ograniczysz w Selly (Konto → Uprawnienia).';
+const GRANTS_COL_TIP = 'W których sekcjach ta osoba może zmieniać dane: administrator panelu we wszystkich, które widzi w Selly, inni tylko za Twoją zgodą tutaj. Zgoda obejmuje też: zwroty, reklamacje, dodatki na karcie klienta (blokada, limit, rabaty), zakładki produktu, pozycje subskrypcji oraz mapowanie statusów i dostaw Allegro (zgoda „Zamówienia”), a zgody „Producenci”, „Warianty i opcje” i „Blog” — także ich ekrany z Selly (prowizje, nazwy atrybutów, kategorie, tagi i komentarze bloga). „Strony i bloki HTML” to dodawanie i zmiana stron informacyjnych i bloków HTML. Bez zgody w panelu, jeśli pozwala na to konto Selly tej osoby: kupony, oferty, stawki VAT, kraje, statusy, formy dostawy, przekierowania, aktualności, menu i slajdy oraz pozostała konfiguracja sklepu. Dostęp do nich ograniczysz w Selly (Konto → Uprawnienia).';
 const GRANT_TIP = 'Zaznacz, aby ta osoba mogła zmieniać dane w tej sekcji (zapisywane w Selly) — z terminem wybranym obok zestawu. Podgląd nadal wynika z uprawnień w Selly. Zmiana działa od razu i jest zapisywana w dzienniku. Ręczna zmiana = „Własny zestaw”.';
 
 const S = { lv: null, alert: null };
@@ -69,7 +69,7 @@ async function saveSet(r, sections, preset, term, cell) {
 /** Komórka „Może zmieniać”: administrator — wszędzie; inni — zestaw (lista), termin, stan terminu, „Dostosuj ▾” z polami sekcji. */
 function grantsCell(r) {
   if (r.isAdmin) return el('span', { class: 'tip', title: 'Administrator panelu (dostęp do „Konta administratorów” w Selly) zmienia dane we wszystkich swoich sekcjach' }, 'wszędzie (administrator)');
-  const sections = (r.perms || []).filter(p => GRANTABLE.includes(p)).sort((a, b) => (TITLES[a] || a).localeCompare(TITLES[b] || b, 'pl'));
+  const sections = [...new Set([...(r.perms || []), ...GRANT_ONLY])].filter(p => GRANTABLE.includes(p)).sort((a, b) => (TITLES[a] || a).localeCompare(TITLES[b] || b, 'pl'));
   const expired = r.grantsExpired || [];
   if (!sections.length && !expired.length) return el('span', { class: 'muted', title: 'Konto Selly tej osoby nie ma podglądu żadnej sekcji, w której panel może dać zgodę na zmiany' }, '—');
   const grants = r.grants || [];

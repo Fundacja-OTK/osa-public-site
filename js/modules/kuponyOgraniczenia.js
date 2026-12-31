@@ -1,14 +1,14 @@
-// Ograniczenia kuponu (Selly rabaty.kuponyRabatoweEdycja): panel je POKAZUJE, ale nie zapisuje — opis formularza (docs/selly-screens/rabaty.kuponyRabatoweEdycja.md)
-// nie wyjaśnia przypisywania produktów i tagów ani znaczenia części opcji, więc edycja zostaje w Selly.
+// Ograniczenia kuponu (Selly rabaty.kuponyRabatoweEdycja): panel POKAZUJE wszystkie, a zapisuje tylko opisane wprost („nie działa na…”, „bez sumowania”: pola w kupony.js) — opis formularza (docs/selly-screens/rabaty.kuponyRabatoweEdycja.md)
+// nie wyjaśnia przypisywania produktów i tagów ani znaczenia części opcji, więc ich edycja zostaje w Selly.
 // Kopia kuponu nie przenosi żadnego z nich, dlatego wypisujemy brakujące ograniczenia i kopia powstaje WYŁĄCZONA (koniec ważności = wczoraj),
 // dopóki użytkownik nie potwierdzi, że je sprawdził.
-import { el } from '../core/ui.js?v=9e08d673';
-import { DATES, couponLimits, copyPlan, endedBefore } from './kuponyLogika.js?v=9e08d673';
+import { el } from '../core/ui.js?v=e1beff35';
+import { DATES, couponLimits, copyPlan, endedBefore } from './kuponyLogika.js?v=e1beff35';
 
 const NOT_READ = 'Panel nie widzi produktów, tagów ani form dostawy przypisanych do kuponu. Sprawdź je w Selly.';
 const line = x => (x.values.length === 1 && x.values[0] === 'tak' ? x.label : x.label + ': ' + (x.values.length > 3 ? x.values.length : x.values.join(', ')));
 const fullList = items => el('dl', { class: 'ord-dl' }, items.flatMap(x => [el('dt', null, x.label), el('dd', null, x.values.join(', '))]));
-const sellyA = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener', class: 'btn-secondary', title: 'Otwiera ten kupon w Selly, w nowej karcie. Ograniczenia zmienisz tylko tam.' }, text);
+const sellyA = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener', class: 'btn-secondary', title: 'Otwiera ten kupon w Selly, w nowej karcie. Kategorie, producentów, tagi i sposób naliczania zmienisz tylko tam.' }, text);
 
 /** Blok „Ograniczenia” na karcie kuponu: krótkie podsumowanie, pełna lista zwinięta. */
 export function limitsCard({ d, skip }) {
@@ -16,7 +16,7 @@ export function limitsCard({ d, skip }) {
   return el('div', { class: 'card', id: 'kupLimits' }, el('h3', null, 'Ograniczenia'),
     !l.known ? el('p', { class: 'notice warn' }, 'Selly nie pokazało opcji ograniczeń tego kuponu. Sprawdź je w Selly.') : null,
     l.items.length ? el('ul', { id: 'kupLimitsSum' }, l.items.map(x => el('li', null, line(x)))) : l.known ? el('p', { id: 'kupLimitsSum' }, 'W formularzu Selly nie zaznaczono dodatkowych ograniczeń.') : null,
-    el('p', { class: 'muted small' }, NOT_READ + ' Ograniczenia zmienisz przyciskiem „Otwórz w Selly ↗” u góry.'),
+    el('p', { class: 'muted small' }, NOT_READ + ' Kategorie, producentów i sposób naliczania zmienisz przyciskiem „Otwórz w Selly ↗” u góry, pozostałe niżej, w części „Kiedy kupon nie działa”.'),
     l.items.some(x => x.values.length > 3) ? el('details', { class: 'nat-opts', id: 'kupLimitsAll' }, el('summary', null, 'Pokaż pełną listę'), fullList(l.items)) : null);
 }
 

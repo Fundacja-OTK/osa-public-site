@@ -4,13 +4,13 @@
 // z ponawianiem tym samym opId i wyraźnym stanem „Nie zapisano”. Wpisane wartości są w szkicu (sessionStorage) — przeładowanie ich nie gubi.
 // Tryby: „Szukaj / skanuj” (?q=), „Regał” (?tryb=regal&lok=H), „Braki” (?tryb=braki&brak=loc|weight|dims|ean); bieżący produkt: &id=.
 // Backend: products:list (q / location / missing, sort 'loc'), products:update (pola + opId), products:setStock (stan w jednym magazynie + opId).
-import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=9e08d673';
-import { api, canWriteSection, ctx } from '../core/client.js?v=9e08d673';
-import { dirtyTracker, normValue } from '../core/dirty.js?v=9e08d673';
-import { addLeaveGuard } from '../core/router.js?v=9e08d673';
-import { registerListKeys } from '../core/shortcuts.js?v=9e08d673';
-import { createSaveQueue } from '../core/saveQueue.js?v=9e08d673';
-import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=9e08d673';
+import { el, flash, thumb, loadingBox, emptyState, segmented, toggleSwitch, isUnavailable } from '../core/ui.js?v=e1beff35';
+import { api, canWriteSection, ctx } from '../core/client.js?v=e1beff35';
+import { dirtyTracker, normValue } from '../core/dirty.js?v=e1beff35';
+import { addLeaveGuard } from '../core/router.js?v=e1beff35';
+import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
+import { createSaveQueue } from '../core/saveQueue.js?v=e1beff35';
+import { scanSupported, cameraScan, NO_CAMERA } from '../core/scan.js?v=e1beff35';
 
 const HASH = '#/produkty/tryb-magazynowy';
 const QKEY = 'osa-pwm-queue', DKEY = 'osa-pwm-draft:', RKEY = 'osa-pwm-recent';
@@ -126,7 +126,7 @@ export function mount(box, o0) {
     if (S.mode === 'braki') p.set('brak', S.brak);
     if (S.cur) p.set('id', pid(S.cur));
     const h = HASH + (p.toString() ? '?' + p.toString() : '');
-    if (location.hash !== h) { try { history.replaceState(history.state, '', h); } catch (e) { /* bez zapisu adresu */ } }
+    if (location.hash !== h && location.hash.split('?')[0] === HASH) { try { history.replaceState(history.state, '', h); } catch (e) { /* bez zapisu adresu */ } }
   }
 
   // ── Skróty (dołączone do skrótów listy produktów — ten sam ekran) ──

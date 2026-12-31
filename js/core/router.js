@@ -60,13 +60,16 @@ function createRouter() {
   let curIdx = 1, pos = 1, shown = null, asking = 0;
   const hashIn = u => { const i = String(u || '').indexOf('#'); return i < 0 ? '' : String(u).slice(i); };
   const idxOf = () => { const n = history.state && history.state.osaIdx; return Number.isInteger(n) ? n : null; };
-  const stamp = n => { pos = n; try { history.replaceState({ ...(history.state || {}), osaIdx: n }, ''); } catch (e) { /* bez numeru */ } };
+  // Adres zmieniony, zanim panel się uruchomił, nie ma numeru; miejsce w historii podaje wtedy przeglądarka (Navigation API), żeby „wstecz” nie wyglądało jak nowy wpis
+  const navIdx = () => { try { const i = navigation.currentEntry.index; return Number.isInteger(i) && i >= 0 ? i : null; } catch (e) { return null; } };
+  let posNav = null;
+  const stamp = n => { pos = n; posNav = navIdx(); try { history.replaceState({ ...(history.state || {}), osaIdx: n }, ''); } catch (e) { /* bez numeru */ } };
   function onHash(ev) {
     if (!ev || !ev.oldURL) return again();   // zdarzenie z kodu panelu = pokaż bieżący ekran od nowa
     if (!asking) shown = hashIn(ev.oldURL);
-    const n = idxOf(), pushed = n === null;
-    if (pushed) stamp(pos + 1); else pos = n;
-    if (pos === curIdx) { resolveSeq++; appNav = false; return undefined; }   // przeglądarka wróciła na pokazany ekran — nie rysujemy go od nowa
+    const n = idxOf(), ni = navIdx(), back = n === null && ni !== null && posNav !== null && ni < posNav, pushed = n === null && !back;
+    if (back) stamp(pos + ni - posNav); else if (pushed) stamp(pos + 1); else { pos = n; posNav = ni; }
+    if (pos === curIdx) { if (asking) resolveSeq++; appNav = false; return undefined; }   // przeglądarka wróciła na pokazany ekran — nie rysujemy go od nowa
     return resolve(pushed);
   }
   const again = () => { if (!asking) shown = location.hash; return resolve(); };
@@ -74,7 +77,7 @@ function createRouter() {
   function stay(pushed) {
     const d = curIdx - pos;
     if (pushed || !d) history.replaceState(history.state, '', shown);
-    if (d) { pos = curIdx; history.go(d); }
+    if (d) { pos = curIdx; if (posNav !== null) posNav += d; history.go(d); }
   }
 
   function register(mod) {
@@ -91,6 +94,9 @@ function createRouter() {
 
   function go(path, opts) {
     const h = '#/' + String(path).replace(/^[#/]+/, '');
+    // Kliknięto link, a przeglądarka jeszcze tego nie zgłosiła (hashchange w kolejce): spóźniona poprawka adresu z poprzedniego ekranu
+    // (np. lista odświeżona w tle zapisuje swoje filtry) nadpisałaby nowy adres i klik by przepadł
+    if (opts && opts.replace && lastHash !== null && !asking && idxOf() !== pos) return;
     appNav = true;
     if (opts && opts.replace && !asking) shown = location.hash;
     if (opts && opts.replace) history.replaceState(history.state, '', h); else if (location.hash !== h) location.hash = h;
@@ -170,7 +176,7 @@ function createRouter() {
       if (msg) {
         asking++;
         let leave = false;
-        try { leave = await (await import('./confirm.js?v=9e08d673')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' }); } finally { asking--; }
+        try { leave = await (await import('./confirm.js?v=e1beff35')).askConfirm(msg, { title: 'Opuścić stronę?', confirmLabel: 'Opuść' }); } finally { asking--; }
         if (seq !== resolveSeq) return;   // w trakcie pytania adres znów się zmienił — rozstrzyga nowsze przejście
         if (!leave) { appNav = false; stay(pushed); return; }
       }
@@ -264,6 +270,11 @@ export const prefetch = id => R.prefetch(id);
 export const listModules = () => R.listModules();
 /** Przejście do trasy: go('/magazyny/stany'). Ta sama trasa nie wywoła zdarzenia — wołamy ręcznie. */
 export const go = (path, opts) => R.go(path, opts);
+/**
+ * Czy użytkownik jest nadal tam, gdzie zaczął zapis: const here = placeMark(formularz); await api(…); if (here()) go('/…').
+ * Ta sama ścieżka (bez filtrów „?…”) i ten sam, niewymieniony element. Bez tego odpowiedź po wyjściu przenosiła go z powrotem albo rysowała kartę A pod adresem B.
+ */
+export const placeMark = node => { const path = () => location.hash.split('?')[0], at = path(); return () => path() === at && (!node || node.isConnected); };
 export const addLeaveGuard = fn => R.addLeaveGuard(fn);
 /** Komunikat strażnika dla bieżącego adresu (np. niezapisane zmiany) albo null — dla odświeżenia strony poza routerem. */
 export const leaveMessage = () => R.leaveMessage();

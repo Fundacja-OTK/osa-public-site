@@ -1,15 +1,15 @@
 // Formularz klienta (dodawanie i edycja) — walidacja po stronie przeglądarki lustrzana do Workera (clients.js), który i tak sprawdza wszystko.
 // Podstawy na wierzchu, reszta w zwijanych sekcjach (faktura, ceny i grupa, zaawansowane). Zapis wysyła tylko zmienione pola.
-import { el, dateInput, plural } from '../core/ui.js?v=9e08d673';
-import { sameValue } from '../core/dirty.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
+import { el, dateInput, plural } from '../core/ui.js?v=e1beff35';
+import { sameValue } from '../core/dirty.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true';
 const DISC = 'disc';   // „Indywidualny rabat” w wyborze poziomu cen (jak radio w Selly); zapis: price_level 0 + discount X (docs/verification.md)
 const pctText = v => String(v).replace('.', ',');
 // Walidatory (czysta logika, wspólna z importem CSV): klienciValid.js
-export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=9e08d673';
-import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=9e08d673';
+export { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=e1beff35';
+import { nipError, postcodeError, emailError, phoneError, fixPostcode } from './klienciValid.js?v=e1beff35';
 
 // ─── Rabat klienta a marża minimalna ───
 // Jedno pytanie dla wszystkich dróg zapisu; rozstrzyga serwer (modules/clientDiscount.js Workera): rabat zbyt wysoki dla części produktów wraca jako odmowa 409

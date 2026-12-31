@@ -4,13 +4,13 @@
 //   „Opcje sprzedaży” (pola formularza produktu Selly bez API: bestseller, przedsprzedaż, prezent, import…) oraz sekcja „Sposób wyświetlania wariantów” w zakładce Warianty
 //   (mountSellySection). Zapis: tylko zmienione pola → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Uprawnienia i allowlisty rozstrzyga serwer (panelAuth + silnik natywny); tu nic nie jest ukryte „dla ochrony”.
-import { el, sellyLink, flash } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { ctx } from '../core/client.js?v=9e08d673';
-import { sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP, isUnsure, unsureBody } from './sellyNative.js?v=9e08d673';
-import { showWhenDirty, guardForm } from '../core/dirty.js?v=9e08d673';
-import { fileUploadBox } from './produktKartaPliki.js?v=9e08d673';
-import { sellyIdQuery } from './_placeholder.js?v=9e08d673';
+import { el, sellyLink, flash } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { ctx } from '../core/client.js?v=e1beff35';
+import { sellyCall, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, changeList, SAVE_TIP, isUnsure, unsureBody } from './sellyNative.js?v=e1beff35';
+import { showWhenDirty, guardForm } from '../core/dirty.js?v=e1beff35';
+import { fileUploadBox } from './produktKartaPliki.js?v=e1beff35';
+import { sellyIdQuery } from './_placeholder.js?v=e1beff35';
 
 /** Zapis w drodze blokuje drugie kliknięcie (bez drugiego żądania). */
 function once(fn) { let busy = false; return async () => { if (busy) return; busy = true; try { return await fn(); } finally { busy = false; } }; }
@@ -98,7 +98,7 @@ const tableEl = t => el('div', { class: 'table-wrap' }, el('table', null, el('th
   el('tbody', null, t.rows.map(r => el('tr', null, r.map(c => el('td', null, c)))))));
 
 /** Pliki do pobrania produktu: linki pobrania (tylko https) i tabele z Selly; „Usuń” przy wierszu tylko dla administratora i tylko gdy Selly pokazuje przycisk usuwania (rowDel). */
-function filesBlock(d, screen, id, reload) {
+function filesBlock(d, screen, id, reload, upl) {   // upl: { sent, kind } — wyniki wgrania sprzed odświeżenia listy
   const admin = !!(ctx.boot && ctx.boot.isAdmin), rowDel = (t, r) => admin ? (d.rowDel || []).find(x => x.t === t && x.r === r) : null;
   const msg = el('div', { role: 'status', id: 'pzFilesMsg' });
   const remove = (itemId, label) => sellyCall({ op: 'delete', screen, id, itemId, dryRun: true }).then(pre => {
@@ -125,14 +125,14 @@ function filesBlock(d, screen, id, reload) {
     ...tabs.map(tbl),
     tabs.length || files.length ? null : el('p', { class: 'muted', id: 'pzFilesNone' }, 'Produkt nie ma plików do pobrania.'),
     msg,
-    fileUploadBox({ id, reload }),
+    fileUploadBox({ id, reload: (sent, kind) => reload({ sent, kind }), ...upl }),
     admin ? null : el('p', { class: 'muted small' }, 'Usunąć plik z listy może administrator panelu.'));
 }
 
 const STAYS = r => 'Formularz zostaje bez zmian: ' + ((r && r.error) || 'nie udało się pobrać aktualnych danych z Selly') + ' — spróbuj ponownie za chwilę';
 /** Edytowalna zakładka z jednego ekranu osadzonego. */
-async function editable(host, id, screen, o, again) {   // again: niezapisane wartości po konflikcie / odświeżeniu listy plików (restoreForm)
-  if (!again) host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
+async function editable(host, id, screen, o, again, upl) {   // again: niezapisane wartości po konflikcie / odświeżeniu listy plików (restoreForm); upl: wyniki wgrania plików
+  if (!again && !upl) host.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
   const r = await sellyCall({ op: 'read', screen, view: 'record', id });
   if (again && !(r && r.ok && r.data && r.data.canSave)) { flash('', STAYS(r)); return; }
   const d = r && r.ok && r.data;
@@ -150,7 +150,7 @@ async function editable(host, id, screen, o, again) {   // again: niezapisane wa
   }
   const text = (n, v) => { const c = ctl.get(n); if (c.tagName === 'SELECT') { const op = [...c.options].find(x => x.value === v); return op ? op.textContent : v; } return c.type === 'checkbox' ? (v ? 'tak' : 'nie') : v; };
   const collect = () => Object.fromEntries([...ctl].filter(([n, c]) => !c.disabled && valueOf(c) !== orig[n]).map(([n, c]) => [n, valueOf(c)]));
-  const redo = (mine, text) => editable(host, id, screen, o, Object.keys(mine).length ? { mine, seen: { ...orig }, text } : undefined);
+  const redo = (mine, text, upl) => editable(host, id, screen, o, Object.keys(mine).length ? { mine, seen: { ...orig }, text } : undefined, upl);
   const save = once(async () => {
     const changes = collect(), expect = Object.fromEntries(Object.keys(changes).map(n => [n, orig[n]]));
     if (!Object.keys(changes).length) { flash('', 'Bez zmian — nic do zapisania'); return; }
@@ -177,7 +177,7 @@ async function editable(host, id, screen, o, again) {   // again: niezapisane wa
   });
   const fileTables = !!o.files;
   const ref = fileTables ? [] : (d.tables || []).filter(t => t.rows.length);
-  const filesBox = fileTables ? filesBlock(d, screen, id, () => redo(collect(), 'Lista plików odświeżona. Twoje niezapisane zmiany zostały w formularzu.')) : null;
+  const filesBox = fileTables ? filesBlock(d, screen, id, u => redo(collect(), 'Lista plików odświeżona. Twoje niezapisane zmiany zostały w formularzu.', u), upl) : null;
   // „Zapisz…” pojawia się dopiero przy rzeczywistej zmianie pola (jak pasek zapisu karty)
   const saveBtn = can ? el('button', { type: 'button', class: 'primary', id: 'pzSave_' + screen, write: 'produkty', title: SAVE_TIP, onclick: save }, o.saveLabel) : null;
   const isDirty = () => Object.keys(collect()).length > 0;
@@ -379,11 +379,11 @@ async function pickEditor(host, id, s, keep) {   // keep.was: przypisane przy ot
   }));
   const list = el('div', { class: 'pk-chks', id: 'pzTags_' + s.screen }, boxes);
   list.addEventListener('change', upd);
-  // ── nowy tag (ekran tagi-ed: podgląd → potwierdzenie → dodanie), potem zaznaczony na liście ──
+  // ── nowy tag (ekran tagi-ed): jedno kliknięcie albo Enter, potem zaznaczony na liście; wynik przy polu ──
   const newIn = el('input', { type: 'text', id: 'pzTagNew', maxlength: String(TAG_MAX), placeholder: 'np. Prezent na święta', 'aria-label': 'Nazwa nowego tagu',
     title: 'Nazwa nowego tagu (do ' + TAG_MAX + ' znaków). Tag pojawi się w sklepie (strona tagu, filtry), gdy przypiszesz go do produktu.' });
   const newMsg = el('div', { class: 'muted small', role: 'status', id: 'pzTagNewMsg' });
-  const newBtn = el('button', { type: 'button', class: 'secondary', id: 'pzTagNewGo', write: 'tagi', title: 'Dodaje nowy tag w Selly (z podglądem przed zapisem) i zaznacza go dla tego produktu' }, 'Dodaj tag…');
+  const newBtn = el('button', { type: 'button', class: 'secondary', id: 'pzTagNewGo', write: 'tagi', title: 'Od razu dodaje nowy tag w Selly i zaznacza go dla tego produktu (przypisze go „Zapisz tagi”)' }, 'Dodaj tag');
   const pickedNow = () => new Set(boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value));
   newBtn.addEventListener('click', async () => {
     const name = newIn.value.trim();
@@ -401,23 +401,26 @@ async function pickEditor(host, id, s, keep) {   // keep.was: przypisane przy ot
     const pre = await sellyCall({ op: 'create', screen: 'tagi-ed', values, dryRun: true });
     newBtn.disabled = false;
     if (!pre || !pre.ok) { newMsg.textContent = (pre && pre.error) || 'Nie udało się przygotować dodawania tagu.'; return; }
-    confirmDialog({ id: 'pzTagNewConfirm', title: 'Dodać tag w Selly?', confirmLabel: 'Dodaj w Selly', focus: 'ok', write: 'tagi',
+    return saveOrAsk(pre, go => { confirmDialog({ id: 'pzTagNewConfirm', title: 'Dodać tag w Selly?', confirmLabel: 'Dodaj w Selly', focus: 'ok', write: 'tagi',
       body: el('div', null, el('p', null, 'Nowy tag: ', el('strong', null, name)),
         el('p', { class: 'muted small' }, 'Tag trafi do listy tagów sklepu. Po dodaniu zaznaczymy go dla tego produktu — przypiszesz go przyciskiem „Zapisz tagi”.'),
         pre.data && pre.data.warn ? el('p', { class: 'muted small' }, pre.data.warn) : null),
-      onConfirm: ({ close, fail }) => run(close, fail) });
-      async function run(close, fail) {
-        const r = await sellyCall({ op: 'create', screen: 'tagi-ed', values });
-        if (isUnsure(r)) { close(); newMsg.replaceChildren(...unsureBody('create', r, () => run(() => {}, m => { newMsg.textContent = m; }))); return; }
+      onConfirm: ({ close }) => go(close) }); }, run);
+      async function run(extra, close) {
+        newBtn.disabled = true; newMsg.textContent = 'Dodaję w Selly…';
+        const r = await sellyCall({ op: 'create', screen: 'tagi-ed', values, ...extra });
+        newBtn.disabled = false; newMsg.textContent = '';
+        if (isUnsure(r)) { close(); newMsg.replaceChildren(...unsureBody('create', r, () => run(extra, () => {}))); return; }
         if (!r || !r.ok || r.data.failed) {
           const m = r && r.ok ? (((r.data.notices || []).find(n => n.kind === 'error') || {}).text || 'Selly odrzuciło tag') : (r && r.error) || 'błąd';
-          fail('Nie udało się dodać tagu: ' + m); return;
+          close(); newMsg.textContent = 'Nie udało się dodać tagu: ' + m; newIn.focus(); return;
         }
         close();
         const picked = pickedNow();
         await pickEditor(host, id, s, { picked, add: name });
         const found = [...host.querySelectorAll('#pzTags_' + s.screen + ' label')].some(l => same(l.textContent, name) && l.querySelector('input:checked'));
         const m2 = host.querySelector('#pzTagNewMsg');
+        const save2 = host.querySelector('#pzSave_' + s.screen); if (found && save2 && !save2.hidden) save2.focus();
         if (m2) m2.textContent = found ? 'Tag „' + name + '” dodany w Selly i zaznaczony — kliknij „Zapisz tagi”, aby przypisać go do produktu.'
           : 'Tag dodany w Selly, ale nie widać go jeszcze na liście — odśwież sekcję za chwilę.';
         flash('', 'Dodano tag w Selly');

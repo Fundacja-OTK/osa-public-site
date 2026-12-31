@@ -2,13 +2,14 @@
 // zaznaczenie przetrwające zmianę strony z przyklejonym paskiem akcji, stan w adresie, stany ładowania / pusto / błąd,
 // opcjonalnie świeżość (core/liveRefresh.js) i pamięć odczytów (core/cache.js). Logika bez DOM: core/listLogic.js.
 // API i przykład: docs/list-view.md. Identyfikatory elementów = prefiks `id` + nazwa (np. cliTable, cliSelCount, zsPrev).
-import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=9e08d673';
-import { go } from './router.js?v=9e08d673';
-import { cachedRead } from './cache.js?v=9e08d673';
-import { liveRefresh, freshStamp } from './liveRefresh.js?v=9e08d673';
-import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=9e08d673';
-import * as LL from './listLogic.js?v=9e08d673';
-import { rememberList, takeQ, listMem } from './recents.js?v=9e08d673';
+import { el, debounce, store, cnt, loadingBox, emptyState, sortTh, pager, field, filterLayout, filterSection, columnMenu, tapOpen, selOffNote, colWidths, matchSearch, SEARCH_TIP, placePop, reportHandled, errorDetails, flash, menuButton } from './ui.js?v=e1beff35';
+import { go } from './router.js?v=e1beff35';
+import { cachedRead } from './cache.js?v=e1beff35';
+import { writeMark } from './client.js?v=e1beff35';
+import { liveRefresh, freshStamp } from './liveRefresh.js?v=e1beff35';
+import { shortcuts, registerListKeys, rememberRecords, noteRow, restoreRow } from './shortcuts.js?v=e1beff35';
+import * as LL from './listLogic.js?v=e1beff35';
+import { rememberList, takeQ, listMem } from './recents.js?v=e1beff35';
 
 // data-label = nazwa kolumny: na telefonie (≤ 640 px) wiersz to karta „etykieta – wartość” (CSS .lv-cards), bez przewijania w poziomie
 const td = (c, v) => {
@@ -17,6 +18,9 @@ const td = (c, v) => {
   if (lbl && !t.hasAttribute('data-label')) t.setAttribute('data-label', lbl);
   return t;
 };
+/** Dotknięcie obok pola wyboru, ale w jego komórce, zaznacza — zamiast nic nie robić albo otworzyć kartę wiersza. */
+const tapCheck = e => { if (e.target !== e.currentTarget) return; e.stopPropagation(); const i = e.currentTarget.querySelector('input'); if (i && !i.disabled) i.click(); };
+
 /** Opis listy (zwykły tekst bez kontrolek) — na telefonie zwinięty do jednej linii, dotknięcie rozwija (CSS .lv-desc). */
 function introNode(n) {
   if (!(n instanceof Element) || n.querySelector('button, a, input, select, textarea, [tabindex]') || (n.textContent || '').trim().length < 60) return n;
@@ -236,11 +240,12 @@ export function listView(o0) {
     S.view = paged ? LL.pageSlice(rows, LL.clampPage(st.page, rows.length, st.size), st.size) : rows;
   }
   async function load(kind) {
-    const my = ++S.seq;
+    const my = ++S.seq, soft = !!(kind && kind.soft), mark = writeMark();   // soft = powrót na niezmienioną listę (mount → canKeep)
+    if (soft) kind = undefined;
     S.err = null; S.renderErr = false;
     // pierwsze wczytanie: szkielet tabeli z prawdziwymi nagłówkami (na telefonie — karty), później stare dane przyciemnione
     if (!S.data) u.results.replaceChildren(loadingBox(o.loadingText || 'Wczytuję…', { variant: 'table', cols: visibleCols().map(c => LL.textOf(c.label)), check: !!o.select, rows: Math.min(8, S.st.size || 8), cards: o.cards !== false }));
-    else if (!(kind && kind.background)) u.results.classList.add('fade');
+    else if (!soft && !(kind && kind.background)) u.results.classList.add('fade');
     let d;
     try { d = await fetchData(S.st, kind); } catch (e) {
       if (my !== S.seq) return;
@@ -249,7 +254,10 @@ export function listView(o0) {
       render(); return;
     }
     if (my !== S.seq) return;
-    S.data = d || { rows: [] };
+    if (soft && S.data && S.shown && sameData(S.data, d)) { S.data = d; keepRows(mark); return; }
+    // w trakcie sprawdzania użytkownik zaczął zmieniać coś w tabeli (np. cenę): nie zabieramy mu wpisanej wartości, tylko mówimy, że są nowsze dane
+    if (soft && !keepable()) { newerNotice(); return; }
+    S.data = d || { rows: [] }; S.shown = null;
     u.results.classList.remove('fade');
     if (!o.local && paged && S.data.total != null) {
       const pages = LL.pageCount(S.data.total, S.data.pageSize || S.st.size);
@@ -266,8 +274,34 @@ export function listView(o0) {
       // synchronizacji moduł i tak pisze „dane z: —”) chowamy duplikat; zwalnia też miejsce przy strzałce zwijania paska
       if (u.fresh && o.info instanceof Element) o.info.hidden = /^\s*dane z:/i.test(o.info.textContent || '');
       const draw = () => render(true);
-      if (kind && (kind.background || kind.manual)) keepScroll(draw); else draw();
+      if (soft || (kind && (kind.background || kind.manual))) keepScroll(draw); else draw();
+      S.shown = { key: stateKey(), at: Date.now(), mark };
     } catch (e) { renderFailed(e); }
+  }
+  // ─── Powrót na listę (`keepOnReturn`) ───
+  // Ten sam widok, dane sprzed chwili i żadnego zapisu w tej karcie od ich pobrania → wiersze zostają od razu (bez przyciemnienia), a serwer
+  // sprawdzamy w tle: te same dane = nic się nie przerysowuje, inne = lista podmienia się w miejscu. Po zapisie — zwykłe wczytanie (przyciemnione).
+  const KEEP_MS = 5 * 60 * 1000;
+  const stateKey = () => LL.writeState(S.st, spec) + '|' + JSON.stringify(spec.mem);
+  const keepable = () => (typeof o.keepOnReturn === 'function' ? !!o.keepOnReturn() : !!o.keepOnReturn);
+  const canKeep = () => keepable() && LL.keepOnReturn(S.shown, { key: stateKey(), now: Date.now(), mark: writeMark(), maxAgeMs: KEEP_MS }) && !S.err && !S.only && !!u.results.querySelector('#' + p + 'Table');
+  const sameData = (a, b) => { const f = d => JSON.stringify({ ...d, syncedMs: 0, stamp: 0 }); return !!b && f(a) === f(b); };
+  /** Dane bez zmian: tabela zostaje, odświeżają się tylko znacznik świeżości, liczniki modułu (onData) i zapamiętany wiersz. */
+  function keepRows(mark) {
+    try {
+      prepare();
+      if (u.live) u.live.loaded(S.data.stamp);
+      if (u.fresh) u.fresh.set(S.data.syncedMs);
+      if (o.onData) o.onData(S.data, S.st);
+      if (u.fresh && o.info instanceof Element) o.info.hidden = /^\s*dane z:/i.test(o.info.textContent || '');
+      S.shown = { key: stateKey(), at: Date.now(), mark };
+    } catch (e) { renderFailed(e); }
+  }
+  function newerNotice() {
+    if (document.getElementById(p + 'Newer')) return;
+    S.shown = null;
+    u.results.prepend(el('div', { class: 'notice info', role: 'status', id: p + 'Newer' }, 'Na liście są nowsze dane. Zapisz albo cofnij swoje zmiany, a potem ',
+      el('button', { type: 'button', class: 'link', onclick: () => load() }, 'wczytaj listę ponownie')));
   }
   /** Wyjątek przy rysowaniu: zgłoś (raport błędów, bez globalnego paska), porzuć dane i pokaż komunikat z ponowieniem. */
   function renderFailed(e) {
@@ -337,19 +371,20 @@ export function listView(o0) {
     // pole w nagłówku: wiersze tej strony albo (`select.mode: 'all'`) wszystkie pasujące do filtrów, ze wszystkich stron
     const headRows = () => (allMode && !S.only ? S.all : rows).filter(r => !noSel(r));
     const nAll = allMode ? headRows().length : 0;
-    const head = el('tr', null, o.select ? el('th', { class: 'c' }, el('input', { type: 'checkbox', id: p + 'SelAll',
+    const head = el('tr', null, o.select ? el('th', { class: 'c', onclick: tapCheck }, el('input', { type: 'checkbox', id: p + 'SelAll',
       'aria-label': allMode ? 'Zaznacz wszystkie pasujące do filtrów' : 'Zaznacz wszystkie na tej stronie', disabled: allMode && !nAll,
       title: allMode ? (nAll ? 'Zaznacza wszystkie pozycje pasujące do filtrów (' + nAll + ', ' + (paged ? 'ze wszystkich stron' : 'cała lista') + '), a gdy wszystkie są zaznaczone — czyści zaznaczenie' : 'Brak pozycji do zaznaczenia')
         : 'Zaznacz lub odznacz wszystkie pozycje na tej stronie (zaznaczenie z innych stron zostaje)',
       onchange: () => { const hr = headRows(), on = LL.headSelects(S.sel, hr.map(rowId)); for (const r of hr) { if (on) S.sel.set(rowId(r), r); else S.sel.delete(rowId(r)); } selChanged(); } })) : null, vc.map(headCell));
     const body = el('tbody');
-    for (const r of rows) {
+    const rowNode = r => {
       const id = rowId(r);
-      body.append(el('tr', { ...(o.rowAttrs ? o.rowAttrs(r) : {}), class: [o.open ? 'pick' : '', S.sel.has(id) ? 'sel' : '', o.rowClass ? o.rowClass(r) : ''].filter(Boolean).join(' ') || null, 'data-id': id, 'data-nosel': noSel(r) ? '1' : null, onclick: o.open ? tapOpen(() => o.open(r)) : null },
-        o.select ? el('td', { class: 'c' }, el('input', { type: 'checkbox', id: p + 'Cb_' + id, 'aria-label': 'Zaznacz: ' + (o.select.label ? o.select.label(r) : id), checked: S.sel.has(id) && !noSel(r), disabled: !!noSel(r), title: noSel(r) || null,
+      return el('tr', { ...(o.rowAttrs ? o.rowAttrs(r) : {}), class: [o.open ? 'pick' : '', S.sel.has(id) ? 'sel' : '', o.rowClass ? o.rowClass(r) : ''].filter(Boolean).join(' ') || null, 'data-id': id, 'data-nosel': noSel(r) ? '1' : null, onclick: o.open ? tapOpen(() => o.open(r)) : null },
+        o.select ? el('td', { class: 'c', onclick: tapCheck }, el('input', { type: 'checkbox', id: p + 'Cb_' + id, 'aria-label': 'Zaznacz: ' + (o.select.label ? o.select.label(r) : id), checked: S.sel.has(id) && !noSel(r), disabled: !!noSel(r), title: noSel(r) || null,
           onchange: ev => { if (ev.target.checked) S.sel.set(id, r); else S.sel.delete(id); selChanged(); } })) : null,
-        vc.map(c => td(c, c.cell ? c.cell(r, api) : r[c.key]))));
-    }
+        vc.map(c => td(c, c.cell ? c.cell(r, api) : r[c.key])));
+    };
+    for (const r of rows) body.append(rowNode(r));
     const span = vc.length + (o.select ? 1 : 0);
     if (!rows.length) body.append(el('tr', { class: 'lv-empty' }, emptyCell(st, span)));
     const more = rows.length < list.length ? moreRow(rows.length, list.length, span) : null;
@@ -377,7 +412,8 @@ export function listView(o0) {
     // klik w wiersz (np. numer zamówienia) zapamiętuje go — po powrocie z karty jest podświetlony i ↓ / ↑ idą od niego
     // (pole wyboru nie — samo zaznaczanie nie „otwiera” wiersza, a zapamiętany wiersz wymusza przeliczenie układu przy każdym przerysowaniu)
     body.addEventListener('click', ev => { const tr = ev.target.closest && ev.target.closest('tr[data-id]'); if (tr && !ev.target.closest('td.c')) noteRow(p + 'Table', tr.dataset.id); });
-    if (!emb) rememberRecords([...body.querySelectorAll('tr[data-id]')].map(tr => { const a = tr.querySelector('a[href^="#/"]'); return a ? a.getAttribute('href') : ''; }));
+    S.draw = { body, rows, ids, list, span, rowNode };
+    noteRecords(body);
     syncSel();
     if (!emb) restoreRow(p + 'Table');
     if (more) watchMore(more);
@@ -391,11 +427,32 @@ export function listView(o0) {
       'Pokazano ' + shown + ' z ' + total + ' — kolejne pojawią się przy przewijaniu. ',
       el('button', { type: 'button', class: 'link', id: p + 'MoreBtn', title: 'Dorysuj kolejne pozycje (zaznaczanie i liczby i tak obejmują całą listę)', onclick: growMore }, 'Pokaż kolejne ' + next)));
   }
-  function growMore() { if (u.moreObs) { u.moreObs.disconnect(); u.moreObs = null; } S.limit += chunk; render(); }
+  /** Kolejność rekordów dla „‹ ›” na karcie. */
+  function noteRecords(body) {
+    if (!emb) rememberRecords([...body.querySelectorAll('tr[data-id]')].map(tr => { const a = tr.querySelector('a[href^="#/"]'); return a ? a.getAttribute('href') : ''; }));
+  }
+  /** Kolejna porcja: dopisujemy tylko nowe wiersze — narysowane zostają (fokus, rozwinięcia, przewinięcie). */
+  function growMore() {
+    if (u.moreObs) { u.moreObs.disconnect(); u.moreObs = null; }
+    const g = S.draw, old = document.getElementById(p + 'More');
+    S.limit += chunk;
+    if (!g || !old || old.parentNode !== g.body) { render(); return; }
+    try {
+      const hadFocus = old.contains(document.activeElement), from = g.rows.length, next = g.list.slice(from, S.limit);
+      for (const r of next) { g.rows.push(r); g.ids.push(rowId(r)); }   // te same tablice, z których korzysta zaznaczanie (Shift + klik, pole w nagłówku)
+      const more = g.rows.length < g.list.length ? moreRow(g.rows.length, g.list.length, g.span) : null;
+      old.replaceWith(...next.map(g.rowNode), ...(more ? [more] : []));
+      noteRecords(g.body);
+      if (o.select) syncSel();
+      if (more) { watchMore(more); if (hadFocus) more.querySelector('button').focus({ preventScroll: true }); }
+    } catch (e) { renderFailed(e); }
+  }
   function watchMore(row) {
     if (u.moreObs) { u.moreObs.disconnect(); u.moreObs = null; }
     if (typeof IntersectionObserver === 'undefined') return;
-    u.moreObs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && row.isConnected) growMore(); }, { rootMargin: '600px 0px' });
+    // tabela z własnym przewijaniem: zapas liczony od jej ramki (rootMargin okna nie działa w przewijanym kontenerze) — kolejne wiersze są, zanim się do nich dojedzie
+    const wrap = row.closest('.table-wrap'), own = wrap && wrap.scrollHeight > wrap.clientHeight + 1 && getComputedStyle(wrap).overflowY !== 'hidden';
+    u.moreObs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && row.isConnected) growMore(); }, { root: own ? wrap : null, rootMargin: '600px 0px' });
     u.moreObs.observe(row);
   }
   /** Zmiana zaznaczenia przez użytkownika: `select.onChange(api)` (moduł może przeliczyć i przerysować listę — zwraca wtedy true), potem pola i pasek. */
@@ -469,6 +526,11 @@ export function listView(o0) {
     u.bar.hidden = n === 0;
     if (!n) { u.bar.replaceChildren(); return; }
     const pageIds = [...u.results.querySelectorAll('#' + p + 'Table > tbody > tr[data-id]:not([data-nosel])')].map(t => t.dataset.id);
+    // dane doszły, gdy w pasku otwarte jest menu („Zmień status ▾”): przy tym samym zaznaczeniu pasek zostaje — menu nie znika spod kursora
+    const picked = [...S.sel.values()];
+    if (u.bar.querySelector('.menu-pop:not([hidden])') && u.barRows && JSON.stringify(u.barRows) === JSON.stringify(picked)) return;
+    u.barRows = picked;
+    const act = document.activeElement, fid = act && act.id && u.bar.contains(act) ? act.id : '';
     const i = LL.selectionInfo(S.sel, pageIds);
     const noun = o.select.noun || ['pozycję', 'pozycje', 'pozycji'];
     u.bar.replaceChildren(
@@ -477,7 +539,8 @@ export function listView(o0) {
           onUnselOff: () => { for (const k of [...S.sel.keys()]) if (!pageIds.includes(k)) S.sel.delete(k); selChanged(); } })),
       el('button', { type: 'button', class: 'ghost', id: p + 'SelClear', title: 'Odznacz wszystko (na wszystkich stronach)', onclick: () => { S.sel.clear(); if (o.select.onClear) o.select.onClear(); selChanged(); } }, 'Wyczyść zaznaczenie'),
       el('span', { class: 'spacer' }),
-      ...[].concat(o.select.actions ? o.select.actions([...S.sel.values()], api) : []));
+      ...[].concat(o.select.actions ? o.select.actions(picked, api) : []));
+    if (fid) { const f = document.getElementById(fid); if (f && f !== document.activeElement) f.focus({ preventScroll: true }); }
   }
 
   const api = {
@@ -523,7 +586,11 @@ export function listView(o0) {
           select: !!o.select, refresh: u.live ? p + 'LiveBtn' : u.fresh ? p + 'FreshBtn' : null, add, addLabel: add ? add.textContent.replace(/^[\s+]+/, '').trim().toLowerCase() : '' });
       }
       if (u.live) u.live.start();
-      return load();
+      if (!canKeep()) return load();
+      u.results.classList.remove('fade');
+      for (const tr of u.results.querySelectorAll('tr.live-chg')) tr.classList.remove('live-chg');   // „właśnie zmienione” dotyczyło poprzedniej wizyty
+      if (!emb) { noteRecords(u.results); restoreRow(p + 'Table'); }
+      return load({ soft: true });
     },
     stop() { S.seq++; if (u.live) u.live.stop(); if (u.fresh) u.fresh.stop(); if (u.moreObs) { u.moreObs.disconnect(); u.moreObs = null; } },
     reload: kind => load(kind),

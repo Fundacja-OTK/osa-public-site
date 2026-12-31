@@ -2,8 +2,8 @@
 // przekazane do SpeedMail, nieopłacone, z niedopłatą, z ostrzeżeniem ⚠). W partii takie zamówienia są domyślnie pomijane; do wszystkich poza anulowanymi
 // można świadomie wrócić zaznaczeniem. Anulowanym listu odmawia też serwer (świeży status z Selly) — tu tylko mówimy o tym wcześniej.
 // Stan płatności: ta sama definicja co lista Zamówień (lib/payState.js).
-import { el, cnt } from '../core/ui.js?v=9e08d673';
-import { payInfo } from '../lib/payState.js?v=9e08d673';
+import { el, cnt } from '../core/ui.js?v=e1beff35';
+import { payInfo } from '../lib/payState.js?v=e1beff35';
 
 const CANCELLED = /anulowan|odrzucon/i;   // jak CANCELLED_RE serwera (worker/lib/orderChecks.js)
 // „nadane” / „nadana” tak, ale „do nadania” nie

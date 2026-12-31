@@ -22,6 +22,8 @@ const NAMES = {
   rabat_bez_sumowania: 'Bez sumowania rabatów', wyklucz_grupy_rabatowe: 'Nie działa w grupach rabatowych', 'wyklucz_grupy_poziomy[]': 'Wykluczone poziomy cen klientów',
   wyklucz_ceny_hurtowe: 'Nie działa przy cenach hurtowych', 'sklepy_blokowane[]': 'Zablokowane sklepy', najdrozszy: 'Rabaty od najdroższego produktu',
 };
+/** Checkboxy „ograniczenia[=5]” (serwer rozdziela listę „ograniczenia[]” na osobne pola) → wspólny wpis listy. */
+const LISTED = /\[=\w{1,20}\]$/;
 const nameOf = f => NAMES[f.name] || (/\S/.test(f.label || '') && f.label !== f.name ? f.label : 'Pole Selly „' + f.name + '” (Selly go nie podpisuje)');
 const textOr = (t, v) => { const s = String(t || '').trim(); return s && s !== '-' ? s : String(v || '').trim(); };
 
@@ -33,7 +35,8 @@ const textOr = (t, v) => { const s = String(t || '').trim(); return s && s !== '
 export function couponLimits(d, skip = []) {
   const no = new Set(skip), items = new Map(), fields = (d && d.fields) || [];
   const add = (key, label, v) => { const x = items.get(key) || { key, label, values: [] }; if (!x.values.includes(v)) x.values.push(v); items.set(key, x); };
-  for (const f of fields) {
+  for (const f0 of fields) {
+    const f = LISTED.test(f0.name) ? { ...f0, name: f0.name.replace(LISTED, '[]') } : f0;
     if (no.has(f.name) || NOT_LIMIT.test(f.name)) continue;
     const steps = /^najdrozszy\[(\d+)\]$/.exec(f.name);
     if (steps) { const v = String(f.value || '').trim(); if (v && !/^0+([.,]0+)?$/.test(v)) add('najdrozszy', NAMES.najdrozszy, steps[1] + '. produkt: ' + v); continue; }
@@ -50,7 +53,7 @@ export function couponLimits(d, skip = []) {
     } else if (f.type === 'secret') { if (f.value === 'ustawione') add(f.name, nameOf(f), 'ustawione'); }
     else if (String(f.value || '').trim()) add(f.name, nameOf(f), String(f.value).trim().slice(0, 200));
   }
-  return { known: fields.some(f => f.name === 'zastosowanie' || f.name === 'ograniczenia[]'), items: [...items.values()],
+  return { known: fields.some(f => f.name === 'zastosowanie' || /^ograniczenia\[/.test(f.name)), items: [...items.values()],
     tables: ((d && d.tables) || []).filter(t => t.rows && t.rows.length).map(t => t.rows.length) };
 }
 

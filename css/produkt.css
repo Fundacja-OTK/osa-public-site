@@ -27,6 +27,7 @@
 .pk-sec h3 { font-size: var(--fs-md); margin: 0 0 var(--s2); }
 .pk-big { display: grid; gap: 4px; }
 .pk-tb { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 640px) { .pk-tb > button { min-width: 44px; } }
 .pk-code { font: var(--fs-sm) ui-monospace, SFMono-Regular, Consolas, monospace; min-height: 6em; }
 .pk-prevhead { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); margin-top: var(--s2); }
 .pk-preview { border: 1px dashed var(--border-strong); border-radius: var(--r2); padding: var(--s3); background: var(--surface-2); max-height: 360px; overflow: auto; overflow-wrap: anywhere; }
@@ -562,16 +563,12 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
   .pl-table .inl.loc { width: 88px; }
   .pl-table :is(td, th) { padding-left: var(--s2); padding-right: var(--s2); }
 }
-/* „Działanie” zawsze na ekranie: przy większej liczbie kolumn przewija się reszta tabeli, a ta kolumna stoi przy prawej krawędzi */
-@media (min-width: 641px) {
-  .pl-table > thead > tr > th:last-child, .pl-table > tbody > tr[data-id] > td:last-child { position: sticky; right: 0; z-index: 1; background: var(--surface); box-shadow: -1px 0 0 var(--border); }
-  .pl-table > tbody > tr[data-id]:hover > td:last-child { background: linear-gradient(var(--hover), var(--hover)), var(--surface); }
-  .pl-table > tbody > tr[data-id] > td:last-child:has(.menu-pop:not([hidden])) { z-index: 6; }   /* otwarte menu nad kolumną następnych wierszy */
-}
+/* pole kwoty rośnie z treścią: cena siedmiocyfrowa widoczna w całości */
+.pl-table .inl.num { field-sizing: content; width: auto; min-width: 96px; max-width: 130px; }
 /* tablet w pionie (768–1024 px): węższe pola, działania 2 × 2, opis przełącznika pod nim — cała tabela mieści się bez przewijania w bok */
 @media (min-width: 641px) and (max-width: 1024px) {
   .pl-table .inl.name { min-width: 110px; }
-  .pl-table .inl.num { width: 70px; }
+  .pl-table .inl.num { min-width: 70px; }
   .pl-table .inl.pl-w { width: 60px; }
   .pl-table .inl.loc { width: 78px; }
   .pl-table td, .pl-table th { padding-left: 6px; padding-right: 6px; }
@@ -583,7 +580,7 @@ button.pl-more-btn.icon { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); fo
 /* telefon: wiersz = karta (core/listView.js → .lv-cards); pola na całą szerokość, wygodne cele dotyku */
 @media (max-width: 640px) {
   .pl-nav { position: sticky; top: 0; z-index: 5; }
-  .pl-table .inl, .pl-table .inl.loc, .pl-table .inl.pl-w, .pl-table .inl.num { width: 100%; min-width: 0; text-align: left; }
+  .pl-table .inl, .pl-table .inl.loc, .pl-table .inl.pl-w, .pl-table .inl.num { width: 100%; min-width: 0; max-width: none; text-align: left; }
   .pl-table .inl.name:not(:focus):not(.dirty) { border-color: var(--field-border); background: var(--surface); }
   .pl-table td.n { text-align: left; }
   .pl-table .pl-wl { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }

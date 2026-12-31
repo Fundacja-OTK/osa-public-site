@@ -1,11 +1,11 @@
 // „Wysyłka SpeedMail” — wspólny stan i klocki zakładek (speedmail.js + speedmailZam / Stan / Paczki / Tempo / Ust).
 // Dane (sm:init / sm:list / sm:pace / sm:history) są trzymane w pamięci i w sessionStorage (numery zamówień, daty, produkty, liczby, komentarze
 // dla osób z dostępem do Zamówień; dane klienta — tylko w pamięci karty), więc strona rysuje się od razu z ostatniej kopii i odświeża w tle.
-import { $, el, cnt, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { setStatusInChunks } from '../lib/statusBatch.js?v=9e08d673';
-import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=9e08d673';
-import { SM } from '../lib/speedmailLogic.js?v=9e08d673';
+import { $, el, cnt, flash, isOffline, NO_NET, buildXlsx, saveBlob, tableTsv, tableHtml, copyToClipboard, canWrite } from '../core/ui.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { setStatusInChunks } from '../lib/statusBatch.js?v=e1beff35';
+import { liveRefresh, changedIds } from '../core/liveRefresh.js?v=e1beff35';
+import { SM } from '../lib/speedmailLogic.js?v=e1beff35';
 
 export { SM };
 export const WRITE = ['magazyny'];                       // jak reguła sm:* (shared/panelAuth.js)
@@ -20,6 +20,9 @@ export const S = {
   sel: new Set(), dlg: null, job: null, busy: false, withStopped: 0,   // withStopped: nr paczki, której plik ma zawierać także zlecenia zatrzymane (świadomy wybór)
   lastBatch: null, skipNote: null, flashIds: null,   // skipNote: { no, text } — co pominięto w pobranym pliku
 };
+
+/** Przerwa bazy panelu: dane z kopii w serwerze zapasowym (SpeedMailZapas.gs) → { copyMs, limit, file, why, unsure?, from? } albo null. */
+export const zapas = () => (S.d && S.d.v.zapas) || (S.list && S.list.v.zapas) || null;
 
 // ─── Pamięć podręczna (stale-while-revalidate) ──────────────────────────────
 // SNAP — wersja układu kopii w sessionStorage; kopia innej wersji albo bez wymaganych pól (np. sprzed wdrożenia, które zmieniło sm:init)
@@ -66,6 +69,7 @@ const running = {};
 export const RETRY_MS = [3000, 10000, 30000];
 // Gdy pierwsze pobranie (bez kopii) trwa dłużej — komunikat „serwer odpowiada wolniej”, zamiast samego szkieletu
 export const SLOW_MS = 8000;
+const ZAPAS_MS = 60000;   // w czasie przerwy bazy: jak często sprawdzamy, czy wróciła
 const retries = { init: 0, list: 0, pace: 0, hist: 0 }, retryTimer = {};
 function scheduleRetry(kind) {
   clearTimeout(retryTimer[kind]);
@@ -90,7 +94,9 @@ export function ensure(kind, force) {
   if (kind === 'init') S.flashIds = null;
   const slow = setTimeout(() => { if (running[kind]) S.rerender(); }, SLOW_MS);
   running[kind] = Promise.resolve().then(() => api(ACTION[kind], {})).then(v => {
-    S[slot] = remember(kind, v); S.errs[kind] = ''; retries[kind] = 0; plans.clear(); if (kind === 'init' && live) live.loaded(v.stamp);
+    S[slot] = remember(kind, v); S.errs[kind] = ''; retries[kind] = 0; plans.clear();
+    if (v && v.zapas) retryTimer[kind] = setTimeout(() => { if (S.mounted) ensure(kind, true); }, ZAPAS_MS);   // baza wróciła? ekran sam przechodzi do pełnej pracy
+    if (kind === 'init' && live) live.loaded(v.stamp);
   }, e => {
     S.errs[kind] = (e && e.message) || 'Nie udało się pobrać danych.';
     if (e && (e.code === 403 || e.code === 401)) { S[slot] = null; forget(kind); }   // bez uprawnień nie pokazujemy starej kopii
@@ -237,6 +243,7 @@ export const jobBusy = () => !!(S.job && S.job.running) || S.busy;
 /** Zapis z blokadą przycisków i komunikatem błędu w oknie zakładki. → wynik albo null (błąd pokazany). */
 export async function save(action, params, okMsg) {
   if (S.busy) return null;
+  if (zapas()) { S.err = 'Baza panelu ma przerwę. Ten zapis wróci razem z nią, nic nie zmieniono.'; S.rerender(); return null; }
   S.busy = true; S.err = ''; S.rerender();
   try {
     const r = await api(action, params);
@@ -297,7 +304,7 @@ export async function downloadBatch(no) {
     saveBlob(buildXlsx({ sheetName: t.sheet, columns: t.columns, rows: t.rows }), t.file + '.xlsx', 'Pobrano plik dla SpeedMail: ' + t.file + '.xlsx');
     partialWarn(t); stoppedWarn(no, r);
     if (marked) await reload('list', 'init');
-  } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować pliku.'; S.rerender(); }
+  } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować pliku.'; S.rerender(); if (e && e.code === 503) ensure('init', true); }   // 503 po przerwie bazy: pasek „Starsze paczki czekają”
 }
 export async function copyBatch(no) {
   try { const { t, r, marked } = await batchTable(no); copyToClipboard(tableTsv(t), tableHtml(t), 'Skopiowano tabelę paczki nr ' + no); partialWarn(t); stoppedWarn(no, r); if (marked) await reload('list', 'init'); } catch (e) { S.err = (e && e.message) || 'Nie udało się przygotować tabeli.'; S.rerender(); }

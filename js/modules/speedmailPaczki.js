@@ -5,14 +5,14 @@
 // Statusy zleceń (SM.ZL, shared/speedmail.js): przygotowane → pobrane (plik pobrany / skopiowany) → przesłane (oznaczone albo „SpeedMail przyjął”);
 // zmienione = zlecenie zaktualizowane po zmianie zamówienia w Selly, tylko przed pobraniem pliku; anulowane.
 // Lista paczek i zamówienia otwartej paczki to listy z core/listView.js (sortowanie, filtry, zaznaczanie, karty na telefonie); otwarta paczka = ?paczka=N.
-import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { go } from '../core/router.js?v=9e08d673';
+import { el, cnt, flash, canWrite, isOffline, NO_NET } from '../core/ui.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { go, placeMark } from '../core/router.js?v=e1beff35';
 import { S, SM, WRITE, STATUS_WRITE, dmy, notice, statusName, needText, freshBar, loadError, skeleton, timeOf, save, reload, runStatus, jobBusy, downloadBatch, copyBatch,
-  zlPill, ZL_OPTS, hooks, batchState, stoppedText, smFrom } from './speedmailKit.js?v=9e08d673';
-import { shipCard } from './speedmailImport.js?v=9e08d673';
+  zlPill, ZL_OPTS, hooks, batchState, stoppedText, smFrom } from './speedmailKit.js?v=e1beff35';
+import { shipCard } from './speedmailImport.js?v=e1beff35';
 
 const details = new Map();   // nr paczki → { t, v } | { err } | { loading }
 const lvs = {};              // listy przeżywają przerysowania zakładki: nowa dopiero po nowych danych
@@ -265,7 +265,7 @@ function dialog() {
       el('div', { class: 'ord-actions' },
         el('button', { type: 'button', class: 'secondary', id: 'smDlgCancel', onclick: close }, 'Nie, zostaw'),
         okBtn = el('button', { type: 'button', class: 'primary', id: 'smDlgOk', disabled: jobBusy() || !picked().length, title: picked().length ? null : 'Wszystkie wybrane zamówienia mają już numer przesyłki — zaznacz pole wyżej, jeśli mimo to mają iść jeszcze raz', onclick: async () => {
-          const text = noteIn.value.trim(), ids = picked();
+          const text = noteIn.value.trim(), ids = picked(), here = placeMark();
           if (!text) { noteIn.focus(); return; }
           if (!ids.length) return;
           const r = await save('sm:batch', { orderIds: ids, resend: ids, resendNote: text, ...(d.live ? { replace: d.no } : {}), ...(trkOn.checked ? { withTracking: trk.map(o => o.id) } : {}) });
@@ -274,7 +274,7 @@ function dialog() {
           if (!r) { const why = S.err; details.clear(); S.rerender(); await reload('init', 'list'); S.err = why; S.rerender(); return; }
           details.delete(d.no);
           await reload('init', 'list');
-          flash('', 'Zapisano paczkę nr ' + r.no); go('/speedmail/paczki?paczka=' + r.no);
+          flash('', 'Zapisano paczkę nr ' + r.no); if (here()) go('/speedmail/paczki?paczka=' + r.no);
         } }, ok)));
   }
   // Anulowanie: opcjonalnie od razu zmiana statusu w Selly (domyślnie wyłączona) — istniejącą zmianą statusu porcjami (orders:setStatus, limity i budżet Selly)

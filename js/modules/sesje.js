@@ -2,11 +2,11 @@
 // gdzie konto jest zalogowane do panelu OSA, zakończenie jednej sesji, „Wyloguj pozostałe” / „Wyloguj wszędzie”.
 // Serwer rozstrzyga (modules/secAdmin.js): nie-administrator widzi i kończy tylko własne sesje. Bez adresów — tylko 6-znakowy znacznik.
 // Ekran #/sesje = wspólna lista (core/listView.js); panel przy loginie (sessionsBox) to mała tabela wewnątrz wiersza innej listy.
-import { el, emptyState, loadingBox, isUnavailable, flash } from '../core/ui.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { signOut } from '../core/auth.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
+import { el, emptyState, loadingBox, isUnavailable, flash } from '../core/ui.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { signOut } from '../core/auth.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
 
 const MSG_UNAVAILABLE = 'Lista sesji jest w bazie panelu, która ma teraz przerwę.';
 const CACHE_NOTE = 'Zakończona sesja przestaje działać od razu; w rzadkich przypadkach (inna lokalizacja serwera) — najpóźniej do minuty.';

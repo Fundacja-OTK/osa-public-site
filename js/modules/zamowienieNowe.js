@@ -3,13 +3,13 @@
 // Backend: orders:create (POST /api/orders w Selly, shared/failover.js), słowniki z orders:meta, wyszukiwarki clients:list / products:list,
 // dane klienta clients:get, opcjonalnie clients:create (konto klienta). Moduł montuje zamowienia.js dla trasy „nowe”.
 // ?oferta=<nr> — pozycje i ceny z oferty (ofertaZamowienie.js); reszta formularza i potwierdzenie bez zmian.
-import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
-import { allowRepeat, api } from '../core/client.js?v=9e08d673';
-import { go, addLeaveGuard } from '../core/router.js?v=9e08d673';
-import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=9e08d673';
-import { priceLevelName } from '../lib/orderCells.js?v=9e08d673';
-import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=9e08d673';
+import { el, gateWrite, flash, money, debounce, loadingBox, pageToolbar, cnt } from '../core/ui.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { allowRepeat, api } from '../core/client.js?v=e1beff35';
+import { go, addLeaveGuard, placeMark } from '../core/router.js?v=e1beff35';
+import { itemPick, loadClientTerms, PICK_MSG } from './wyborProduktu.js?v=e1beff35';
+import { priceLevelName } from '../lib/orderCells.js?v=e1beff35';
+import { num, r2, fmtIn, discounted, totals, validate, payload, clientToForm } from './zamowienieNoweLogika.js?v=e1beff35';
 
 // ─── Widok ───────────────────────────────────────────────────────────────────
 
@@ -38,7 +38,7 @@ async function openOffer(id) {
   if (!V.visible) return;
   V.root = null; V.dirty = false; V.offer = id;
   await start(async meta => {
-    const m = await import('./ofertaZamowienie.js?v=9e08d673');
+    const m = await import('./ofertaZamowienie.js?v=e1beff35');
     try {
       const o = await m.loadOffer(id, meta);
       return { note: m.offerNote(o), fill: () => V.fill(o.lines.filter(l => l.product)) };
@@ -208,7 +208,9 @@ function buildForm(meta) {
           if (!alive() || !S.items.includes(it)) return;
           const v = it.pick.variantId();
           if (v && v !== vid) { const n = S.items.findIndex(x => x !== it && x.id === it.id && x.pick.variantId() === v); if (n >= 0) flash('', 'Ten wariant jest już w pozycji ' + (n + 1) + ' — możesz tam zwiększyć ilość'); }
-          vid = v; touch();
+          vid = v;
+          if (S.confirm && itemsSig() === S.confirmSig) return;   // dane produktu doszły po „Zapisz”, a pozycje są te same — potwierdzenie nie znika spod kursora
+          touch();
         } });
       S.items.push(it);
     }
@@ -327,11 +329,12 @@ function buildForm(meta) {
     for (const it of S.items) { it.variantId = it.pick.variantId(); it.block = PICK_MSG[it.pick.check()] || ''; }
     return S.items;
   }
+  const itemsSig = () => JSON.stringify(S.items.map(it => [it.id, it.qty, it.price, it.disc, it.pick.variantId(), it.pick.check()]));
   function confirmStep() {   // nie „askConfirm”: ta nazwa przesłaniała okno potwierdzenia z core/confirm.js i „Wyczyść” nie działało
     const list = validate(collect(), checkedItems());
     showErrors(list);
     if (list.length) return;
-    S.confirm = true; renderSummary();
+    S.confirm = true; S.confirmSig = itemsSig(); renderSummary();
     const y = V.root.querySelector('#onConfirmYes'); if (y) y.focus();
   }
   async function submit() {
@@ -340,6 +343,7 @@ function buildForm(meta) {
     showErrors(list);
     if (list.length) { S.confirm = false; renderSummary(); return; }
     S.busy = true;
+    const here = placeMark(actBox);
     actBox.replaceChildren(el('div', { class: 'muted', id: 'onSaving' }, 'Tworzę zamówienie w Selly…'));
     try {
       if (!S.client && newAccount.checked && !S.accountDone) {
@@ -357,9 +361,10 @@ function buildForm(meta) {
       if (date) body.fields.date = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(date) ? date + ':00' : date;
       const r = await api('orders:create', Object.assign(body, { opId: S.opId }));
       V.dirty = false;
+      const go2 = here();   // użytkownik mógł w trakcie zapisu przejść gdzie indziej — wtedy tylko komunikat
       flash('', r && r.replayed ? 'To zamówienie zostało już utworzone wcześniej' + (r.number ? ' (' + r.number + ')' : '') : 'Utworzono zamówienie' + (r && r.number ? ' ' + r.number : ''));
       V.root = null;   // następne wejście w „Nowe zamówienie” = czysty formularz
-      go(r && r.id ? '/zamowienia/' + encodeURIComponent(r.id) : '/zamowienia');
+      if (go2) go(r && r.id ? '/zamowienia/' + encodeURIComponent(r.id) : '/zamowienia');
     } catch (e) {
       S.busy = false; S.confirm = false;
       errBox.hidden = false;

@@ -2,9 +2,9 @@
 // Bez okien: pozycja = jedno kliknięcie albo Enter, plik = przeciągnij albo wybierz i gotowe. Serwer sprawdza kartę w Selly, plik i przycisk zapisu przed wysłaniem, a potem czyta
 // kartę (sam mówi „dodano” / „nie zapisało się”). Podgląd zostaje tylko dla administratora, gdy Selly pokazuje nieznany przycisk (przyciskSelly.js). E-mail do klienta nie wychodzi.
 // Treść z Selly i od użytkownika wyłącznie przez el() / textContent.
-import { el, flash } from '../core/ui.js?v=9e08d673';
-import { fileToBase64 } from './produktKartaPliki.js?v=9e08d673';
-import { sendDirect, unsureLine } from './przyciskSelly.js?v=9e08d673';
+import { el, flash } from '../core/ui.js?v=e1beff35';
+import { fileToBase64 } from './produktKartaPliki.js?v=e1beff35';
+import { sendDirect, unsureLine } from './przyciskSelly.js?v=e1beff35';
 
 export const ATTACH_MAX_MB = 6;
 const ACCEPT = '.pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/zip,image/jpeg,image/png,image/webp,image/gif';
@@ -37,11 +37,12 @@ export function itemAddBox({ P, screen, id, positions, write, done }) {
 /**
  * Załączniki: przeciągnij plik na pole albo wybierz z dysku — wysyła się od razu, kilka naraz po kolei; wynik każdego pliku pod polem. Gdy Selly nie ma pola załączników, serwer odmawia przed wysłaniem.
  * Domyślnie zwrot / reklamacja (returns:fileAdd { screen, id }); karta zamówienia: action 'orders:fileAdd' + params { orderId, confirm: true }.
+ * params może być funkcją (np. wybrany rodzaj pliku); done(wyniki) dostaje linie „plik — wynik”, noun: 'Załącznik' | 'Plik'.
  * Węzeł ma metodę take(pliki) — dla przeciągnięcia na całą sekcję.
  */
-export function fileAddBox({ P, screen, id, write, done, action = 'returns:fileAdd', params = null, head = true }) {
+export function fileAddBox({ P, screen, id, write, done, action = 'returns:fileAdd', params = null, head = true, noun = ['Załącznik dodany', 'Załączniki dodane'], tip = 'Wybrane pliki od razu trafią do załączników w Selly (klient nie dostaje e-maila)', note = 'Klient nie dostaje e-maila.' }) {
   const fileIn = el('input', { type: 'file', id: P + 'AttFile', accept: ACCEPT, multiple: true, hidden: true, 'aria-label': 'Wybierz plik załącznika', onchange: () => { const fs = [...fileIn.files]; fileIn.value = ''; take(fs); } });
-  const btn = el('button', { type: 'button', class: 'secondary', id: P + 'AttBtn', write: write || null, title: 'Wybrane pliki od razu trafią do załączników w Selly (klient nie dostaje e-maila)', onclick: () => fileIn.click() }, 'Wybierz plik');
+  const btn = el('button', { type: 'button', class: 'secondary', id: P + 'AttBtn', write: write || null, title: tip, onclick: () => fileIn.click() }, 'Wybierz plik');
   const msg = el('ul', { class: 'att-list small', role: 'status', id: P + 'AttMsg' });
   let queue = Promise.resolve();
   async function one(f, line) {
@@ -49,7 +50,7 @@ export function fileAddBox({ P, screen, id, write, done, action = 'returns:fileA
     if (f.size > ATTACH_MAX_MB * 1048576) { say('bad', 'za duży (limit ' + ATTACH_MAX_MB + ' MB), dodaj go w Selly.'); return false; }
     say('', 'wysyłam…');
     try {
-      const out = await sendDirect(action, { ...(params || { screen, id }), name: f.name, base64: await fileToBase64(f) });
+      const out = await sendDirect(action, { ...(typeof params === 'function' ? params() : params || { screen, id }), name: f.name, base64: await fileToBase64(f) });
       if (!out) { say('bad', 'nic nie wysłano, przycisk Selly nie został zatwierdzony.'); return false; }
       say(out.verified ? 'ok' : '', out.verified ? 'dodany ✓' : 'Selly przyjęło plik, ale nie widać go jeszcze na karcie.');
       return true;
@@ -62,15 +63,15 @@ export function fileAddBox({ P, screen, id, write, done, action = 'returns:fileA
     queue = queue.then(async () => {
       let any = false; const bad = [];
       for (const [i, f] of files.entries()) { if (await one(f, lines[i])) any = true; else bad.push(lines[i].textContent); }
-      if (any && bad.length) { flash('', 'Nie dodano: ' + bad.join('; ').slice(0, 280), 'error'); done(); return; }   // karta wczyta się od nowa — powód zostaje w komunikacie
-      if (any) { flash('', files.length === 1 ? 'Załącznik dodany w Selly' : 'Załączniki dodane w Selly'); done(); }
+      if (any && bad.length) { flash('', 'Nie dodano: ' + bad.join('; ').slice(0, 280), 'error'); done(lines); return; }   // karta wczyta się od nowa — powód zostaje w komunikacie
+      if (any) { flash('', noun[files.length === 1 ? 0 : 1] + ' w Selly'); done(lines); }
     });
     return queue;
   }
   const over = on => box.classList.toggle('over', on);
-  const box = el('div', { class: 'att-drop', id: P + 'AttDrop', title: 'Upuść tu pliki z dysku — trafią do załączników w Selly' }, btn, el('span', { class: 'muted small att-hint' }, 'albo przeciągnij go tutaj'), fileIn);
+  const box = el('div', { class: 'att-drop', id: P + 'AttDrop', title: 'Upuść tu pliki z dysku — od razu trafią do Selly' }, btn, el('span', { class: 'muted small att-hint' }, 'albo przeciągnij go tutaj'), fileIn);
   const node = el('div', { class: 'cs-add', id: P + 'AttBox' }, !head ? null : el('h4', { class: 'tip', title: 'Typ pliku panel rozpoznaje z zawartości (nie z rozszerzenia). PDF ze skryptami, archiwa z programami i dokumenty z makrami są odrzucane.' }, 'Dodaj załącznik'),
-    box, msg, el('p', { class: 'muted small' }, 'PDF, ZIP, Word, Excel, PowerPoint lub obrazek, do ' + ATTACH_MAX_MB + ' MB. Klient nie dostaje e-maila.'));
+    box, msg, el('p', { class: 'muted small' }, 'PDF, ZIP, Word, Excel, PowerPoint lub obrazek, do ' + ATTACH_MAX_MB + ' MB. ' + note));
   box.addEventListener('dragover', ev => { ev.preventDefault(); over(true); });
   box.addEventListener('dragleave', () => over(false));
   box.addEventListener('drop', ev => { ev.preventDefault(); ev.stopPropagation(); over(false); take([...((ev.dataTransfer && ev.dataTransfer.files) || [])]); });

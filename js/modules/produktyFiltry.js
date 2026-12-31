@@ -1,6 +1,6 @@
 // Filtry listy produktów oparte na polach z kopii Selly (cena, wyróżnienia, dostępność, porównywarki, stan w magazynie).
 // Filtruje serwer (worker/modules/catalog.js → sellyFieldsWhere); tu tylko definicje kontrolek i nazwy parametrów.
-import { el } from '../core/ui.js?v=9e08d673';
+import { el } from '../core/ui.js?v=e1beff35';
 
 const WYR = [['nowosc', 'Nowość'], ['hit', 'Hit dnia'], ['glowna', 'Promocja na głównej'], ['wyprzedaz', 'Wyprzedaż'], ['cena', 'Promocyjna cena'], ['kategoria', 'Promocja w kategorii']];
 const num = v => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s !== '' && isFinite(Number(s)) ? Number(s) : null; };

@@ -3,20 +3,21 @@
 // stany pusto / błąd, karty na telefonie, skróty, lista bez stron rysowana porcjami, pole „zaznacz wszystkie pasujące”). Własne zostają: zakładki
 // decyzji, filtry wielokrotnego wyboru z licznikami, plan przeliczany z zaznaczeniem (`select.onChange`), pasek zaznaczenia ze stanem SpeedMail (`select.bar`),
 // ręczna zmiana decyzji w obie strony, przekazanie paczki zleceń (sm:batch) + status w Selly, „zostają u nas” (sm:keep + status „Złożone OTK”).
-import { payMatches, PAY_FILTERS } from '../lib/payState.js?v=9e08d673';
-import { registerListKeys } from '../core/shortcuts.js?v=9e08d673';
-import { el, cnt, multiSelect, filterSection, dateRange, store, matchSearch } from '../core/ui.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { commentsOf, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=9e08d673';
-import { PN } from '../lib/paymentNote.js?v=9e08d673';
-import { S, SM, plan, planSel, nf, notice, statusName, prodOf, liveCtl } from './speedmailKit.js?v=9e08d673';
-import { bindU, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, changeCell, dialog, batchDone } from './speedmailZamRows.js?v=9e08d673';
+import { payMatches, PAY_FILTERS } from '../lib/payState.js?v=e1beff35';
+import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
+import { el, cnt, multiSelect, filterSection, dateRange, store, matchSearch } from '../core/ui.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { commentsOf, viewControls, applyPrefs, normView } from '../lib/orderCells.js?v=e1beff35';
+import { PN } from '../lib/paymentNote.js?v=e1beff35';
+import { S, SM, plan, planSel, nf, notice, statusName, prodOf, liveCtl } from './speedmailKit.js?v=e1beff35';
+import { bindU, dueOf, collator, VIEW_KEY, shortInfo, selBar, colDefs, changeCell, dialog, batchDone } from './speedmailZamRows.js?v=e1beff35';
 
 // Filtry modułu w adresie (poza q / sort / dir, które prowadzi lista) — te same nazwy co dotąd, stare linki i zakładki działają dalej
 const FKEYS = ['dec', 'reason', 'status', 'delivery', 'pay', 'from', 'to', 'product', 'stock', 'pre', 'cmc', 'cmi', 'zl', 'nr'];
 // Bez stronicowania (`paging: false` listy): cała lista pasująca do filtrów to jeden zbiór roboczy. Lista rysuje wiersze porcjami (kolejne
-// przy przewijaniu), żeby przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień.
-const CHUNK = 300;
+// przy przewijaniu), żeby otwarcie i przerysowanie po kliknięciu pola wyboru było szybkie także przy ~3000 zamówień (w ramce widać kilkanaście wierszy;
+// przy 300 naraz samo liczenie układu blokowało słabszy laptop na kilka sekund).
+const CHUNK = 100;
 const NOUN = ['zamówienie', 'zamówienia', 'zamówień'];
 const DEC_ORDER = { sm: 0, my: 1, sent: 2 }, STOCK_ORDER = { ok: 0, brak: 1, '': 2 };
 const SEG_DEC = ['sm', 'my', 'sent'];   // decyzje widoczne jako zakładki nad listą (nie liczą się do „Filtry (N)”)

@@ -3,7 +3,8 @@
 // Dane: zamówienie już wczytane na karcie (C.o) — bez zapytań do Selly i bez zapisu. Treść wyłącznie przez el() / textContent.
 // Druk w tej samej karcie: kopia dokumentu w <body>, reszta ukryta przez @media print (css/zamowienie-nowe.css → body.ord-printing). Wydruk ZAWSZE
 // czarno na białym, także w ciemnym motywie (kolory wydruku zdefiniowane w #ordPrint, nie ze zmiennych motywu).
-import { el, money, dateStr, fullName } from '../core/ui.js?v=9e08d673';
+import { el, money, dateStr, fullName } from '../core/ui.js?v=e1beff35';
+import { orderDue } from '../lib/payState.js?v=e1beff35';
 
 const txt = v => (v == null ? '' : String(v).trim());
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
@@ -31,7 +32,7 @@ export function printRows(o) {
 /** Sumy jak na karcie: produkty + dostawa + płatność − rabat; zapłacono. */
 export function printTotals(o, rows) {
   const items = r2(rows.reduce((a, r) => a + r.total, 0)), delivery = num(o.delivery_price), payment = num(o.payment_price), discount = num(o.discount_price);
-  return { items, delivery, payment, discount, total: r2(items + delivery + payment - discount), paid: num(o.paid_price) };
+  return { items, delivery, payment, discount, total: orderDue(items + delivery, payment, discount), paid: num(o.paid_price) };
 }
 
 const nrOf = o => txt(o.order_number || o.order_id);

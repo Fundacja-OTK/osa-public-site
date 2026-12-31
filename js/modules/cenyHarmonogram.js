@@ -1,8 +1,8 @@
 // #/ceny-auto — „Automatyzacje zmian cen” Selly (tylko podgląd): nazwa, okres, zmiana, liczba produktów, zajęte miejsca, czy założył panel.
 // Dane: price:schedList (API JSON Selly na sesji użytkownika, pamięć 5 min). Zmiany — w Selly albo w kalkulatorze cen.
-import { el, loadingBox, sellyLink } from '../core/ui.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { sellyUrl } from './_placeholder.js?v=9e08d673';
+import { el, loadingBox, sellyLink } from '../core/ui.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { sellyUrl } from './_placeholder.js?v=e1beff35';
 
 const num = v => String(v).replace('.', ',');
 /** Zmiana ceny słowami: „−10%”, „+5 zł”; nieznany rodzaj = sama liczba. */

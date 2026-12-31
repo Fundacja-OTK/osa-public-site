@@ -13,7 +13,13 @@
 .zs-field textarea { resize: vertical; }
 .zs-field textarea.zs-html { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .zs-field.ro input, .zs-field.ro textarea, .zs-field.ro select { background: var(--surface-2); color: var(--muted); }
-.zs-field input[type=checkbox] { margin: 4px 0; }
+.zs-field input[type=checkbox] { margin: 4px 0; align-self: flex-start; }
+@media (max-width: 640px) {   /* pole wyboru przed etykietą, dotyk w całym wierszu; opis pod spodem */
+  .zs-field:has(> input[type=checkbox]) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--s2); }
+  .zs-field:has(> input[type=checkbox]) > * { grid-column: 1 / -1; }
+  .zs-field:has(> input[type=checkbox]) > .zs-label { grid-column: 2; grid-row: 1; min-height: 44px; display: inline-flex; align-items: center; }
+  .zs-field:has(> input[type=checkbox]) > input[type=checkbox] { grid-column: 1; grid-row: 1; align-self: center; }
+}
 .zs-actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s3); position: sticky; bottom: 0; background: var(--bg); padding: var(--s2) 0; }
 .zs-actions .spacer { flex: 1; }
 .zs-rows { width: 100%; }

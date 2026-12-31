@@ -330,7 +330,12 @@ export function placePop(btn, pop, onLost) {
     if (Math.abs(ddx) > 12 || Math.abs(ddy) > 12) { pop.style.left = Math.round(left + ddx) + 'px'; pop.style.top = Math.round(top + ddy) + 'px'; }
   };
   place();
-  if (!clip || pop.hidden) return () => {};
+  if (pop.hidden) return () => {};
+  if (!clip) {   // obrót telefonu / zmiana szerokości okna: otwarte menu zostaje na ekranie
+    const again = () => { if (!pop.hidden) place(); };
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  }
   const onMove = ev => { if (ev && ev.target && ev.target.nodeType === 1 && pop.contains(ev.target)) return; if (!pop.hidden) place(); };
   window.addEventListener('scroll', onMove, true);
   window.addEventListener('resize', onMove);
@@ -966,10 +971,11 @@ export function saveBar(o) {
   const det = el('details', { class: 'save-bar-det', id: o.id + 'Det', hidden: true }, el('summary', { title: 'Pokazuje, które pola zostały zmienione' }, 'które?'), list);
   const brief = el('span', { class: 'save-bar-brief', id: o.id + 'Brief', hidden: true }), note = el('div', { class: 'save-bar-note', id: o.id + 'Note', role: 'status', hidden: true });
   const node = el('div', { class: 'save-bar', id: o.id, hidden: true }, note, label, brief, det, msg, el('span', { class: 'spacer' }), undo, save);
+  let working = false;   // zapis w toku: kolejne wpisane znaki (set) nie odblokowują „Zapisz”
   return {
     node,
-    set(n) { node.hidden = n === 0 && !msg.textContent; count.textContent = String(n); noun.textContent = nounOf(n); save.textContent = 'Zapisz zmiany (' + n + ')'; save.disabled = n === 0; undo.disabled = n === 0; },
-    busy(b) { save.disabled = b; undo.disabled = b; },
+    set(n) { node.hidden = n === 0 && !msg.textContent; count.textContent = String(n); noun.textContent = nounOf(n); save.textContent = 'Zapisz zmiany (' + n + ')'; save.disabled = working || n === 0; undo.disabled = working || n === 0; },
+    busy(b) { working = b; save.disabled = b; undo.disabled = b; },
     say(t) { msg.textContent = t || ''; },
     /** Nazwy zmienionych pól: dymek na liczniku i rozwijana lista „które?”. */
     fields(names) {
@@ -1037,7 +1043,7 @@ export async function fetchAllRows(fetchPage, max, what = 'dane') {
 /** Pole z tooltipem: <label>tekst + kontrolka</label>. */
 export const field = (label, control, tip) => el('label', { class: 'field-inline', title: tip || null }, label, control);
 
-export * from './datepicker.js?v=9e08d673';   // pole daty i zakres dat
+export * from './datepicker.js?v=e1beff35';   // pole daty i zakres dat
 
 // ─── Zmiana szerokości kolumn (core/listView.js, Wysyłka SpeedMail → Zamówienia) ───
 // Uchwyt na prawej krawędzi nagłówka: przeciągnięcie, klawiatura (← → co 16 px, z Shift co 64 px, Delete = auto), dwuklik = auto.
@@ -1242,3 +1248,22 @@ export function searchSql(q, fields) {
   return { sql: '(' + per.join(' AND ') + ')', args };
 }
 // ==== END searchSyntax ====
+
+// ─── „Było → będzie” na ekranie (zapis jednym kliknięciem) ───
+const shortVal = v => { const s = v == null || v === '' ? 'puste' : String(v).replace(/\s+/g, ' ').trim(); return s.length > 60 ? s.slice(0, 59) + '…' : s; };
+/**
+ * „Było → będzie” na ekranie, obok przycisku zapisu. set([{ label, before, after }]); widać 3 zmiany (telefon: 1), resztę pokazuje przycisk.
+ * more(): opcjonalny węzeł dokładany po rozwinięciu (np. zmienione wiersze HTML).
+ */
+export function changeList(id, more) {
+  const list = el('ul', { id: id + 'List' }), extra = el('div');
+  const btn = el('button', { type: 'button', class: 'ghost small', id: id + 'All', 'aria-controls': id + 'List', 'aria-expanded': 'false', title: 'Pokazuje wszystkie niezapisane zmiany: było → będzie', onclick: () => open(btn.getAttribute('aria-expanded') !== 'true') });
+  const node = el('div', { class: 'nat-chgs', id, hidden: true }, list, extra, btn);
+  let n = 0;
+  const open = on => { btn.setAttribute('aria-expanded', String(on)); node.classList.toggle('open', on); btn.textContent = on ? 'Zwiń zmiany' : 'Wszystkie zmiany (' + n + ')'; extra.replaceChildren(...(on && more ? [more()].flat().filter(Boolean) : [])); };
+  return { node, set(rows, hasMore) {
+    n = rows.length; node.hidden = !n; node.dataset.n = n > 3 ? 'many' : n > 1 ? 'few' : 'one'; node.classList.toggle('has-more', !!hasMore);
+    list.replaceChildren(...rows.map(r => el('li', null, r.label + ': ', el('span', { class: 'nat-before' }, shortVal(r.before)), ' → ', el('strong', null, shortVal(r.after)))));
+    if (!n || btn.getAttribute('aria-expanded') !== 'true') open(false);
+  } };
+}

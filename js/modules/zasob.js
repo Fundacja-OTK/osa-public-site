@@ -1,15 +1,15 @@
 // Uniwersalny ekran zasobu Selly: lista (#/<id>) → karta (#/<id>/<ID>) → dodawanie (#/<id>/nowy), edycja, usuwanie.
 // Definicje: core/resources.js; dane na żywo z Selly przez backend (akcje res:*). Używany dla pozycji menu z kind 'resource'.
-import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=9e08d673';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=9e08d673';
-import { go, addLeaveGuard } from '../core/router.js?v=9e08d673';
-import { guardForm } from '../core/dirty.js?v=9e08d673';
-import { RESOURCES } from '../core/resources.js?v=9e08d673';
-import { registerListKeys } from '../core/shortcuts.js?v=9e08d673';
-import { imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=9e08d673';
+import { el, emptyState, flash, loadingBox, sellyLink, money, dateStr, isUnavailable, downloadCsv } from '../core/ui.js?v=e1beff35';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { cachedRead, invalidate, cacheKey } from '../core/cache.js?v=e1beff35';
+import { go, addLeaveGuard, placeMark } from '../core/router.js?v=e1beff35';
+import { guardForm } from '../core/dirty.js?v=e1beff35';
+import { RESOURCES } from '../core/resources.js?v=e1beff35';
+import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
+import { valuesBox, imageBox, setComponentsCard, reviewToggle, marginsCard, logoCard } from './zasobExtra.js?v=e1beff35';
 
 const SELLY_FALLBACK = 'https://takimarket.pl/adm/';
 const MSG_UNAVAILABLE = 'Ten ekran wymaga backendu Cloudflare — chwilowo niedostępny, użyj panelu Selly.';
@@ -174,6 +174,12 @@ export function createResource(id) {
   function setDirty(v) { S.dirty = v; }
   addLeaveGuard(() => (S.dirty ? 'Masz niezapisane zmiany. Wyjść bez zapisywania?' : null));   // formularz karty; wiersze wartości pilnuje guardForm (itemsCard)
 
+  /** To samo pole może już być na stronie (filtr listy, karta innego ekranu w ukryciu) — dotknięcie etykiety ma trafić w pole obok niej, nie w tamto. */
+  const ownLabel = ev => {
+    const own = ev.currentTarget.parentElement.querySelector('#' + CSS.escape(ev.currentTarget.htmlFor));
+    if (!own || ev.currentTarget.control === own) return;
+    ev.preventDefault(); if (own.type === 'checkbox') own.click(); else own.focus();
+  };
   function fieldControl(f, value, ctl) {
     // zwraca { node, get() } — get() daje wartość „surową” (string / 0|1) do porównania z oryginałem
     const idAttr = 'zsF-' + f.key;
@@ -237,6 +243,8 @@ export function createResource(id) {
     const save = el('button', { type: 'button', class: 'primary', write: id, id: 'zsSave', title: create ? 'Dodaje rekord w Selly' : 'Zapisuje zmiany w Selly', disabled: true }, create ? 'Dodaj' : 'Zapisz zmiany');
     const wasBox = new Map();
     const showVal = (f, v) => (v == null || v === '' ? 'puste' : f.type === 'money' ? money(v) + ' zł' : f.type === 'select' ? labelOf(f.options, v) : String(v));
+    let saving = false;   // zapis w toku: wpisywanie nie odblokowuje „Zapisz”, a dopisane wartości zostają po odświeżeniu karty
+    const free = () => { saving = false; save.disabled = false; };
     const markDirty = () => {
       let any = false;
       for (const f of fields) {
@@ -249,7 +257,7 @@ export function createResource(id) {
         n.hidden = String(c.get()) === String(c.norm(orig.get(k))); n.textContent = n.hidden ? '' : 'było ' + showVal(f, orig.get(k));
       }
       setDirty(any);
-      save.disabled = !(def.canEdit && (create ? true : any));
+      save.disabled = saving || !(def.canEdit && (create ? true : any));
       save.title = save.disabled && !create ? 'Brak zmian do zapisania' : (create ? 'Dodaje rekord w Selly' : 'Zapisuje zmiany w Selly');
     };
     /** Wpisane i niezapisane pola formularza (do przeniesienia przy odświeżeniu karty). */
@@ -274,7 +282,7 @@ export function createResource(id) {
           if (ro.tagName === 'INPUT' || ro.tagName === 'TEXTAREA') ro.setAttribute('readonly', '');
         }
         grid.append(el('div', { class: 'zs-field' + (f.wide || f.type === 'rows' || f.type === 'html' || f.type === 'textarea' ? ' wide' : '') + (f.readOnly ? ' ro' : '') },
-          el('label', { for: 'zsF-' + f.key, class: 'zs-label' + (f.help ? ' tip' : ''), title: f.help ? f.help + (f.readOnly && f.type !== 'rows' ? ' (tylko do odczytu)' : '') : (f.readOnly ? 'Tylko do odczytu' : null) },
+          el('label', { for: 'zsF-' + f.key, onclick: ownLabel, class: 'zs-label' + (f.help ? ' tip' : ''), title: f.help ? f.help + (f.readOnly && f.type !== 'rows' ? ' (tylko do odczytu)' : '') : (f.readOnly ? 'Tylko do odczytu' : null) },
             f.label, f.required ? el('span', { class: 'req', title: 'Pole wymagane', 'aria-hidden': 'true' }, ' *') : null), c.node,
           !create && !f.readOnly && (def.showWas || []).includes(f.key) ? el('div', { class: 'zs-was', id: 'zsWas-' + f.key, hidden: true }) : null,
           f.help && (!f.readOnly || lock) ? el('div', { class: 'zs-help muted' }, f.help) : null));
@@ -309,24 +317,27 @@ export function createResource(id) {
         if (!String(cur == null ? '' : cur).trim()) { fail('Pole „' + f.label + '” jest wymagane.'); ctls.get(f.key).node.focus(); return; }
       }
       if (!Object.keys(changed).length) { msg.replaceChildren(el('div', { class: 'notice info', role: 'status' }, 'Brak zmian do zapisania.')); return; }
-      save.disabled = true;
-      if (!create && !(await jumpOk(changed) && form.isConnected)) { save.disabled = false; return; }
+      saving = save.disabled = true;
+      const here = placeMark(msg);
+      if (!create && !(await jumpOk(changed) && form.isConnected)) { free(); return; }
       try {
         const send = ok => api('res:save', { res: id, id: create ? undefined : item[def.idField], fields: changed, productId: pid || undefined, ...ok });
         let r;
         try { r = await send({}); } catch (e) {   // cena zestawu: 0 zł, poniżej minimum albo zmiana ≥ 5× — serwer odmawia i podaje powody
           if (!e || !e.detail || e.detail.kind !== 'priceRisk') throw e;
-          const { askRisk, riskParams } = await import('./produktPodglad.js?v=9e08d673');
-          if (!await askRisk([{ items: e.detail.items, was: { price: item.price } }], { write: id }) || !form.isConnected) { save.disabled = false; return; }
+          const { askRisk, riskParams } = await import('./produktPodglad.js?v=e1beff35');
+          if (!await askRisk([{ items: e.detail.items, was: { price: item.price } }], { write: id }) || !form.isConnected) { free(); return; }
           r = await send(riskParams(e.detail.items));
         }
-        setDirty(false);
         dictChanged(id);
         flash('', create ? 'Dodano w Selly: ' + def.one : 'Zapisano w Selly');
+        if (!here()) return;   // zapisane, ale użytkownik jest już gdzie indziej
+        const late = create ? null : new Map([...S.formTyped()].filter(([k, x]) => !(k in changed) || String(x.value) !== String(changed[k])).map(([k, x]) => [k, k in changed ? { ...x, was: changed[k] } : x]));
+        setDirty(false);
         if (create) go(r.id ? '/' + id + '/' + encodeURIComponent(r.id) : '/' + id);
-        else renderCard(String(item[def.idField]), null, { form: new Map(), rows: rowsTyped() });
+        else renderCard(String(item[def.idField]), null, { form: late, rows: rowsTyped(), done: changed }).then(() => { if (form.isConnected) { saving = false; markDirty(); } });   // odczyt się nie udał: formularz zostaje czynny
       } catch (e) {
-        save.disabled = false;
+        free();
         msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się zapisać: ' + ((e && e.message) || 'błąd')));
       }
     });
@@ -349,7 +360,8 @@ export function createResource(id) {
           const usedTxt = used ? 'UWAGA: ' + (u.products ? 'przypisanych produktów: ' + u.products + (u.productsExact ? '' : ' lub więcej') + '. ' : '') + (u.children ? 'Ma podkategorie. ' : '') + '\n\n' : '';
           if (!await askConfirm('Usunąć „' + name + '” z Selly?\n\n' + usedTxt + (def.deleteWarn ? def.deleteWarn + '\n\n' : '') + 'Tego nie można cofnąć.', { title: 'Usunąć z Selly?', confirmLabel: 'Usuń', danger: true })) return;
           del.disabled = true;
-          try { await api('res:delete', { res: id, id: item[def.idField], force: used ? true : undefined, productId: pid || undefined }); setDirty(false); dictChanged(id); flash('', 'Usunięto z Selly'); go('/' + id); }
+          const here = placeMark(del);
+          try { await api('res:delete', { res: id, id: item[def.idField], force: used ? true : undefined, productId: pid || undefined }); dictChanged(id); flash('', 'Usunięto z Selly'); if (here()) { setDirty(false); go('/' + id); } }
           catch (e) { del.disabled = false; msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się usunąć: ' + ((e && e.message) || 'błąd'))); }
         } }, 'Usuń');
     }
@@ -363,7 +375,8 @@ export function createResource(id) {
     const host = el('div', { class: 'card zs-sec', id: 'zsItems' });
     let ctl = [];   // wiersze na ekranie: { key, nm, pos, nm0, pos0 } — zapis jednego nie kasuje wpisanych w pozostałych
     const typed = skip => new Map(ctl.filter(x => x.key !== skip && (x.nm.value !== x.nm0 || x.pos.value !== x.pos0)).map(x => [x.key, x]));
-    guardForm(host, () => typed().size > 0);
+    let many = '', manyMsg = '';   // lista „kilka naraz”: tekst i komunikat przetrwają odświeżenie wartości
+    guardForm(host, () => typed().size > 0 || !!many.trim());
     const draw = (rows, keep = new Map()) => {
       ctl = [];
       const tbody = el('tbody');
@@ -400,6 +413,9 @@ export function createResource(id) {
       tbody.append(mkRow(null));
       host.replaceChildren(el('div', { class: 'card-head' }, el('h2', null, cfg.title + ' (' + rows.length + ')'), el('div', { class: 'sub' }, 'Wartości, z których klient wybiera wariant lub opcję produktu. Zmiany zapisują się od razu w Selly (każdy wiersz osobno).')),
         el('div', { class: 'table-wrap' }, el('table', { id: 'zsItemsTable' }, el('thead', null, el('tr', null, cfg.columns.map(c => el('th', { class: c.num ? 'n' : null }, el('span', { title: c.tip }, c.label))), el('th', null, el('span', { title: 'Zapisz, dodaj albo usuń wartość' }, 'Akcje')))), tbody)));
+      const pos = rows.map(r => Number(r.position)).filter(n => Number.isInteger(n) && n >= 0);
+      host.append(valuesBox({ write: id, names: rows.map(r => r.name), last: pos.length ? Math.max(...pos) : null, text: many, msg: manyMsg, keep: t => { many = t; manyMsg = ''; },
+        save: fields => api('res:itemSave', { res: id, id: gid, fields }), done: msg => { manyMsg = msg || ''; reloadItems(null); } }));
     };
     /** Po zapisie / usunięciu wiersza `done`: lista od nowa z Selly, wpisane w innych wierszach zostaje. */
     const reloadItems = async done => {
@@ -454,8 +470,9 @@ export function createResource(id) {
       const b = ev.currentTarget;   // przed await — po nim zdarzenie nie ma już currentTarget
       if (a.confirm && !await askConfirm(a.confirm)) return;
       b.disabled = true;
+      const here = placeMark(b);
       try { await api('res:save', { res: id, id: item[def.idField], fields: a.fields }); flash('', 'Zapisano w Selly');
-        renderCard(String(item[def.idField]), null, keepNow(Object.keys(a.fields))); }
+        if (here()) renderCard(String(item[def.idField]), null, keepNow(Object.keys(a.fields))); }
       catch (e) { b.disabled = false; msg.textContent = 'Błąd: ' + ((e && e.message) || ''); }
     } }, a.label)), msg);
   }
@@ -472,7 +489,18 @@ export function createResource(id) {
       if (c) { if (c.type === 'checkbox') c.checked = x.value; else c.value = x.value; }
     }
   }
-  const keepNow = (without = []) => { const form = S.formTyped ? S.formTyped() : new Map(); for (const k of without) form.delete(k); return { form, rows: rowsTyped() }; };
+  const keepNow = (without = []) => { const form = S.formTyped ? S.formTyped() : new Map(); for (const k of without) form.delete(k); return { form, rows: rowsTyped(), without }; };
+
+  /** Wpisane, gdy karta się odświeżała, też zostaje. done: pola właśnie zapisane { nazwa: wartość }; without: pola nadpisane szybką akcją. */
+  function keepLate(keep) {
+    for (const [k, x] of S.formTyped ? S.formTyped() : []) {
+      if ((keep.without || []).includes(k)) continue;
+      const saved = keep.done && k in keep.done;
+      if (saved && String(keep.done[k]) === String(x.value)) continue;
+      keep.form.set(k, saved ? { ...x, was: keep.done[k] } : x);
+    }
+    return { form: keep.form, rows: rowsTyped() };
+  }
 
   /** keep: { form, rows } — co z wpisanych wartości zostaje po odświeżeniu; przy nieudanym odczycie karta zostaje bez zmian. */
   async function renderCard(itemId, query, keep) {
@@ -499,6 +527,7 @@ export function createResource(id) {
     } else if (!def.canCreate) { go('/' + id, { replace: true }); return; }
     if (def.tree) await options(id).catch(() => []);
     if (my !== S.seq) return;
+    if (keep) keep = keepLate(keep);
     const title = create ? def.newTitle : String(item[def.titleField] == null || item[def.titleField] === '' ? def.one + ' ' + itemId : item[def.titleField]);
     box.replaceChildren(
       el('div', { class: 'card' },
@@ -516,7 +545,7 @@ export function createResource(id) {
     if (rowsBox && def.setCard) guardForm(rowsBox, () => rowsTyped(rowsBox).length > 0);
     if (def.logo && !create) box.append(logoCard(id, itemId, item.image_url, def.canEdit));
     if (def.margins && !create) box.append(marginsCard(id, itemId, def.canEdit));
-    if (id === 'kategorie' && !create) box.append(el('div', { class: 'zs-links' }, el('a', { href: '#/kategorie-ust?kid=' + encodeURIComponent(itemId), id: 'zsCatExtra', class: 'btn-secondary', title: 'Promowani producenci, tagi i cechy produktów tej kategorii' }, 'Producenci, tagi i cechy kategorii')));
+    if (id === 'kategorie' && !create) box.append(el('div', { class: 'zs-links' }, el('a', { href: '#/kategorie-ust?kid=' + encodeURIComponent(itemId), id: 'zsCatExtra', class: 'btn-secondary', title: 'Kolejność i układ listy, dostawa, płatności, promowani producenci, tagi i cechy tej kategorii' }, 'Więcej ustawień kategorii')));
   }
 
   // ─── Trasa ─────────────────────────────────────────────────────────────────

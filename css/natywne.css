@@ -225,7 +225,7 @@ tr.kt-blocked td { color: var(--muted); }
 .cs-files { margin: 0; padding-left: 1.2em; }
 .cs-pos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 #csDiff tr.cs-danger td { color: var(--no); }
-@media (max-width: 640px) { .cs-head .ord-dl { grid-template-columns: max-content 1fr; } }
+@media (max-width: 640px) { .cs-head .ord-dl { grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--s3); } .cs-head .ord-dl dd { margin-bottom: 0; } }
 
 /* Karta zwrotu / reklamacji: dodawanie pozycji i załącznika (sprawyDodaj.js); układ pól jak „Dodaj plik” w produkcie (.pk-upload z produkt.css) */
 .cs-add { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--border, currentColor); }

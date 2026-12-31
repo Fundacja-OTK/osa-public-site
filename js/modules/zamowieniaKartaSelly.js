@@ -5,15 +5,15 @@
 // Przebieg: dane z Selly dopiero po rozwinięciu sekcji (jedna strona Selly) → zmiany („było → będzie” nad przyciskiem) → „Zapisz” (jedno kliknięcie, Enter albo Ctrl+S)
 // → zapis z kluczem opId → weryfikacja. Okno tylko przy cenie zakupu poza normą (0 zł albo zmiana ≥ 5×). Zapis bez potwierdzenia panel sprawdza sam (ponowny odczyt karty).
 // Zmiana tych samych pól w Selly w międzyczasie = nic nie zapisano, karta pokazuje aktualne wartości, a wpisane zostają. Treść z Selly wyłącznie przez el() / textContent.
-import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { guardForm } from '../core/dirty.js?v=9e08d673';
-import { lookTwice } from '../core/settle.js?v=9e08d673';
-import { changesLanded } from './sellySprawdz.js?v=9e08d673';
-import { dateInput } from '../core/datepicker.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { newOpId } from '../core/api.js?v=9e08d673';
-import { fileAddBox } from './sprawyDodaj.js?v=9e08d673';
+import { gateWrite, el, flash, sellyLink } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { guardForm } from '../core/dirty.js?v=e1beff35';
+import { lookTwice } from '../core/settle.js?v=e1beff35';
+import { changesLanded } from './sellySprawdz.js?v=e1beff35';
+import { dateInput } from '../core/datepicker.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { newOpId } from '../core/api.js?v=e1beff35';
+import { fileAddBox } from './sprawyDodaj.js?v=e1beff35';
 
 const gw = e => gateWrite(e, 'zamowienia');
 const GROUP = /^notatki_grupy\[\d+\]$/;
@@ -69,16 +69,23 @@ function control(f) {
 
 /** Wypełnia sekcję „Opiekun, data sprzedaży, paczka…” (host w zamowieniaKarta.js, moduł ładowany dopiero po rozwinięciu). C: kontekst karty (id, sellyUrl). */
 export function mountSellyFields(C, body) {
-  let ctls = [], attach = null, waiting = null;   // waiting: pliki upuszczone na sekcję, zanim się wczytała
+  let ctls = [], attach = null, waiting = null, saving = false, loadSeq = 0, noteWait = null;   // waiting: pliki upuszczone na sekcję, zanim się wczytała
   const typed = () => Object.fromEntries(ctls.filter(c => c.changed()).map(c => [c.f.name, c.val()]));
   load();
   return { take: files => { if (attach) attach.take(files); else waiting = files; } };
 
-  /** keep: wpisane i niezapisane wartości, które wracają na świeżą kartę; note: komunikat { cls, text }. */
+  /**
+   * keep: wpisane i niezapisane wartości wracają na świeżą kartę — zbierane dopiero po odpowiedzi (nie w chwili pytania: w międzyczasie mógł skończyć się zapis
+   * i zapisana już zmiana wracała jako niezapisana); note: komunikat { cls, text }. Dwa odczyty naraz (zapis i dodany załącznik): liczy się ostatni.
+   */
   async function load(keep, note) {
+    const my = ++loadSeq;
+    if (note) noteWait = note;
     if (!keep) body.replaceChildren(el('p', { class: 'muted' }, 'Wczytuję z Selly…'));
     let r;
     try { r = await api('orders:cardForm', { orderId: C.id }); } catch (e) { r = { ok: false, error: e.message }; }
+    if (my !== loadSeq) return;
+    note = noteWait; noteWait = null;
     if (!r || r.ok === false || !r.data) {
       if (keep) { say('error', (note ? note.text + ' ' : '') + 'Nie udało się odświeżyć pól z Selly: ' + errText(r) + ' Wpisane zmiany zostały.'); return; }
       body.replaceChildren(el('div', { class: 'notice warn', id: 'ordSFErr' }, 'Nie udało się wczytać pól z Selly: ' + errText(r) + ' '),
@@ -86,8 +93,9 @@ export function mountSellyFields(C, body) {
           sellyLink('Zmień w Selly ↗', C.sellyUrl, 'Otwiera to zamówienie w panelu Selly w nowej karcie')));
       return;
     }
+    const mine = keep ? typed() : {};
     render(r.data);
-    for (const c of ctls) if (keep && Object.hasOwn(keep, c.f.name)) { c.set(keep[c.f.name]); c.ctl.dispatchEvent(new Event('input')); }
+    for (const c of ctls) if (Object.hasOwn(mine, c.f.name)) { c.set(mine[c.f.name]); c.ctl.dispatchEvent(new Event('input')); }
     if (note) say(note.cls, note.text);
     if (waiting && attach) { const w = waiting; waiting = null; attach.take(w); }
   }
@@ -105,7 +113,7 @@ export function mountSellyFields(C, body) {
     const diff = el('ul', { class: 'ord-sf-diff small', id: 'ordSFDiff', 'aria-label': 'Co się zmieni' });
     const upd = () => {
       const ch = ctls.filter(c => c.changed()), n = ch.length;
-      save.disabled = !n || !d.canSave; save.textContent = n > 1 ? 'Zapisz zmiany (' + n + ')' : 'Zapisz zmiany';
+      save.disabled = saving || !n || !d.canSave; save.textContent = n > 1 ? 'Zapisz zmiany (' + n + ')' : 'Zapisz zmiany';
       save.title = !d.canSave ? 'Selly nie pozwala zapisać tego formularza z panelu — zmień w Selly' : n ? 'Zapisuje w Selly zmiany z listy obok (klient nie dostaje wiadomości)' : 'Nie ma zmian do zapisania';
       diff.replaceChildren(...ch.map(c => el('li', null, el('span', { class: 'ord-diff-l' }, labelOf(c.f) + ': '), el('span', { class: 'ord-diff-old' }, c.text(c.f.value || '')), ' → ', el('strong', null, c.text(c.val())))));
     };
@@ -135,7 +143,7 @@ export function mountSellyFields(C, body) {
       el('div', { class: 'ord-sf-files', id: 'ordSFFiles' }, el('div', { class: 'ord-eyebrow tip', title: 'Załączniki pokazane na karcie zamówienia w Selly — podgląd i pobranie (otwierają się w nowej karcie) oraz dodawanie pliku. Usunąć załącznik można w Selly.' }, 'Załączniki'),
         files.length ? el('ul', { class: 'ord-files' }, files.map(x => el('li', null, el('a', { href: x.href, target: '_blank', rel: 'noopener noreferrer', title: 'Otwiera załącznik z Selly w nowej karcie' }, String(x.text || 'plik') + ' ↗'))))
           : el('p', { class: 'muted small' }, 'Brak załączników na karcie w Selly.'),
-        attach = fileAddBox({ P: 'ordSF', head: false, write: 'zamowienia', action: 'orders:fileAdd', params: { orderId: C.id, confirm: true }, done: () => load(typed()) })),
+        attach = fileAddBox({ P: 'ordSF', head: false, write: 'zamowienia', action: 'orders:fileAdd', params: { orderId: C.id, confirm: true }, done: () => load(true) })),
       cron.length ? el('details', { class: 'ord-bulk-items', id: 'ordSFCron' },
         el('summary', { title: 'Selly samo zmieni status zamówienia we wskazanym dniu i godzinie (bez e-maila do klienta)' }, 'Zaplanowana zmiana statusu'),
         el('div', { class: 'ord-grid' }, cron.map(c => c.node))) : null,
@@ -154,23 +162,25 @@ export function mountSellyFields(C, body) {
 
   async function saveNow() {
     const ch = ctls.filter(c => c.changed()), btn = body.querySelector('#ordSFSave');
-    if (!ch.length || !btn || btn.disabled) return;
+    if (!ch.length || !btn || btn.disabled || saving) return;
     const changes = Object.fromEntries(ch.map(c => [c.f.name, c.val()])), expect = Object.fromEntries(ch.map(c => [c.f.name, c.f.value || '']));
     const odd = oddPrices(ch);
     if (odd.length && !await confirmDialog({ id: 'ordSFConfirm', title: 'Nietypowa cena zakupu — zapisać?', write: 'zamowienia', confirmLabel: ch.length > 1 ? 'Zapisz ' + ch.length + ' zmiany' : 'Zapisz tę cenę',
       body: 'Sprawdź, czy to nie pomyłka w przecinku. Cena zakupu liczy się do marży w raportach.', items: odd.map(x => el('span', null, el('strong', null, labelOf(x.c.f) + ': '), x.c.text(x.c.f.value || ''), ' → ', el('strong', null, x.c.val() + ' zł'))) })) return;
+    saving = true;   // pole zmienione w trakcie zapisu nie odblokowuje „Zapisz” — drugi zapis wysłałby te same zmiany (np. komentarz) jeszcze raz
     btn.disabled = true; say('', 'Zapisuję w Selly…');
     let r;
     try { r = await api('orders:cardSave', { orderId: C.id, changes, expect, confirm: true, opId: newOpId() }); } catch (e) { r = { ok: false, uncertain: !!(e && e.uncertain), error: e.message }; }
     if (!r || (r.ok === false && (r.uncertain || r.unknown || r.code === 'pending'))) r = await check(changes, expect, r);
-    const all = typed(), bad = r.ok && r.data && r.data.verified === false ? (r.data.mismatches || []) : [];
+    saving = false;
+    const bad = r.ok && r.data && r.data.verified === false ? (r.data.mismatches || []) : [];
     if (!r.ok) {
-      if (r.code === 'conflict') { await load(all, { cls: 'warn', text: 'Nic nie zapisano: te pola zmieniły się w Selly po otwarciu karty. Pokazujemy aktualne wartości, a Twoje wpisy zostały — porównaj „było → będzie” i zapisz jeszcze raz.' }); return; }
+      if (r.code === 'conflict') { await load(true, { cls: 'warn', text: 'Nic nie zapisano: te pola zmieniły się w Selly po otwarciu karty. Pokazujemy aktualne wartości, a Twoje wpisy zostały — porównaj „było → będzie” i zapisz jeszcze raz.' }); return; }
       say('error', (r.uncertain || r.unknown ? '' : 'Nie zapisano: ') + errText(r)); btn.disabled = false; return;
     }
-    const left = Object.fromEntries(Object.entries(all).filter(([n, v]) => bad.includes(n) || v !== changes[n]));   // zostaje tylko to, czego Selly nie potwierdziło albo co dopisano w trakcie zapisu
+    for (const c of ctls) if (Object.hasOwn(changes, c.f.name) && !bad.includes(c.f.name)) c.f.value = changes[c.f.name];   // zapisane = nowy punkt odniesienia; „niezapisane” zostaje tylko to, czego Selly nie potwierdziło albo co dopisano w trakcie
     if (!bad.length) flash('', 'Zapisano w Selly');
-    await load(left, bad.length ? { cls: 'warn', text: 'Selly nie przyjęło: ' + bad.map(n => labelOf((ctls.find(c => c.f.name === n) || { f: { name: n } }).f)).join(', ') + '. Wpisane wartości zostały — popraw je albo zmień w Selly.' } : null);
+    await load(true, bad.length ? { cls: 'warn', text: 'Selly nie przyjęło: ' + bad.map(n => labelOf((ctls.find(c => c.f.name === n) || { f: { name: n } }).f)).join(', ') + '. Wpisane wartości zostały — popraw je albo zmień w Selly.' } : null);
   }
   /** Zapis bez potwierdzenia: panel czyta kartę (a dla samego komentarza historię zdarzeń) i sam rozstrzyga. */
   async function check(changes, expect, r) {

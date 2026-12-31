@@ -5,8 +5,8 @@
 // Zmiana pola nie przerysowuje widoku — przerysowuje się tylko zmieniona część (dodanie / usunięcie produktu, rozbicia, wybór lat szczytów).
 // Wspólne dla wszystkich (D1); zapis tylko administrator panelu (sm:configSave z wersją — dwie osoby nie nadpiszą sobie zmian). Walidacja: shared/speedmail.js.
 // W „Prognoza sprzedaży”: propozycje szczytów sprzedaży z poprzednich sezonów (sm:history, SM.peaks) — „Użyj” wstawia punkty prognozy do szkicu.
-import { el, dateInput, flash, toggleSwitch } from '../core/ui.js?v=9e08d673';
-import { S, SM, nf, dmy, notice, statusName, fold, save, reload, jobBusy, loadError } from './speedmailKit.js?v=9e08d673';
+import { el, dateInput, flash, toggleSwitch } from '../core/ui.js?v=e1beff35';
+import { S, SM, nf, dmy, notice, statusName, fold, save, reload, jobBusy, loadError } from './speedmailKit.js?v=e1beff35';
 
 let draft = null;   // { of: wersja, cfg: kopia robocza, info: '' }
 let peakYears = null;   // lata wybrane do propozycji szczytów (null = wszystkie z danymi)
@@ -168,7 +168,7 @@ function secPace(c, saved) {
 
 export function viewSettings() {
   const v = S.d.v, admin = !!v.isAdmin;
-  if (!draft || draft.of !== v.version) draft = { of: v.version, cfg: clone(v.cfg), info: '' };
+  if (!draft || (draft.of !== v.version && !draft.saved)) draft = { of: v.version, cfg: clone(v.cfg), info: '' };
   const c = draft.cfg, box = el('div', { id: 'smSettings' }), cur = v.cfg;
 
   // „Obowiązuje:” — zapisane ustawienia jednym zdaniem; fragment przenosi do swojego ustawienia
@@ -324,11 +324,16 @@ function peakBox(c, saved) {
 async function saveCfg() {
   let cfg;
   try { cfg = SM.checkConfig(clone(draft.cfg)); } catch (e) { S.err = 'Nie zapisano: ' + e.message; S.rerender(); return; }
-  const r = await save('sm:configSave', { cfg, version: draft.of });
+  const mine = draft, sent = JSON.stringify(mine.cfg);
+  const r = await save('sm:configSave', { cfg, version: mine.of });
   if (!r) return;
-  draft = null;
+  mine.saved = true;
   flash('', 'Zapisano ustawienia SpeedMail');
   await reload('init', 'hist');
+  if (draft !== mine) return;
+  // zmienione w trakcie zapisu i odświeżania zostaje jako niezapisane, na nowej wersji ustawień
+  if (JSON.stringify(mine.cfg) === sent) draft = null; else { mine.saved = false; mine.of = S.d.v.version; }
+  S.rerender();
 }
 
 /** Czy są niezapisane zmiany ustawień (ostrzeżenie przy wyjściu z zakładki). */

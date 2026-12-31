@@ -262,6 +262,7 @@ th button.tip { cursor: pointer; }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s4); }
 .toolbar input[type=search] { flex: 1 1 240px; max-width: 380px; }
 .toolbar .count { font-weight: 600; }
+.toolbar :is(label, select) { min-width: 0; max-width: 100%; }
 .toolbar.head { justify-content: space-between; }
 
 .table-wrap { overflow: auto; margin-top: var(--s3); max-height: 72vh; border: 1px solid var(--border); border-radius: var(--r2); max-width: 100%; }
@@ -740,10 +741,12 @@ a.ord-mark.sm:hover { text-decoration: underline; }
   .ord-list :is(.lv-head, .ord-segs)::-webkit-scrollbar, #ordTable.lv-cards > thead > tr::-webkit-scrollbar { display: none; }
   .ord-list .lv-head > a, .ord-list .ord-segs > *, #ordTable.lv-cards > thead > tr > th { flex: 0 0 auto; white-space: nowrap; }
   .ord-list .lv-head > a.btn-primary { order: -1; }   /* główna akcja zawsze widoczna, nawigacja po przewinięciu linii */
-  /* akcje w jednym rzędzie trzech równych przycisków (dłuższe nazwy w dwóch liniach) zamiast linii uciętej przy krawędzi ekranu */
-  .ord-list .lv-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); overflow: visible; }
+  /* akcje w jednym rzędzie trzech przycisków (dłuższe nazwy w dwóch liniach) zamiast linii uciętej przy krawędzi ekranu */
+  .ord-list .lv-head { display: grid; grid-template-columns: max-content minmax(0, .8fr) minmax(0, 1fr); gap: var(--s2); overflow: visible; }
   .ord-list .lv-head > a { display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; padding-left: 6px; padding-right: 6px; font-size: var(--fs-sm); }
+  .ord-list .lv-head > a.btn-primary { white-space: nowrap; }   /* główna akcja w jednej linii */
   .ord-list .lv-head > :not(a) { grid-column: 1 / -1; }
+  .ord-list .lv-head > a:first-of-type:last-of-type { grid-column: 1 / -1; justify-self: start; white-space: nowrap; padding-left: 14px; padding-right: 14px; }   /* jedyna akcja: jedna linia */
   .ord-list .lv-head { margin-bottom: var(--s2); }
   .ord-list .ord-segs { margin-top: var(--s2); }
   #ordTable.lv-cards .th-multi { flex-wrap: nowrap; }
@@ -764,7 +767,7 @@ a.ord-mark.sm:hover { text-decoration: underline; }
   #ordTable.lv-cards > tbody > tr[data-id] > td { grid-column: 1 / -1; order: 3; }
   #ordTable.lv-cards > tbody > tr[data-id] > td.c + td { grid-column: 1 / -1; grid-row: 1; order: 0; margin: 0; padding: 0 0 var(--s2); border-bottom: 0; font-weight: 400; font-size: inherit; }
   #ordTable.lv-cards .ord-cell-no { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); }
-  #ordTable.lv-cards .ord-cell-no > .ord-no { flex: 1 1 100%; font-size: var(--fs-lg); line-height: 28px; }
+  #ordTable.lv-cards .ord-cell-no > .ord-no { flex: 1 1 100%; max-width: calc(100% - 44px); font-size: var(--fs-lg); line-height: 28px; }
   #ordTable.lv-cards .ord-cell-no > .ord-meta { order: 2; margin-left: auto; }
   #ordTable.lv-cards .ord-cell-no > .ord-cx { order: 3; }
   #ordTable.lv-cards .ord-cx { display: block; flex: 1 1 100%; min-width: 0; }
@@ -782,7 +785,7 @@ a.ord-mark.sm:hover { text-decoration: underline; }
   #ordTable.lv-cards > tbody > tr[data-id] > td.ord-prods::before { content: none; }
   #ordTable.lv-cards .ord-items { gap: 2px; min-width: 0; }
   #ordTable.lv-cards .ord-items.ph-s .thumb-s { width: 24px; height: 24px; font-size: 11px; }
-  /* Pasek zaznaczenia pod kciukiem: licznik i „Wyczyść” w pierwszej linii, akcje w jednym rzędzie równych przycisków */
+  /* Pasek zaznaczenia pod kciukiem: licznik i „Wyczyść” w pierwszej linii, akcje w jednym rzędzie trzech przycisków */
   .ord-list .lv-bar { gap: 6px; padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom)); }
   .ord-list .lv-bar > span:first-child { flex: 1 1 0; min-width: 0; font-size: var(--fs-sm); }
   .ord-list .lv-bar > .spacer { flex: 1 1 100%; height: 0; }
@@ -793,7 +796,7 @@ a.ord-mark.sm:hover { text-decoration: underline; }
   /* Karta: pasek w jednej linii (wiek danych jest w podpowiedzi „↻ Odśwież”), poprzednie / następne pod spodem na całą szerokość */
   /* siatka, nie zawijanie: przy szerszej czcionce zawija się tekst „← …”, a „Odśwież” i „Więcej” zostają w tym samym rzędzie */
   #mod-zamowienia .ord-detail-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s2); }
-  #mod-zamowienia .ord-detail-top > .btn-link:first-child { justify-self: start; min-width: 0; white-space: normal; }
+  #mod-zamowienia .ord-detail-top > .btn-link:first-child { justify-self: start; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
   #mod-zamowienia .ord-detail-top > #ordFresh { grid-column: 1 / -1; order: 4; }
   #mod-zamowienia .ord-detail-top > #ordFresh[data-live="1"] { display: none; }   /* „odświeżono teraz” — tylko gdy dane NIE są świeże, trzeba to widzieć */
   #mod-zamowienia .ord-detail-top > .ord-nbs { grid-column: 1 / -1; display: flex; }
@@ -806,7 +809,7 @@ a.ord-mark.sm:hover { text-decoration: underline; }
   #mod-zamowienia .ord-dgroup .ord-dl { grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); gap: 4px var(--s3); }
   #mod-zamowienia .ord-dgroup .ord-dl dd { margin: 0; }
   /* Pozycje (podgląd): nazwa u góry, liczby w trzech kolumnach „etykieta nad wartością” zamiast pięciu wierszy */
-  table.ord-it-view > tbody > tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px var(--s3); }
+  table.ord-it-view > tbody > tr { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1.2fr) minmax(0, .6fr) minmax(0, 1.2fr); gap: 2px var(--s3); }   /* ilość i VAT krótkie — miejsce dla dużych kwot */
   table.ord-it-view > tbody > tr > td { display: block; padding: 2px 0; }
   table.ord-it-view > tbody > tr > td::before { display: block; }
   table.ord-it-view > tbody > tr > td.ord-it-prod, table.ord-it-view > tbody > tr > td:is([data-label="Komentarz"], [data-label="Magazyn wg Selly"]) { grid-column: 1 / -1; }
@@ -1674,23 +1677,23 @@ td.empty.error::before, td.empty.nobadge::before { content: none; }
   table.lv-cards > tbody > tr { display: block; position: relative; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r2); background: var(--surface); box-shadow: var(--shadow-card); }
   table.lv-cards > tbody > tr.sel { border-color: var(--accent); background: var(--accent-soft); }
   table.lv-cards > tbody > tr.pick:active { background: var(--hover); }
-  table.lv-cards.lv-table > tbody > tr > td, table.skel-table.lv-cards > tbody > tr > td { display: grid; grid-template-columns: minmax(88px, 36%) minmax(0, 1fr); gap: 2px var(--s3); align-items: baseline;
+  table.lv-cards:is(.lv-table, .cs-table) > tbody > tr > td, table.skel-table.lv-cards > tbody > tr > td { display: grid; grid-template-columns: minmax(88px, 36%) minmax(0, 1fr); gap: 2px var(--s3); align-items: baseline;
     padding: 5px 0; border: 0; text-align: left; position: static; box-shadow: none; background: transparent; width: auto; max-width: none; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   table.lv-cards > tbody > tr > td::before { content: attr(data-label); font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; color: var(--muted); }
   table.lv-cards > tbody > tr > td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
   table.lv-cards > tbody > tr > td:not([data-label])::before { content: none; }
   table.lv-cards > tbody > tr > td:empty { display: none; }
   /* pierwsza kolumna (np. nazwa, numer) = nagłówek karty */
-  table.lv-cards.lv-table > tbody > tr > td:first-child:not(.c, .empty), table.lv-cards.lv-table > tbody > tr > td.c + td,
+  table.lv-cards:is(.lv-table, .cs-table) > tbody > tr > td:first-child:not(.c, .empty), table.lv-cards:is(.lv-table, .cs-table) > tbody > tr > td.c + td,
   table.skel-table.lv-cards > tbody > tr > td:first-child:not(.c), table.skel-table.lv-cards > tbody > tr > td.c + td {
     grid-template-columns: minmax(0, 1fr); font-weight: 600; font-size: var(--fs-md); padding-bottom: var(--s2); margin-bottom: 4px; border-bottom: 1px solid var(--border); }
   table.lv-cards > tbody > tr > td:first-child::before, table.lv-cards > tbody > tr > td.c + td::before { content: none; }
   table.lv-cards > tbody > tr > td.c + td { padding-right: 48px; }
-  table.lv-cards.lv-table > tbody > tr > td.c, table.skel-table.lv-cards > tbody > tr > td.c { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; }
+  table.lv-cards:is(.lv-table, .cs-table) > tbody > tr > td.c, table.skel-table.lv-cards > tbody > tr > td.c { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; }
   table.lv-cards > tbody > tr > td.c::before { content: none; }
   table.lv-cards > tbody > tr > td.n { text-align: left; }
   table.lv-cards > tbody > tr.lv-empty { padding: 0; border-style: dashed; box-shadow: none; background: transparent; }
-  table.lv-cards.lv-table > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
+  table.lv-cards:is(.lv-table, .cs-table) > tbody > tr > td.empty { display: block; padding: var(--s5) var(--s3); text-align: center; }
 }
 
 /* ═══ Raport licencji (modules/licencje*.js): tabele jako karty na telefonie (asCards → .lv-cards .lic-cards), cele dotyku na tablecie ═══ */
@@ -1759,6 +1762,39 @@ a.tab.cyc-tile.no::before { background: var(--no); }
 .pill.cyc.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.cyc.no { background: var(--no-soft); color: var(--no); }
 .cyc-filter { display: inline-flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+
+/* Kolumna z przyciskami („Działanie”) zawsze na ekranie: gdy tabela jest szersza niż okno, przewija się reszta, a ta kolumna stoi przy prawej krawędzi */
+@media (min-width: 641px) {
+  :is(.pl-table, #smTable, #smBatchTable, #invTable, #shipTable, #magStTable, #zsItemsTable, #prodStock) > thead > tr > th:last-child { position: sticky; right: 0; z-index: 3; background: var(--surface-2); box-shadow: -1px 0 0 var(--border); }
+  :is(.pl-table, #smTable, #smBatchTable, #invTable, #shipTable, #magStTable, #zsItemsTable, #prodStock) > tbody > tr > td:last-child:not([colspan]) { position: sticky; right: 0; z-index: 1; background: var(--surface); box-shadow: -1px 0 0 var(--border); }
+  :is(.pl-table, #smTable, #smBatchTable, #invTable, #shipTable, #magStTable, #zsItemsTable, #prodStock) > tbody > tr:hover > td:last-child:not([colspan]) { background: linear-gradient(var(--hover), var(--hover)), var(--surface); }
+  :is(.pl-table, #smTable, #smBatchTable, #invTable, #shipTable, #magStTable, #zsItemsTable, #prodStock) > tbody > tr.sel > td:last-child:not([colspan]) { background: var(--accent-soft); }
+  :is(.pl-table, #smTable, #smBatchTable, #invTable, #shipTable, #magStTable, #zsItemsTable, #prodStock) > tbody > tr > td:last-child:has(.menu-pop:not([hidden])) { z-index: 6; }   /* otwarte menu nad kolumną następnych wierszy */
+}
+
+/* Cień przy przyklejonej kolumnie = „tabela przewija się dalej”; znika na końcu przewijania i gdy wszystko się mieści (oś przewijania nieaktywna) */
+@keyframes more-right { from, 95% { box-shadow: -1px 0 0 var(--border-strong), -16px 0 16px -6px rgba(0, 0, 0, .55); } to { box-shadow: -1px 0 0 var(--border); } }
+@supports (animation-timeline: scroll(nearest inline)) {
+  @media (min-width: 641px) {
+    :is(.pl-table, #smTable, #smBatchTable, #invTable, #shipTable, #magStTable, #zsItemsTable, #prodStock) > :is(thead, tbody) > tr > :is(th, td):last-child:not([colspan]) { animation: more-right linear both; animation-timeline: scroll(nearest inline); }
+  }
+}
+
+/* Telefon: drobne cele dotyku i długie treści (przegląd wyglądu — tests/e2e/przegladUi.e2e.js) */
+.page-head h1 { overflow-wrap: anywhere; }   /* bardzo długie nazwisko / nazwa bez spacji nie rozpycha strony */
+.ord-items .nm { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .menu-pop[id$=SearchInPop] { min-width: 0; max-width: 280px; }   /* „Szukaj w” nie wychodzi za lewą krawędź przy 360 px */
+  .toast-x { box-sizing: border-box; flex: none; min-width: 44px; min-height: 44px; margin: -9px -16px -9px 0; padding: 0; text-align: center; }
+  .seg button { padding-left: 8px; padding-right: 8px; }
+  table.lv-cards .ord-items { min-width: 0; }
+  #smTable.lv-cards td.sm-items > *, #natTable.lv-cards > tbody > tr > td[data-label]:not(:first-child, .c + td) > * { grid-column: 2; }   /* kolejne części wartości pod wartością, nie w kolumnie etykiet */
+  table.lv-cards > tbody > tr > td.c + td > a { justify-self: start; max-width: 100%; }   /* link nie wchodzi pod pole wyboru */
+  a.ord-fact-big, .ord-fact-contact > a { position: relative; }
+  a.ord-fact-big::after, .ord-fact-contact > a::after { content: ""; position: absolute; inset: -12px 0; }   /* pole dotyku 44 px bez zmiany układu */
+  table.lv-cards > thead > tr > th.c { min-height: 44px; }
+  table.lv-cards > tbody > tr > td > :is(.ord-st, .badge, .osa-badge, .tag, .chip) { justify-self: start; }   /* plakietka ma szerokość tekstu, nie całej kolumny */
+}
 
 /* ─── Widok „lista + podgląd” (core/splitView.js; opt-in w Zamówieniach i Produktach) ─────────────────
    Przycisk „Widok: …” tylko na szerokim ekranie (≥ 1100 px) i tablecie poziomo — ten sam warunek co SPLIT_MQ w JS. Telefon: bez zmian. */

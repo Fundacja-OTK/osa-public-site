@@ -1,13 +1,14 @@
 // Karta produktu — wgrywanie: plik do pobrania (zakładka „Dodatkowe → Pliki do pobrania”) i zdjęcie wariantu (zakładka „Warianty”: z galerii produktu albo z dysku).
 // Serwer (Worker, modules/productFiles.js + lib/imageUpload.js) rozpoznaje typ z zawartości, nadaje nazwę i pilnuje limitów — tu tylko wygoda:
-// wstępna kontrola rozmiaru, podgląd (dryRun: nazwa i typ z serwera, nic nie idzie do Selly) → potwierdzenie → wgranie → wynik odczytu kontrolnego.
-import { el, flash, money } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { previewModal } from './produktPodglad.js?v=9e08d673';
+// plik do pobrania: wybrany albo przeciągnięty wysyła się od razu, wynik przy nazwie pliku (wspólne pole fileAddBox); zdjęcie wariantu z dysku zastępuje poprzednie,
+// więc idzie przez podgląd (dryRun: nazwa i typ z serwera, nic nie idzie do Selly) → potwierdzenie → wgranie → wynik odczytu kontrolnego.
+import { el, flash, money } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { previewModal } from './produktPodglad.js?v=e1beff35';
+import { fileAddBox } from './sprawyDodaj.js?v=e1beff35';
 
-export const FILE_MAX_MB = 6, PHOTO_MAX_MB = 5;
-const FILE_ACCEPT = '.pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/zip,image/jpeg,image/png,image/webp,image/gif';
+export const PHOTO_MAX_MB = 5;
 const KINDS = [
   ['sold', 'Po zakupie (dla kupującego)', 'Plik dostaje klient, który kupił i opłacił produkt (np. plik do druku, instrukcja)'],
   ['desc', 'W opisie produktu (dla wszystkich)', 'Plik jest dostępny w opisie produktu dla każdego odwiedzającego (np. karta katalogowa)'],
@@ -18,7 +19,7 @@ const sizeText = n => (n >= 1048576 ? money(n / 1048576) + ' MB' : Math.max(1, M
 export const fileToBase64 = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => bad(new Error('Nie udało się odczytać pliku')); r.readAsDataURL(f); });
 
 /**
- * Podgląd → potwierdzenie → wgranie. action: products:fileAdd | products:variantPhoto; params bez pliku; what: tekst „gdzie” do okna.
+ * Podgląd → potwierdzenie → wgranie. action: products:variantPhoto; params bez pliku; what: tekst „gdzie” do okna.
  * Zwraca wynik serwera albo null (anulowano / błąd — komunikat w msg).
  */
 async function sendWithConfirm(action, params, f, msg, o) {
@@ -41,29 +42,15 @@ async function sendWithConfirm(action, params, f, msg, o) {
   return ok ? out : null;
 }
 
-/** Pole „Dodaj plik do pobrania”: rodzaj (po zakupie / w opisie), plik, „Wyślij plik…”. reload() po udanym wgraniu. */
-export function fileUploadBox({ id, reload }) {
-  const fileIn = el('input', { type: 'file', id: 'pzFileIn', accept: FILE_ACCEPT, 'aria-label': 'Wybierz plik do pobrania', write: 'produkty' });
+/** Pole „Dodaj plik do pobrania”: rodzaj (po zakupie / w opisie) i plik — wybrany albo przeciągnięty wysyła się od razu. reload(wyniki, rodzaj) po udanym wgraniu. */
+export function fileUploadBox({ id, reload, sent, kind: k0 }) {
   const kind = el('select', { id: 'pzFileKind', 'aria-label': 'Gdzie ma być dostępny plik', write: 'produkty', title: 'Kto dostaje plik: kupujący po opłaceniu zamówienia albo każdy w opisie produktu' },
-    KINDS.map(([v, label, tip]) => el('option', { value: v, title: tip }, label)));
-  const msg = el('div', { class: 'muted small', role: 'status', id: 'pzFileUpMsg' });
-  const btn = el('button', { type: 'button', class: 'secondary', id: 'pzFileUp', write: 'produkty', title: 'Sprawdzi plik, pokaże nazwę, pod jaką trafi do Selly, i po potwierdzeniu go wyśle', onclick: async () => {
-    const f = fileIn.files && fileIn.files[0];
-    msg.textContent = '';
-    if (!f) { msg.textContent = 'Najpierw wybierz plik.'; return; }
-    if (f.size > FILE_MAX_MB * 1048576) { msg.textContent = 'Plik jest większy niż ' + FILE_MAX_MB + ' MB — większe pliki dodasz w Selly.'; return; }
-    btn.disabled = true;
-    try {
-      const k = KINDS.find(x => x[0] === kind.value) || KINDS[0];
-      const out = await sendWithConfirm('products:fileAdd', { id, kind: k[0] }, f, msg, { dialogId: 'pzFileUpConfirm', title: 'Wysłać plik do Selly?',
-        what: 'Plik trafi do listy „' + k[1] + '”. ' + k[2] + '.', note: 'Usunąć plik może później tylko administrator panelu.' });
-      if (out) { fileIn.value = ''; flash('', out.verified ? 'Plik dodany w Selly i sprawdzony' : 'Selly przyjęło plik, ale nie widać go jeszcze na liście — sprawdź w Selly'); reload(); }
-    } finally { btn.disabled = false; }
-  } }, 'Wyślij plik…');
-  return el('div', { class: 'pk-sec', id: 'pzFileUpBox' }, el('h3', null, 'Dodaj plik'),
-    el('div', { class: 'pk-upload' }, kind, fileIn, btn), msg,
-    el('p', { class: 'muted small tip', title: 'Typ pliku panel rozpoznaje z zawartości (nie z rozszerzenia). PDF ze skryptami, archiwa z programami i dokumenty z makrami są odrzucane.' },
-      'PDF, ZIP, Word, Excel, PowerPoint lub obrazek, do ' + FILE_MAX_MB + ' MB. Nazwa w Selly: litery bez polskich znaków, cyfry i myślniki.'));
+    KINDS.map(([v, label, tip]) => el('option', { value: v, title: tip, selected: v === k0 || null }, label)));
+  const box = fileAddBox({ P: 'pz', head: false, write: 'produkty', action: 'products:fileAdd', params: () => ({ id, kind: kind.value }), noun: ['Plik dodany', 'Pliki dodane'], done: lines => reload(lines, kind.value),
+    tip: 'Wybrany plik od razu trafi do Selly — najpierw wskaż obok, kto ma go dostać', note: 'Usunąć plik może administrator panelu.' });
+  if (sent) box.querySelector('#pzAttMsg').append(...sent);
+  return el('div', { class: 'pk-sec', id: 'pzFileUpBox' }, el('h3', { class: 'tip', title: 'Typ pliku panel rozpoznaje z zawartości (nie z rozszerzenia). PDF ze skryptami, archiwa z programami i dokumenty z makrami są odrzucane.' }, 'Dodaj plik'),
+    el('div', { class: 'pk-upload' }, el('label', { for: 'pzFileKind', class: 'muted small' }, 'Kto dostanie plik:'), kind), box);
 }
 
 const variantLabel = v => {

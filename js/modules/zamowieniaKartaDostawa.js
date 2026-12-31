@@ -1,11 +1,11 @@
 // Karta zamówienia — wspólne pola formularza i podgląd zmian, sekcje kontaktu, adresów, dostawy i płatności, faktury, przesyłka (część zamowieniaKarta.js).
-import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard } from '../core/ui.js?v=9e08d673';
-import { sameValue } from '../core/dirty.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=9e08d673';
-import { loadSplit } from './zamowieniaKarta.js?v=9e08d673';
-import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=9e08d673';
+import { gateWrite, el, flash, money, dateStr, fullName, dl, sellyLink, dateInput, copyToClipboard, changeList } from '../core/ui.js?v=e1beff35';
+import { sameValue } from '../core/dirty.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { invoiceEditor, invNumber, invValue, invStatusPill, isOverdue, issueUrl, printButton } from './zamowieniaFakturyKit.js?v=e1beff35';
+import { loadSplit } from './zamowieniaKarta.js?v=e1beff35';
+import { kartaSelly, orderTotals } from './zamowieniaKartaPozycje.js?v=e1beff35';
 
 export function sellyFieldsCard(C) {
   const body = el('div', { class: 'ord-sf-body' });
@@ -107,14 +107,15 @@ function showVal(c, v) {
  * Błąd uncertain (mogło się zapisać): panel sam woła onCheck() (dwa odczyty z Selly) → true = zmiana jest w Selly (widok zamyka się sam), false = nie ma, „Zatwierdź” znowu działa;
  * dopiero gdy odczyt się nie uda, zostaje przycisk „Sprawdź ponownie”.
  */
-export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
-  const err = el('div', { class: 'notice error', role: 'alert', hidden: true });
-  const back = el('button', { type: 'button', class: 'secondary', id: 'ordBackEdit-' + key, title: 'Wraca do formularza — nic nie zostało zapisane', 'data-kbd': 'Esc', onclick: () => onBack() }, 'Wróć do edycji');
-  const ok = gw(el('button', { type: 'button', class: 'primary', id: 'ordConfirm-' + key, title: 'Zapisuje w Selly dokładnie zmiany z listy powyżej', 'data-kbd': 'Ctrl S' }, 'Zatwierdź i zapisz w Selly'));
-  ok.addEventListener('click', async () => {
+/**
+ * Przycisk zapisu: „Zapisuję…”, błąd w err, a przy niepewnym wyniku panel sam sprawdza w Selly (onCheck). key: przyrostek id; back: przycisk powrotu / „Anuluj”;
+ * retry: co kliknąć ponownie (do komunikatu); alive(): czy formularz jest jeszcze na ekranie.
+ */
+function saveRunner({ key, ok, back, err, onConfirm, onCheck, retry, alive }) {
+  return async () => {
     const label = ok.textContent;
     ok.disabled = back.disabled = true; ok.textContent = 'Zapisuję…'; err.hidden = true;
-    try { await onConfirm(); } catch (e) {
+    try { return await onConfirm(); } catch (e) {
       if (e && e.uncertain) {
         back.disabled = false; ok.textContent = label;
         if (!onCheck) { err.textContent = e.message || 'Zmiana mogła się zapisać.'; err.hidden = false; return; }
@@ -123,7 +124,7 @@ export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
           let failed = null;
           for (const ms of [1200, 3500]) {   // „nie ma” dopiero po drugim odczycie — zapis może jeszcze trwać
             await new Promise(r => setTimeout(r, ms));
-            if (!box.isConnected) return;
+            if (!alive()) return;
             try { failed = null; if (await onCheck()) return; } catch (x) { failed = x; break; }
           }
           if (!failed) { err.textContent = 'Nie zapisało się — sprawdziliśmy to w Selly. Wpisane zmiany zostały, zapisz jeszcze raz.'; ok.disabled = false; ok.focus({ preventScroll: true }); return; }
@@ -133,10 +134,17 @@ export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
         await run();
         return;
       }
-      err.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + '. Nic nie zostało utracone — spróbuj ponownie albo wróć do edycji.';
+      err.textContent = 'Nie udało się zapisać: ' + (e.message || 'błąd') + '. Nic nie zostało utracone — ' + retry + '.';
       err.hidden = false; ok.disabled = back.disabled = false; ok.textContent = label;
     }
-  });
+  };
+}
+
+export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
+  const err = el('div', { class: 'notice error', role: 'alert', hidden: true });
+  const back = el('button', { type: 'button', class: 'secondary', id: 'ordBackEdit-' + key, title: 'Wraca do formularza — nic nie zostało zapisane', 'data-kbd': 'Esc', onclick: () => onBack() }, 'Wróć do edycji');
+  const ok = gw(el('button', { type: 'button', class: 'primary', id: 'ordConfirm-' + key, title: 'Zapisuje w Selly dokładnie zmiany z listy powyżej', 'data-kbd': 'Ctrl S' }, 'Zatwierdź i zapisz w Selly'));
+  ok.addEventListener('click', saveRunner({ key, ok, back, err, onConfirm, onCheck, retry: 'spróbuj ponownie albo wróć do edycji', alive: () => box.isConnected }));
   const box = el('div', { class: 'ord-preview', id: 'ordPreview-' + key, role: 'region', 'aria-label': 'Podgląd zmian przed zapisem' },
     el('div', { class: 'ord-preview-h' }, 'Sprawdź zmiany przed zapisem (' + rows.length + ')'),
     el('ul', { class: 'ord-diff' }, rows.map(([label, was, will]) => el('li', null, el('span', { class: 'ord-diff-l' }, label), ' ',
@@ -150,10 +158,13 @@ export function previewBox(key, rows, { onConfirm, onBack, onCheck, note }) {
   return box;
 }
 
-/** Sekcja formularza: podgląd z przyciskiem „Edytuj” albo od razu pola (tryb „Domyślnie w trybie edycji”). cfg: { id, title, sub, fields, view(o), extraView(o), attention } */
+/**
+ * Zapis sekcji: jedno kliknięcie (Enter, Ctrl+S); „było → będzie” stoi nad przyciskiem, wynik przy nagłówku sekcji. Kwoty = jedno okno, decyduje serwer (quickGate w shared/failover.js);
+ * wartość zmieniona w Selly po otwarciu karty = nic nie zapisano, karta pokazuje aktualną, a wpisane zostają.
+ * Sekcja formularza: podgląd z przyciskiem „Edytuj” albo od razu pola (tryb „Domyślnie w trybie edycji”). cfg: { id, title, sub, fields, view(o), extraView(o), attention } */
 export function section(C, cfg) {
   const host = el('div', { class: 'card ord-sec' + (cfg.attention ? ' ord-sec-attn' : ''), id: 'ordSec-' + cfg.id });
-  let editing = C.editDefault, ctls = [], errBox = null, saveBtn = null, flag = null;
+  let submitting = false, editing = C.editDefault, ctls = [], errBox = null, saveBtn = null, flag = null, chgs = null, saved = '';
   const sec = { host, dirty: () => editing && ctls.some(c => c.changed()), render, setEditing };
 
   const checkOne = c => {
@@ -163,8 +174,10 @@ export function section(C, cfg) {
     return chk;
   };
   const refreshState = () => {
-    const n = ctls.filter(c => c.changed()).length, blocked = ctls.some(c => { const k = checkOne(c); return k && k.err; });
-    if (saveBtn) { saveBtn.disabled = !n || blocked; saveBtn.title = !n ? 'Nie ma zmian do zapisania' : blocked ? 'Popraw zaznaczone pola, aby zapisać' : 'Pokaże podgląd zmienionych pól (' + n + ') — zapis w Selly dopiero po zatwierdzeniu'; }
+    const list = ctls.filter(c => c.changed()), n = list.length, blocked = ctls.some(c => { const k = checkOne(c); return k && k.err; });
+    if (saveBtn) { saveBtn.disabled = !n || blocked; saveBtn.title = !n ? 'Nie ma zmian do zapisania' : blocked ? 'Popraw zaznaczone pola, aby zapisać' : 'Od razu zapisuje w Selly zmiany z listy obok (' + n + '). Zapytamy tylko przy zmianie kwoty.'; }
+    if (chgs) chgs.set(list.map(c => ({ label: c.f.label, before: showVal(c, c.orig), after: showVal(c, c.val()) })));
+    if (n && saved) { saved = ''; const m = host.querySelector('#ordSaved-' + cfg.id); if (m) m.remove(); }
     if (flag) flag.hidden = !n;
     const asShip = ctls.find(c => c.f.k === 'invoice_as_ship');
     if (asShip) for (const c of ctls) if (/^invoice_(company|nip|first|last|post|city|addr)/.test(c.f.k)) { c.ctl.disabled = asShip.ctl.checked; c.ctl.title = asShip.ctl.checked ? 'Wyłączone: dane do faktury są takie same jak adres wysyłki' : ''; }
@@ -176,14 +189,25 @@ export function section(C, cfg) {
   }, 0);
   function setEditing(on) { editing = on; render(); focusAfter(); }
 
-  // Zapis po potwierdzeniu w podglądzie; błąd → wyjątek (zostaje w podglądzie z możliwością ponowienia)
+  // Błąd → wyjątek (komunikat pod formularzem, wpisane wartości zostają)
   async function save(changed) {
-    const fields = {};
-    for (const c of changed) fields[c.f.k] = c.send();
-    await api('orders:update', { id: C.id, fields });
+    const fields = {}, expect = {};
+    for (const c of changed) { fields[c.f.k] = c.send(); expect[c.f.k] = c.orig; }
+    const sent = new Map(ctls.map(c => [c, c.val()]));   // wpisane w trakcie zapisu zostaje w formularzu jako niezapisane
+    const { saveWithRisk, changedInSelly } = await import('./produktPodglad.js?v=e1beff35');
+    try {
+      if (!await saveWithRisk(ok => api('orders:update', { id: C.id, fields, quick: true, expect, ...ok }), { write: 'zamowienia', was: Object.fromEntries(changed.filter(c => c.f.type === 'number').map(c => [c.f.k, num(c.orig) || 0])) })) { showForm(); return; }
+    } catch (e) {
+      if (!changedInSelly(e)) throw e;
+      await C.refresh(true); showForm(changed, changedInSelly(e));
+      return;
+    }
     flash('', 'Zapisano w Selly: ' + cfg.title.toLowerCase() + ' (' + changed.length + ' ' + (changed.length === 1 ? 'pole' : 'pól') + ')');
-    editing = C.editDefault;
+    saved = '✓ Zapisano w Selly';
     try { await C.refresh(); } catch (e) { /* zapis się udał; dane odświeży ponowne otwarcie karty */ }
+    const late = ctls.filter(c => sent.has(c) && c.val() !== sent.get(c));
+    editing = C.editDefault || late.length > 0;
+    if (late.length) { showForm(late); return; }
     sec.render(); focusAfter();
   }
 
@@ -197,15 +221,29 @@ export function section(C, cfg) {
     return true;
   }
 
+  /** Formularz od nowa z danymi karty i wpisanymi wartościami. drift: nazwy pól zmienionych w Selly → komunikat z aktualną wartością. */
+  function showForm(changed = ctls.filter(c => c.changed()), drift) {
+    const mine = changed.map(c => [c.f.k, c.val()]);
+    render();
+    for (const [k, v] of mine) { const c = ctls.find(x => x.f.k === k); if (!c) continue; if (c.f.type === 'flag') c.ctl.checked = v === '1'; else c.ctl.value = v; }
+    refreshState();
+    if (drift) {
+      const now = ctls.filter(c => drift.includes(c.f.k)).map(c => c.f.label + ' (teraz: ' + showVal(c, c.orig) + ')').join(', ');
+      errBox.textContent = 'Nic nie zapisano: po otwarciu karty w Selly zmieniło się: ' + (now || 'zamówienie') + '. Twoje wpisy zostały — porównaj i zapisz jeszcze raz.'; errBox.hidden = false;
+    }
+    if (!saveBtn.disabled) saveBtn.focus({ preventScroll: true });
+  }
+
   function render() {
     const o = C.o;
-    const head = (actions) => el('div', { class: 'card-head ord-sec-head' }, el('div', null, el('h2', null, cfg.title), cfg.sub ? el('div', { class: 'sub' }, cfg.sub) : null), actions);
+    const head = (actions) => el('div', { class: 'card-head ord-sec-head' }, el('div', null, el('h2', null, cfg.title), cfg.sub ? el('div', { class: 'sub' }, cfg.sub) : null),
+      saved ? el('span', { class: 'muted small', role: 'status', id: 'ordSaved-' + cfg.id }, saved) : null, actions);
     host.classList.toggle('ord-sheet', editing && !C.editDefault);   // telefon: edycja sekcji w pełnoekranowym arkuszu (CSS ≤ 640 px)
     if (editing) { const tile = host.closest('.ord-tile.folded'), fb = tile && tile.querySelector('.ord-fold'); if (fb) fb.click(); }   // edycja zwiniętej sekcji (telefon: domyślnie zwinięte) — rozwiń, inaczej arkusz bez formularza
     if (!editing) {
-      ctls = [];
+      ctls = []; chgs = null;
       host.classList.toggle('ord-sec-empty', !!(cfg.isEmpty && cfg.isEmpty(o)));
-      host.replaceChildren(head(gw(el('button', { type: 'button', class: 'secondary', id: 'ordEdit-' + cfg.id, title: 'Edytuj: ' + cfg.title.toLowerCase() + ' (przed zapisem w Selly pokażemy podgląd zmian)', onclick: () => setEditing(true) }, 'Edytuj'))),
+      host.replaceChildren(head(gw(el('button', { type: 'button', class: 'secondary', id: 'ordEdit-' + cfg.id, title: 'Edytuj: ' + cfg.title.toLowerCase(), onclick: () => { saved = ''; setEditing(true); } }, 'Edytuj'))),
         cfg.view(o), cfg.extraView ? cfg.extraView(o) : null);
       return;
     }
@@ -213,18 +251,16 @@ export function section(C, cfg) {
     ctls = cfg.fields.map(f => buildControl(C, f, o));
     errBox = el('div', { class: 'notice error', role: 'alert', hidden: true });
     flag = el('span', { class: 'ord-dirty tip', hidden: true, title: 'W tej sekcji są niezapisane zmiany' }, '● niezapisane zmiany');
-    saveBtn = gw(el('button', { type: 'button', class: 'primary', id: 'ordSave-' + cfg.id, 'data-kbd': 'Enter / Ctrl S', onclick: () => showPreview() }, 'Zapisz…'));
+    saveBtn = gw(el('button', { type: 'button', class: 'primary', id: 'ordSave-' + cfg.id, 'data-kbd': 'Enter / Ctrl S', onclick: () => submit() }, 'Zapisz'));
     const cancel = el('button', { type: 'button', class: 'secondary', id: 'ordCancel-' + cfg.id, title: 'Odrzuć zmiany w tej sekcji', 'data-kbd': C.editDefault ? null : 'Esc', onclick: () => setEditing(false) }, 'Anuluj');
-    const pv = el('div', { hidden: true });
+    chgs = changeList('ordChgs-' + cfg.id);
     let form = null, actions = null;
-    function showPreview() {
+    async function submit() {
+      if (submitting) return;   // pisanie w trakcie zapisu odblokowuje przycisk — zapis w toku nie wychodzi drugi raz
       const changed = ctls.filter(c => c.changed());
       if (!changed.length || ctls.some(c => { const k = checkOne(c); return k && k.err; })) { refreshState(); return; }
-      errBox.hidden = true; form.hidden = actions.hidden = true; pv.hidden = false;
-      pv.replaceChildren(previewBox(cfg.id, changed.map(c => [c.f.label, showVal(c, c.orig), showVal(c, c.val())]), {
-        onConfirm: () => save(changed), onCheck: () => checkSaved(changed),
-        onBack: () => { pv.hidden = true; pv.replaceChildren(); form.hidden = actions.hidden = false; refreshState(); if (!saveBtn.disabled) saveBtn.focus({ preventScroll: true }); },
-      }));
+      submitting = true;
+      try { await saveRunner({ key: cfg.id, ok: saveBtn, back: cancel, err: errBox, retry: 'popraw i zapisz ponownie', alive: () => form.isConnected, onConfirm: () => save(changed), onCheck: () => checkSaved(changed) })(); } finally { submitting = false; }
     }
     form = el('div', { class: 'ord-form' }, ctls.map(c => {
       c.warn = el('div', { class: 'ord-warn', hidden: true, role: 'status' });
@@ -234,17 +270,17 @@ export function section(C, cfg) {
       return el('div', { class: 'ord-fw' + (c.f.wide ? ' wide' : '') }, wrap, c.f.after ? c.f.after(c, C) : null, c.warn);
     }));
     actions = el('div', { class: 'ord-actions' }, cancel, saveBtn);
-    // Klawiatura jak w formularzu: Enter w polu = „Zapisz…” (podgląd zmian, nic jeszcze nie trafia do Selly); Esc = „Anuluj” (gdy są zmiany — pytamy „Odrzucić zmiany?”)
+    // Klawiatura jak w formularzu: Enter w polu = „Zapisz”; Esc = „Anuluj” (gdy są zmiany — pytamy „Odrzucić zmiany?”)
     form.addEventListener('keydown', async ev => {
       const t = ev.target;
       if (ev.defaultPrevented) return;
-      if (ev.key === 'Enter' && ctls.some(c => c.ctl === t) && t.matches('input:not([type=checkbox]):not([type=radio])') && !ev.isComposing) { ev.preventDefault(); if (!saveBtn.disabled) showPreview(); }
+      if (ev.key === 'Enter' && ctls.some(c => c.ctl === t) && t.matches('input:not([type=checkbox]):not([type=radio])') && !ev.isComposing) { ev.preventDefault(); if (!saveBtn.disabled) saveBtn.click(); }
       else if (ev.key === 'Escape' && !C.editDefault) {
         ev.preventDefault();
         if (!ctls.some(c => c.changed()) || await askConfirm('Odrzucić zmiany?\n\nZmienione pola w sekcji „' + cfg.title + '” nie zostaną zapisane.', { title: 'Odrzucić zmiany?', confirmLabel: 'Odrzuć' })) setEditing(false);
       }
     });
-    host.replaceChildren(head(flag), errBox, form, actions, pv);
+    host.replaceChildren(head(flag), form, chgs.node, errBox, actions);
     refreshState();
   }
   render();
@@ -268,7 +304,7 @@ export function invoicesCard(C) {
   // inaczej jeden link „… — zrób to w Selly ↗” z powodem w podpowiedzi.
   const admin = String(C.sellyUrl || '').split('?')[0];
   const issueHost = el('div', { id: 'ordInvIssueHost' });
-  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=9e08d673');   // leniwie: karta bez dodatkowego pliku na starcie
+  const openIssue = (kind, invoiceId) => async () => { if (issueHost.firstChild) return; const { issuePanel } = await import('./fakturaWystaw.js?v=e1beff35');   // leniwie: karta bez dodatkowego pliku na starcie
     if (!issueHost.firstChild) issueHost.replaceChildren(issuePanel({ orderId: C.id, kind, invoiceId, onDone: () => load(), onClose: () => issueHost.replaceChildren() })); };
   const issueBtn = gateWrite(el('button', { type: 'button', class: 'secondary', id: 'ordInvIssue',
     title: 'Pokazuje podgląd faktury VAT przygotowanej przez Selly dla tego zamówienia (numer, nabywca, pozycje, VAT) i pozwala ją wystawić po potwierdzeniu',
@@ -426,7 +462,7 @@ export async function openShipDrawer(C, opener) {
   document.body.append(shade);
   box.append(el('p', { class: 'muted' }, 'Wczytuję…'));
   let mod;
-  try { mod = await import('./przesylkiFurgo.js?v=9e08d673'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
+  try { mod = await import('./przesylkiFurgo.js?v=e1beff35'); } catch (e) { box.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, 'Nie udało się wczytać okna przesyłki — odśwież panel.')); return; }
   const nr = clean(C.o.order_number || C.o.number), safe = /^https:\/\//.test(String(C.sellyUrl || ''));
   mod.furgoFlow(box, { carrier: c.key, name: TWO_STEP[c.key], orderId: C.id, orderNo: nr || C.id,
     sellyHref: safe ? C.sellyUrl : '', onCreated: () => { created = true; }, onClose: close });
@@ -499,7 +535,7 @@ function deadlineNode(c, o) {
   if (!k || clean(o.tracking_code) || ![10, 11, 0].includes(new Date().getMonth())) return '';   // poza listopad–styczeń: bez wiersza i bez ładowania
   const span = el('span', { class: 'ship-dl tip', id: 'ordDeadline' });
   const hide = () => { const dd = span.parentElement; if (dd) { dd.hidden = true; if (dd.previousElementSibling) dd.previousElementSibling.hidden = true; } };
-  import('./przesylkiZegar.js?v=9e08d673').then(async z => {
+  import('./przesylkiZegar.js?v=e1beff35').then(async z => {
     const now = Date.now();
     const m = await api('shipping:meta'), d = m.deadline || {}, cc = (d.carriers && d.carriers[k]) || {};
     const r = z.deadlineMark(now, (m.pickup || {})[k], { target: d.target, min: cc.min, max: cc.max }, c.exact.carrier.name);
@@ -518,7 +554,7 @@ export const deliverySection = c => {
       { k: 'payment_id', label: 'Sposób płatności', type: 'select', options: cc => cc.meta.payments || [] },
       { k: 'payment_price', label: 'Koszt płatności (zł)', type: 'number', check: 'money', tip: 'Dopłata za wybrany sposób płatności (np. za pobranie) — doliczana do sumy zamówienia' },
       { k: 'paid_price', label: 'Zapłacono (zł)', type: 'number', check: 'money', tip: 'Kwota, którą Selly uznaje za zapłaconą',
-        after: ctl => el('button', { type: 'button', class: 'ghost small-btn', id: 'ordMarkPaidEdit', title: 'Wstawia wartość zamówienia (pozycje + dostawa + koszt płatności − rabat) w pole „Zapłacono”; zapis po podglądzie i zatwierdzeniu',
+        after: ctl => el('button', { type: 'button', class: 'ghost small-btn', id: 'ordMarkPaidEdit', title: 'Wstawia wartość zamówienia (pozycje + dostawa + koszt płatności − rabat) w pole „Zapłacono”; przed zapisem zapytamy o kwotę',
           onclick: () => { ctl.ctl.value = fmtIn(orderTotals(c.o).total); ctl.ctl.dispatchEvent(new Event('input', { bubbles: true })); } }, 'Oznacz jako opłacone') },
       { k: 'discount_price', label: 'Rabat na zamówienie (zł)', type: 'number', check: 'money', tip: 'Kwota odejmowana od sumy zamówienia' },
       { k: 'discount_description', label: 'Opis rabatu' },

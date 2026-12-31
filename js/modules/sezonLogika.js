@@ -97,10 +97,10 @@ export function grossNote(s) {
 export function summaryRows(s) {
   if (!s) return [];
   return [
-    ['Zamówienia', nf(s.orders), 'Zamówienia złożone w okresie sezonu, bez anulowanych i odrzuconych (jak raporty sprzedaży)'],
+    ['Zamówienia', nf(s.orders), 'Zamówienia złożone w okresie sezonu, bez anulowanych i odrzuconych (jak raporty sprzedaży). To sezon sprzedaży: od 1 września; raport dla zarządu i lista klientów liczą sezon licencji od 1 lipca, dlatego mają inne liczby'],
     ['Przychód brutto', zl(s.gross) + ' zł' + (s.basis === 'old' ? ' (liczone po staremu)' : ''), grossNote(s) + 'Suma wartości tych zamówień (brutto, po rabatach i kuponach, z dostawą) z kopii panelu. Zwroty i nieopłacone są wliczone.'],
     ['Anulowane', nf(s.cancelled), 'Zamówienia w statusach „anulowane” / „odrzucone” — poza liczbami powyżej'],
-    ['Licencje', nf(s.licences) + ' szt.', 'Sztuki pozycji z kodem produktu licencyjnego (lista produktów licencji w raporcie licencji), bez anulowanych zamówień'],
+    ['Licencje', nf(s.licences) + ' szt.', 'Sztuki pozycji z kodem produktu licencyjnego (lista produktów licencji w raporcie licencji), bez anulowanych zamówień. To sztuki, a nie orszaki — liczbę orszaków pokazuje raport licencji'],
     ['Licencje na rok ' + s.season, nf(s.licencesYear) + ' szt.', 'Z tego licencje przypisane do roku ' + s.season + ' (orszaki 6 stycznia ' + s.season + ')'],
     ['Zamówienia w statusach „zwrot”', nf(s.returnOrders), 'Zamówienia sezonu, które są teraz w statusie z „zwrot” w nazwie'],
     ['Zwroty pieniędzy', nf(s.refunds) + ' (' + zl((s.refundsGr || 0) / 100) + ' zł)', 'Zwroty odhaczone w Wpłatach („Do zwrotu klientowi”) w okresie sezonu, bez cofniętych'],

@@ -12,8 +12,57 @@ export const PAGES = [
       'Przy zamówieniu zobacz, kto je pakuje: SpeedMail czy my. Zamówienia dla SpeedMail trafiają do paczki zleceń, resztę nadajesz w Przesyłkach.',
       'W Przesyłkach wydrukuj list przewozowy (etykietę); możesz wiele naraz.',
     ],
-    note: 'Jeśli coś się nie zapisało, panel pokaże komunikat i nie udaje, że się udało — wtedy ponów akcję albo sprawdź zamówienie w Selly.',
+    note: 'Jeśli coś się nie zapisało, panel pokaże komunikat i nie udaje, że się udało. Gdy pisze, że nie wiadomo, czy się zapisało, najpierw sprawdź w Selly (patrz „Zapisywanie”).',
     links: [['Zamówienia', '#/zamowienia'], ['Import wpłat', '#/wplaty'], ['Wysyłka SpeedMail', '#/speedmail'], ['Przesyłki do nadania', '#/przesylki']] },
+  { id: 'zapisywanie', title: 'Zapisywanie: kiedy panel pyta i „nie wiadomo, czy się zapisało”', words: 'zapis zapisac potwierdzenie okno pytanie nie wiadomo niepewny blad ponowic jeszcze raz dwa razy przerwa nie odpowiada awaria',
+    lead: 'Zwykłą zmianę zapisujesz jednym kliknięciem, a „było → będzie” widać na ekranie. Okno z pytaniem pojawia się, gdy łatwo o kosztowną pomyłkę.',
+    steps: [
+      'Panel pyta m.in. przed: ceną 0 zł, ceną poniżej minimalnej lub zmienioną co najmniej 5 razy, usuwaniem, płatną przesyłką, korektą faktury, wiadomością do klienta, zmianą kosztów i stawek oraz zmianą wielu rzeczy naraz.',
+      'Gdy zapis nie dostał odpowiedzi, panel najpierw sam sprawdza w Selly i mówi, czy się zapisało. Poczekaj na ten wynik.',
+      '„Nie wiadomo, czy się zapisało” albo „mogło się zapisać”: zmiana może już być w Selly. Zajrzyj tam (albo odśwież widok), zanim klikniesz drugi raz.',
+      'Jeśli w Selly zmiany nie ma, zapisz jeszcze raz (przyciskiem „…jeszcze raz”, gdy panel go pokaże, albo po odświeżeniu strony klawiszem F5). Jeśli jest, nic nie rób.',
+      'Gdy panel pisze, że serwer nie odpowiada, pracuj w Selly. Przerwaną etykietę, fakturę lub przesyłkę najpierw sprawdź w Selly.',
+    ],
+    note: 'Druga próba „w ciemno” może dodać coś dwa razy: drugi płatny list, drugi dokument albo drugi e-mail do klienta.',
+    links: [['Pulpit', '#/pulpit']] },
+  { id: 'faktury', title: 'Faktury i paragony', words: 'faktura faktury paragon wfirma korekta zbiorcza dokument nip do wystawienia',
+    lead: 'Dokument powstaje w Selly, a panel wysyła go z Twojego konta. Numeru nadanego dokumentu nie da się z panelu cofnąć.',
+    steps: [
+      'Na karcie zamówienia kliknij „Wystaw fakturę…”, sprawdź podgląd i kliknij przycisk z kwotą. To wystawia od razu, bez drugiego okna.',
+      'Wiele naraz: Faktury → „Do wystawienia”, zaznacz zamówienia (najwyżej 10) i „Wystaw zaznaczone”. Jest jedno potwierdzenie z listą i kwotami.',
+      'Gdy zamówienie ma już paragon, faktura wymaga zaznaczenia, że mimo to ma powstać.',
+      'Gdy panel pisze „Wysłano do Selly, ale bez potwierdzenia”, nie wystawiaj drugi raz. Kliknij „Sprawdź ponownie” albo zajrzyj do Selly.',
+      'Paragonu i faktury wFirma panel nie umie w ten sposób sprawdzić: po niepewnej próbie blokuje następne na 24 godziny, a potem prosi o zaznaczenie, że sprawdzono w Selly.',
+    ],
+    note: 'Korektę i usunięcie faktury robi tylko administrator.',
+    links: [['Faktury', '#/zamowienia/faktury'], ['Zamówienia', '#/zamowienia']] },
+  { id: 'produkty', title: 'Produkty: szukanie, karta, zmiany wielu naraz', words: 'produkt produkty lista filtr karta stan magazyn import csv excel masowa zmiana cen danych cofnij ceneo gpsr kategorie tagi producenci',
+    lead: 'Lista produktów to kopia ze sklepu, a zmiany zapisują się w Selly. Zmiany cen i danych wielu produktów zawsze najpierw pokazują podgląd.',
+    steps: [
+      'Szukaj po nazwie, kodzie lub EAN. W filtrach zawęzisz m.in. cenę od–do, wyróżnienie, dostępność i magazyn.',
+      'Na karcie produktu zmień pola i zapisz. Gdy cena wygląda na pomyłkę, pojawi się jedno okno.',
+      'Masowa zmiana cen lub danych: wybierz produkty, sprawdź podgląd, potem zapisz. Przerwaną partię wznowisz albo zatrzymasz, a ostatnie zmiany można cofnąć.',
+      'Poprawki z arkusza: „Import z pliku” (CSV lub Excel). Najpierw „Sprawdź plik”, potem zapis.',
+    ],
+    note: 'Po masowej zmianie cen zajrzyj na kilka produktów w sklepie.',
+    links: [['Produkty', '#/produkty'], ['Import z pliku', '#/produkty/import'], ['Masowa zmiana cen', '#/zmiana-cen']] },
+  { id: 'przesylki', title: 'Przesyłki i listy przewozowe', words: 'przesylka przesylki list przewozowy etykieta paczka kurier paczkomat ponow nieudane niepewne speedmail magazyn dropshipping',
+    lead: 'Listy przewozowe tworzy Selly u przewoźnika i są płatne, dlatego panel przed utworzeniem pyta.',
+    steps: [
+      'W Przesyłkach wybierz przewoźnika i zaznacz zamówienia, które jeszcze nie mają etykiety.',
+      'Utwórz listy i pobierz etykiety.',
+      '„Ponów nieudane” dotyczy tylko tych, które na pewno się nie udały. „Niepewne” najpierw sprawdź w Selly, bo druga próba może kosztować i wysłać drugi e-mail.',
+      'Zamówienia anulowanego lub odrzuconego nie wyślesz: najpierw zmień status.',
+    ],
+    links: [['Przesyłki', '#/przesylki'], ['Wysyłka SpeedMail', '#/speedmail'], ['Dropshipping', '#/dropshipping']] },
+  { id: 'wplaty', title: 'Wpłaty z banku i zwroty pieniędzy', words: 'wplata wplaty bank wyciag przelew zaplacono nadplata zwrot pieniadze cofnij zamkniecie dnia',
+    lead: 'Panel dopasowuje wpłaty z wyciągu do zamówień. Kwotę „zapłacono” zapisuje dopiero po Twoim potwierdzeniu.',
+    steps: [
+      'W „Import wpłat” wczytaj wyciąg z banku i sprawdź dopasowania.',
+      'Zaznacz poprawne, potwierdź podsumowanie. Pomyłkę odwrócisz przyciskiem „Cofnij oznaczenie”.',
+      'Nadpłaty i anulowane zamówienia z wpłatą znajdziesz w „Do zwrotu klientowi”. Odhaczenie nie przelewa pieniędzy: przelew robisz w banku.',
+    ],
+    links: [['Import wpłat', '#/wplaty'], ['Do zwrotu klientowi', '#/wplaty/zwroty'], ['Zamknięcie dnia', '#/zamkniecie-dnia']] },
   { id: 'ceny', title: 'Ceny i okresy (szczyt, przedszczyt, wyprzedaż)', words: 'cena ceny okres szczyt przedszczyt wyprzedaz przelaczenie kreator kalendarz selly automat',
     lead: 'Ceny zmieniają się wg okresów: przedszczyt, szczyt i wyprzedaż. Nie przełączasz ich ręcznie: o północy w dniu zmiany robi to automat według kalendarza, a dzień wcześniej panel zapowiada zmianę na Pulpicie. Same ceny w sklepie zawsze zapisuje Selly.',
     steps: [
@@ -33,6 +82,7 @@ export const PAGES = [
       'Kliknij klienta: na karcie są dane, zamówienia, notatka i blokada zamówień.',
       'Żeby coś zmienić, użyj „Edytuj dane”. Nowego klienta dodasz przyciskiem „+ Dodaj klienta”.',
       'Zmianę grupy wielu klientów naraz zrobisz po zaznaczeniu ich na liście; najpierw zobaczysz podgląd.',
+      'Rabat, który dla części produktów schodzi poniżej marży minimalnej, wymaga potwierdzenia. Ceny indywidualne produktów ustawiasz na razie w Selly.',
     ],
     note: 'To są dane osobowe: nie przesyłaj plików z listą klientów dalej bez potrzeby i usuwaj je po użyciu.',
     links: [['Klienci', '#/klienci']] },
@@ -48,7 +98,7 @@ export const PAGES = [
     note: 'Jeśli liczby wydają się stare, sprawdź na raporcie datę danych i użyj „Odśwież dane”.',
     links: [['Licencje', '#/licencje'], ['Orszaki wg województw', '#/licencje/orszaki'], ['Vouchery', '#/licencje/vouchery']] },
   { id: 'raporty', title: 'Raporty sprzedaży', words: 'raport raporty sprzedaz okres porownanie zysk marza produkty rodzina zestaw excel wykres',
-    lead: 'Raporty odpowiadają na pytanie, ile sprzedaliśmy i jak to wypada na tle wcześniejszego okresu. Liczone są z zamówień w kopii panelu i nic nie zmieniają w sklepie.',
+    lead: 'Raporty odpowiadają na pytanie, ile sprzedaliśmy i jak to wypada na tle wcześniejszego okresu. Liczone są z zamówień w kopii panelu i nic nie zmieniają w sklepie. Przychód jest liczony po rabatach i kuponach.',
     steps: [
       'Otwórz Raporty sprzedaży i wybierz rodzaj: okres, lata (rok do roku), zysk i marża, rodziny produktów albo zestaw produktów.',
       'W „Ustawieniach” wybierz okres i z czym go porównać. Anulowane i wybrane statusy są w „Więcej opcji”.',
@@ -58,10 +108,11 @@ export const PAGES = [
     note: 'Zysk i marża liczą się z bieżących cen zakupu produktów, więc dla dawnych okresów są przybliżone.',
     links: [['Raporty sprzedaży', '#/raporty']] },
   { id: 'kupony', title: 'Kupony rabatowe', words: 'kupon kupony kod rabat znizka promocja waznosc wylaczyc voucher',
-    lead: 'Kupony są czytane i zapisywane w Selly na Twojej sesji. Przed wysłaniem zmiany panel pokazuje podsumowanie.',
+    lead: 'Kupony są czytane i zapisywane w Selly na Twojej sesji. Sam opis zapisuje się od razu, a przy pozostałych zmianach panel najpierw pokazuje podsumowanie.',
     steps: [
       'Otwórz Kupony rabatowe i znajdź kupon po kodzie albo filtrami.',
       'Nowy kupon dodasz przyciskiem „+ Dodaj kupon”; podobny do istniejącego najszybciej zrobisz przez „Kopiuj kupon” na jego karcie (z nowym kodem).',
+      'Kopia nie przenosi ograniczeń (np. kategorii i produktów), dlatego powstaje wyłączona, dopóki nie potwierdzisz, że może działać bez nich. Ograniczenia zmieniasz w Selly.',
       '„Wyłącz kupon” na karcie kończy ważność z wczorajszą datą i niczego nie usuwa.',
       'Usunąć kupon może tylko administrator; tego nie da się cofnąć z panelu.',
     ],
@@ -72,15 +123,16 @@ export const PAGES = [
     steps: [
       'Otwórz Zwroty albo Reklamacje i kliknij numer sprawy.',
       'Na karcie zobaczysz pozycje, historię i następny krok.',
-      'Zmień status albo uwagi; przed zapisem zobaczysz podgląd zmian.',
+      'Zmień status albo uwagi. „Było → będzie” widać na ekranie; przy statusie i innych ważnych zmianach panel dodatkowo pyta.',
       'Jeśli klient ma dostać wiadomość, wyślij ją sam (z poczty albo z Selly).',
     ],
     note: 'Zmiana statusu w panelu nie oddaje pieniędzy: przelew zwrotny robisz osobno.',
     links: [['Zwroty', '#/zwroty-obsluga'], ['Reklamacje', '#/reklamacje']] },
   { id: 'uprawnienia', title: 'Logowanie i uprawnienia', words: 'uprawnienia dostep konto haslo logowanie administrator grupa nie widze brak pozycji menu',
-    lead: 'Do panelu logujesz się swoim kontem Selly. Widzisz i możesz zmieniać tylko to, na co pozwalają uprawnienia tego konta w Selly.',
+    lead: 'Do panelu logujesz się swoim kontem Selly. Widzisz to, na co pozwalają uprawnienia tego konta w Selly. Zmiany zapisuje administrator albo osoba, której administrator dał zgodę w danej sekcji.',
     steps: [
-      'Nie widzisz jakiejś pozycji w menu albo przycisku zapisu? Poproś administratora o uprawnienie w Selly.',
+      'Nie widzisz pozycji w menu? Poproś administratora o uprawnienie w Selly.',
+      'Widzisz, ale nie możesz zapisać? Poproś administratora o zgodę w „Kto się logował”.',
       'Administrator: „Konta i uprawnienia” to konta administratorów Selly (dane, grupy, blokada, nowe konto).',
       'Administrator: uprawnienia grupy zmieniasz w edytorze uprawnień; nic nie idzie do Selly przed „Zapisz”.',
       'Administrator: „Kto się logował” pokazuje, które konta korzystały z panelu.',
@@ -99,7 +151,7 @@ export const PAGES = [
   { id: 'weryfikacja', title: 'Centrum weryfikacji: co kliknąć raz', words: 'weryfikacja sprawdzenie centrum zapis test rekord testowy administrator niesprawdzone',
     lead: 'Panel zapisuje dane do Selly, a Selly bywa kapryśne. Dlatego każdy zapis ma wpis w Centrum weryfikacji: „niesprawdzone”, „sprawdzone” albo „niezgodne”. Przed sezonem wystarczy raz przejść listę „Sezon — sprawdź najpierw” (dostępna dla administratora).',
     steps: [
-      'Otwórz Centrum weryfikacji i zacznij od sekcji „Sezon — sprawdź najpierw”.',
+      'Otwórz Centrum weryfikacji. Zacznij od ramki „Co teraz zrobić” albo od sekcji „Sezon — sprawdź najpierw”.',
       'Wejdź we wpis oznaczony jako „automatycznie” i kliknij sprawdzenie: panel zapisze próbnie na rekordzie testowym, odczyta wynik i przywróci poprzedni stan.',
       'Przy wpisach „ręcznie” wykonaj kroki z instrukcji, a potem kliknij „Oznacz jako sprawdzone”.',
       'Wpis „niezgodne” zgłoś administratorowi: oznacza, że Selly zapisuje inaczej, niż zakłada panel.',
@@ -125,3 +177,29 @@ export const PAGES = [
     ],
     links: [['Pulpit', '#/pulpit'], ['Ustalanie cen', '#/ustalanie-cen']] },
 ];
+
+// Który temat pomocy dotyczy którego ekranu z menu (core/nav.js, rodzaj „osa” i „resource”). Nowy ekran trafia tutaj albo na listę TIP_ONLY —
+// inaczej test tests/unit/pomocTresci.test.js nie przejdzie.
+const ids = s => s.split(' ');
+export const SCREEN_HELP = {
+  sezon: ids('zamowienia speedmail'),
+  przesylki: ids('przesylki furgonetka suus przesylki-inpost przesylki-dpd przesylki-dhl przesylki-orlenpaczka przesylki-ups przesylki-furgonetka przesylki-suus przesylki-poczta przesylki-fedex statusy-przesylek dropshipping'),
+  wplaty: ids('wplaty zamkniecie-dnia'),
+  produkty: ids('produkty zestawy kategorie magazyny producenci atrybuty tagi zmiana-cen zmiana-danych oznaczenia zmiana-kategorii ceneo hurt grupy-rabatowe'),
+  ceny: ids('ustalanie-cen ceny-auto'),
+  klienci: ids('klienci'),
+  licencje: ids('licencje'),
+  raporty: ids('raporty'),
+  kupony: ids('kupony kupony-auto'),
+  zwroty: ids('reklamacje reklamacje-zdarzenia reklamacje-statusy zwroty-obsluga zwroty-zdarzenia zwroty-statusy zwroty'),
+  uprawnienia: ids('admini grupy uprawnienia uzytkownicy sesje'),
+  weryfikacja: ids('weryfikacja straznik-selly'),
+  alarm: ids('zgloszenia-osa'),
+};
+/** Ekrany, którym wystarcza podpowiedź z menu (pole `tip` w core/nav.js): rzadkie ustawienia, listy i podglądy. */
+export const TIP_ONLY = ids('oferty subskrypcje-pozycje allegro allegro-aukcje allegro-aukcje-lista allegro-zdarzenia allegro-wysylka allegro-operatorzy allegro-statusy allegro-dostawy allegro-szablony empik '
+  + 'ceneo-opinie ceneo-konto ceneo-mapa gpsr dostepnosc opisy tagi-ed producenci-ed ksztalty atrybuty-grupy atrybuty-nazwy producenci-prowizje slowniki grupy-cech kategorie-ust gwarancje statusy-dostepnosci '
+  + 'kategorie-tagi koszyki newsletter partnerzy partnerzy-prowizje partnerzy-konf powiadomienia koszyki-powiadomienia opinie wyszukiwarka transfer newsletter-klienci powiadomienia-zdarzenia ai-zdarzenia '
+  + 'ai-tlumaczenia wizyty ankieta-edycja ankieta pliki integrator automatyzacje ai przekierowania przekierowania-grupy wyglad-konf cms blog aktualnosci slajdy menu-ed tlumaczenia bloki formularze rejestracja '
+  + 'rejestracja-odpowiedzi blog-kategorie blog-tagi blog-komentarze konf panel-konf statusy statusy-konf platnosci-formy dostawy dostawy-konf dostawa vat kraje integracje-przeglad int-porownywarki '
+  + 'int-przesylki int-eksporty int-opcje-eksportow int-fk int-dodatkowe znaki jezyki api frontapi rozszerzenia uslugi uslugi-partnerow dziennik selly-zmiany sezon zgloszenia platnosci zlecenia odo subskrypcje');

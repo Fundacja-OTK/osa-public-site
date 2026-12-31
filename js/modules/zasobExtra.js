@@ -1,9 +1,9 @@
 // Dodatki ekranu zasobu (zasob.js): składniki zestawu, podgląd logo, moderacja opinii (przyciski w wierszu).
 // Osobny plik, żeby zasob.js został czytelny; każdy element dostaje dane i wywołania z zasob.js.
-import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { imageUploadCard } from '../core/imageUpload.js?v=9e08d673';
+import { el, emptyState, debounce, flash, money } from '../core/ui.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { imageUploadCard } from '../core/imageUpload.js?v=e1beff35';
 
 const num = v => (v === '' || v == null || !isFinite(Number(v)) ? 0 : Number(v));
 const variantLabel = v => (Array.isArray(v.features) ? v.features.map(x => (x && x.name ? x.name + ': ' : '') + (x && x.value != null ? x.value : '')).filter(Boolean).join(', ') : '')
@@ -96,18 +96,19 @@ export function setComponentsCard(id, data, reload) {
       pick.value = '';
     }
   }
-  let found = [];
+  let found = [], findSeq = 0;
   search.addEventListener('input', debounce(async () => {
-    const q = search.value.trim();
+    const q = search.value.trim(), my = ++findSeq;
     variantSeq++; resetVariant();
     if (q.length < 2) { pick.replaceChildren(el('option', { value: '' }, '— najpierw wyszukaj —')); pick.disabled = true; add.disabled = true; return; }
     try {
       const r = await api('products:list', { q, page: 1, pageSize: 20 });
+      if (my !== findSeq) return;   // starsza odpowiedź: lista wyboru zmieniłaby się pod wybranym już produktem
       found = (r.rows || []).filter(x => String(x.id) !== String(id));
       pick.replaceChildren(el('option', { value: '' }, found.length ? '— wybierz (' + found.length + ') —' : '— brak wyników —'),
         ...found.map(x => el('option', { value: String(x.id) }, x.name + (x.code ? ' (' + x.code + ')' : '') + ' · stan ' + fmtQty(x.qty))));
       pick.disabled = !found.length;
-    } catch (e) { pick.replaceChildren(el('option', { value: '' }, 'Nie udało się wyszukać')); }
+    } catch (e) { if (my !== findSeq) return; pick.replaceChildren(el('option', { value: '' }, 'Nie udało się wyszukać')); }
     add.disabled = true;
   }, 300));
   pick.addEventListener('change', () => loadVariants(pick.value));
@@ -188,4 +189,50 @@ export function logoCard(id, producerId, currentUrl, canEdit) {
     confirmTitle: 'Zmienić logo producenta?', confirmText: 'Nowe logo zostanie wysłane do Selly i od razu pokaże się w sklepie.',
     upload: base64 => api('res:logoUpload', { res: id, id: producerId, base64, opId: 'logo-' + producerId + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }),
   });
+}
+
+export const VALUES_MAX = 50;
+/** Wklejona lista wartości (każda w osobnej linii) → { add: nowe bez powtórzeń, skip: już są w grupie albo dwa razy na liście, long: za długie }. Bez rozróżniania wielkości liter. */
+export function parseValues(text, existing) {
+  const seen = new Set((existing || []).map(x => String(x).trim().toLowerCase())), add = [], skip = [], long = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const v = line.replace(/\s+/g, ' ').trim(), k = v.toLowerCase();
+    if (!v) continue;
+    if (v.length > 100) long.push(v); else if (seen.has(k)) skip.push(v); else { seen.add(k); add.push(v); }
+  }
+  return { add, skip, long };
+}
+/**
+ * „Dodaj kilka wartości naraz” (np. wszystkie rozmiary). Zapis po kolei, na końcu listy. Przy błędzie stop: niedodane zostają w polu.
+ * o: { write, names: [nazwy z grupy], last: najwyższa kolejność albo null, save(fields) → Promise, done(), text: wpisane przed odświeżeniem, keep(text) }.
+ */
+export function valuesBox(o) {
+  const ta = el('textarea', { id: 'zsManyText', rows: '6', 'aria-label': 'Nowe wartości, każda w osobnej linii', title: 'Każda wartość w osobnej linii, np. S, M, L, XL. Powtórzone i już istniejące pominiemy' });
+  const info = el('p', { class: 'muted small', id: 'zsManyInfo', role: 'status' });
+  const btn = el('button', { type: 'button', class: 'secondary', id: 'zsManyAdd', write: o.write, title: 'Dodaje wartości w Selly, w tej kolejności, na końcu listy' }, 'Dodaj wartości');
+  ta.value = o.text || '';
+  let busy = false;
+  const show = msg => {
+    const p = parseValues(ta.value, o.names), over = p.add.length > VALUES_MAX;
+    btn.disabled = busy || !p.add.length || over || p.long.length > 0;
+    btn.textContent = p.add.length ? 'Dodaj wartości (' + p.add.length + ')' : 'Dodaj wartości';
+    info.textContent = msg || [p.long.length ? 'Za długa nazwa (najwyżej 100 znaków): ' + p.long[0].slice(0, 40) + '…' : '', over ? 'Naraz najwyżej ' + VALUES_MAX + ' wartości.' : '', p.skip.length ? 'Pominiemy, bo już są: ' + p.skip.slice(0, 5).join(', ') + (p.skip.length > 5 ? ' i ' + (p.skip.length - 5) + ' innych' : '') + '.' : ''].filter(Boolean).join(' ');
+  };
+  ta.addEventListener('input', () => { o.keep(ta.value); show(); });
+  btn.addEventListener('click', async () => {
+    const list = parseValues(ta.value, o.names).add; if (busy || !list.length) return;
+    busy = true; ta.readOnly = true; let n = 0, err = '';
+    for (const name of list) {
+      show('Dodaję ' + (n + 1) + ' z ' + list.length + '…');
+      try { await o.save({ name, ...(o.last == null ? {} : { position: o.last + n + 1 }) }); n++; } catch (e) { err = (e && e.message) || 'błąd'; break; }
+    }
+    busy = false; ta.readOnly = false; ta.value = list.slice(n).join('\n'); o.keep(ta.value);
+    if (n) flash('', 'Dodane wartości: ' + n);
+    if (n && !err) { o.done(); return; }
+    show('Zatrzymano na „' + list[n] + '”: ' + err + ' Dodane: ' + n + '. Pozostałe są nadal w polu. Zanim ponowisz, sprawdź na liście, czy tej wartości już nie ma.');
+    if (n) o.done(info.textContent);
+  });
+  show(o.msg);
+  return el('details', { id: 'zsMany', open: o.text || o.msg ? true : null }, el('summary', { title: 'Np. wszystkie rozmiary albo kolory za jednym razem' }, 'Dodaj kilka wartości naraz'),
+    el('label', { class: 'field' }, el('span', null, 'Każda wartość w osobnej linii'), ta), info, el('div', { class: 'ord-actions' }, btn));
 }

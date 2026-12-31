@@ -3,12 +3,12 @@
 //   shipCard() w zakładce Paczki: raport wysyłek SpeedMail → które zamówienia paczek SM wysłał, a które nie (sm:shipMatch, tylko numery) →
 //   na żądanie, po podglądzie i potwierdzeniu: numery przesyłek w Selly (orders:update tracking_code) i status (orders:setStatus).
 // Pliki czytane wyłącznie w przeglądarce; nie są nigdzie zapisywane. Nic nie dzieje się automatycznie.
-import { el, cnt, flash, canWrite } from '../core/ui.js?v=9e08d673';
-import { askConfirm } from '../core/confirm.js?v=9e08d673';
-import { api, allowRepeat } from '../core/client.js?v=9e08d673';
-import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=9e08d673';
-import * as L from './speedmailImportLogic.js?v=9e08d673';
-import { runThrottled } from './klienciImportLogic.js?v=9e08d673';
+import { el, cnt, flash, canWrite } from '../core/ui.js?v=e1beff35';
+import { askConfirm } from '../core/confirm.js?v=e1beff35';
+import { api, allowRepeat } from '../core/client.js?v=e1beff35';
+import { S, SM, WRITE, STATUS_WRITE, nf, dmy, notice, tile, prodOf, fold, reload, runStatus, jobBusy, statusName, hooks } from './speedmailKit.js?v=e1beff35';
+import * as L from './speedmailImportLogic.js?v=e1beff35';
+import { runThrottled } from './klienciImportLogic.js?v=e1beff35';
 
 const ORD_WRITE = ['zamowienia'];               // jak reguła orders:update (shared/panelAuth.js)
 const TRACK_GAP_MS = 400;                       // przerwa między zapisami w Selly (limit API ~500/min)
@@ -302,13 +302,13 @@ function shipActions(an) {
   const trk = R.trk;
   // Jedna akcja główna = następny krok: oba zapisy jednym potwierdzeniem, a gdy został tylko jeden rodzaj zmian — ten jeden.
   const both = !!(toSet.length && stPlan.length), main = both ? 'both' : toSet.length ? 'trk' : stPlan.length ? 'st' : '';
-  const trkBtn = el('button', { type: 'button', class: main === 'trk' ? 'primary' : 'secondary', id: 'smShipTrk', write: ORD_WRITE, disabled: !toSet.length || (trk && trk.running) || jobBusy() || null,
+  const trkBtn = el('button', { type: 'button', class: main === 'trk' ? 'primary' : 'secondary', id: 'smShipTrk', write: ORD_WRITE, disabled: !toSet.length || R.checking || (trk && trk.running) || jobBusy() || null,
     title: toSet.length ? 'Wpisuje numer przesyłki w ' + toSet.length + ' zamówieniach w Selly — po kolei, z przerwami (limit API)' : 'Brak numerów do wpisania', onclick: () => runTracking(toSet) },
   trk && trk.running ? 'Wpisuję… ' + trk.n + ' z ' + trk.items.length : 'Wpisz numery przesyłek w Selly (' + toSet.length + ')');
-  const bothBtn = both ? el('button', { type: 'button', class: 'primary', id: 'smShipBoth', write: ORD_WRITE, disabled: (trk && trk.running) || jobBusy() || null,
+  const bothBtn = both ? el('button', { type: 'button', class: 'primary', id: 'smShipBoth', write: ORD_WRITE, disabled: R.checking || (trk && trk.running) || jobBusy() || null,
     title: 'Jedno potwierdzenie: wpisuje numery przesyłek (' + toSet.length + ') i zmienia status zamówień (' + stPlan.length + ') w Selly. Podgląd obu zmian zobaczysz przed zapisem — oba kroki są też dostępne osobno w „Więcej opcji”.',
     onclick: () => runBoth(toSet, stPlan) }, 'Wpisz numery i zmień status (' + toSet.length + ' + ' + stPlan.length + ')') : null;
-  const stBtn = el('button', { type: 'button', class: main === 'st' ? 'primary' : 'secondary', id: 'smShipSt', write: STATUS_WRITE, disabled: !stPlan.length || jobBusy() || null,
+  const stBtn = el('button', { type: 'button', class: main === 'st' ? 'primary' : 'secondary', id: 'smShipSt', write: STATUS_WRITE, disabled: !stPlan.length || R.checking || jobBusy() || null,
     title: stPlan.length ? 'Zmienia w Selly status ' + stPlan.length + ' zamówień na „' + statusName(R.target) + '”' : 'Wybierz status — albo wszystkie wysłane zamówienia już go mają',
     onclick: async () => {
       const target = R.target;   // ten, który użytkownik widzi w potwierdzeniu

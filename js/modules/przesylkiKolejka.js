@@ -1,11 +1,11 @@
 // Przesyłki — kolejka „Do nadania” jednego przewoźnika: stan w adresie (filtry, strony, sortowanie), kolumny tabeli / kart, akcje wiersza,
 // pasek zaznaczonych i panel filtrów. Dane: shipping:queue (kopia zamówień panelu — bez zapytań do Selly).
-import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=9e08d673';
-import { ctx, api } from '../core/client.js?v=9e08d673';
-import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=9e08d673';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=9e08d673';
-import { startManual, startInspect } from './przesylkiReczne.js?v=9e08d673';
-import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=9e08d673';
+import { el, norm, money, dateStr, fullName, cnt, sellyLink, filterSection, toggleSwitch, multiSelect, dateRange, statusPill, orderStatusTone, matchSearch } from '../core/ui.js?v=e1beff35';
+import { ctx, api } from '../core/client.js?v=e1beff35';
+import { S, KIND, MSG_UNVERIFIED, adminUrl, manualOf, manKinds, shipReady, courierName, statuses, statusName, deadlineFor, lockerOf, LOCKER_RE, screenOf, sellyScreenUrl, TRACK_URL, isDownloaded } from './przesylkiStan.js?v=e1beff35';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=e1beff35';
+import { startManual, startInspect } from './przesylkiReczne.js?v=e1beff35';
+import { rowPay, rowStatus, isCancelled } from './przesylkiKontrola.js?v=e1beff35';
 
 // ─── Stan widoku ↔ adres: #/przesylki/<kurier>?status=3,5&q=..&page=2&size=50&sort=total&dir=desc ──
 // Filtry, strona i sortowanie żyją w adresie (link do widoku działa, „Wstecz” wraca do poprzedniego).
@@ -187,7 +187,7 @@ export function columns(key) {
       title: 'Paczkomat odbiorcy (np. WAW01M), wybrany przez klienta w zamówieniu. Jeśli go poprawisz, przy tworzeniu listu zapiszemy nowy kod w zamówieniu w Selly. Czerwona ramka = nieprawidłowy kod.',
       oninput: ev => { const v = ev.target.value.trim(); S.lockers.set(String(r.id), v); ev.target.classList.toggle('bad', !!v && !LOCKER_RE.test(v)); } })) });
   cols.push(
-    { key: 'total', label: 'Wartość', sort: true, num: true, tip: 'Wartość zamówienia z dostawą (zł) i stan płatności: opłacone, niedopłata, nieopłacone albo pobranie — jak na liście Zamówień', tipHeader: true,
+    { key: 'total', label: 'Wartość', sort: true, num: true, tip: 'Wartość zamówienia po rabatach, z dostawą (zł) i stan płatności: opłacone, niedopłata, nieopłacone albo pobranie — jak na liście Zamówień', tipHeader: true,
       cell: r => el('td', { class: 'n nw' }, r.total == null || r.total === '' ? null : money(r.total), payNote(r)) },
     { key: 'status', label: 'Status', sort: true, tip: 'Aktualny status zamówienia w Selly (kolor wg rodzaju statusu)', tipHeader: true,
       cell: r => { const st = rowStatus(r); return el('td', null, statusPill(st, orderStatusTone(st), 'Status zamówienia: ' + st)); } },
@@ -298,8 +298,8 @@ export function buildFilters(key, set) {
   f.range = dateRange({ idFrom: 'shipFrom', idTo: 'shipTo', titleFrom: 'Zamówienia złożone od tego dnia (włącznie)', titleTo: 'Zamówienia złożone do tego dnia (włącznie)', onChange: r => { const Q = S.Q || {}; if (r.from !== Q.from || r.to !== Q.to) set(r); } });
   const num = (id, label, tip, k) => el('input', { type: 'number', id, min: '0', step: '0.01', inputmode: 'decimal', class: 'ship-num', 'aria-label': label, title: tip, placeholder: label,
     onchange: ev => set({ [k]: numStr(ev.target.value.trim()) }) });
-  f.vmin = num('shipVmin', 'od zł', 'Wartość zamówienia co najmniej (zł, z dostawą)', 'vmin');
-  f.vmax = num('shipVmax', 'do zł', 'Wartość zamówienia najwyżej (zł, z dostawą)', 'vmax');
+  f.vmin = num('shipVmin', 'od zł', 'Wartość zamówienia co najmniej (zł, po rabatach, z dostawą)', 'vmin');
+  f.vmax = num('shipVmax', 'do zł', 'Wartość zamówienia najwyżej (zł, po rabatach, z dostawą)', 'vmax');
   f.deliv = multiSelect({ id: 'shipDelivF', all: 'Wszystkie sposoby dostawy', short: 'Dostawa', noun: 'Sposób dostawy', none: false, tip: 'Tylko wybrane sposoby dostawy spośród przypisanych do tego przewoźnika', onChange: csv => set({ deliv: csv }) });
   f.locker = key === 'inpost' ? el('select', { id: 'shipLockerF', 'aria-label': 'Paczkomat', title: 'Znajdź zamówienia z błędnym kodem paczkomatu (np. literówka) albo bez paczkomatu — przed utworzeniem listów', onchange: ev => set({ locker: ev.target.value }) },
     el('option', { value: '' }, 'wszystkie'), el('option', { value: 'bad' }, 'nieprawidłowy kod paczkomatu'), el('option', { value: 'missing' }, 'bez paczkomatu')) : null;

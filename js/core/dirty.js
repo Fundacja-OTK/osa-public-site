@@ -6,7 +6,7 @@
  * Zasada: punkt odniesienia = wartość odczytana z kontrolki tuż po jej zbudowaniu, porównanie znormalizowane wg rodzaju pola.
  */
 
-import { addLeaveGuard } from './router.js?v=9e08d673';
+import { addLeaveGuard } from './router.js?v=e1beff35';
 
 const isOn = v => v === true || v === 1 || v === '1' || v === 'true' || v === 'on';
 const isEmpty = v => v == null || (typeof v === 'string' && v.trim() === '');

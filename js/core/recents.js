@@ -28,6 +28,9 @@ export function recordTitle(modId, parts, list) {
   return t === 'order' ? 'Zamówienie ' + e.label : e.label;
 }
 
+/** Tytuł karty rekordu, zanim przyjdą dane („Zamówienie”): okruszek i nagłówek są od razu na miejscu, więc treść nie podskakuje po wczytaniu. */
+export const pendingTitle = (modId, parts) => (REC_TYPE[modId] && parts && /^\d{1,12}$/.test(String(parts[0] || '')) ? TYPES[REC_TYPE[modId]].name : '');
+
 /**
  * Tytuł karty przeglądarki: ekran + rekord. Klient: tylko „Klient nr N” (nazwisko nie trafia do historii przeglądarki,
  * której wylogowanie nie czyści). `screenTitle` — tytuł ekranu, gdy to nie karta rekordu. Do 80 znaków.

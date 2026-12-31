@@ -1,8 +1,8 @@
 // Ekrany Selly (native:*): po zapisie bez pewnej odpowiedzi panel sam czyta kartę albo listę i mówi „zapisało się” / „nie zapisało się”. Tylko odczyty (native:read,
 // podgląd usuwania). Pytanie do człowieka zostaje dla tego, czego odczytem nie da się rozstrzygnąć (wysłana wiadomość, lista na wielu stronach).
-import { flash } from '../core/ui.js?v=9e08d673';
-import { allowRepeat } from '../core/client.js?v=9e08d673';
-import { lookTwice, MSG_CHECKING } from '../core/settle.js?v=9e08d673';
+import { flash } from '../core/ui.js?v=e1beff35';
+import { allowRepeat } from '../core/client.js?v=e1beff35';
+import { lookTwice, MSG_CHECKING } from '../core/settle.js?v=e1beff35';
 
 const nl = v => String(v == null ? '' : v).replace(/\r\n?/g, '\n').trim();
 const same = (a, b) => nl(a) === nl(b) || (/^-?\d+([.,]\d+)?$/.test(nl(a)) && /^-?\d+([.,]\d+)?$/.test(nl(b)) && Number(nl(a).replace(',', '.')) === Number(nl(b).replace(',', '.')));

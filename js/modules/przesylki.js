@@ -6,20 +6,21 @@
 // przesylkiWynik.js (tworzenie listów, wynik partii, etykiety, status), przesylkiReczne.js (formularz Selly), przesylkiFurgo.js (Furgonetka).
 // Dane i zapisy: backend Cloudflare (shipping:meta, shipping:setMap, shipping:queue, shipping:create, shipping:label, shipping:manualForm,
 // shipping:manualCreate, shipping:manualQuote, orders:meta, orders:setStatus) — moduł nie dodaje własnych żądań do Selly.
-import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { api, ctx, canWriteSection } from '../core/client.js?v=9e08d673';
-import { registerListKeys } from '../core/shortcuts.js?v=9e08d673';
-import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=9e08d673';
-import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=9e08d673';
-import { paramsPanel, changedParams } from './przesylkiParametry.js?v=9e08d673';
-import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=9e08d673';
-import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=9e08d673';
-import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=9e08d673';
-import { deadlineFor, statusName } from './przesylkiStan.js?v=9e08d673';
-import { readyRows } from './przesylkiKontrola.js?v=9e08d673';
-import { sortByPickup } from './przesylkiZegar.js?v=9e08d673';
-import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=9e08d673';
+import { el, store, flash, cnt, isUnavailable, loadingBox, sellyLink, segmented } from '../core/ui.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { api, ctx, canWriteSection } from '../core/client.js?v=e1beff35';
+import { cachedRead } from '../core/cache.js?v=e1beff35';
+import { registerListKeys } from '../core/shortcuts.js?v=e1beff35';
+import { S, OTHER, MSG_UNAVAILABLE, MSG_UNVERIFIED, MONO, adminUrl, couriers, manuals, manualOf, shownManuals, shipReady, shipTwo, courierName, isCarrier, dayState, nextStep, noteSent } from './przesylkiStan.js?v=e1beff35';
+import { SHIP_VIEWS, SIZES, DEF_SIZE, EXTRA, activeFilters, tabQs, queueParams, localPage, SHIP_SEARCH_IN, columns, barActions, buildFilters, syncControls, emptyInfo, checksCard } from './przesylkiKolejka.js?v=e1beff35';
+import { paramsPanel, changedParams } from './przesylkiParametry.js?v=e1beff35';
+import { startCreate, startStatus, downloadLabels } from './przesylkiWynik.js?v=e1beff35';
+import { startManual, startInspect, manualNote } from './przesylkiReczne.js?v=e1beff35';
+import { pickupCard, pickupBarNode, renderPickup, startProtocol, pickupCfg, deadlineCard } from './przesylkiProtokol.js?v=e1beff35';
+import { deadlineFor, statusName } from './przesylkiStan.js?v=e1beff35';
+import { readyRows } from './przesylkiKontrola.js?v=e1beff35';
+import { sortByPickup } from './przesylkiZegar.js?v=e1beff35';
+import { watchList, watchCard, RULE_TIP } from './przesylkiWDrodze.js?v=e1beff35';
 
 function unavailableBox(extra) {
   return el('div', { class: 'card' }, el('div', { class: 'empty error' },
@@ -32,9 +33,11 @@ async function ensureMeta() {
   if (S.meta) return true;
   if (S.metaLoading) return false;
   S.metaLoading = true; S.metaErr = null;
+  // przewoźnicy i nazwy statusów równolegle (dawniej jedno po drugim); nazwy z pamięci karty, gdy przed chwilą była otwarta lista zamówień
+  const names = S.ordMeta ? null : cachedRead('orders:meta', {}, { personal: true }).catch(() => null);
   try { S.meta = await api('shipping:meta'); } catch (e) { S.metaErr = e; }
+  if (S.meta && names) S.ordMeta = await names;
   S.metaLoading = false;
-  if (S.meta && !S.ordMeta) { try { S.ordMeta = await api('orders:meta'); } catch (e) { S.ordMeta = null; } }
   return !!S.meta;
 }
 

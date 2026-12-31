@@ -1,10 +1,10 @@
 // Wspólny klient API panelu (konfiguracja z config.js + sesja z logowania kontem Selly — core/auth.js) i kontekst sesji.
-import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=9e08d673';
-import { freshToken } from './auth.js?v=9e08d673';
-import { reportApiFailure } from './errorHook.js?v=9e08d673';
-import { perf } from './sellyExits.js?v=9e08d673';
-import { bindWriteState, flash } from './ui.js?v=9e08d673';
-import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=9e08d673';
+import { createApi, READ_ACTION, WRITE_RETRY_SAFE, setReadList } from './api.js?v=e1beff35';
+import { freshToken } from './auth.js?v=e1beff35';
+import { reportApiFailure } from './errorHook.js?v=e1beff35';
+import { perf } from './sellyExits.js?v=e1beff35';
+import { bindWriteState, flash } from './ui.js?v=e1beff35';
+import { denyReason, isWriteAction, GRANTABLE } from '../lib/panelAuth.js?v=e1beff35';
 // odczyt = także każda akcja z jawnej listy odczytów serwera (bez opId, bez blokady „zapis w toku”) — nowe odczyty nie wymagają dopisywania wzorca w api.js
 // wyjątek: shipping:label (GET etykiety z tokenem zapisu) — celowo bez powtórki na zapasowym serwerze, jak dotąd
 setReadList(a => a !== 'shipping:label' && !isWriteAction(a));
@@ -31,11 +31,12 @@ export function api(action, params, retried) {
   let p = write && wire ? client.api(action, params, retried).catch(e => resumeAfterOffline(e, action, () => client.api(action, params, retried))) : client.api(action, params, retried);
   // bez odpowiedzi serwera: panel sam pyta o wynik (ten sam opId, ten sam serwer), zanim pokaże „nie wiadomo” (core/settle.js)
   if (write && wire && KEYED.test(action) && !(params && (params.dryRun || params.dry))) {
-    p = p.catch(e => (e && e.uncertain && e.server ? import('./settle.js?v=9e08d673').then(m => m.settle(e, url => client.api(action, params, retried, url)), () => { throw e; }) : Promise.reject(e)));
+    p = p.catch(e => (e && e.uncertain && e.server ? import('./settle.js?v=e1beff35').then(m => m.settle(e, url => client.api(action, params, retried, url)), () => { throw e; }) : Promise.reject(e)));
   }
   const perfEnd = perf.apiStart();   // czasy ekranów (próbka sesji): liczba i czas wywołań do chwili treści
   if (perfEnd) p.then(perfEnd, perfEnd);
   if (write) {
+    noteWrite(); p.then(noteWrite, noteWrite);
     busyWhile(p);
     // Niepewny wynik: pełny komunikat „mogło się zapisać — sprawdź” także tam, gdzie moduł pokazuje tylko „Nie udało się…”
     p.catch(e => { if (e && e.uncertain && !(params && params.dryRun)) flash('', String(e.message || '').slice(0, 300), 'error'); });
@@ -44,6 +45,13 @@ export function api(action, params, retried) {
   }
   return p;
 }
+
+/**
+ * Znacznik zapisów tej karty: rośnie przy wysłaniu i przy zakończeniu każdego zapisu (także nieudanego). Dane pobrane przy innym znaczniku mogą być
+ * sprzed zapisu — listy nie pokazują ich wtedy jako aktualnych (core/listView.js `keepOnReturn`).
+ */
+export const writeMark = () => G.__osaWrites || 0;   // na karcie, nie w pliku: druga kopia kodu (dwa wdrożenia w jednej karcie) liczy razem
+function noteWrite() { G.__osaWrites = writeMark() + 1; }
 
 /** Zapisy, których wynik serwer pamięta pod opId (shared/failover.js once, nativeOpClaim, invoiceIssue): pytanie z tym samym kluczem nic nie dubluje. */
 const KEYED = /^(orders:(setStatus|update|updateItem|addItem|create|cardSave|itemDelete|fileAdd)|(clients|products|dropshipping|res|returns|offers|subs):\w+|shipping:(create|manualCreate)|invoices:(issue|batchIssue)|price:groups\w+|mag:moves|native:(create|send|bulk))$/;
@@ -74,6 +82,8 @@ function resumeAfterOffline(e, action, again) {
 let lastBtn = null, lastAt = 0;
 if (typeof document !== 'undefined') document.addEventListener('click', ev => {
   const t = ev.target && ev.target.closest && ev.target.closest('button, [role=menuitem]');
+  // zapis z tego przycisku jeszcze trwa: CSS zatrzymuje tylko mysz — klawiatura (Enter, Ctrl+S) wysyłała ten sam zapis drugi raz
+  if (t && t.__busy > 0) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
   lastBtn = !t ? null : t.matches('[role=menuitem]') ? ((t.closest('.menu') || {}).querySelector?.(':scope > button') || t) : t;
   lastAt = Date.now();
 }, true);

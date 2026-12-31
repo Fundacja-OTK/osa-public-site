@@ -12,7 +12,7 @@ export const discounted = (price, pct) => r2(price * (1 - (Number(pct) || 0) / 1
 export function totals(items, { delivery = 0, payment = 0, discount = 0 } = {}) {
   const goods = r2(items.reduce((s, it) => s + discounted(num(it.price) || 0, num(it.disc) || 0) * (parseInt(it.qty, 10) || 0), 0));
   const d = isFinite(num(delivery)) ? num(delivery) : 0, p = isFinite(num(payment)) ? num(payment) : 0, x = isFinite(num(discount)) ? num(discount) : 0;
-  return { goods, delivery: r2(d), payment: r2(p), discount: r2(x), total: r2(goods + d + p - x), qty: items.reduce((s, it) => s + (parseInt(it.qty, 10) || 0), 0) };
+  return { goods, delivery: r2(d), payment: r2(p), discount: r2(x), total: Math.max(0, r2(goods + d + p - x)), qty: items.reduce((s, it) => s + (parseInt(it.qty, 10) || 0), 0) };
 }
 
 /**

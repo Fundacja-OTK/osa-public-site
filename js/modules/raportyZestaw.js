@@ -1,9 +1,9 @@
 // Widok „Zestaw” raportów sprzedaży: dowolny zestaw produktów (albo całych rodzin, kategorii, producentów) obok siebie w okresach (lata / sezony / te same dni), jak w widoku „Lata”.
 // Wybór: wyszukiwarka + chipy; zestaw siedzi w adresie (set=p11,p12,c5,r3), więc link można wysłać; nazwane zestawy zapamiętuje przeglądarka (localStorage).
-import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=9e08d673';
-import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=9e08d673';
-import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=9e08d673';
-import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=9e08d673';
+import { el, downloadMenuButton, debounce, sortTh, store, flash, copyToClipboard } from '../core/ui.js?v=e1beff35';
+import { zl0, int, qty, rangeText, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched, pctFmt } from './raportyKit.js?v=e1beff35';
+import { lineChart, sortState, sortRows, slotLabels } from './raportyLata.js?v=e1beff35';
+import { MAX_SET, parseSet, setKeys, axisLabels, roleOf, periodStyle, pickPeriod, zestawMatrix, anySales, bucketValues, sumBucketValues, bucketCount, sortValue } from './raportyZestawLogika.js?v=e1beff35';
 export { MAX_SET, parseSet, setKeys, axisLabels };
 
 const SETS_KEY = 'osa.raporty.zestawy';
@@ -32,12 +32,14 @@ function picker(c) {
   const chips = el('div', { class: 'rp-chipset', id: 'zsChips', role: 'list', 'aria-label': 'Wybrane elementy zestawu' }, items.length ? items.map(x => el('span', { class: 'rp-setchip', role: 'listitem', 'data-key': x.key, title: KIND[x.k] + ' (ID ' + x.id + ')' }, (x.k === 'p' ? '' : KIND[x.k] + ': ') + (NAMES.get(x.key) || KIND[x.k] + ' ' + x.id),
     el('button', { type: 'button', class: 'rp-chipx', 'aria-label': 'Usuń z zestawu', title: 'Usuń z zestawu', onclick: () => apply(items.filter(y => y.key !== x.key)) }, '×'))) : el('span', { class: 'muted small' }, 'Zestaw jest pusty — wyszukaj produkt poniżej.'));
   const found = el('div', { class: 'rp-found', id: 'zsFound', hidden: true });
+  let findSeq = 0;
   const input = el('input', { type: 'search', id: 'zsSearch', placeholder: 'Szukaj produktu, rodziny, kategorii lub producenta', 'aria-label': 'Szukaj do zestawu', title: 'Wpisz co najmniej 2 znaki. Wyniki: produkty, całe rodziny (ten sam produkt w kolejnych latach), kategorie i producenci — jeden klik dodaje do zestawu.', autocomplete: 'off',
     oninput: debounce(async () => {
-      const q = input.value.trim();
+      const q = input.value.trim(), my = ++findSeq;
       if (q.length < 2) { found.hidden = true; return; }
       const r = await api('reports:productSearch', { q });
-      const row = (label, tip, fn) => el('button', { type: 'button', class: 'rp-foundrow', title: tip, onclick: () => { fn(); found.hidden = true; input.value = ''; } }, label);
+      if (my !== findSeq) return;   // nowsze szukanie już trwa albo wybrano element
+      const row = (label, tip, fn) => el('button', { type: 'button', class: 'rp-foundrow', title: tip, onclick: () => { findSeq++; fn(); found.hidden = true; input.value = ''; } }, label);
       const parts = [
         ...r.families.map(f => row('Cała rodzina: ' + f.name + ' (' + f.members.length + ')', 'Dodaje wszystkie produkty rodziny: ' + f.members.map(m => m.name).join(', '), () => add(f.members.map(m => ({ k: 'p', id: m.id, key: 'p' + m.id, name: m.name }))))),
         ...r.categories.map(x => row('Kategoria: ' + x.name, 'Dodaje całą kategorię jako jedną serię', () => add([{ k: 'c', id: x.id, key: 'c' + x.id, name: 'Kategoria: ' + x.name }]))),
@@ -53,7 +55,7 @@ function picker(c) {
   const advanced = el('details', { class: 'rp-opts', id: 'zsAdv' }, el('summary', { title: 'Opcje zaawansowane: zapisywanie zestawów i udostępnianie linku' }, 'Zapisane zestawy i link'),
     el('div', { class: 'rp-stack' }, el('div', { class: 'rp-field' }, nameIn, el('button', { type: 'button', class: 'secondary', id: 'zsSave', disabled: !items.length, title: items.length ? 'Zapisuje bieżący zestaw pod podaną nazwą (tylko w tej przeglądarce)' : 'Zestaw jest pusty — nie ma czego zapisać', onclick: () => {
       const name = nameIn.value.trim().slice(0, 60); if (!name) { flash('', 'Podaj nazwę zestawu'); nameIn.focus(); return; }
-      const names = Object.fromEntries(items.map(x => [x.key, NAMES.get(x.key)]).filter(x => x[1])), list = loadSaved().filter(x => x.name !== name); list.unshift({ name, set: setKeys(items), names }); saveSaved(list); flash('', 'Zapisano zestaw „' + name + '”'); setQ({}, true);
+      const names = Object.fromEntries(items.map(x => [x.key, NAMES.get(x.key)]).filter(x => x[1])), list = loadSaved().filter(x => x.name !== name); list.unshift({ name, set: setKeys(items), names }); saveSaved(list); nameIn.value = ''; flash('', 'Zapisano zestaw „' + name + '”'); setQ({}, true);
     } }, 'Zapisz zestaw')),
     el('div', { class: 'rp-field' }, savedSel, el('button', { type: 'button', class: 'secondary', id: 'zsDel', disabled: !saved.length, title: 'Usuwa wybrany zapisany zestaw z tej przeglądarki', onclick: () => { if (savedSel.value) { saveSaved(loadSaved().filter(x => x.name !== savedSel.value)); setQ({}, true); } } }, 'Usuń zapisany')),
     el('div', { class: 'rp-field' }, el('button', { type: 'button', class: 'secondary', id: 'zsLink', title: 'Kopiuje adres z całym zestawem, zakresem dat i statusami — można go wysłać innym użytkownikom panelu', onclick: () => copyToClipboard(location.href, null, 'Skopiowano link do zestawu') }, 'Kopiuj link do zestawu'))));

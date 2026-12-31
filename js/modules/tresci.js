@@ -4,12 +4,13 @@
 // Aktualności: dodawanie, edycja i „Wycofaj dziś” (karta „uczona” przez administratora). Formularze online i odpowiedzi z formularza rejestracji — tylko podgląd
 // (dane klientów: serwer wymaga dostępu do sekcji „Klienci”). Kategorie i tagi bloga: dodawanie, edycja (karta = formularz Selly z numerem wpisu), usuwanie — administrator. Komentarze bloga: zatwierdź / odrzuć przyciskami, które Selly pokazuje w wierszu (native:act), usuwanie — administrator.
 // Treść użytkowników (komentarze, odpowiedzi) trafia do strony wyłącznie jako tekst (el / textContent w sellyNative.js).
-import { createNative } from './sellyNative.js?v=9e08d673';
+import { createNative } from './sellyNative.js?v=e1beff35';
 
 export const screens = {
   cms: createNative({
     id: 'cms', title: 'Strony informacyjne', screen: 'cms', a: 'cms', recordRoute: 'cms.page', noun: 'strony', urlText: ['n'],
     recordTitle: id => 'Strona nr ' + id,
+    create: { title: 'Nowa strona', label: 'Dodaj stronę', tip: 'Dodaje stronę informacyjną w Selly. Zaznacz „Strona wyświetlana”, jeśli ma być od razu widoczna w sklepie.' },
     labels: { page: 'Nazwa strony', html_title: 'Tytuł (title)', page_h1: 'Nagłówek H1', page_htaccess: 'Adres (URL) strony', html_description: 'Opis dla wyszukiwarek (description)', html_keywords: 'Słowa kluczowe (keywords)',
       meta_noindex: 'Ukryj przed wyszukiwarkami (noindex)', template: 'Szablon', display: 'Strona wyświetlana', html_editor: 'Uruchamiaj edytor HTML przy edycji', for_logged_only: 'Dostępna dla', html_body: 'Treść strony' },
     fieldTips: { meta_noindex: 'Dodaje znacznik noindex — wyszukiwarki nie pokażą tej strony', display: 'Czy strona jest widoczna w sklepie', for_logged_only: 'Czy stronę widzą wszyscy, czy tylko zalogowani klienci', page_htaccess: 'Końcówka adresu strony w sklepie — zmiana zmienia link',
@@ -53,8 +54,9 @@ export const screens = {
   bloki: createNative({
     id: 'bloki', title: 'Bloki HTML', screen: 'bloki', a: 'znaczniki', recordRoute: 'znaczniki.edycja', noun: 'bloku', urlText: ['t'],
     recordTitle: id => 'Blok nr ' + id,
+    create: { title: 'Nowy blok HTML', label: 'Dodaj blok', tip: 'Dodaje blok HTML w Selly. W sklepie pojawi się dopiero, gdy szablon albo strona użyje jego znacznika.' },
     labels: { znacznik: 'Znacznik', sklep_id: 'Sklep', opis: 'Opis bloku', tresc: 'Treść bloku', status_aktywny: 'Blok widoczny na stronie', status_edytor: 'Uruchamiaj edytor HTML przy edycji' },
-    fieldTips: { status_aktywny: 'Gdy odznaczone, blok znika ze sklepu', status_edytor: 'Tylko wygoda w Selly — nie zmienia wyglądu sklepu' },
+    fieldTips: { znacznik: 'Nazwa, którą szablon sklepu zamienia na treść bloku. Ustalasz ją tylko przy dodawaniu', status_aktywny: 'Gdy odznaczone, blok znika ze sklepu', status_edytor: 'Tylko wygoda w Selly — nie zmienia wyglądu sklepu' },
     advanced: ['status_edytor'],
     headerTips: { 'Znacznik': 'Nazwa znacznika, którą szablon sklepu zamienia na treść bloku', 'Opis': 'Do czego służy blok', 'Widoczny': 'Czy blok jest włączony w sklepie', 'Zmodyfikowano': 'Data ostatniej zmiany', 'Działanie': 'Dostępne czynności w Selly' },
   }),

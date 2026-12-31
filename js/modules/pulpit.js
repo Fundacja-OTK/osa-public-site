@@ -1,10 +1,10 @@
 // Pulpit: kafle „Sezon — co czeka” (do nadania wg przewoźnika, bez faktury, nieopłacone, braki SpeedMail, kontrola cen), „Dziś do zrobienia”
 // z opisanymi ustawieniami, sprzedaż z 30 dni (wykres wartość / ilość), liczniki z trendem, otwarte statusy, najnowsze zamówienia, ostatnie zmiany i skróty. Dane: jedna akcja dashboard:get (tylko odczyt).
-import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { liveRefresh } from '../core/liveRefresh.js?v=9e08d673';
-import { canSee } from '../lib/panelAuth.js?v=9e08d673';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=9e08d673';
+import { el, loadingBox, money, isUnavailable, syncedLabel, store } from '../core/ui.js?v=e1beff35';
+import { api, ctx, writeMark } from '../core/client.js?v=e1beff35';
+import { liveRefresh } from '../core/liveRefresh.js?v=e1beff35';
+import { canSee } from '../lib/panelAuth.js?v=e1beff35';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=e1beff35';
 
 const MODE_KEY = 'osa-pulpit-mode';
 const TODO_KEY = 'osa-pulpit-todo';
@@ -374,15 +374,22 @@ function render(d) {
   if (wasOpen) { const o = document.getElementById('plTodoOpts'); if (o) o.open = true; }
 }
 
+/**
+ * Powrót na pulpit: gdy w tej karcie nic od tego czasu nie zapisano, a dane mają mniej niż 5 min — poprzedni widok zostaje i odświeża się w tle;
+ * po zapisie (np. zmiana statusu) — zwykłe wczytanie, żeby nie pokazać starych liczb.
+ */
+let shown = null;   // { at, mark } ostatniego narysowania
+const canKeep = host => !!shown && host.childElementCount > 0 && shown.mark === writeMark() && Date.now() - shown.at < 5 * 60e3;
 /** kind: { background | manual } — odświeżenie bez ekranu wczytywania i z zachowaniem przewinięcia (core/liveRefresh.js). */
 function load(kind = {}) {
-  const my = ++seq, quiet = !!(kind.background || kind.manual);
-  if (!quiet) root.replaceChildren(loadingBox('Wczytywanie pulpitu…'));
+  const my = ++seq, quiet = !!(kind.background || kind.manual), mark = writeMark();
+  if (!quiet) { shown = null; root.replaceChildren(loadingBox('Wczytywanie pulpitu…')); }
   return Promise.all([api('dashboard:get', todoSettings()), loadJobs()]).then(([d]) => {
     if (my !== seq || !root) return;
     if (live) live.loaded(d.stamp);
     const y = window.scrollY;
     render(d);
+    shown = { at: Date.now(), mark };
     if (quiet && Math.abs(window.scrollY - y) > 1) window.scrollTo(window.scrollX, y);
   }).catch(err => {
     if (my !== seq || !root || quiet) return;   // w tle: zostaje poprzedni widok
@@ -404,7 +411,7 @@ export default {
     if (!live) live = liveRefresh({ id: 'pl', reload: kind => load(kind), bgGapMs: 120000,
       busy: () => !root || Date.now() - touchedAt < 5000 || !!(document.activeElement && root.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) });
     if (!touchHosts.has(el0)) { touchHosts.add(el0); for (const t of ['pointerdown', 'keydown']) el0.addEventListener(t, () => { touchedAt = Date.now(); }, true); }
-    load();
+    load(canKeep(el0) ? { background: true } : {});
     live.start();
   },
   unmount() { seq++; root = null; if (live) live.stop(); },

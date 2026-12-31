@@ -1,10 +1,11 @@
 // Widok „Rodziny” raportów sprzedaży: ten sam produkt „kanoniczny” w kolejnych latach (np. „Śpiewnik OTK 2021 … 2026” to osobne produkty w Selly).
 // Lista rodzin (grupowanie automatyczne po nazwie bez roku — Worker, lib/families.js) → wybór rodziny → porównanie rok do roku: wykres, tabela, produkty-członkowie.
 // Zaawansowane (ukryte, tylko administrator): scalanie, podział, dodawanie / usuwanie produktów, zmiana nazwy rodziny — zapis w D1, wspólny dla wszystkich.
-import { el, loadingBox, sortTh, downloadMenuButton, debounce, flash, matchSearch } from '../core/ui.js?v=9e08d673';
-import { svg, zl, zl0, int, qty, pctText, pctFmt, deltaEl, niceMax, tile, zoomButton, pcsLabel, PCS_TIP, periodsBatched } from './raportyKit.js?v=9e08d673';
-import { lineChart, sortState, sortRows, slotLabels, periodReq } from './raportyLata.js?v=9e08d673';
-import { costShown, costValue, costDefs, costBar, costTipText, costLegend } from './chartCost.js?v=9e08d673';
+import { placeMark } from '../core/router.js?v=e1beff35';
+import { el, loadingBox, sortTh, downloadMenuButton, debounce, flash, matchSearch } from '../core/ui.js?v=e1beff35';
+import { svg, zl, zl0, int, qty, pctText, pctFmt, deltaEl, niceMax, tile, zoomButton, pcsLabel, PCS_TIP, periodsBatched } from './raportyKit.js?v=e1beff35';
+import { lineChart, sortState, sortRows, slotLabels, periodReq } from './raportyLata.js?v=e1beff35';
+import { costShown, costValue, costDefs, costBar, costTipText, costLegend } from './chartCost.js?v=e1beff35';
 
 const MEAS = {
   qty: { label: 'Sprzedane sztuki', short: 'Sztuki', i: 0, fmt: qty, tip: 'Suma sztuk wszystkich produktów rodziny w liczonych zamówieniach' },
@@ -159,15 +160,19 @@ function editBox(c, d) {
   if (!(d.editable || (FL.list && FL.list.editable))) {   // link prosto do rodziny: uprawnienie do edycji przychodzi z odpowiedzią rodziny (lista nie musi być wczytana)
   box.append(el('p', { class: 'muted', id: 'famNoEdit' }, 'Rodziny poprawia administrator panelu — ta zmiana jest wspólna dla wszystkich użytkowników.')); return box; }
   const msg = el('p', { class: 'muted small', id: 'famEditMsg', role: 'status' });
-  const run = async (params, ok, after) => { msg.textContent = 'Zapisywanie…'; try { let r; if (Array.isArray(params)) { for (const p of params) r = await api('reports:familySave', { op: 'pack', ...p }); } else r = await api('reports:familySave', params); resetFamilies(); flash('', ok); msg.textContent = ok; if (after) after(r); else c.reload(); } catch (e) { msg.textContent = 'Nie zapisano: ' + e.message; } };
+  const run = async (params, ok, after) => { const here = placeMark(); msg.textContent = 'Zapisywanie…'; try { let r; if (Array.isArray(params)) { for (const p of params) r = await api('reports:familySave', { op: 'pack', ...p }); } else r = await api('reports:familySave', params); resetFamilies(); flash('', ok); msg.textContent = ok;
+    for (const i of box.querySelectorAll('input')) i.__typed = false;   // zapisane — po odświeżeniu obowiązuje to, co podał serwer
+    if (!here()) return;   // zapis skończył się po wyjściu z raportów
+    if (after && box.isConnected) after(r); else c.reload(); } catch (e) { msg.textContent = 'Nie zapisano: ' + e.message; } };
   const checks = fam.members.map(x => el('label', { class: 'menu-check' }, el('input', { type: 'checkbox', value: x.id }), el('span', null, x.name + (x.label ? ' · ' + x.label : ''))));
   const picked = () => checks.map(l => l.firstChild).filter(cb => cb.checked).map(cb => cb.value);
   const nameIn = el('input', { type: 'text', id: 'famRename', value: fam.name, maxlength: 120, 'aria-label': 'Nazwa rodziny', title: 'Nazwa rodziny pokazywana w raportach' });
   const others = ((FL.list && FL.list.families) || []).filter(f => f.id !== fam.id);
   const mergeSel = el('select', { id: 'famMergeSel', 'aria-label': 'Scal z rodziną', title: 'Rodzina, do której zostanie dołączony cały skład tej rodziny' }, el('option', { value: '' }, '— wybierz rodzinę —'), others.map(f => el('option', { value: f.id }, f.name + ' (' + f.members.length + ')')));
   const found = el('div', { class: 'rp-checks', id: 'famAddFound' });
+  let addSeq = 0;
   const addIn = el('input', { type: 'search', id: 'famAddSearch', placeholder: 'Szukaj produktu do dodania (nazwa, kod albo samo ID)', 'aria-label': 'Dodaj produkt do rodziny', title: 'Wpisz co najmniej 2 znaki nazwy lub kodu produktu. Produkt usunięty z Selly znajdziesz, wpisując samo jego ID.',
-    oninput: debounce(async () => { if (addIn.value.trim().length < 2) { found.replaceChildren(); return; } const r = await api('reports:productSearch', { q: addIn.value.trim() }); found.replaceChildren(...r.products.filter(p => !fam.members.some(x => x.id === p.id)).map(p => el('button', { type: 'button', class: 'chip', title: 'Dodaj do rodziny', onclick: () => run({ op: 'move', productIds: [p.id], to: fam.id }, 'Dodano produkt do rodziny') }, '+ ' + p.name + (p.gone ? ' (usunięty z Selly)' : '')))); }, 300) });
+    oninput: debounce(async () => { const my = ++addSeq; if (addIn.value.trim().length < 2) { found.replaceChildren(); return; } const r = await api('reports:productSearch', { q: addIn.value.trim() }); if (my !== addSeq) return; found.replaceChildren(...r.products.filter(p => !fam.members.some(x => x.id === p.id)).map(p => el('button', { type: 'button', class: 'chip', title: 'Dodaj do rodziny', onclick: () => run({ op: 'move', productIds: [p.id], to: fam.id }, 'Dodano produkt do rodziny') }, '+ ' + p.name + (p.gone ? ' (usunięty z Selly)' : '')))); }, 300) });
   box.append(msg,
     el('div', { class: 'rp-stack' },
       el('div', { class: 'rp-field' }, el('label', null, 'Nazwa rodziny', nameIn), el('button', { type: 'button', class: 'secondary', id: 'famRenameBtn', title: 'Zapisz nową nazwę rodziny', onclick: () => run({ op: 'rename', id: fam.id, name: nameIn.value }, 'Zmieniono nazwę rodziny') }, 'Zapisz nazwę')),

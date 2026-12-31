@@ -10,7 +10,7 @@
 /* Pasek „co oglądasz” */
 .rp-summary { display: block; margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r2); box-shadow: var(--shadow-card); }
 /* przyklejanie i zwijanie: wspólna klasa stick-bar (base.css, shell.js) — pasek zostaje pod górnym paskiem na każdej szerokości */
-.rp-summary.stick-bar { margin-top: 0; padding-top: var(--s2); }
+.rp-summary.stick-bar { margin-top: var(--s2); padding-top: var(--s2); }
 .rp-summary.stick-bar:not(.stick-collapsed) { padding-right: var(--s3); }
 .rp-summary.stick-bar > .stick-toggle { top: 4px; right: 6px; }
 .rp-sum-title { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; margin-right: var(--s2); }

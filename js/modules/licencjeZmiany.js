@@ -1,9 +1,9 @@
 // Raport licencji — karta „Dane ze sklepu”: aktualność danych, „Co się zmieniło” i „↻ Odśwież dane” (wspólna dla widoków raportu).
-import { $, el, plural, store } from '../core/ui.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { sellyDownText, AUTO_RETRY_MS } from '../core/liveRefresh.js?v=9e08d673';
-import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=9e08d673';
+import { $, el, plural, store } from '../core/ui.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { sellyDownText, AUTO_RETRY_MS } from '../core/liveRefresh.js?v=e1beff35';
+import { hooks, state, orderLink, clientLink, WOJ_LABEL, fmtMs } from './licencjeWspolne.js?v=e1beff35';
 
 // ─── Dane i zmiany ─────────────────────────────────────────────────────────
 //
@@ -142,7 +142,13 @@ function refreshFailed(reason, again) {
   chg.msg = sellyDownText('Raport', state.lastSync && state.lastSync.lastRunMs, !again);
   chg.msgTip = 'Powód: ' + reason;
   chg.msgKind = 'warn';
-  if (!again) againTimer = setTimeout(() => { const b = $('refreshBtn'); if (b && !b.disabled) refreshData(true); }, AUTO_RETRY_MS);
+  if (again) return;
+  const retry = () => {
+    const b = $('refreshBtn');
+    if (b && b.disabled) againTimer = setTimeout(retry, 500);   // poprzednie pobranie jeszcze się kończy — obiecana próba czeka, nie przepada
+    else if (b) refreshData(true);
+  };
+  againTimer = setTimeout(retry, AUTO_RETRY_MS);
 }
 
 async function refreshData(again) {

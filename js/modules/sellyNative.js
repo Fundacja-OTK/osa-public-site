@@ -3,17 +3,17 @@
 // czyta je i zwraca strukturę (sekrety zamaskowane po stronie serwera); zapis tylko z allowlisty pól, zawsze przez podgląd zmian (dryRun)
 // a okno potwierdzenia — tylko przy ryzyku wskazanym przez serwer (saveOrAsk; docs/selly-embed.md, docs/auth.md). „Tylko do podglądu” = flaga `readOnly` z odpowiedzi serwera (jedna, z silnika).
 // Strony ustawień (jedna strona-formularz) obsługuje modules/sellyNativeSettings.js.
-import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite, flash, sellyLink } from '../core/ui.js?v=9e08d673';
-import { nativeWriteGate } from '../lib/panelAuth.js?v=9e08d673';
-import { confirmDialog, askConfirm } from '../core/confirm.js?v=9e08d673';
-import { allowRepeat, api, ctx } from '../core/client.js?v=9e08d673';
-import { freshStamp } from '../core/liveRefresh.js?v=9e08d673';
-import { sellyUrl } from './_placeholder.js?v=9e08d673';
-import { sanitizeHtml } from '../lib/htmlSanitize.js?v=9e08d673';
-import { addLeaveGuard, go } from '../core/router.js?v=9e08d673';
-import { rememberList, listHashOf, listMem } from '../core/recents.js?v=9e08d673';
-import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=9e08d673';
-import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=9e08d673';
+import { el, loadingBox, tapOpen, sortMark, emptyState, gateWrite, canWrite, flash, sellyLink, changeList } from '../core/ui.js?v=e1beff35';
+import { nativeWriteGate, TITLES } from '../lib/panelAuth.js?v=e1beff35';
+import { confirmDialog, askConfirm } from '../core/confirm.js?v=e1beff35';
+import { allowRepeat, api, ctx } from '../core/client.js?v=e1beff35';
+import { freshStamp } from '../core/liveRefresh.js?v=e1beff35';
+import { sellyUrl } from './_placeholder.js?v=e1beff35';
+import { sanitizeHtml } from '../lib/htmlSanitize.js?v=e1beff35';
+import { addLeaveGuard, go } from '../core/router.js?v=e1beff35';
+import { rememberList, listHashOf, listMem } from '../core/recents.js?v=e1beff35';
+import { nl, stripReport, reportText, lineDiff, hunks, contentStats } from './tresciEdytor.js?v=e1beff35';
+import { safeModeState, safeModeTip, safeBanner } from '../core/safeMode.js?v=e1beff35';
 
 /**
  * Żądanie do Workera: native:read / native:save / native:create → { ok, data } albo { ok:false, code, error } (nigdy nie rzuca). Zapis bez pewnej odpowiedzi panel
@@ -25,7 +25,7 @@ export const nativeErrTitle = (code, fallback = 'Nie udało się pobrać danych 
 export async function sellyCall(req, o) {
   const r = await rawCall(req);
   if (!WRITE_OPS.has(req.op) || req.dryRun || r.ok || r.refused || !(isUnsure(r) || ['network', 'http'].includes(r.code))) return r;
-  try { return await (await import('./sellySprawdz.js?v=9e08d673')).checkNative(rawCall, req, r, o); } catch (e) { return r; }
+  try { return await (await import('./sellySprawdz.js?v=e1beff35')).checkNative(rawCall, req, r, o); } catch (e) { return r; }
 }
 const WRITE_OPS = new Set(['save', 'create', 'delete', 'bulk']);
 function rawCall(req) {
@@ -240,23 +240,7 @@ export const SAVE_TIP = 'Zapisuje w Selly od razu (Ctrl+S) i sprawdza wynik. Zap
 export function saveOrAsk(pre, ask, run) {
   return pre.data.risky === false ? run({ quick: true }, () => {}) : ask(close => run({}, close));
 }
-const short = v => { const s = v == null || v === '' ? 'puste' : String(v).replace(/\s+/g, ' ').trim(); return s.length > 60 ? s.slice(0, 59) + '…' : s; };
-/**
- * „Było → będzie” na ekranie, obok przycisku zapisu. set([{ label, before, after }]); widać 3 zmiany (telefon: 1), resztę pokazuje przycisk.
- * more(): opcjonalny węzeł dokładany po rozwinięciu (np. zmienione wiersze HTML).
- */
-export function changeList(id, more) {
-  const list = el('ul', { id: id + 'List' }), extra = el('div');
-  const btn = el('button', { type: 'button', class: 'ghost small', id: id + 'All', 'aria-controls': id + 'List', 'aria-expanded': 'false', title: 'Pokazuje wszystkie niezapisane zmiany: było → będzie', onclick: () => open(btn.getAttribute('aria-expanded') !== 'true') });
-  const node = el('div', { class: 'nat-chgs', id, hidden: true }, list, extra, btn);
-  let n = 0;
-  const open = on => { btn.setAttribute('aria-expanded', String(on)); node.classList.toggle('open', on); btn.textContent = on ? 'Zwiń zmiany' : 'Wszystkie zmiany (' + n + ')'; extra.replaceChildren(...(on && more ? [more()].flat().filter(Boolean) : [])); };
-  return { node, set(rows, hasMore) {
-    n = rows.length; node.hidden = !n; node.dataset.n = n > 3 ? 'many' : n > 1 ? 'few' : 'one'; node.classList.toggle('has-more', !!hasMore);
-    list.replaceChildren(...rows.map(r => el('li', null, r.label + ': ', el('span', { class: 'nat-before' }, short(r.before)), ' → ', el('strong', null, short(r.after)))));
-    if (!n || btn.getAttribute('aria-expanded') !== 'true') open(false);
-  } };
-}
+export { changeList };   // core/ui.js (używają go też moduły bez silnika ekranów Selly)
 
 /** Dopisek do błędu wysyłki, po której nie wiadomo, czy Selly zdążyło zapisać (zerwane połączenie, brak odpowiedzi serwera). */
 /** Wynik dodania / wysyłki, po którym nie wiadomo, czy Selly go wykonało (także „w toku”). */
@@ -304,6 +288,9 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0
 export function createNative(cfg) {
   let root = null, seq = 0, dirty = null, mine = () => ({}), lastMsg = null;   // dirty() → czy formularz karty ma niezapisane zmiany (strażnik wyjścia); mine() → zmienione pola { nazwa: wartość }
   const gate = nativeWriteGate(cfg.screen);   // prawo zmian, którego wymaga serwer (writePerm / adminWrite); null = decyduje Selly
+  /** Bez prawa zmian: zdanie, że to podgląd i kto może dać zgodę (null = wolno zmieniać albo decyduje Selly). */
+  const gateNote = () => (!gate || canWrite(gate) ? null : el('div', { class: 'notice', id: 'natGate', role: 'status' }, gate[0] === 'admin' ? 'Masz tu tylko podgląd. Zmiany zapisuje administrator panelu.'
+    : 'Masz tu tylko podgląd. Zgodę na zmiany może dać administrator panelu: Konto → Kto się logował → ' + gate.map(s => '„' + (TITLES[s] || s) + '”').join(' albo ') + '.'));
   // sel: zaznaczone wiersze działania zbiorczego (bulkRef → strona Selly); mem: filtry poza adresem; key: filtry wczytanych danych; stale: dane do odświeżenia;
   // shown: adres pokazanej listy; view: 'list' | 'card'; last: ostatnio otwarta karta (fokus po powrocie); flash: komunikat po wczytaniu listy
   const S = { q: {}, mem: {}, page: 1, sort: null, dir: 'asc', data: null, key: '', stale: false, shown: '', view: '', last: '', flash: null, rec: null, recId: null, sel: new Map() };
@@ -615,7 +602,7 @@ export function createNative(cfg) {
     syncBulk();
     root.replaceChildren(
       toolbar(rows.length + ' ' + (rows.length === 1 ? 'pozycja' : 'pozycji') + (pages > 1 ? ' (wczytane strony 1–' + S.page + ' z ' + pages + ')' : ''), [fresh.node, bulkBtn,cfg.moderate && modNoneNote(d) ? el('button', { type: 'button', class: 'secondary', id: 'natModNone', disabled: true, title: d.act.none }, 'Moderacja…') : null, cfg.remove && admin && delNoneNote(d) && !delCol ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelNone', disabled: true, title: d.del.none }, 'Usuń…') : null], add),
-      safeBanner(safe, sellyList()),
+      safeBanner(safe, sellyList()), d.readOnly && !cfg.moderate ? null : gateNote(),
       d.filters.length || !d.readOnly ? el('div', { class: 'card' }, filterBox(d)) : null, cfg.listTools ? cfg.listTools({ query: { ...S.q }, call: sellyCall }) : null, el('div', { class: 'card nat-tablecard' }, table, loaded),
       (d.settings || []).length ? el('div', { class: 'card', id: 'natSettings' }, el('h3', null, 'Ustawienia (tylko podgląd)'), el('dl', { class: 'ord-dl' }, d.settings.flatMap(f => [el('dt', null, f.label || f.name), el('dd', null, f.value)]))) : null,
       (d.extra || []).map(t => el('div', { class: 'card nat-extra' }, el('div', { class: 'table-wrap' }, el('table', { class: 'lv-table lv-cards' }, el('thead', null, el('tr', null, t.headers.map(h => el('th', { title: cleanHead(h) }, cleanHead(h))))), el('tbody', null, t.rows.map(r => el('tr', null, r.map((c, i) => el('td', { 'data-label': i ? cleanHead(t.headers[i]) || null : null }, c))))))))));
@@ -731,6 +718,7 @@ export function createNative(cfg) {
 
   /** keep: wartości wpisane wcześniej przez użytkownika (po odświeżeniu z Selly) — wracają na formularz jako niezapisane zmiany. */
   function paintRecord(id, message, keep) {
+    const at = vseq;
     const isNew = id == null, orig = Object.fromEntries(S.rec.fields.map(f => [f.name, f.value]));
     const pre0 = isNew ? S.prefill : null; S.prefill = null; if (!pre0) S.plan = null;   // kopia: pola z wartościami skopiowanej pozycji (orig = pusty formularz)
     const plan = S.plan, ctlOf = n => root.querySelector('#natEdit [data-field="' + CSS.escape(n) + '"]');   // plan kopii (cfg.copy.plan): własne ostrzeżenie i warunek zapisu
@@ -830,6 +818,7 @@ export function createNative(cfg) {
         !isNew && cfg.remove && !d.readOnly && ctx.boot && ctx.boot.isAdmin ? [delNoneNote(d) ? el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: true, title: d.del.none }, 'Usuń') : el('button', { type: 'button', class: 'secondary danger', id: 'natDelete', disabled: d.paused ? true : null, title: safeModeTip(d.paused, cfg.remove.tip || 'Usuwa ten wpis z Selly (tylko administrator, po potwierdzeniu)'), onclick: () => confirmDelete(id) }, 'Usuń')] : null,
         null),
       safeBanner(safeModeState(d), !isNew && cfg.recordRoute ? sellyRecord(id) : sellyList()),
+      d.canSave ? gateNote() : null,
       d.canSave || d.readOnly || d.paused ? null : el('div', { class: 'card nat-err', id: 'natNoSave' }, el('p', null, 'Formularz w Selly wygląda inaczej niż oczekiwano — ' + (isNew ? 'dodawanie' : 'edycja') + ' wyłączona. Użyj Selly.')),
       info.length ? el('div', { class: 'card' }, el('h3', null, 'Dane'), el('dl', { class: 'ord-dl', id: 'natInfo' }, info.flatMap(f => [el('dt', null, lab(f)), el('dd', { class: f.type === 'secret' ? 'tip' : null, title: f.type === 'secret' ? 'Wartość poufna — ukryta przez serwer panelu; zobaczysz ją tylko w Selly' : null }, shown(f))]))) : null,
       !isNew && cfg.recordInfo ? cfg.recordInfo({ d, url: sellyRecord(id) }) : null,
@@ -845,10 +834,11 @@ export function createNative(cfg) {
         bar) : null,
       ...contentRO,
       !isNew && cfg.send && d.canSave ? sendBlock(id) : null,
-      !isNew && cfg.recordExtra && d.canSave ? cfg.recordExtra({ id, d, admin: !!(ctx.boot && ctx.boot.isAdmin), reload: () => reloadKeep(id, orig) }) : null,   // blok modułu (np. oferty: dodaj pozycję)
+      !isNew && cfg.recordExtra && d.canSave ? cfg.recordExtra({ id, d, admin: !!(ctx.boot && ctx.boot.isAdmin), reload: () => { if (root && at === vseq) reloadKeep(id, orig); } }) : null,   // blok modułu (np. oferty: dodaj pozycję)
       ...(d.tables || []).map((t, i) => { const hs = t.headers.map(cleanHead); return t.rows.length ? el('div', { class: 'card', 'data-rectable': String(i) }, el('h3', null, (i === 0 && d.tables.length > 1) || !HIST_HEAD.test(hs.join(' ')) ? 'Pozycje' : 'Historia zdarzeń'),
         el('div', { class: 'table-wrap' }, el('table', { class: 'lv-table lv-cards' }, el('thead', null, el('tr', null, hs.map(h => el('th', { title: h }, h)))),
           el('tbody', null, t.rows.map(r => el('tr', null, r.map((c, k) => el('td', { 'data-label': k ? hs[k] || null : null }, c)))))))) : null; }));
+    if (gate && !canWrite(gate)) for (const i of root.querySelectorAll('#natEdit :is(input, select, textarea, [data-quick], [id^=natReset_])')) i.disabled = true;   // tylko podgląd: pól nie da się zmienić
     was0 = new Map([...root.querySelectorAll('#natEdit [data-field]')].map(i => [i, ctlVal(i)]));
     if (keep) {
       const lost = putValues(root.querySelector('#natEdit') || root, keep);

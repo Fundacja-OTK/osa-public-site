@@ -2,9 +2,9 @@
 // kafelki (cztery listy), wyszukiwarka, filtr województwa, sortowanie nagłówkiem, strony, telefon: karty, duplikaty, kopiowanie i eksport.
 // Dane: jedna odpowiedź „report” (state.report) — szukanie, filtr, sortowanie i strony po stronie przeglądarki (`local`).
 // Stan w adresie: ?lista=kupili|nowi|wszyscy&woj=…&q=…&sort=…&dir=…&page=…&size=… (domyślne wartości pomijane).
-import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, countNotes, orszakow, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=9e08d673';
+import { $, el, plural, copyMenuButton, downloadMenuButton } from '../core/ui.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { state, people, packsActive, wojText, panelOrderUrl, orderLinksCell, srcText, srcTag, placeNote, LIC_WORD, countNotes, orszakow, licPills, contactLines, WOJ, WOJ_LABEL, rowKeys, nil } from './licencjeWspolne.js?v=e1beff35';
 
 // ─── Listy (kafelki) i ich nazwy w adresie ─────────────────────────────────
 const LISTS = { notBought: '', bought: 'kupili', first: 'nowi', all: 'wszyscy' };
@@ -96,7 +96,7 @@ function renderTabs(st) {
     el('b', null, String(n)), el('span', null, label, more ? el('span', { class: 'tab-more' }, ' ' + more) : null));
   tabsBox.replaceChildren(
     tab('notBought', c.notBought, 'nie przedłużyło jeszcze na ' + y, '(mieli ' + (pk ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (pk ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ', a licencji ' + y + ' jeszcze nie kupili — do przypomnienia' + (r.linked ? '. Bez ' + r.linked + ' ' + plural(r.linked, 'orszaku, który przedłużył', 'orszaków, które przedłużyły', 'orszaków, które przedłużyły') + ' z innego konta (na liście „wszyscy” ze znacznikiem „połączone z nr …”)' : '')),
-    tab('bought', c.bought, 'przedłużyło na ' + y, '(mieli ' + (pk ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (pk ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ' i kupili już licencję ' + y + ' — bez nowych (ci są w kafelku „nowych w ' + y + '”)'),
+    tab('bought', c.bought, 'przedłużyło na ' + y, '(mieli ' + (pk ? 'licencję lub pakiet ' : 'licencję ') + y2 + ' lub ' + y1 + ')', 'Mieli licencję' + (pk ? ' lub pakiet startowy ' : ' ') + y2 + ' lub ' + y1 + ' i kupili już licencję ' + y + ' — bez nowych (ci są w kafelku „nowych w ' + y + '”). Kto miał tylko ' + y2 + ', w „Stanie odnowień” i w raporcie dla zarządu jest jako „wrócił po przerwie”, a nie „odnowił”'),
     tab('first', c.newcomers, 'nowych w ' + y, '(bez licencji ' + y2 + ' i ' + y1 + ')', 'Kupili licencję ' + y + ', a nie mieli licencji' + (pk ? ' ani pakietu startowego ' : ' ') + y2 + ' ani ' + y1 + ' — nowi względem listy przedłużeń (wcześniejsze lata nie są sprawdzane). Orszaki (zakupy z różnych lat łączone po koncie, e-mailu, danych kontaktowych i kodzie pocztowym); wliczeni też w „wszyscy”.'),
     tab('all', c.everyone, 'wszyscy z licencją ' + (pk ? 'lub pakietem ' : '') + y2 + ', ' + y1 + ' lub ' + y, '', 'Wszyscy: orszaki z licencją' + (pk ? ' lub pakietem startowym ' : ' ') + y2 + ', ' + y1 + ' lub ' + y + ' — czyli lista przedłużeń (' + y2 + ' lub ' + y1 + ') oraz osoby z licencją tylko w ' + y + '. Liczby „nie kupiło” i „kupiło już” dotyczą tylko osób z ' + y2 + ' lub ' + y1 + '.'));
 }

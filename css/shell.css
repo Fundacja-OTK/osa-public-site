@@ -1,6 +1,8 @@
 /* Powłoka panelu: górny pasek, boczne menu (główne pozycje, zwijane grupy, szukanie w menu), nagłówek strony. */
 :root { --top-h: 56px; --sb-w: 232px; --sb-w-col: 64px; --fly-w: 300px; }
 [hidden] { display: none !important; }
+/* używane tylko w <html>: bez dziedziczenia zmiana wysokości pasków nie przelicza stylów wszystkich wierszy listy */
+@property --stick-h { syntax: '<length>'; inherits: false; initial-value: 0px; }
 html { scroll-padding-top: calc(var(--top-h) + var(--stick-h, 0px) + 8px); }
 body { background: var(--bg); }
 .app { min-height: 100vh; display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); grid-template-rows: var(--top-h) 1fr; }
@@ -97,6 +99,8 @@ body { background: var(--bg); }
 .fly-item[aria-current=page]::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: -8px; margin-right: 2px; }
 .fly-item.ext .fly-text { opacity: .78; }
 .fly-badge { margin-left: auto; flex: none; font-size: 11px; color: var(--nav-muted); }
+.fly-badge.off { padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+a.off-now .sb-text:not(.fly-badge), a.off-now .fly-text { opacity: .6; }
 .fly-badge.soon { padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
 .fly-sep { border: 0; border-top: 1px solid rgba(255, 255, 255, .08); margin: 4px 10px; }
 .sb-collapsed .grp-list { position: fixed; z-index: 35; top: var(--top-h); left: var(--sb-w-col); bottom: 0; width: var(--fly-w); margin: 0; overflow-y: auto; border-left: 0;

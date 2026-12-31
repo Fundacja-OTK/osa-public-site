@@ -4,22 +4,22 @@
 // Rodzaj raportu wybiera się zakładkami (linki) nad paskiem; panel „Ustawienia” pyta o okres i porównanie, a resztę chowa w „Więcej opcji” (docs/ui-system.md → „Wzorzec ustawień raportu”).
 // Na górze pasek „co oglądasz”: jedno krótkie zdanie (okres · porównanie · statusy) + „Szczegóły ▾” z pełnymi elementami; każdy fragment otwiera swoje ustawienie.
 // Zmiana ustawienia nie czyści ekranu: stare wyniki zostają przyciemnione do nadejścia nowych, a wykres „Okresu” jest aktualizowany w tym samym elemencie.
-import { freshStamp } from '../core/liveRefresh.js?v=9e08d673';
-import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { go } from '../core/router.js?v=9e08d673';
-import { wojLabel } from '../core/osa.js?v=9e08d673';
-import { shortcuts } from '../core/shortcuts.js?v=9e08d673';
-import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=9e08d673';
-import { STATUS_NOTE } from './raportyKit.js?v=9e08d673';
-import { validMd, daysInMonth, windowOf, windowText, comparePeriod, autoGroupOf } from './raportyDaty.js?v=9e08d673';
-import { variantsBox } from './raportyWarianty.js?v=9e08d673';
-import { seasonStartOf } from './raportyWariantyLogika.js?v=9e08d673';
-import { zyskRender } from './raportyZysk.js?v=9e08d673';
-import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=9e08d673';
-import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=9e08d673';
-import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=9e08d673';
-import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=9e08d673';
+import { freshStamp } from '../core/liveRefresh.js?v=e1beff35';
+import { el, isUnavailable, loadingBox, syncedLabel, sortTh, downloadMenuButton, menuButton, dateRange, pageToolbar, isoDate, sellyLink, filterLayout, filterSection, columnMenu, segmented, toggleSwitch } from '../core/ui.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { go } from '../core/router.js?v=e1beff35';
+import { wojLabel } from '../core/osa.js?v=e1beff35';
+import { shortcuts } from '../core/shortcuts.js?v=e1beff35';
+import { svg, zl, zl0, int, qty, ddmm, dmy, addDays, addYears, daysBetween, validIso, rangeText, daysText, deltaEl, pctText, pctFmt, niceMax, tile, MONTHS_LONG, zoomButton, pcsLabel, PCS_TIP, multBadge, ordersHref, periodsBatched } from './raportyKit.js?v=e1beff35';
+import { STATUS_NOTE } from './raportyKit.js?v=e1beff35';
+import { validMd, daysInMonth, windowOf, windowText, comparePeriod, autoGroupOf } from './raportyDaty.js?v=e1beff35';
+import { variantsBox } from './raportyWarianty.js?v=e1beff35';
+import { seasonStartOf } from './raportyWariantyLogika.js?v=e1beff35';
+import { zyskRender } from './raportyZysk.js?v=e1beff35';
+import { costShown, costValue, costDefs, costBar, costTip, costLegend } from './chartCost.js?v=e1beff35';
+import { lataPeriods, lataRequest, lataRender, lataSummary, MONTHS_GEN } from './raportyLata.js?v=e1beff35';
+import { rodzinyFetch, rodzinyRender } from './raportyRodziny.js?v=e1beff35';
+import { zestawFetch, zestawRender, parseSet } from './raportyZestaw.js?v=e1beff35';
 
 /** Domyślne wartości ustawień — w adresie zapisujemy tylko to, co się od nich różni. */
 const DEF = { v: 'okres', od: '', do: '', cmp: 'prev', gr: 'auto', st: '', tab: 'series', met: 'value', yf: '', yt: '', per: 'year', ss: '9', ytd: '1', lm: 'value', cm: 'monthly', dim: 'payments', dm: 'qty', q: '', so: '', item: '', fam: '', set: '', fm: '', sum: '', wf: '', wt: '', szt: '', zp: '' };
@@ -541,7 +541,7 @@ function buildSettings() {
   u.more.querySelector('summary').append(u.moreCount);
   u.more.addEventListener('toggle', () => { try { localStorage.setItem(MORE_KEY, u.more.open ? '1' : '0'); } catch (e) { /* bez pamięci */ } });
 
-  u.reset = el('button', { type: 'button', class: 'secondary', id: 'rpReset', onclick: () => { clearTimeout(S.timer); u.custom = false; u.pick = null; go('/raporty'); }, title: 'Wraca do ustawień domyślnych: ostatnie 30 dni, porównanie z poprzednim okresem, statusy bez anulowanych, wykres wartości' }, 'Resetuj ustawienia');
+  u.reset = el('button', { type: 'button', class: 'secondary', id: 'rpReset', onclick: () => { clearTimeout(S.timer); u.custom = false; u.pick = null; u.statusBox.dataset.sig = ''; go('/raporty'); }, title: 'Wraca do ustawień domyślnych: ostatnie 30 dni, porównanie z poprzednim okresem, statusy bez anulowanych, wykres wartości' }, 'Resetuj ustawienia');
   u.done = el('button', { type: 'button', class: 'secondary small', id: 'rpSheetDone', title: 'Zamknij ustawienia i wróć do raportu', onclick: () => { toggleSettings(false); u.settingsBtn.focus(); } }, 'Gotowe');
   u.panelNodes = [el('div', { class: 'rp-sheet-head' }, el('strong', null, 'Ustawienia raportu'), u.done), u.rangeSec, u.cmpSec, u.more, el('div', { class: 'rp-reset' }, u.reset)];
 }
@@ -560,11 +560,17 @@ function toggleCancelled(on) {
   setStatuses(on ? cur.concat(canc) : cur, st);
 }
 
+/** Zaznaczenie statusów według adresu, nie ostatniej odpowiedzi — inaczej w trakcie przeliczania pasek i przełącznik pokazywały poprzedni wybór. */
+const markStatuses = list => { const ids = selectedStatusIds(list).map(String); return list.map(s => ({ ...s, selected: ids.includes(String(s.id)) })); };
 function statusPanel(statuses) {
   const box = S.ui.statusBox, sw = S.ui.cancelSw, canc = statuses.filter(s => s.cancelled), sel = statuses.filter(s => s.selected);
   sw.input.disabled = !canc.length;
   sw.input.checked = canc.length > 0 && canc.every(s => s.selected);
   sw.title = canc.length ? 'Włączone: do sum wchodzą też zamówienia w statusach anulowania (' + canc.map(s => s.name).join(', ') + '). Domyślnie wyłączone.' : 'W sklepie nie ma statusu anulowania — nie ma czego dołączać.';
+  // bez zmian na liście: zaznaczenia, których jeszcze nie zastosowano, zostają (odpowiedź na wcześniejsze przeliczenie je kasowała)
+  const sig = JSON.stringify(statuses.map(s => [s.id, s.name, s.cancelled, s.selected]));
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
   const checks = statuses.map(s => { const cb = el('input', { type: 'checkbox', value: s.id, checked: s.selected }); return el('label', { class: 'menu-check', title: s.cancelled ? 'Status anulowania — domyślnie niezaznaczony' : null }, cb, el('span', null, s.name)); });
   const apply = () => setStatuses(checks.map(l => l.firstChild).filter(cb => cb.checked).map(cb => cb.value), statuses);
   S.ui.statusCount.textContent = '(liczone: ' + sel.length + ' z ' + statuses.length + ')';
@@ -602,7 +608,7 @@ function syncControls() {
   const n = (Q.st ? 1 : 0) + (Q.gr !== DEF.gr ? 1 : 0) + (seasonOn && Q.ss !== DEF.ss ? 1 : 0) + (lata && Q.ytd !== DEF.ytd ? 1 : 0) + (E.pcs ? 1 : 0);
   u.moreCount.textContent = n ? '· zmienione: ' + n : ''; u.moreCount.title = n ? 'Tyle ustawień w „Więcej opcji” różni się od domyślnych' : '';
   u.reset.disabled = isDefault(Q);
-  if (S.statuses) statusPanel(S.statuses);
+  if (S.statuses) statusPanel(S.statuses = markStatuses(S.statuses));
 }
 
 /** Pokazuje / chowa panel ustawień. Na wąskim ekranie panel jest arkuszem od dołu: zawsze startuje zamknięty i nie zapamiętuje stanu. */
@@ -648,8 +654,7 @@ function load() {
     if (my !== S.seq || !S.alive) return;
     S.progress = ''; S.varOpen = new Set(); S.stock = null;
     d.kind = E.v; S.data = d;
-    S.statuses = d.statuses || S.statuses;
-    if (d.statuses) statusPanel(d.statuses);
+    if (d.statuses) statusPanel(S.statuses = markStatuses(d.statuses));
     renderSummary(); renderBody();
   }).catch(err => {
     if (my !== S.seq || !S.alive) return;
@@ -664,13 +669,33 @@ function load() {
   });
 }
 
+/** Wpisane w treści raportu (nazwa zestawu, szukanie, edycja rodziny) i otwarte sekcje przeżywają narysowanie nowych danych — w tym samym widoku i tej samej rodzinie. */
+function typedKeep() {
+  const b = S.ui.body, ctx = [S.Q.v, S.Q.fam].join('|'), same = b.dataset.ctx === ctx, act = document.activeElement;
+  b.dataset.ctx = ctx;
+  if (!same) return () => {};
+  const vals = [...b.querySelectorAll('input[id]')].filter(i => i.__typed && i.type !== 'checkbox' && i.value).map(i => [i.id, i.value]);
+  const open = [...b.querySelectorAll('details[id]')].filter(d => d.open).map(d => d.id), focus = act && act.id && b.contains(act) ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
+  return () => {
+    for (const id of open) { const d = document.getElementById(id); if (d) d.open = true; }
+    for (const [id, v] of vals) {
+      const i = document.getElementById(id);
+      if (!i || i.value === v) continue;
+      i.value = v; i.__typed = true;
+      if (i.type === 'search') i.dispatchEvent(new Event('input', { bubbles: true }));   // wyniki szukania
+    }
+    const f = focus && document.getElementById(focus.id);
+    if (f && document.activeElement !== f) { f.focus({ preventScroll: true }); try { if (focus.s != null) f.setSelectionRange(focus.s, focus.e); } catch (e) { /* pole bez zaznaczenia */ } }
+  };
+}
 function unstale() { S.ui.body.classList.remove('rp-stale'); S.ui.body.removeAttribute('aria-busy'); }
 function renderBody() {
   const d = S.data;
   if (!d) return;
   S.bodyKind = d.kind; unstale();
-  const pcs = !!d.pcs;
+  const pcs = !!d.pcs, keep = typedKeep();
   S.ui.body.replaceChildren(...(d.kind === 'rodziny' ? rodzinyRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, reload: load, pcs }) : d.kind === 'zestaw' ? zestawRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, pcs }) : d.kind === 'lata' ? lataRender({ Q: S.Q, E: S.E, d, setQ, api, statusPhrase, sentence, pcs }) : d.kind === 'zysk' ? zyskRender({ Q: S.Q, d, setQ, statusPhrase, legend: legendNode(d, 'rpLegend') }) : renderOkres(d)));
+  keep();
 }
 
 function build(el0) {
@@ -678,6 +703,7 @@ function build(el0) {
   buildSettings();
   u.summary = el('section', { class: 'rp-summary stick-bar', id: 'rpSummary', 'aria-label': 'Co oglądasz: okres, porównanie i liczone statusy' });
   u.body = el('div', { id: 'rpBody' });
+  u.body.addEventListener('input', ev => { ev.target.__typed = true; });
   u.layout = filterLayout({ key: 'raporty', panelId: 'rpSettings', panelNodes: u.panelNodes, mainNodes: [u.body], defaultOpen: true });
   u.panelEl = u.layout.panel;
   u.panelEl.setAttribute('aria-label', 'Ustawienia raportu');
@@ -704,7 +730,7 @@ function mountBoard(el0, params) {
   if (B.view) { B.view.update(o); return undefined; }
   const my = ++B.seq;
   el0.replaceChildren(el('div', { class: 'card' }, loadingBox('Wczytuję raport dla zarządu…')));
-  return import('./raportyZarzad.js?v=9e08d673').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
+  return import('./raportyZarzad.js?v=e1beff35').then(m => { if (my === B.seq) B.view = m.mount(el0, o); });
 }
 
 export default {

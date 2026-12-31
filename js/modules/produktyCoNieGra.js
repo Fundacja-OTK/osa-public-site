@@ -4,10 +4,10 @@
 // „Rodzaje uwag” (plakietki-linki z licznikami) — wybór rodzaju zawęża listę i pokazuje jego skróty („Otwórz na liście”, „Popraw w tabeli”…).
 // Stan widoku w adresie: ?q=&lv=wazne,uwaga&all=1&cmp=1&g=<rodzaj uwagi>&sort=&dir=&page=&size= (tylko wartości różne od domyślnych).
 // Pasek zakładek (Lista / Co nie gra / Tryb magazynowy) rysuje produkty.js.
-import { el, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel, matchSearch } from '../core/ui.js?v=9e08d673';
-import { cachedRead } from '../core/cache.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { PC } from '../lib/productCheck.js?v=9e08d673';
+import { el, toggleSwitch, downloadMenuButton, isUnavailable, syncedLabel, matchSearch } from '../core/ui.js?v=e1beff35';
+import { cachedRead } from '../core/cache.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { PC } from '../lib/productCheck.js?v=e1beff35';
 
 const PATH = '/produkty/co-nie-gra';
 const LV_TIP = { wazne: 'uwagi, które najpewniej wymagają poprawy (np. brak wagi produktu w sprzedaży, różnica powyżej 25%)',

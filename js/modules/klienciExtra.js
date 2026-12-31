@@ -1,9 +1,9 @@
 // Klienci — sekcje karty ładowane na żądanie (adresy dodatkowe, ceny indywidualne, program partnerski, subkonta, rozwiązania „tylko w Selly”)
 // (ekran „Grupy klientów”, zmiana grupy i limit zamówień: klienciGrupy.js). Sekcje pobierają dane dopiero po rozwinięciu (oszczędność limitu Selly).
-import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=9e08d673';
-import { askConfirm, confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { nipError, postcodeError } from './klienciForm.js?v=9e08d673';
+import { el, flash, loadingBox, sellyLink, field, money, fullName, debounce } from '../core/ui.js?v=e1beff35';
+import { askConfirm, confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { nipError, postcodeError } from './klienciForm.js?v=e1beff35';
 
 const errBox = (host, e) => host.replaceChildren(el('div', { class: 'notice error' }, (e && e.message) || 'Nie udało się pobrać danych.'));
 
@@ -138,15 +138,17 @@ export function pricesFold(id, sellyUrl) {
     const add = el('button', { type: 'button', class: 'primary', write: 'klienci', id: 'cliPriceAdd', disabled: true, onclick: async () => {
       add.disabled = true; await savePrice(chosen.id, price.value, chosen.name || 'Produkt ' + chosen.id); add.disabled = false;
     } }, 'Dodaj cenę');
+    let hitSeq = 0;   // odpowiedź na wcześniejsze szukanie nie zastępuje nowszej ani nie wraca po wyborze produktu
     const search = debounce(async () => {
-      const v = q.value.trim();
+      const v = q.value.trim(), my = ++hitSeq;
       if (v.length < 2) { hits.replaceChildren(); return; }
       try {
         const res = await api('products:list', { q: v, pageSize: 10 });
+        if (my !== hitSeq) return;
         hits.replaceChildren(...((res && res.rows) || []).map(p => el('button', { type: 'button', class: 'kf-hit', onclick: () => {
-          chosen = p; chosenBox.textContent = 'Wybrano: ' + p.name + ' (' + (p.code || 'ID ' + p.id) + '), cena katalogowa ' + money(p.price) + ' zł brutto'; hits.replaceChildren(); add.disabled = false; price.focus();
+          hitSeq++; chosen = p; chosenBox.textContent = 'Wybrano: ' + p.name + ' (' + (p.code || 'ID ' + p.id) + '), cena katalogowa ' + money(p.price) + ' zł brutto'; hits.replaceChildren(); add.disabled = false; price.focus();
         } }, p.name, el('span', { class: 'muted small' }, ' ' + (p.code || '') + ' · ' + money(p.price)))));
-      } catch (e) { hits.replaceChildren(); }
+      } catch (e) { if (my === hitSeq) hits.replaceChildren(); }
     }, 300);
     q.addEventListener('input', search);
     body.replaceChildren(table, msg, el('div', { class: 'opts-box kf-inline' }, el('strong', null, 'Dodaj lub zmień cenę produktu'), el('div', { class: 'kf-grid' }, field('Produkt', q, 'Wpisz co najmniej 2 znaki'), field('Cena klienta (zł)', price, 'Kwota w złotych, np. 12,50. ' + basisNote(r && r.basis))),

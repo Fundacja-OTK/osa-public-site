@@ -1,8 +1,8 @@
 // Kupony rabatowe (Selly ?a=rabaty.kuponyRabatowe) — natywny ekran: lista z filtrami, karta kuponu, dodawanie i edycja (rabat, ważność, limity).
 // Kopiowanie = dodanie nowego kuponu z wartościami z karty (przez zwykłe dodawanie, bez trasy kopiowania Selly). Usuwanie (tylko administrator, po potwierdzeniu) jest w panelu; raport wykorzystania i zapis „automatycznych” zostają w Selly (osobne formularze).
-import { createNative } from './sellyNative.js?v=9e08d673';
-import { yesterdayLike } from './kuponyLogika.js?v=9e08d673';
-import { limitsCard, couponCopy } from './kuponyOgraniczenia.js?v=9e08d673';
+import { createNative } from './sellyNative.js?v=e1beff35';
+import { yesterdayLike } from './kuponyLogika.js?v=e1beff35';
+import { limitsCard, couponCopy } from './kuponyOgraniczenia.js?v=e1beff35';
 
 /** Pola przenoszone do kopii (te same panel pozwala edytować). */
 const FIELDS = ['opis', 'rabat_typ', 'rabat', 'rabat_przecenione', 'cena_stala', 'kupon_od', 'kupon_do', 'kupon_tekst', 'liczba_kuponow', 'klient_max_uzycie',
@@ -18,6 +18,9 @@ export default createNative({
     note: 'Skopiowano rabat i limity. Wpisz nowy kod albo prefiks kuponu, inny niż istniejące. Nowy kupon powstanie wyłączony, dopóki nie potwierdzisz ograniczeń.',
     fields: FIELDS, plan: couponCopy,
   },
+  advanced: [/^(ograniczenia|wyklucz_grupy_poziomy)\[/, 'rabat_bez_sumowania', 'wyklucz_grupy_rabatowe', 'wyklucz_ceny_hurtowe'], advancedTitle: 'Kiedy kupon nie działa',
+  labelOf: f => (f.label && f.label !== f.name ? /^ograniczenia\[/.test(f.name) ? f.label.replace(/^nie obowiązuje na /i, 'Nie działa na ') : /^wyklucz_grupy_poziomy\[/.test(f.name) ? 'Nie działa dla poziomu cen: ' + f.label : '' : ''),
+  fieldTips: { rabat_bez_sumowania: 'Kupon nie łączy się z innymi rabatami', wyklucz_grupy_rabatowe: 'Produkty z grup rabatowych (sprzedaż hurtowa) nie dostaną zniżki z kuponu', wyklucz_ceny_hurtowe: 'Produkty kupowane w cenie hurtowej nie dostaną zniżki z kuponu' },
   recordInfo: ({ d }) => limitsCard({ d, skip: FIELDS }),
   infoHide: f => !FIELDS.includes(f.name) && !/^kupon_/.test(f.name),   // reszta formularza: blok „Ograniczenia” (wyszukiwarka produktów Selly to nie dane kuponu)
   quick: d => {

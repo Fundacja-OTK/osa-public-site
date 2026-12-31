@@ -3,13 +3,13 @@
 // producenci zablokowani (`klient-producenci`, zmiana listy), ekrany „Notatki klientów” (`klienci-notatki`) i „Uprawnienia subkont”
 // (`subkonta-uprawnienia`). Każdy zapis: tylko zmienione pola z allowlisty → podgląd (dryRun) → potwierdzenie → zapis → weryfikacja.
 // Rabaty: dodawanie (podgląd → potwierdzenie) i usuwanie (tylko administrator, tylko przycisk pokazany przez Selly). Treść z Selly tylko przez el() / textContent.
-import { el, flash, sellyLink } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=9e08d673';
-import { guardForm } from '../core/dirty.js?v=9e08d673';
-import { ctx, api } from '../core/client.js?v=9e08d673';
-import { lazyFold } from './klienciExtra.js?v=9e08d673';
-import { nativeMargin } from './klienciForm.js?v=9e08d673';
+import { el, flash, sellyLink } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { sellyCall, createNative, restoreForm, AGAIN_CONFLICT, AGAIN_UNSURE, unsureNote, saveOrAsk, SAVE_TIP, changeList, isUnsure, unsureBody } from './sellyNative.js?v=e1beff35';
+import { guardForm } from '../core/dirty.js?v=e1beff35';
+import { ctx, api } from '../core/client.js?v=e1beff35';
+import { lazyFold } from './klienciExtra.js?v=e1beff35';
+import { nativeMargin } from './klienciForm.js?v=e1beff35';
 
 const shown = f => f.type === 'select' || f.type === 'radio' ? (((f.options || []).find(o => o.value === f.value) || {}).text || f.value) : f.value;
 
@@ -101,6 +101,22 @@ export function noteStatusFold(id, sellyUrl) {
     body.replaceChildren(el('p', { class: 'muted small', id: 'cliNoteStNow' }, 'Teraz w Selly: ' + now),
       nativeEditor(fields, { screen: 'klient-notatka', id, prefix: 'cliNoteSt', labels: NOTE_LABELS, tips: NOTE_TIPS, title: 'Zapisać status notatki w Selly?', onDone: reload }),
       el('div', { class: 'ord-actions' }, link, el('a', { href: '#/klienci/notatki', class: 'btn-secondary', title: 'Wszyscy klienci z notatkami — filtr otwarte / zamknięte' }, 'Notatki wszystkich klientów')));
+  });
+}
+
+// ─── Płatności przypisane do klienta i EORI ───────────────────────────────────
+
+const payName = f => (/\S/.test(f.label || '') && f.label !== f.name ? 'Przypisana płatność: ' + f.label : 'Przypisana płatność nr ' + f.name.replace(/\D/g, ''));
+export function clientPaymentsFold(id, sellyUrl) {
+  return lazyFold('cliPayFold', 'Płatności i EORI', 'Płatności przypisane do klienta (np. odroczone) i numer EORI — z Selly', async (body, reload) => {
+    const link = sellyLink('Płatności w Selly ↗', sellyUrl + '?a=klienci.edit&id=' + encodeURIComponent(id), 'Otwiera kartę klienta w Selly');
+    const r = await sellyCall({ op: 'read', screen: 'klient-platnosci', view: 'record', id });
+    if (!r.ok) { body.replaceChildren(el('div', { class: 'notice warn', id: 'cliPayErr' }, r.error || 'Nie udało się odczytać płatności klienta z Selly'), link); return; }
+    const fields = (r.data.fields || []).filter(f => f.editable).sort((a, b) => (a.name === 'eori') - (b.name === 'eori'));
+    if (!r.data.canSave || !fields.length) { body.replaceChildren(el('p', { class: 'muted', id: 'cliPayNone' }, 'Formularz klienta w Selly nie ma tych pól w oczekiwanym układzie. Zmień je w Selly. '), link); return; }
+    const labels = Object.fromEntries(fields.map(f => [f.name, f.name === 'eori' ? 'Numer EORI' : payName(f)]));
+    const tips = Object.fromEntries(fields.map(f => [f.name, f.name === 'eori' ? 'Numer firmy do odpraw celnych, np. PL123456789000000. Puste = brak' : 'To samo pole co na karcie klienta w Selly. Zaznaczona płatność jest przypisana do tego klienta']));
+    body.replaceChildren(nativeEditor(fields, { screen: 'klient-platnosci', id, prefix: 'cliPay', labels, tips, title: 'Zapisać płatności klienta w Selly?', onDone: reload }), el('div', { class: 'ord-actions' }, link));
   });
 }
 

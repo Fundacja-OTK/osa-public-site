@@ -66,6 +66,11 @@ export const textOf = v => str(typeof v === 'function' ? v() : v);
 
 /** Pole „zaznacz wszystkie” (strona albo wszystkie pasujące): klik zaznacza, chyba że wszystkie `ids` są już zaznaczone — wtedy odznacza. */
 export const headSelects = (sel, ids) => !selectionInfo(sel, ids).all;
+/**
+ * Czy po powrocie na listę można od razu pokazać narysowane wiersze: ten sam widok (adres + fraza z pamięci), dane młodsze niż maxAgeMs
+ * i żadnego zapisu w tej karcie od ich pobrania. shown = { key, at, mark } ostatniego udanego wczytania albo null.
+ */
+export const keepOnReturn = (shown, { key, now, mark, maxAgeMs }) => !!shown && shown.key === key && shown.mark === mark && now >= shown.at && now - shown.at < maxAgeMs;
 /** Lista bez stron (`paging: false`) rysowana porcjami: ile wierszy narysować (ta sama lista → bieżący limit, nowa → pierwsza porcja). */
 export const chunkLimit = (limit, chunk, sameView) => (sameView && limit > 0 ? limit : chunk);
 

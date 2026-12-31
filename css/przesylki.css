@@ -3,6 +3,7 @@
 /* Przewoźnik = przełącznik segmentowy (.seg), ale z linków <a href> — to nawigacja (środkowy klik, nowa karta) */
 .ship-navrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .ship-segs { flex-wrap: wrap; }
+.ship-segs:empty { display: none; }
 .ship-segs > a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; min-height: calc(var(--ctl-h) - 6px); border-radius: var(--r1);
   color: var(--text); font-size: var(--fs-sm); text-decoration: none; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
 .ship-segs > a:hover:not([aria-current=page]) { background: var(--hover); }

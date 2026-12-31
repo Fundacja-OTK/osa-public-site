@@ -39,7 +39,7 @@ a.pl-tile:hover::before { background: var(--accent); }
   box-shadow: var(--shadow); padding: var(--s2) var(--s3); font-size: var(--fs-sm); pointer-events: none; white-space: nowrap; z-index: 2; }
 .pl-cols { display: grid; gap: var(--s3); grid-template-columns: 1fr; }
 @media (min-width: 900px) { .pl-cols { grid-template-columns: 1fr 1fr; } }
-.pl-cols { align-items: start; }
+.pl-cols { align-items: start; margin-top: var(--s3); }
 .pl-cols > div { display: grid; gap: var(--s3); align-content: start; min-width: 0; }
 .pl-cols .pl-card, .pl-cols > section { margin-top: 0; min-width: 0; }
 .pl-row { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 8px 4px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
@@ -134,7 +134,7 @@ a.pl-tile:hover .pl-tile-go, a.pl-tile:focus-visible .pl-tile-go { color: var(--
 .sz-label { font-weight: 600; }
 .sz-text { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 #szSumCard .ord-actions { margin-top: var(--s3); }
-@media (max-width: 640px) { .sz-row input[type=checkbox] { width: 24px; height: 24px; } }
+@media (max-width: 640px) { .sz-row input[type=checkbox] { width: 24px; height: 24px; } .sz-row.sz-man { align-items: center; } .sz-row.sz-man label { min-height: 44px; display: inline-flex; align-items: center; } }
 #dcPrint { display: none; }
 @media print {
   body.dc-printing > *:not(#dcPrint) { display: none !important; }

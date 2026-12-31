@@ -1,17 +1,18 @@
 // Karta zwrotu / reklamacji (wzór: karta zamówienia): nagłówek z najważniejszym, „Następny krok” zależny od statusu, pozycje, edycja pól z podglądem zmian,
 // dopisywanie zdarzeń (komentarz; w reklamacjach także list od reklamującego), historia zdarzeń (zwinięta), załączniki (tylko pobranie linkiem z Selly).
-// Każdy zapis: podgląd (dryRun) → okno potwierdzenia → native:save z opId (ponowienie nie zdubluje wpisu w historii); usuwanie rekordu, pozycji i zdarzeń —
+// Każdy zapis: podgląd serwera (dryRun) → zwykłe pola od razu, komentarz do historii (bez e-maila) też; status (Selly może wysłać e-mail), kwota, pozycje i list od klienta — jedno okno (saveOrAsk, lista QUICK
+// w silniku) → native:save z opId (ponowienie nie zdubluje wpisu w historii). „Było → będzie” i wynik widać przy przycisku zapisu; usuwanie rekordu, pozycji i zdarzeń —
 // tylko administrator, okno „niebezpieczne”, jedyny mechanizm native:delete (serwer i tak sprawdza uprawnienia i Strażnika Selly).
 // Treść z Selly (dane klientów) wyłącznie przez el() / textContent.
-import { el, loadingBox, statusPill } from '../core/ui.js?v=9e08d673';
-import { confirmDialog } from '../core/confirm.js?v=9e08d673';
-import { api, ctx } from '../core/client.js?v=9e08d673';
-import { go, addLeaveGuard } from '../core/router.js?v=9e08d673';
-import { sellyCall, nativeErrTitle } from './sellyNative.js?v=9e08d673';
-import { sellyUrl } from './_placeholder.js?v=9e08d673';
-import { caseTone, nextStep } from './sprawy.js?v=9e08d673';
-import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=9e08d673';
-import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=9e08d673';
+import { el, flash, loadingBox, statusPill, changeList } from '../core/ui.js?v=e1beff35';
+import { confirmDialog } from '../core/confirm.js?v=e1beff35';
+import { api, ctx } from '../core/client.js?v=e1beff35';
+import { go, addLeaveGuard } from '../core/router.js?v=e1beff35';
+import { sellyCall, nativeErrTitle, saveOrAsk, SAVE_TIP } from './sellyNative.js?v=e1beff35';
+import { sellyUrl } from './_placeholder.js?v=e1beff35';
+import { caseTone, nextStep } from './sprawy.js?v=e1beff35';
+import { itemAddBox, fileAddBox } from './sprawyDodaj.js?v=e1beff35';
+import { sellyHasAll, HAS_ALL, sellyDrift, driftTable, putValues, lostNote, unsureNote, isUnsure, unsureBody } from './sellyNative.js?v=e1beff35';
 
 let cur = null;   // { box, dirty() } — karta na ekranie (strażnik niezapisanych zmian)
 addLeaveGuard(() => (cur && cur.box.isConnected && !cur.box.hidden && cur.dirty() ? 'Masz niezapisane zmiany na karcie. Opuścić bez zapisywania?' : null));
@@ -34,6 +35,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
     el('div', { class: 'pt-actions' }, ...(extra || [])));
   const msgBox = el('div', { id: P + 'Msg', role: 'status' });
   const say = (text, ok) => { msgBox.replaceChildren(el('div', { class: 'card ' + (ok ? 'nat-ok' : 'nat-err') }, text)); msgBox.scrollIntoView({ block: 'nearest' }); };
+  const held = new Map();   // zapisy bez pewnego wyniku (zmiana → opId): ponowienie idzie z tym samym opId, także po odświeżeniu karty innym zapisem (bez drugiego wpisu w historii)
   cur = { box, dirty: () => false };
   box.replaceChildren(toolbar(isNew ? (cfg.create && cfg.create.title) || 'Nowy wpis' : C.title(part)), loadingBox('Pobieram kartę z Selly…', { variant: 'card' }));
   sellyCall({ op: 'read', screen: cfg.id, view: isNew ? 'new' : 'record', id: isNew ? undefined : part }).then(r => {
@@ -114,23 +116,27 @@ export function showCaseCard(box, cfg, part, query, alive) {
     };
     const fieldEl = f => el('label', { class: 'nat-field' + (f.type === 'checkbox' ? ' nat-check' : '') },
       el('span', { class: 'nat-lbl' + (C.tips && C.tips[f.name] ? ' tip' : ''), title: (C.tips && C.tips[f.name]) || null }, lab(f) + (f.danger ? ' ⚠' : '')), ctl(f));
-    const save = el('button', { type: 'button', class: 'primary', id: P + 'Save', disabled: true, title: 'Najpierw zmień któreś pole — przed zapisem pokażemy, co trafi do Selly' }, 'Zapisz w Selly…');
+    const save = el('button', { type: 'button', class: 'primary', id: P + 'Save', disabled: true, title: 'Najpierw zmień któreś pole' }, 'Zapisz w Selly');
+    const chgs = changeList(P + 'Chgs'), text = (f, v) => (f.type === 'checkbox' ? (v ? 'tak' : 'nie') : f.type === 'select' || f.type === 'radio' ? ((f.options || []).find(o => o.value === v) || {}).text || v : v);
+    /** Wynik przy miejscu, z którego poszedł zapis (message.at), zamiast u góry karty. */
+    const spot = at => el('div', { id: P + at + 'Msg', class: message && message.at === at ? (message.ok ? 'nat-ok' : 'nat-err') : null, role: 'status', hidden: !(message && message.at === at) }, message && message.at === at ? message.text : '');
     const collect = form => {
       const ch = {};
       for (const i of form.querySelectorAll('[data-field]')) { const v = i.type === 'checkbox' ? (i.checked ? i.dataset.on : '') : i.value; if (v !== orig[i.dataset.field]) ch[i.dataset.field] = v; }
       return ch;
     };
     const editForm = canEdit && editable.length ? el('div', { class: 'card', id: P + 'Edit' }, el('h3', null, 'Zmień dane'),
-      el('p', { class: 'muted' }, 'Zmieniasz tylko wybrane pola. Przed zapisem zobaczysz „było → będzie”. E-mail do klienta z panelu nie wychodzi' + (C.mailNote ? ' (' + C.mailNote + ')' : '') + '.'),
+      el('p', { class: 'muted' }, 'Zapisujemy tylko zmienione pola. Zapytamy przy zmianie statusu, kwoty albo pozycji. E-mail do klienta z panelu nie wychodzi' + (C.mailNote ? ' (' + C.mailNote + ')' : '') + '.'),
       basic.length ? el('div', { class: 'nat-form' }, basic.map(fieldEl)) : null,
       adv.length ? el('details', { class: 'nat-opts', id: P + 'Adv' }, el('summary', { title: 'Pola zmieniane rzadziej — rozwiń, aby je edytować' }, C.advancedTitle || 'Więcej pól'), el('div', { class: 'nat-form' }, adv.map(fieldEl))) : null,
       posF.length ? el('details', { class: 'nat-opts', id: P + 'PosEdit' }, el('summary', { title: 'Nazwa i ilość istniejących pozycji zwrotu oraz kwota — zmiana kwoty pokaże okno ostrzegawcze' }, 'Zmień pozycje'),
         el('div', { class: 'nat-form cs-pos' }, posF.map(fieldEl))) : null,
-      el('div', { class: 'nat-actions' }, save)) : null;
+      chgs.node, el('div', { class: 'nat-actions' }, save), spot('Edit')) : null;
     if (editForm) {
-      const sync = () => { const n = Object.keys(collect(editForm)).length; save.disabled = !n; save.title = n ? 'Pokaże podsumowanie zmian do potwierdzenia, potem zapisze w Selly (Ctrl+S)' : 'Najpierw zmień któreś pole — przed zapisem pokażemy, co trafi do Selly'; };
+      const sync = () => { const ch = Object.entries(collect(editForm)); save.disabled = !ch.length; save.title = ch.length ? SAVE_TIP : 'Najpierw zmień któreś pole'; chgs.set(ch.map(([n, v]) => ({ label: lab(F(n)), before: text(F(n), orig[n]), after: text(F(n), v) }))); };
       editForm.addEventListener('input', sync); editForm.addEventListener('change', sync);
-      save.addEventListener('click', () => saveFlow(collect(editForm), 'Zapisać zmiany w Selly?'));
+      save.addEventListener('click', () => saveFlow(collect(editForm), 'Zapisać zmiany w Selly?', 'Edit'));
+      editForm.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.matches('input[type="text"]')) { ev.preventDefault(); if (!save.disabled) save.click(); } });
     }
 
     // dopisywanie zdarzeń
@@ -140,8 +146,8 @@ export function showCaseCard(box, cfg, part, query, alive) {
     const letter = C.letter && F(C.letter.check) && F(C.letter.check).editable ? C.letter : null;
     const evBox = evText || letter ? el('div', { class: 'card', id: P + 'Events' }, el('h3', null, 'Dopisz do historii'),
       evText ? [el('label', { class: 'nat-field' }, el('span', { class: 'nat-lbl tip', title: 'Notatka dla obsługi zapisana w historii zdarzeń w Selly; nic nie jest wysyłane do klienta' }, 'Komentarz (bez e-maila do klienta)'), evText),
-        el('div', { class: 'nat-actions' }, el('button', { type: 'button', class: 'secondary', id: P + 'EvtAdd', title: 'Pokaże podgląd wpisu, potem dopisze go w Selly',
-          onclick: () => { const v = evText.value.trim(); if (!v) { evText.focus(); return; } saveFlow({ komentarz_mail: v }, 'Dopisać komentarz do historii?'); } }, 'Dopisz komentarz…'))] : null,
+        el('div', { class: 'nat-actions' }, el('button', { type: 'button', class: 'secondary', id: P + 'EvtAdd', title: 'Od razu dopisuje komentarz do historii w Selly — klient nie dostaje e-maila',
+          onclick: () => { const v = evText.value.trim(); if (!v) { evText.focus(); return; } saveFlow({ komentarz_mail: v }, 'Dopisać komentarz do historii?', 'Evt'); } }, 'Dopisz komentarz')), spot('Evt')] : null,
       letter ? letterBox(F, letter) : null) : null;
 
     // historia (zwinięta), załączniki
@@ -164,7 +170,10 @@ export function showCaseCard(box, cfg, part, query, alive) {
 
     box.replaceChildren(head, msgBox, summary, next, positions || addItemCard, editForm, evBox, history, att, infoBox,
       !canEdit ? el('div', { class: 'card nat-err', id: P + 'NoSave' }, 'Formularz w Selly wygląda inaczej niż oczekiwano albo nie masz prawa zmian — edycja wyłączona. Użyj Selly.') : null);
-    if (message) say(message.text, message.ok);
+    if (message && message.at && box.querySelector('#' + P + message.at + 'Msg')) {   // fokus wraca do pola, z którego poszedł zapis; karta zostaje w tym samym miejscu
+      const f = message.focus && box.querySelector('[id="' + message.focus + '"]'); if (f) { const det = f.closest('details'); if (det) det.open = true; f.focus({ preventScroll: true }); }
+      box.querySelector('#' + P + message.at + 'Msg').scrollIntoView({ block: 'nearest' });
+    } else if (message) say(message.text, message.ok);
     const notes = () => [...box.querySelectorAll('#' + P + 'Evt, #' + P + 'LetDate, #' + P + 'LetBody')];
     /** Wpisane i jeszcze niezapisane: pola karty oraz treść komentarza / listu. */
     const typed = () => ({ fields: editForm ? collect(editForm) : {}, notes: Object.fromEntries(notes().filter(i => i.value.trim()).map(i => [i.id, i.value])), seen: orig });
@@ -186,35 +195,43 @@ export function showCaseCard(box, cfg, part, query, alive) {
     }
 
     // ─── zapis z podglądem ───
-    let held = null;   // zapis bez pewnego wyniku: ta sama zmiana idzie ponownie z tym samym opId (bez drugiego wpisu w historii)
-    async function saveFlow(changes, title) {
-      if (!Object.keys(changes).length) return;
+    let busy = false;
+    async function saveFlow(changes, title, at) {   // at: gdzie pokazać wynik ('Edit' | 'Evt'; bez tego u góry karty)
+      if (busy || !Object.keys(changes).length) return;
+      busy = true;
+      try { await saveNow(changes, title, at); } finally { busy = false; }
+    }
+    async function saveNow(changes, title, at) {
+      const a = document.activeElement, focus = a && box.contains(a) ? a.id : '';
+      const tell = (t, ok) => { const s = at && box.querySelector('#' + P + at + 'Msg'); if (!s) { say(t, ok); return; } s.className = ok ? 'nat-ok' : 'nat-err'; s.hidden = false; s.textContent = t; s.scrollIntoView({ block: 'nearest' }); };
       const print = JSON.stringify(changes);
-      const expect = Object.fromEntries(Object.keys(changes).filter(k => !events.includes(k) && Object.prototype.hasOwnProperty.call(orig, k)).map(k => [k, orig[k]]));
+      const expect = Object.fromEntries(Object.keys(changes).filter(k => Object.prototype.hasOwnProperty.call(orig, k)).map(k => [k, orig[k]]));
       const pre = await sellyCall({ op: 'save', screen: cfg.id, id: part, changes, expect, dryRun: true });
       if (!alive()) return;
-      if (!pre.ok) { if (pre.code === 'conflict') conflict(); else say(pre.error || 'Nie udało się przygotować zapisu.'); return; }
-      if (!pre.data.diff.length) { say('Bez zmian — wartości są już takie w Selly.', true); return; }
-      let opId = held && held.print === print ? held.opId : newOpId();
-      confirmDialog({ id: P + 'Confirm', title, danger: !!pre.data.danger, confirmLabel: 'Zapisz w Selly', focus: 'cancel', write: C.write || null,
+      if (!pre.ok) { if (pre.code === 'conflict') conflict(); else tell(pre.error || 'Nie udało się przygotować zapisu.'); return; }
+      if (!pre.data.diff.length) { tell('Bez zmian — wartości są już takie w Selly.', true); return; }
+      let opId = held.get(print) || newOpId();
+      let dlgFail = null;   // okno otwarte: błąd zostaje w oknie, bez okna — przy przycisku
+      return saveOrAsk(pre, go => { confirmDialog({ id: P + 'Confirm', title, danger: !!pre.data.danger, confirmLabel: 'Zapisz w Selly', focus: 'cancel', write: C.write || null,
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, lab2), pre.data.danger ? el('p', null, el('strong', null, 'Zmieniasz pole wysokiego ryzyka (kwota) — sprawdź wartość.')) : null,
           pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
-        onConfirm: async ({ close, fail }) => {
-          const r = await sellyCall({ op: 'save', screen: cfg.id, id: part, changes, expect, opId });
-          held = !r.ok && (isUnsure(r) || r.code === 'pending' || unsureNote(r)) ? { print, opId } : null;
+        onConfirm: ({ close, fail }) => { dlgFail = fail; return go(close); } }); },
+        async (extra, close) => {
+          const r = await sellyCall({ op: 'save', screen: cfg.id, id: part, changes, expect, opId, ...extra });
+          if (!r.ok && (isUnsure(r) || r.code === 'pending' || unsureNote(r))) held.set(print, opId); else held.delete(print);
           if (!r.ok && r.code === 'conflict') { close(); conflict(); return; }
-          if (!r.ok) { if (r.code === 'not_saved') opId = newOpId(); fail((r.error || 'Zapis nie powiódł się.') + unsureNote(r)); return; }
+          if (!r.ok) { if (r.code === 'not_saved') opId = newOpId(); (dlgFail || tell)((r.error || 'Zapis nie powiódł się.') + unsureNote(r)); return; }
           close();
           if (cfg.invalidate) cfg.invalidate();
           if (!alive()) return;
           const bad = r.data.verified === false ? r.data.mismatches || [] : [];
-          reload({ ok: r.data.verified !== false, text: r.data.verified === false ? 'Selly przyjęło zapis, ale nie potwierdziło pól: ' + bad.map(lab2).join(', ') + '. Sprawdź kartę.' : 'Zapisano w Selly i sprawdzono.' }, () => {
+          return reload({ at, focus, ok: r.data.verified !== false, text: r.data.verified === false ? 'Selly przyjęło zapis, ale nie potwierdziło pól: ' + bad.map(lab2).join(', ') + '. Sprawdź kartę.' : 'Zapisano w Selly i sprawdzono.' }, () => {
             // zostaje na karcie to, czego ten zapis nie objął (np. komentarz przy zmianie statusu) albo czego Selly nie potwierdziło
             const t = typed(), saved = Object.values(changes);
             return { fields: Object.fromEntries(Object.entries(t.fields).filter(([n, v]) => bad.includes(n) || v !== changes[n])), notes: Object.fromEntries(Object.entries(t.notes).filter(([, v]) => !saved.includes(v.trim()))),
               seen: { ...orig, ...Object.fromEntries(Object.entries(changes).filter(([n]) => !bad.includes(n))) } };
           });
-        } });
+        });
     }
     /** Konflikt: nic nie zapisano; karta pokazuje aktualny stan z Selly i różnice, a wpisane wartości zostają (następny zapis znowu przez podgląd). */
     function conflict() { reload({ ok: false, text: 'Nic nie zapisano: karta zmieniła się w Selly po otwarciu. Pokazujemy aktualne dane.' }, () => ({ ...typed(), conflict: true })); }
@@ -256,7 +273,7 @@ export function showCaseCard(box, cfg, part, query, alive) {
   }
   /** Karta od nowa z Selly; wpisane i niezapisane wartości zostają (left() — co przenieść, domyślnie wszystko). Gdy odczyt się nie uda, karta zostaje bez zmian. */
   function reload(message, left) {
-    sellyCall({ op: 'read', screen: cfg.id, view: 'record', id: part }).then(r => {
+    return sellyCall({ op: 'read', screen: cfg.id, view: 'record', id: part }).then(r => {
       if (!alive()) return;
       if (!r.ok) { say((message ? message.text + ' ' : '') + (r.error || 'Nie udało się odświeżyć karty.')); return; }
       paint(r.data, message, left ? left() : cur && cur.typed ? cur.typed() : null);
@@ -286,23 +303,35 @@ export function showCaseCard(box, cfg, part, query, alive) {
     }
     orderFill(form);
     const collect = () => { const v = {}; for (const i of form.querySelectorAll('[data-field]')) if (i.value !== orig[i.dataset.field]) v[i.dataset.field] = i.value; return v; };
-    const add = el('button', { type: 'button', class: 'primary', id: P + 'Create', title: 'Pokaże podsumowanie, potem doda wpis w Selly (bez e-maila do klienta)', onclick: async () => {
-      const values = collect();
+    const add = el('button', { type: 'button', class: 'primary', id: P + 'Create', title: 'Od razu dodaje wpis w Selly (bez e-maila do klienta; Enter w polu też). Zapytamy tylko, gdy zmienisz status.', onclick: async () => {
+      const values = collect(), miss = req.find(n => !String((form.querySelector('[data-field="' + n + '"]') || {}).value || '').trim());
+      if (miss) { say('Uzupełnij pole: ' + lab(fields.find(f => f.name === miss) || { name: miss }) + '.'); form.querySelector('[data-field="' + miss + '"]').focus(); return; }
+      add.disabled = true;
+      try { await create(values); } finally { add.disabled = false; }
+    } }, 'Dodaj w Selly');
+    async function create(values) {
+      let dlgFail = null;
       const pre = await sellyCall({ op: 'create', screen: cfg.id, values, dryRun: true });
       if (!alive()) return;
       if (!pre.ok) { say(pre.error || 'Nie udało się przygotować dodawania.'); return; }
-      confirmDialog({ id: P + 'CreateConfirm', title: (cfg.create && cfg.create.title ? cfg.create.title : 'Dodać') + ' — wysłać do Selly?', confirmLabel: 'Dodaj w Selly', focus: 'cancel', write: C.write || null,
+      return saveOrAsk(pre, go => { confirmDialog({ id: P + 'CreateConfirm', title: (cfg.create && cfg.create.title ? cfg.create.title : 'Dodać') + ' — wysłać do Selly?', confirmLabel: 'Dodaj w Selly', focus: 'cancel', write: C.write || null,
         body: el('div', null, el('p', null, 'Do Selly trafi:'), diffTable(pre.data.diff, n => { const f = fields.find(x => x.name === n); return f ? lab(f) : n; }), pre.data.warn ? el('p', { class: 'muted' }, pre.data.warn) : null),
-        onConfirm: ({ close, fail }) => run(close, fail) });
-      async function run(close, fail) {
-          const r = await sellyCall({ op: 'create', screen: cfg.id, values, opId: newOpId() });
-          if (isUnsure(r)) { close(); say(unsureBody('create', r, () => run(() => {}, say), sellyUrl('', '?a=' + cfg.a))); return; }
-          if (!r.ok || (r.data && r.data.failed)) { fail((r.ok ? ((r.data.notices || []).find(n => n.kind === 'error') || {}).text : r.error) || 'Selly odrzuciło dane.'); return; }
-          close(); cur = { box, dirty: () => false }; if (cfg.invalidate) cfg.invalidate(); go(cfg.route);
+        onConfirm: ({ close, fail }) => { dlgFail = fail; return go(close); } }); }, run);
+      async function run(extra, close) {
+          const r = await sellyCall({ op: 'create', screen: cfg.id, values, opId: newOpId(), ...extra });
+          if (isUnsure(r)) { close(); dlgFail = null; say(unsureBody('create', r, () => run(extra, () => {}), sellyUrl('', '?a=' + cfg.a))); return; }
+          if (!r.ok || (r.data && r.data.failed)) { (dlgFail || say)((r.ok ? ((r.data.notices || []).find(n => n.kind === 'error') || {}).text : r.error) || 'Selly odrzuciło dane.'); return; }
+          close(); cur = { box, dirty: () => false }; if (cfg.invalidate) cfg.invalidate(); flash('', 'Dodano w Selly' + (values.produkt ? ': ' + values.produkt : '')); go(cfg.route);
       }
-    } }, 'Dodaj w Selly…');
+    }
+    form.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter' || ev.isComposing || !ev.target.matches('input[type="text"]')) return;
+      ev.preventDefault();
+      if (ev.target.dataset.field === PREFILL[0][0]) { ev.target.dispatchEvent(new Event('change', { bubbles: true })); return; }   // numer zamówienia: Enter wczytuje jego pozycje
+      if (!add.disabled) add.click();
+    });
     box.replaceChildren(toolbar((cfg.create && cfg.create.title) || 'Nowy wpis'), msgBox,
-      el('div', { class: 'card', id: P + 'NewForm' }, el('p', { class: 'muted' }, 'Wypełnij pola (z gwiazdką — wymagane). Przed wysłaniem pokażemy podsumowanie. E-mail do klienta nie wychodzi.'), form,
+      el('div', { class: 'card', id: P + 'NewForm' }, el('p', { class: 'muted' }, 'Wypełnij pola (z gwiazdką — wymagane). E-mail do klienta nie wychodzi.'), form,
         el('div', { class: 'nat-actions' }, d.canSave ? add : el('span', { class: 'muted' }, 'Formularz w Selly wygląda inaczej niż oczekiwano — dodaj wpis w Selly.'))));
     cur = { box, dirty: () => Object.keys(collect()).length > 0 };
   }

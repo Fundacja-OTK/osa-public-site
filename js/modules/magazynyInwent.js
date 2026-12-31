@@ -1,10 +1,10 @@
 // Moduł „Magazyny” — inwentaryzacja, start ewidencji i historia. Część podzielona z magazyny.js (zachowanie bez zmian).
-import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=9e08d673';
-import { api } from '../core/client.js?v=9e08d673';
-import { listView } from '../core/listView.js?v=9e08d673';
-import { go } from '../core/router.js?v=9e08d673';
-import { stepper } from './magazynyKrok.js?v=9e08d673';
-import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=9e08d673';
+import { $, el, plural, flash, norm, dateInput, isOffline, NO_NET } from '../core/ui.js?v=e1beff35';
+import { api } from '../core/client.js?v=e1beff35';
+import { listView } from '../core/listView.js?v=e1beff35';
+import { go, placeMark } from '../core/router.js?v=e1beff35';
+import { stepper } from './magazynyKrok.js?v=e1beff35';
+import { magRender, mag, MOVE_NAMES, nf, whName, isPartial, magDate, sellyOf, sellyWhQty, magLoadSelly, magLoad, magSave, prodCell, magLv, PRODUCTS_NOUN, PRODUCT_SEARCH, SIZES, magRefreshBox } from './magazyny.js?v=e1beff35';
 
 const CHUNK = 100;   // pozycji inwentaryzacji w jednym zapisie `mag:moves`
 // Wpisane ilości (ID produktu → liczba; bez danych osobowych) przetrwają przeładowanie karty — np. po utracie zasięgu w trakcie liczenia
@@ -191,6 +191,7 @@ export function magStart() {
   startBtn.addEventListener('click', async () => {
     if (isOffline()) { msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, NO_NET)); return; }
     msg.replaceChildren(); startBtn.disabled = true;
+    const here = placeMark();
     if (mag.pvOpKey !== pv.key) { mag.pvOp = 'sellystart-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); mag.pvOpKey = pv.key; }   // ten sam opId przy ponowieniu
     try {
       const r = await api('mag:sellyStart', Object.assign({ key: pv.key, opId: mag.pvOp }, started ? { newInventory: true } : {}));
@@ -198,7 +199,7 @@ export function magStart() {
         : 'Zapisano w ewidencji: ' + r.products + ' ' + plural(r.products, 'produkt', 'produkty', 'produktów') + ', ' + nf(r.pieces) + ' szt.');
       mag.pv = null; mag.pvOpKey = ''; mag.pvConfirm = false; mag.pvNote = '';
       await magLoad();
-      go('/magazyny/porownanie');
+      if (here()) go('/magazyny/porownanie');
     } catch (e) {
       if (/zmieniły się od podglądu/.test(e.message || '')) { mag.pvNote = e.message; mag.pv = null; mag.pvConfirm = false; magRender(); return; }
       msg.replaceChildren(el('div', { class: 'notice error', role: 'alert' }, e.message || 'Nie udało się zapisać.'));
